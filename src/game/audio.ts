@@ -1,0 +1,182 @@
+// Procedural Medieval Fantasy Lute/Harp Music & Cozy Potion SFX via Web Audio API
+
+class CozyAudioEngine {
+  private ctx: AudioContext | null = null;
+  private muted = false;
+  private bgmTimer: number | null = null;
+  private step = 0;
+  private masterGain: GainNode | null = null;
+
+  // D Dorian warm medieval fantasy progression (Hz)
+  private readonly melodyPattern = [
+    293.66, 349.23, 440.0, 523.25, 440.0, 392.0, 349.23, 329.63,
+    293.66, 392.0, 440.0, 587.33, 523.25, 440.0, 392.0, 349.23,
+    261.63, 329.63, 392.0, 440.0, 392.0, 349.23, 329.63, 293.66,
+    220.0, 293.66, 349.23, 440.0, 392.0, 329.63, 293.66, 0,
+  ];
+  private readonly bassPattern = [
+    146.83, 0, 0, 0, 146.83, 0, 0, 0,
+    174.61, 0, 0, 0, 196.0, 0, 0, 0,
+    130.81, 0, 0, 0, 146.83, 0, 0, 0,
+    110.0, 0, 0, 0, 146.83, 0, 0, 0,
+  ];
+
+  private ensureContext(): AudioContext | null {
+    if (typeof window === 'undefined') return null;
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return null;
+      this.ctx = new AudioCtx();
+      this.masterGain = this.ctx.createGain();
+      this.masterGain.gain.value = this.muted ? 0 : 0.45;
+      this.masterGain.connect(this.ctx.destination);
+    }
+    if (this.ctx.state === 'suspended') {
+      void this.ctx.resume();
+    }
+    return this.ctx;
+  }
+
+  public isMuted(): boolean {
+    return this.muted;
+  }
+
+  public setMuted(muted: boolean) {
+    this.muted = muted;
+    if (this.masterGain && this.ctx) {
+      this.masterGain.gain.setTargetAtTime(muted ? 0 : 0.45, this.ctx.currentTime, 0.05);
+    }
+  }
+
+  public toggleMute(): boolean {
+    this.setMuted(!this.muted);
+    return this.muted;
+  }
+
+  public startMusic() {
+    const ctx = this.ensureContext();
+    if (!ctx || this.bgmTimer !== null) return;
+
+    this.bgmTimer = window.setInterval(() => {
+      if (this.muted || !this.ctx || !this.masterGain || this.ctx.state !== 'running') return;
+      const idx = this.step % this.melodyPattern.length;
+      const freq = this.melodyPattern[idx];
+      const bass = this.bassPattern[idx];
+      if (freq > 0) this.playLutePluck(freq, 0.09, 1.15);
+      if (bass > 0) this.playLutePluck(bass, 0.06, 1.8);
+      this.step++;
+    }, 460);
+  }
+
+  public stopMusic() {
+    if (this.bgmTimer !== null) {
+      clearInterval(this.bgmTimer);
+      this.bgmTimer = null;
+    }
+  }
+
+  private playLutePluck(freq: number, volume: number, duration: number) {
+    if (!this.ctx || !this.masterGain) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const osc2 = this.ctx.createOscillator();
+    const filter = this.ctx.createBiquadFilter();
+    const gain = this.ctx.createGain();
+
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, now);
+    osc2.type = 'sine';
+    osc2.frequency.setValueAtTime(freq * 2, now);
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(1600, now);
+    filter.frequency.exponentialRampToValueAtTime(380, now + duration);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(volume, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+
+    osc.connect(filter);
+    osc2.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.masterGain);
+
+    osc.start(now);
+    osc2.start(now);
+    osc.stop(now + duration + 0.05);
+    osc2.stop(now + duration + 0.05);
+  }
+
+  public playForage() {
+    const ctx = this.ensureContext();
+    if (!ctx || this.muted || !this.masterGain) return;
+    const notes = [523.25, 659.25, 783.99];
+    notes.forEach((n, i) => {
+      setTimeout(() => this.playLutePluck(n, 0.14, 0.45), i * 65);
+    });
+  }
+
+  public playBubble() {
+    const ctx = this.ensureContext();
+    if (!ctx || this.muted || !this.masterGain) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    const base = 280 + Math.random() * 140;
+    osc.frequency.setValueAtTime(base, now);
+    osc.frequency.exponentialRampToValueAtTime(base * 1.9, now + 0.12);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.14, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 0.16);
+  }
+
+  public playBrewSuccess(masterwork = false) {
+    const ctx = this.ensureContext();
+    if (!ctx || this.muted || !this.masterGain) return;
+    const notes = masterwork
+      ? [440, 554.37, 659.25, 880, 1108.73]
+      : [392, 493.88, 587.33, 783.99];
+    notes.forEach((n, i) => {
+      setTimeout(() => this.playLutePluck(n, 0.16, 0.85), i * 85);
+    });
+  }
+
+  public playCoin() {
+    const ctx = this.ensureContext();
+    if (!ctx || this.muted || !this.masterGain) return;
+    setTimeout(() => this.playLutePluck(987.77, 0.15, 0.35), 0);
+    setTimeout(() => this.playLutePluck(1318.51, 0.16, 0.55), 85);
+  }
+
+  public playTalk() {
+    const ctx = this.ensureContext();
+    if (!ctx || this.muted || !this.masterGain) return;
+    this.playLutePluck(380 + Math.random() * 90, 0.08, 0.18);
+  }
+
+  public playStep() {
+    const ctx = this.ensureContext();
+    if (!ctx || this.muted || !this.masterGain) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(115 + Math.random() * 25, now);
+    osc.frequency.exponentialRampToValueAtTime(55, now + 0.06);
+    gain.gain.setValueAtTime(0.04, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 0.07);
+  }
+}
+
+export const soundEngine = new CozyAudioEngine();
