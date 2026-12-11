@@ -875,7 +875,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
         >
           <div ref={dialogueBoxRef} className="mx-auto max-w-3xl pointer-events-auto">
             {isDialogueCollapsed ? (
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-[#7c5c3c] bg-[#fbf6ec]/95 px-3.5 py-2 text-[#2c221a] shadow-lg">
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-[#7c5c3c] bg-[#fbf6ec]/80 backdrop-blur-[2px] px-3.5 py-2 text-[#2c221a] shadow-lg">
                 <span className="text-xs font-semibold truncate">{collapsedSummaryTitle}</span>
                 <button
                   type="button"
@@ -888,7 +888,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
               </div>
             ) : scene === 'shop' && shopClosed ? (
               /* Closed for the day: the keeper rests, no customers come in */
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#7c5c3c] bg-[#fbf6ec]/95 px-4 py-2.5 text-[#2c221a] shadow-xl">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#7c5c3c] bg-[#fbf6ec]/80 backdrop-blur-[2px] px-4 py-2.5 text-[#2c221a] shadow-xl">
                 <div className="text-xs sm:text-sm text-[#5c4938] flex-1 min-w-[200px]">
                   <span className="font-semibold text-[#2c221a]">Tiệm đang đóng cửa nghỉ ngơi.</span>{' '}
                   Không có khách ghé, thời gian trong ngày trôi chậm lại.
@@ -915,7 +915,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
               </div>
             ) : scene === 'shop' && (!npc || hasCompletedShopVisit) ? (
               /* Quiet Shop Bar */
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#7c5c3c] bg-[#fbf6ec]/95 px-4 py-2.5 text-[#2c221a] shadow-xl">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#7c5c3c] bg-[#fbf6ec]/80 backdrop-blur-[2px] px-4 py-2.5 text-[#2c221a] shadow-xl">
                 <div className="text-xs sm:text-sm text-[#5c4938] flex-1 min-w-[200px]">
                   {remainingShopCustomers.length > 0
                     ? `Vị khách vừa rời tiệm. Còn ${remainingShopCustomers.length} dân làng đang chờ ghé thăm hôm nay.`
@@ -962,7 +962,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                 </div>
               </div>
             ) : (scene === 'shop' || scene === 'plaza') && npc && currentNpcId ? (
-              <div className="rounded-2xl border-2 border-[#7c5c3c] bg-[#fbf6ec]/96 text-[#2c221a] shadow-[0_14px_36px_rgba(0,0,0,0.4)] p-3 sm:p-4">
+              <div className="rounded-2xl border-2 border-[#7c5c3c] bg-[#fbf6ec]/80 backdrop-blur-[2px] text-[#2c221a] shadow-[0_14px_36px_rgba(0,0,0,0.4)] p-3 sm:p-4">
                 {/* Speaker Nameplate & Compact Controls */}
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
                   <div className="flex items-center gap-2">
@@ -1235,7 +1235,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
-                className="rounded-2xl border-2 border-[#7c5c3c] bg-[#fbf6ec]/96 text-[#2c221a] shadow-[0_14px_36px_rgba(0,0,0,0.4)] p-3 sm:p-4"
+                className="rounded-2xl border-2 border-[#7c5c3c] bg-[#fbf6ec]/80 backdrop-blur-[2px] text-[#2c221a] shadow-[0_14px_36px_rgba(0,0,0,0.4)] p-3 sm:p-4"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
                   <div className="flex items-center gap-2">

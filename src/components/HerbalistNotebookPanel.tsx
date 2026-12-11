@@ -340,8 +340,8 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
       </div>
 
       {/* Mode Switcher */}
-      <div className="flex items-center justify-between gap-2 border-b border-[#e5d8c3] bg-[#f7f0e2] px-4 py-2">
-        <div className="inline-flex rounded-lg border border-[#dfd1ba] bg-[#eee3cf] p-0.5 text-xs font-semibold">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e5d8c3] bg-[#f7f0e2] px-3 sm:px-4 py-2">
+        <div className="inline-flex rounded-lg border border-[#dfd1ba] bg-[#eee3cf] p-0.5 text-[11px] sm:text-xs font-semibold">
           <button
             type="button"
             onClick={() => setViewMode('orders')}

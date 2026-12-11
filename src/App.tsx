@@ -88,6 +88,14 @@ function sanitizeEntityPlacement(
   if (!raw || typeof raw.xPercent !== 'number' || typeof raw.yPercent !== 'number') {
     return { ...fallback };
   }
+  const rotation =
+    typeof raw.rotation === 'number' && Number.isFinite(raw.rotation)
+      ? Math.round(((((raw.rotation + 180) % 360) + 360) % 360) - 180)
+      : fallback.rotation;
+  const zOrder =
+    typeof raw.zOrder === 'number' && Number.isFinite(raw.zOrder)
+      ? Math.max(1, Math.min(4900, Math.round(raw.zOrder)))
+      : fallback.zOrder;
   return {
     xPercent: Math.max(4, Math.min(96, raw.xPercent)),
     yPercent: Math.max(10, Math.min(96, raw.yPercent)),
@@ -96,6 +104,8 @@ function sanitizeEntityPlacement(
         ? Math.max(0.4, Math.min(3.5, raw.scale))
         : fallback.scale,
     flipped: typeof raw.flipped === 'boolean' ? raw.flipped : fallback.flipped,
+    ...(typeof rotation === 'number' && rotation !== 0 ? { rotation } : {}),
+    ...(typeof zOrder === 'number' ? { zOrder } : {}),
   };
 }
 
@@ -1185,6 +1195,8 @@ export default function App() {
           onClose={() => setModal({ type: 'none' })}
           onGoToNpcVendor={handleGoToNpcVendor}
           onBrewComplete={handleBrewComplete}
+          isSidePanelOpen={brewNotebookOpen}
+          onToggleSidePanel={() => setBrewNotebookOpen((v) => !v)}
           sidePanel={
             <AnimatePresence>
               {brewNotebookOpen && (

@@ -1,5 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  ArrowDown,
+  ArrowDownToLine,
+  ArrowUp,
+  ArrowUpToLine,
   Check,
   ChevronDown,
   ChevronUp,
@@ -11,6 +15,7 @@ import {
   Minus,
   Plus,
   RotateCcw,
+  RotateCw,
   Trash2,
 } from 'lucide-react';
 import {
@@ -79,6 +84,114 @@ function clamp(v: number, min: number, max: number) {
   return Math.max(min, Math.min(max, v));
 }
 
+function normalizeAngle(deg: number): number {
+  const a = ((((deg + 180) % 360) + 360) % 360) - 180;
+  return a === -180 ? 180 : a;
+}
+
+function snapAngle(deg: number, snap15: boolean): number {
+  const norm = normalizeAngle(deg);
+  if (snap15) {
+    return normalizeAngle(Math.round(norm / 15) * 15);
+  }
+  const targets = [-180, -135, -90, -45, 0, 45, 90, 135, 180];
+  for (const t of targets) {
+    if (Math.abs(norm - t) <= 4) return t === -180 ? 180 : t;
+  }
+  return Math.round(norm);
+}
+
+interface SelectionHandlesProps {
+  rotation: number;
+  scale: number;
+  isResizing: boolean;
+  isRotating: boolean;
+  accentColor?: string;
+  onStartResize: (e: React.PointerEvent) => void;
+  onStartRotate: (e: React.PointerEvent) => void;
+}
+
+const SelectionHandles: React.FC<SelectionHandlesProps> = ({
+  rotation,
+  scale,
+  isResizing,
+  isRotating,
+  accentColor = '#5d4677',
+  onStartResize,
+  onStartRotate,
+}) => {
+  const diagSwap = Math.abs(Math.round(rotation / 90)) % 2 === 1;
+  const nwSeCursor = diagSwap ? 'cursor-nesw-resize' : 'cursor-nwse-resize';
+  const neSwCursor = diagSwap ? 'cursor-nwse-resize' : 'cursor-nesw-resize';
+
+  return (
+    <>
+      {/* Top Rotation Knob & Stem */}
+      <div className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 flex flex-col items-center">
+        <button
+          type="button"
+          onPointerDown={onStartRotate}
+          className="pointer-events-auto touch-none w-6 h-6 rounded-full border-2 bg-[#fbf6ec] shadow-md flex items-center justify-center cursor-grab active:cursor-grabbing hover:scale-110 transition-transform"
+          style={{ borderColor: accentColor, color: accentColor }}
+          title="Kéo để xoay hướng (giữ Shift để xoay từng 15°)"
+          aria-label="Xoay hướng vật thể"
+        >
+          <RotateCw className="w-3 h-3" />
+        </button>
+        <div className="w-0.5 h-4" style={{ backgroundColor: accentColor }} />
+      </div>
+
+      {/* 4 Corner Resize Handles */}
+      <div
+        role="slider"
+        aria-label="Kéo góc trên trái để đổi kích thước"
+        aria-valuenow={Math.round(scale * 100)}
+        onPointerDown={onStartResize}
+        title="Kéo góc để phóng to / thu nhỏ"
+        className={`touch-none absolute -top-1.5 -left-1.5 w-3.5 h-3.5 rounded-full border-2 bg-[#fbf6ec] shadow-md hover:scale-125 transition-transform ${nwSeCursor}`}
+        style={{ borderColor: accentColor }}
+      />
+      <div
+        role="slider"
+        aria-label="Kéo góc trên phải để đổi kích thước"
+        aria-valuenow={Math.round(scale * 100)}
+        onPointerDown={onStartResize}
+        title="Kéo góc để phóng to / thu nhỏ"
+        className={`touch-none absolute -top-1.5 -right-1.5 w-3.5 h-3.5 rounded-full border-2 bg-[#fbf6ec] shadow-md hover:scale-125 transition-transform ${neSwCursor}`}
+        style={{ borderColor: accentColor }}
+      />
+      <div
+        role="slider"
+        aria-label="Kéo góc dưới trái để đổi kích thước"
+        aria-valuenow={Math.round(scale * 100)}
+        onPointerDown={onStartResize}
+        title="Kéo góc để phóng to / thu nhỏ"
+        className={`touch-none absolute -bottom-1.5 -left-1.5 w-3.5 h-3.5 rounded-full border-2 bg-[#fbf6ec] shadow-md hover:scale-125 transition-transform ${neSwCursor}`}
+        style={{ borderColor: accentColor }}
+      />
+      <div
+        role="slider"
+        aria-label="Kéo góc dưới phải để đổi kích thước"
+        aria-valuenow={Math.round(scale * 100)}
+        onPointerDown={onStartResize}
+        title="Kéo góc để phóng to / thu nhỏ"
+        className={`touch-none absolute -bottom-1.5 -right-1.5 w-3.5 h-3.5 rounded-full border-2 bg-[#fbf6ec] shadow-md hover:scale-125 transition-transform ${nwSeCursor}`}
+        style={{ borderColor: accentColor }}
+      />
+
+      {/* Live readout pill while actively resizing or rotating */}
+      {(isResizing || isRotating) && (
+        <div
+          style={{ transform: `rotate(${-rotation}deg)` }}
+          className="pointer-events-none absolute -bottom-8 left-1/2 -translate-x-1/2 rounded-md bg-[#2c221a]/92 px-2 py-0.5 text-[11px] font-bold text-[#fbf6ec] shadow whitespace-nowrap tabular-nums"
+        >
+          {isRotating ? `${Math.round(rotation)}°` : `${Math.round(scale * 100)}%`}
+        </div>
+      )}
+    </>
+  );
+};
+
 export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
   items,
   ownedDecor,
@@ -127,6 +240,26 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
     offsetY: number;
   } | null>(null);
 
+  // Resizing via corner handles
+  const [resizeTarget, setResizeTarget] = useState<{
+    target: SelectionTarget;
+    centerX: number;
+    centerY: number;
+    ux: number;
+    uy: number;
+    startDist: number;
+    startScale: number;
+  } | null>(null);
+
+  // Rotating via top rotation handle
+  const [rotateTarget, setRotateTarget] = useState<{
+    target: SelectionTarget;
+    centerX: number;
+    centerY: number;
+    startAngleDeg: number;
+    startRotation: number;
+  } | null>(null);
+
   // Dragging a new item or potion from the bottom tray
   const [dragNew, setDragNew] = useState<
     | { kind: 'decor'; def: ShopDecorDef; clientX: number; clientY: number }
@@ -154,6 +287,8 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
     if (!isEditing) {
       setSelected(null);
       setDragTarget(null);
+      setResizeTarget(null);
+      setRotateTarget(null);
       setDragNew(null);
     } else {
       setInspectedPotionUid(null);
@@ -173,14 +308,65 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
   const unplacedPotions = potions.filter((p) => !placedPotionUidSet.has(p.uid));
 
   useEffect(() => {
-    if (!dragTarget && !dragNew) return;
+    if (!dragTarget && !resizeTarget && !rotateTarget && !dragNew) return;
+
+    const applyTargetScale = (t: SelectionTarget, nextScale: number) => {
+      const s = clamp(Math.round(nextScale * 100) / 100, MIN_SCALE, MAX_SCALE);
+      if (t.kind === 'decor') {
+        onChangeItems(itemsRef.current.map((it) => (it.uid === t.uid ? { ...it, scale: s } : it)));
+      } else if (t.kind === 'potion') {
+        onChangePlacedPotions(
+          placedPotionsRef.current.map((pp) =>
+            pp.potionUid === t.potionUid ? { ...pp, scale: s } : pp,
+          ),
+        );
+      } else if (t.kind === 'player') {
+        onChangePlayerPlacement({ ...playerRef.current, scale: s });
+      } else {
+        onChangeCauldronPlacement({ ...cauldronRef.current, scale: s });
+      }
+    };
+
+    const applyTargetRotation = (t: SelectionTarget, nextRotation: number) => {
+      const r = normalizeAngle(nextRotation);
+      if (t.kind === 'decor') {
+        onChangeItems(
+          itemsRef.current.map((it) => (it.uid === t.uid ? { ...it, rotation: r } : it)),
+        );
+      } else if (t.kind === 'potion') {
+        onChangePlacedPotions(
+          placedPotionsRef.current.map((pp) =>
+            pp.potionUid === t.potionUid ? { ...pp, rotation: r } : pp,
+          ),
+        );
+      } else if (t.kind === 'player') {
+        onChangePlayerPlacement({ ...playerRef.current, rotation: r });
+      } else {
+        onChangeCauldronPlacement({ ...cauldronRef.current, rotation: r });
+      }
+    };
 
     const handlePointerMove = (e: PointerEvent) => {
       const stage = stageRef.current;
       if (!stage) return;
       const rect = stage.getBoundingClientRect();
 
-      if (dragTarget) {
+      if (resizeTarget) {
+        const curProj =
+          (e.clientX - resizeTarget.centerX) * resizeTarget.ux +
+          (e.clientY - resizeTarget.centerY) * resizeTarget.uy;
+        const nextScale = resizeTarget.startScale * (curProj / resizeTarget.startDist);
+        applyTargetScale(resizeTarget.target, nextScale);
+      } else if (rotateTarget) {
+        const curAngleDeg =
+          Math.atan2(e.clientY - rotateTarget.centerY, e.clientX - rotateTarget.centerX) *
+          (180 / Math.PI);
+        const nextRot = snapAngle(
+          rotateTarget.startRotation + (curAngleDeg - rotateTarget.startAngleDeg),
+          e.shiftKey,
+        );
+        applyTargetRotation(rotateTarget.target, nextRot);
+      } else if (dragTarget) {
         const xPct = clamp(
           ((e.clientX - dragTarget.offsetX - rect.left) / rect.width) * 100,
           3,
@@ -259,6 +445,8 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
         }
       }
       setDragTarget(null);
+      setResizeTarget(null);
+      setRotateTarget(null);
       setDragNew(null);
     };
 
@@ -272,6 +460,8 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
     };
   }, [
     dragTarget,
+    resizeTarget,
+    rotateTarget,
     dragNew,
     maxYPercent,
     onChangeItems,
@@ -297,6 +487,62 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
       target,
       offsetX: e.clientX - centerX,
       offsetY: e.clientY - centerY,
+    });
+  };
+
+  const startResize = (
+    e: React.PointerEvent,
+    target: SelectionTarget,
+    xPercent: number,
+    yPercent: number,
+    currentScale: number,
+  ) => {
+    if (!isEditing) return;
+    e.stopPropagation();
+    e.preventDefault();
+    setSelected(target);
+    const rect = stageRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const centerX = rect.left + (xPercent / 100) * rect.width;
+    const centerY = rect.top + (yPercent / 100) * rect.height;
+    const dx = e.clientX - centerX;
+    const dy = e.clientY - centerY;
+    const rawDist = Math.hypot(dx, dy);
+    const startDist = Math.max(12, rawDist);
+    setResizeTarget({
+      target,
+      centerX,
+      centerY,
+      ux: rawDist > 1 ? dx / rawDist : Math.SQRT1_2,
+      uy: rawDist > 1 ? dy / rawDist : Math.SQRT1_2,
+      startDist,
+      startScale: currentScale,
+    });
+  };
+
+  const startRotate = (
+    e: React.PointerEvent,
+    target: SelectionTarget,
+    xPercent: number,
+    yPercent: number,
+    currentRotation: number,
+  ) => {
+    if (!isEditing) return;
+    e.stopPropagation();
+    e.preventDefault();
+    setSelected(target);
+    const rect = stageRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const centerX = rect.left + (xPercent / 100) * rect.width;
+    const centerY = rect.top + (yPercent / 100) * rect.height;
+    const startAngleDeg =
+      Math.atan2(e.clientY - centerY, e.clientX - centerX) * (180 / Math.PI);
+    setRotateTarget({
+      target,
+      centerX,
+      centerY,
+      startAngleDeg,
+      startRotation: currentRotation,
     });
   };
 
@@ -332,6 +578,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
       return {
         label: def.name,
         scale: it.scale,
+        rotation: it.rotation ?? 0,
         canFlip: true,
         canReorder: true,
         canRemove: true,
@@ -344,6 +591,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
       return {
         label: `Thuốc: ${getPotionDisplay(potion).name}`,
         scale: pp.scale,
+        rotation: pp.rotation ?? 0,
         canFlip: false,
         canReorder: true,
         canRemove: true,
@@ -353,16 +601,18 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
       return {
         label: playerGender === 'male' ? 'Nam Phù Thủy (Chủ Tiệm)' : 'Nữ Phù Thủy (Chủ Tiệm)',
         scale: playerPlacement.scale,
+        rotation: playerPlacement.rotation ?? 0,
         canFlip: true,
-        canReorder: false,
+        canReorder: true,
         canRemove: false,
       };
     }
     return {
       label: 'Vạc Giả Kim',
       scale: cauldronPlacement.scale,
+      rotation: cauldronPlacement.rotation ?? 0,
       canFlip: true,
-      canReorder: false,
+      canReorder: true,
       canRemove: false,
     };
   })();
@@ -383,6 +633,24 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
     }
   };
 
+  const setSelectedRotation = (nextRotation: number) => {
+    if (!selected) return;
+    const r = normalizeAngle(Math.round(nextRotation));
+    if (selected.kind === 'decor') {
+      onChangeItems(items.map((it) => (it.uid === selected.uid ? { ...it, rotation: r } : it)));
+    } else if (selected.kind === 'potion') {
+      onChangePlacedPotions(
+        placedPotions.map((pp) =>
+          pp.potionUid === selected.potionUid ? { ...pp, rotation: r } : pp,
+        ),
+      );
+    } else if (selected.kind === 'player') {
+      onChangePlayerPlacement({ ...playerPlacement, rotation: r });
+    } else {
+      onChangeCauldronPlacement({ ...cauldronPlacement, rotation: r });
+    }
+  };
+
   const flipSelected = () => {
     if (!selected) return;
     if (selected.kind === 'decor') {
@@ -393,22 +661,6 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
       onChangePlayerPlacement({ ...playerPlacement, flipped: !playerPlacement.flipped });
     } else if (selected.kind === 'cauldron') {
       onChangeCauldronPlacement({ ...cauldronPlacement, flipped: !cauldronPlacement.flipped });
-    }
-  };
-
-  const bringSelectedToFront = () => {
-    if (!selected) return;
-    if (selected.kind === 'decor') {
-      const target = items.find((i) => i.uid === selected.uid);
-      if (target) onChangeItems([...items.filter((i) => i.uid !== selected.uid), target]);
-    } else if (selected.kind === 'potion') {
-      const target = placedPotions.find((p) => p.potionUid === selected.potionUid);
-      if (target) {
-        onChangePlacedPotions([
-          ...placedPotions.filter((p) => p.potionUid !== selected.potionUid),
-          target,
-        ]);
-      }
     }
   };
 
@@ -494,6 +746,191 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
     return support ? pieceZ(support.key) + 1 : 12;
   };
   const DRAG_Z = 5000;
+  const playerAutoZ =
+    stageH > 0
+      ? floorDepthZ(playerPlacement.yPercent + (playerHeightPx / 2 / stageH) * 100)
+      : 15;
+
+  // Unified visual layer list across all placed decor, potions, cauldron, and (when editing) player
+  type LayerRect = { left: number; right: number; top: number; bottom: number };
+  type LayerEntry = {
+    key: string;
+    currentZ: number;
+    domOrder: number;
+    rect: LayerRect;
+  };
+  const layerBoxW = stageW > 0 ? stageW : 1000;
+  const layerBoxH = stageH > 0 ? stageH : 600;
+  const makeSquareRect = (xPct: number, yPct: number, sizePx: number): LayerRect => {
+    const cx = (xPct / 100) * layerBoxW;
+    const cy = (yPct / 100) * layerBoxH;
+    const half = sizePx / 2;
+    return { left: cx - half, right: cx + half, top: cy - half, bottom: cy + half };
+  };
+  const rectsOverlap = (a: LayerRect, b: LayerRect) =>
+    a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+
+  let domSeq = 0;
+  const layerEntries: LayerEntry[] = [
+    ...items.flatMap((item) => {
+      const def = DECOR_MAP[item.decorId];
+      if (!def) return [];
+      const sizePx = Math.round(def.defaultSizePx * DECOR_SIZE_MULT * item.scale);
+      return [
+        {
+          key: `decor:${item.uid}`,
+          currentZ: item.zOrder ?? decorZ(item.uid),
+          domOrder: domSeq++,
+          rect: makeSquareRect(item.xPercent, item.yPercent, sizePx),
+        },
+      ];
+    }),
+    ...placedPotions.flatMap((pp) => {
+      if (!potions.some((p) => p.uid === pp.potionUid)) return [];
+      const sizePx = Math.round(POTION_BASE_SIZE_PX * pp.scale);
+      return [
+        {
+          key: `potion:${pp.potionUid}`,
+          currentZ: pp.zOrder ?? potionZ(pp.xPercent, pp.yPercent, sizePx),
+          domOrder: domSeq++,
+          rect: makeSquareRect(pp.xPercent, pp.yPercent, sizePx),
+        },
+      ];
+    }),
+    {
+      key: 'cauldron',
+      currentZ: cauldronPlacement.zOrder ?? pieceZ('__cauldron'),
+      domOrder: domSeq++,
+      rect: makeSquareRect(cauldronPlacement.xPercent, cauldronPlacement.yPercent, cauldronSizePx),
+    },
+    ...(isEditing
+      ? [
+          {
+            key: 'player',
+            currentZ: playerPlacement.zOrder ?? playerAutoZ,
+            domOrder: domSeq++,
+            rect: (() => {
+              const cx = (playerPlacement.xPercent / 100) * layerBoxW;
+              const cy = (playerPlacement.yPercent / 100) * layerBoxH;
+              const halfW = (playerHeightPx * 0.47) / 2;
+              const halfH = playerHeightPx / 2;
+              return { left: cx - halfW, right: cx + halfW, top: cy - halfH, bottom: cy + halfH };
+            })(),
+          },
+        ]
+      : []),
+  ].sort((a, b) => a.currentZ - b.currentZ || a.domOrder - b.domOrder);
+
+  const selectedLayerKey = !selected
+    ? null
+    : selected.kind === 'decor'
+      ? `decor:${selected.uid}`
+      : selected.kind === 'potion'
+        ? `potion:${selected.potionUid}`
+        : selected.kind;
+  const selectedLayerRank = selectedLayerKey
+    ? layerEntries.findIndex((e) => e.key === selectedLayerKey)
+    : -1;
+  const totalLayers = layerEntries.length;
+  const canMoveLayerDown = selectedLayerRank > 0;
+  const canMoveLayerUp = selectedLayerRank >= 0 && selectedLayerRank < totalLayers - 1;
+
+  const moveSelectedLayer = (mode: 'up' | 'down' | 'top' | 'bottom') => {
+    if (selectedLayerRank < 0 || layerEntries.length < 2) return;
+    const n = layerEntries.length;
+    const entry = layerEntries[selectedLayerRank];
+    let newIdx = selectedLayerRank;
+
+    if (mode === 'top') {
+      newIdx = n - 1;
+    } else if (mode === 'bottom') {
+      newIdx = 0;
+    } else if (mode === 'up') {
+      let overlapIdx = -1;
+      for (let j = selectedLayerRank + 1; j < n; j++) {
+        if (rectsOverlap(entry.rect, layerEntries[j].rect)) {
+          overlapIdx = j;
+          break;
+        }
+      }
+      newIdx = overlapIdx !== -1 ? overlapIdx : Math.min(n - 1, selectedLayerRank + 1);
+    } else {
+      let overlapIdx = -1;
+      for (let j = selectedLayerRank - 1; j >= 0; j--) {
+        if (rectsOverlap(entry.rect, layerEntries[j].rect)) {
+          overlapIdx = j;
+          break;
+        }
+      }
+      newIdx = overlapIdx !== -1 ? overlapIdx : Math.max(0, selectedLayerRank - 1);
+    }
+
+    if (newIdx === selectedLayerRank) return;
+
+    const nextList = [...layerEntries];
+    const [moved] = nextList.splice(selectedLayerRank, 1);
+    nextList.splice(newIdx, 0, moved);
+
+    const updates = new Map<string, number>();
+    if (newIdx > selectedLayerRank) {
+      const prevZ = nextList[newIdx - 1].currentZ;
+      let cursorZ = Math.min(4900, Math.max(1, prevZ + 1));
+      updates.set(moved.key, cursorZ);
+      for (let k = newIdx + 1; k < n; k++) {
+        if (nextList[k].currentZ <= cursorZ) {
+          cursorZ = Math.min(4900, cursorZ + 1);
+          updates.set(nextList[k].key, cursorZ);
+        } else {
+          break;
+        }
+      }
+    } else {
+      const nextItem = nextList[newIdx + 1];
+      const prevItem = newIdx > 0 ? nextList[newIdx - 1] : null;
+      if (
+        nextItem.currentZ - 1 >= 1 &&
+        (prevItem === null || nextItem.currentZ - 1 > prevItem.currentZ)
+      ) {
+        updates.set(moved.key, nextItem.currentZ - 1);
+      } else {
+        let cursorZ = Math.max(1, prevItem ? prevItem.currentZ + 1 : 1);
+        updates.set(moved.key, cursorZ);
+        for (let k = newIdx + 1; k < n; k++) {
+          if (nextList[k].currentZ <= cursorZ) {
+            cursorZ = Math.min(4900, cursorZ + 1);
+            updates.set(nextList[k].key, cursorZ);
+          } else {
+            break;
+          }
+        }
+      }
+    }
+
+    if (items.some((it) => updates.has(`decor:${it.uid}`))) {
+      onChangeItems(
+        items.map((it) => {
+          const z = updates.get(`decor:${it.uid}`);
+          return z !== undefined ? { ...it, zOrder: z } : it;
+        }),
+      );
+    }
+    if (placedPotions.some((pp) => updates.has(`potion:${pp.potionUid}`))) {
+      onChangePlacedPotions(
+        placedPotions.map((pp) => {
+          const z = updates.get(`potion:${pp.potionUid}`);
+          return z !== undefined ? { ...pp, zOrder: z } : pp;
+        }),
+      );
+    }
+    const cauldronZ = updates.get('cauldron');
+    if (cauldronZ !== undefined) {
+      onChangeCauldronPlacement({ ...cauldronPlacement, zOrder: cauldronZ });
+    }
+    const playerZ = updates.get('player');
+    if (playerZ !== undefined) {
+      onChangePlayerPlacement({ ...playerPlacement, zOrder: playerZ });
+    }
+  };
 
   return (
     <div
@@ -517,7 +954,17 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
           isEditing && selected?.kind === 'decor' && selected.uid === item.uid;
         const isDragging =
           isEditing && dragTarget?.target.kind === 'decor' && dragTarget.target.uid === item.uid;
+        const isResizing =
+          isEditing &&
+          resizeTarget?.target.kind === 'decor' &&
+          resizeTarget.target.uid === item.uid;
+        const isRotating =
+          isEditing &&
+          rotateTarget?.target.kind === 'decor' &&
+          rotateTarget.target.uid === item.uid;
+        const isBusy = isDragging || isResizing || isRotating;
         const sizePx = Math.round(def.defaultSizePx * DECOR_SIZE_MULT * item.scale);
+        const rotation = item.rotation ?? 0;
 
         return (
           <div
@@ -530,11 +977,12 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
               top: `${item.yPercent}%`,
               width: `${sizePx}px`,
               height: `${sizePx}px`,
-              zIndex: isDragging ? DRAG_Z : decorZ(item.uid),
+              transform: rotation ? `rotate(${rotation}deg)` : undefined,
+              zIndex: isDragging ? DRAG_Z : (item.zOrder ?? decorZ(item.uid)),
             }}
             className={`absolute -translate-x-1/2 -translate-y-1/2 select-none ${
               isEditing
-                ? 'cursor-grab active:cursor-grabbing pointer-events-auto rounded-lg'
+                ? 'touch-none cursor-grab active:cursor-grabbing pointer-events-auto rounded-lg'
                 : 'pointer-events-none'
             } ${
               isSelected
@@ -542,7 +990,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                 : isEditing
                   ? 'hover:ring-1 hover:ring-inset hover:ring-[#b45309]/70'
                   : ''
-            } ${isDragging ? 'opacity-92' : ''}`}
+            } ${isBusy ? 'opacity-92' : ''}`}
             title={isEditing ? `Kéo để di chuyển ${def.name}` : def.name}
           >
             <img
@@ -555,6 +1003,32 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
               className="w-full h-full object-contain drop-shadow-[0_6px_10px_rgba(0,0,0,0.28)]"
               draggable={false}
             />
+            {isSelected && (
+              <SelectionHandles
+                rotation={rotation}
+                scale={item.scale}
+                isResizing={isResizing}
+                isRotating={isRotating}
+                onStartResize={(e) =>
+                  startResize(
+                    e,
+                    { kind: 'decor', uid: item.uid },
+                    item.xPercent,
+                    item.yPercent,
+                    item.scale,
+                  )
+                }
+                onStartRotate={(e) =>
+                  startRotate(
+                    e,
+                    { kind: 'decor', uid: item.uid },
+                    item.xPercent,
+                    item.yPercent,
+                    rotation,
+                  )
+                }
+              />
+            )}
           </div>
         );
       })}
@@ -566,12 +1040,22 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
         const disp = getPotionDisplay(potion);
         const qMeta = POTION_QUALITY_META[normalizePotionQuality(potion.quality)];
         const sizePx = Math.round(POTION_BASE_SIZE_PX * pp.scale);
+        const rotation = pp.rotation ?? 0;
         const isSelected =
           isEditing && selected?.kind === 'potion' && selected.potionUid === pp.potionUid;
         const isDragging =
           isEditing &&
           dragTarget?.target.kind === 'potion' &&
           dragTarget.target.potionUid === pp.potionUid;
+        const isResizing =
+          isEditing &&
+          resizeTarget?.target.kind === 'potion' &&
+          resizeTarget.target.potionUid === pp.potionUid;
+        const isRotating =
+          isEditing &&
+          rotateTarget?.target.kind === 'potion' &&
+          rotateTarget.target.potionUid === pp.potionUid;
+        const isBusy = isDragging || isResizing || isRotating;
         const isInspected = !isEditing && inspectedPotionUid === pp.potionUid;
 
         return (
@@ -601,32 +1085,65 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                 ? DRAG_Z
                 : isInspected
                   ? DRAG_Z + 1
-                  : potionZ(pp.xPercent, pp.yPercent, sizePx),
+                  : (pp.zOrder ?? potionZ(pp.xPercent, pp.yPercent, sizePx)),
             }}
             className={`absolute -translate-x-1/2 -translate-y-1/2 select-none pointer-events-auto flex items-center justify-center ${
               isEditing
-                ? 'cursor-grab active:cursor-grabbing rounded-lg'
+                ? 'touch-none cursor-grab active:cursor-grabbing'
                 : 'cursor-pointer hover:-translate-y-[54%] transition-transform duration-200'
-            } ${
-              isSelected
-                ? 'ring-2 ring-inset ring-[#5d4677] bg-[#fbf6ec]/25'
-                : isEditing
-                  ? 'hover:ring-1 hover:ring-inset hover:ring-[#b45309]/70'
-                  : ''
-            } ${isDragging ? 'opacity-92' : ''}`}
+            } ${isBusy ? 'opacity-92' : ''}`}
             title={
               isEditing
                 ? `Kéo bình thuốc ${disp.name}`
                 : `${disp.name} (${qMeta.label}) · ${potion.sellPrice} Vàng — Nhấn để bán hoặc cất`
             }
           >
-            <PotionBottleSVG
-              vial={potion.vial}
-              liquidColor={disp.liquidColor}
-              highlightColor={disp.liquidHighlight}
-              quality={potion.quality}
-              size={sizePx}
-            />
+            <div
+              style={{
+                transform: rotation ? `rotate(${rotation}deg)` : undefined,
+              }}
+              className={`relative w-full h-full flex items-center justify-center rounded-lg ${
+                isSelected
+                  ? 'ring-2 ring-inset ring-[#5d4677] bg-[#fbf6ec]/25'
+                  : isEditing
+                    ? 'hover:ring-1 hover:ring-inset hover:ring-[#b45309]/70'
+                    : ''
+              }`}
+            >
+              <PotionBottleSVG
+                vial={potion.vial}
+                liquidColor={disp.liquidColor}
+                highlightColor={disp.liquidHighlight}
+                quality={potion.quality}
+                size={sizePx}
+              />
+              {isSelected && (
+                <SelectionHandles
+                  rotation={rotation}
+                  scale={pp.scale}
+                  isResizing={isResizing}
+                  isRotating={isRotating}
+                  onStartResize={(e) =>
+                    startResize(
+                      e,
+                      { kind: 'potion', potionUid: pp.potionUid },
+                      pp.xPercent,
+                      pp.yPercent,
+                      pp.scale,
+                    )
+                  }
+                  onStartRotate={(e) =>
+                    startRotate(
+                      e,
+                      { kind: 'potion', potionUid: pp.potionUid },
+                      pp.xPercent,
+                      pp.yPercent,
+                      rotation,
+                    )
+                  }
+                />
+              )}
+            </div>
 
             {/* Click Popover in Play Mode for selling or picking up displayed potion */}
             {isInspected && (
@@ -674,54 +1191,90 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
         );
       })}
 
-      {/* 3. Alchemy Cauldron — Fixed at saved position in Shop (draggable/scalable in Edit mode) */}
-      <div
-        onPointerDown={(e) =>
-          startDrag(e, { kind: 'cauldron' }, cauldronPlacement.xPercent, cauldronPlacement.yPercent)
-        }
-        onClick={(e) => {
-          if (isEditing) return;
-          e.stopPropagation();
-          onOpenBrew();
-        }}
-        style={{
-          left: `${cauldronPlacement.xPercent}%`,
-          top: `${cauldronPlacement.yPercent}%`,
-          width: `${cauldronSizePx}px`,
-          height: `${cauldronSizePx}px`,
-          zIndex:
-            isEditing && dragTarget?.target.kind === 'cauldron'
-              ? DRAG_Z
-              : pieceZ('__cauldron'),
-        }}
-        className={`absolute -translate-x-1/2 -translate-y-1/2 select-none pointer-events-auto group flex items-center justify-center ${
-          isEditing
-            ? 'cursor-grab active:cursor-grabbing rounded-xl'
-            : 'cursor-pointer'
-        } ${
-          isEditing && selected?.kind === 'cauldron'
-            ? 'ring-2 ring-inset ring-[#c2410c] bg-[#fff7ed]/25'
-            : isEditing
-              ? 'hover:ring-1 hover:ring-inset hover:ring-[#c2410c]/75'
-              : ''
-        } ${
-          isEditing && dragTarget?.target.kind === 'cauldron' ? 'opacity-92' : ''
-        }`}
-        title={isEditing ? 'Kéo để di chuyển Vạc Giả Kim' : 'Nhấn để mở Vạc Giả Kim (B)'}
-      >
-        <img
-          src="/assets/sprites/cauldron.webp"
-          alt="Vạc Giả Kim"
-          referrerPolicy="no-referrer"
-          style={{
-            transform: cauldronPlacement.flipped ? 'scaleX(-1)' : undefined,
-          }}
-          className={`w-full h-full object-contain drop-shadow-[0_8px_14px_rgba(0,0,0,0.32)] ${
-            !isEditing ? 'transition-transform duration-200 group-hover:-translate-y-1' : ''
-          }`}
-          draggable={false}
-        />
-      </div>
+      {/* 3. Alchemy Cauldron — Fixed at saved position in Shop (draggable/scalable/rotatable in Edit mode) */}
+      {(() => {
+        const isCauldronSelected = isEditing && selected?.kind === 'cauldron';
+        const isCauldronDragging = isEditing && dragTarget?.target.kind === 'cauldron';
+        const isCauldronResizing = isEditing && resizeTarget?.target.kind === 'cauldron';
+        const isCauldronRotating = isEditing && rotateTarget?.target.kind === 'cauldron';
+        const isCauldronBusy = isCauldronDragging || isCauldronResizing || isCauldronRotating;
+        const cauldronRotation = cauldronPlacement.rotation ?? 0;
+
+        return (
+          <div
+            onPointerDown={(e) =>
+              startDrag(e, { kind: 'cauldron' }, cauldronPlacement.xPercent, cauldronPlacement.yPercent)
+            }
+            onClick={(e) => {
+              if (isEditing) return;
+              e.stopPropagation();
+              onOpenBrew();
+            }}
+            style={{
+              left: `${cauldronPlacement.xPercent}%`,
+              top: `${cauldronPlacement.yPercent}%`,
+              width: `${cauldronSizePx}px`,
+              height: `${cauldronSizePx}px`,
+              transform: cauldronRotation ? `rotate(${cauldronRotation}deg)` : undefined,
+              zIndex: isCauldronDragging
+                ? DRAG_Z
+                : (cauldronPlacement.zOrder ?? pieceZ('__cauldron')),
+            }}
+            className={`absolute -translate-x-1/2 -translate-y-1/2 select-none pointer-events-auto group flex items-center justify-center ${
+              isEditing
+                ? 'touch-none cursor-grab active:cursor-grabbing rounded-xl'
+                : 'cursor-pointer'
+            } ${
+              isCauldronSelected
+                ? 'ring-2 ring-inset ring-[#c2410c] bg-[#fff7ed]/25'
+                : isEditing
+                  ? 'hover:ring-1 hover:ring-inset hover:ring-[#c2410c]/75'
+                  : ''
+            } ${isCauldronBusy ? 'opacity-92' : ''}`}
+            title={isEditing ? 'Kéo để di chuyển Vạc Giả Kim' : 'Nhấn để mở Vạc Giả Kim (B)'}
+          >
+            <img
+              src="/assets/sprites/cauldron.webp"
+              alt="Vạc Giả Kim"
+              referrerPolicy="no-referrer"
+              style={{
+                transform: cauldronPlacement.flipped ? 'scaleX(-1)' : undefined,
+              }}
+              className={`w-full h-full object-contain drop-shadow-[0_8px_14px_rgba(0,0,0,0.32)] ${
+                !isEditing ? 'transition-transform duration-200 group-hover:-translate-y-1' : ''
+              }`}
+              draggable={false}
+            />
+            {isCauldronSelected && (
+              <SelectionHandles
+                rotation={cauldronRotation}
+                scale={cauldronPlacement.scale}
+                isResizing={isCauldronResizing}
+                isRotating={isCauldronRotating}
+                accentColor="#c2410c"
+                onStartResize={(e) =>
+                  startResize(
+                    e,
+                    { kind: 'cauldron' },
+                    cauldronPlacement.xPercent,
+                    cauldronPlacement.yPercent,
+                    cauldronPlacement.scale,
+                  )
+                }
+                onStartRotate={(e) =>
+                  startRotate(
+                    e,
+                    { kind: 'cauldron' },
+                    cauldronPlacement.xPercent,
+                    cauldronPlacement.yPercent,
+                    cauldronRotation,
+                  )
+                }
+              />
+            )}
+          </div>
+        );
+      })()}
 
       {/* 4a. Player going about the day on the shop floor (hidden while talking to a customer) */}
       {!hideFloorPlayer && !isEditing && (
@@ -752,60 +1305,85 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
       )}
 
       {/* 4b. Player Witch — draggable at the saved position while arranging the shop */}
-      {isEditing && (
-        <div
-          onPointerDown={(e) =>
-            startDrag(e, { kind: 'player' }, playerPlacement.xPercent, playerPlacement.yPercent)
-          }
-          style={{
-            left: `${playerPlacement.xPercent}%`,
-            top: `${playerPlacement.yPercent}%`,
-            height: `${playerHeightPx}px`,
-            zIndex:
-              isEditing && dragTarget?.target.kind === 'player'
+      {isEditing && (() => {
+        const isPlayerSelected = selected?.kind === 'player';
+        const isPlayerDragging = dragTarget?.target.kind === 'player';
+        const isPlayerResizing = resizeTarget?.target.kind === 'player';
+        const isPlayerRotating = rotateTarget?.target.kind === 'player';
+        const isPlayerBusy = isPlayerDragging || isPlayerResizing || isPlayerRotating;
+        const playerRotation = playerPlacement.rotation ?? 0;
+
+        return (
+          <div
+            onPointerDown={(e) =>
+              startDrag(e, { kind: 'player' }, playerPlacement.xPercent, playerPlacement.yPercent)
+            }
+            style={{
+              left: `${playerPlacement.xPercent}%`,
+              top: `${playerPlacement.yPercent}%`,
+              height: `${playerHeightPx}px`,
+              transform: playerRotation ? `rotate(${playerRotation}deg)` : undefined,
+              zIndex: isPlayerDragging
                 ? DRAG_Z
-                : stageH > 0
-                  ? floorDepthZ(playerPlacement.yPercent + (playerHeightPx / 2 / stageH) * 100)
-                  : 15,
-          }}
-          className={`absolute -translate-x-1/2 -translate-y-1/2 select-none inline-flex items-end justify-center ${
-            isEditing
-              ? 'cursor-grab active:cursor-grabbing pointer-events-auto rounded-xl'
-              : 'pointer-events-none'
-          } ${
-            isEditing && selected?.kind === 'player'
-              ? 'ring-2 ring-inset ring-[#5d4677] bg-[#fbf6ec]/20'
-              : isEditing
-                ? 'hover:ring-1 hover:ring-inset hover:ring-[#5d4677]/75'
-                : ''
-          } ${
-            isEditing && dragTarget?.target.kind === 'player' ? 'opacity-92' : ''
-          }`}
-          title={isEditing ? 'Kéo để đặt vị trí Nhân Vật Chính trong tiệm' : undefined}
-        >
-          {/* Subtle, compact pale off-white/silver-gray aura behind player */}
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute -inset-x-1.5 -top-1 bottom-0 rounded-full blur-md"
-            style={{
-              background:
-                'radial-gradient(ellipse 62% 72% at 50% 54%, rgba(235, 238, 242, 0.34) 0%, rgba(220, 224, 230, 0.14) 55%, rgba(220, 224, 230, 0) 80%)',
+                : (playerPlacement.zOrder ?? playerAutoZ),
             }}
-          />
-          <img
-            src={playerPortrait}
-            alt={playerGender === 'male' ? 'Nam Phù Thủy' : 'Nữ Phù Thủy'}
-            referrerPolicy="no-referrer"
-            style={{
-              transform: playerPlacement.flipped ? 'scaleX(-1)' : undefined,
-              filter:
-                'drop-shadow(0 0 6px rgba(232, 236, 240, 0.42)) drop-shadow(0 0 2px rgba(205, 212, 220, 0.32))',
-            }}
-            className={`relative h-full w-auto object-contain ${!isEditing ? 'animate-soft-breath' : ''}`}
-            draggable={false}
-          />
-        </div>
-      )}
+            className={`absolute -translate-x-1/2 -translate-y-1/2 select-none inline-flex items-end justify-center touch-none cursor-grab active:cursor-grabbing pointer-events-auto rounded-xl ${
+              isPlayerSelected
+                ? 'ring-2 ring-inset ring-[#5d4677] bg-[#fbf6ec]/20'
+                : 'hover:ring-1 hover:ring-inset hover:ring-[#5d4677]/75'
+            } ${isPlayerBusy ? 'opacity-92' : ''}`}
+            title="Kéo để đặt vị trí Nhân Vật Chính trong tiệm"
+          >
+            {/* Subtle, compact pale off-white/silver-gray aura behind player */}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -inset-x-1.5 -top-1 bottom-0 rounded-full blur-md"
+              style={{
+                background:
+                  'radial-gradient(ellipse 62% 72% at 50% 54%, rgba(235, 238, 242, 0.34) 0%, rgba(220, 224, 230, 0.14) 55%, rgba(220, 224, 230, 0) 80%)',
+              }}
+            />
+            <img
+              src={playerPortrait}
+              alt={playerGender === 'male' ? 'Nam Phù Thủy' : 'Nữ Phù Thủy'}
+              referrerPolicy="no-referrer"
+              style={{
+                transform: playerPlacement.flipped ? 'scaleX(-1)' : undefined,
+                filter:
+                  'drop-shadow(0 0 6px rgba(232, 236, 240, 0.42)) drop-shadow(0 0 2px rgba(205, 212, 220, 0.32))',
+              }}
+              className="relative h-full w-auto object-contain"
+              draggable={false}
+            />
+            {isPlayerSelected && (
+              <SelectionHandles
+                rotation={playerRotation}
+                scale={playerPlacement.scale}
+                isResizing={isPlayerResizing}
+                isRotating={isPlayerRotating}
+                onStartResize={(e) =>
+                  startResize(
+                    e,
+                    { kind: 'player' },
+                    playerPlacement.xPercent,
+                    playerPlacement.yPercent,
+                    playerPlacement.scale,
+                  )
+                }
+                onStartRotate={(e) =>
+                  startRotate(
+                    e,
+                    { kind: 'player' },
+                    playerPlacement.xPercent,
+                    playerPlacement.yPercent,
+                    playerRotation,
+                  )
+                }
+              />
+            )}
+          </div>
+        );
+      })()}
 
       {/* 5. Ghost Preview when dragging new item/potion from tray — exact 1:1 size! */}
       {isEditing && dragNew && (
@@ -849,7 +1427,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
           <div className="absolute top-3 inset-x-0 flex flex-col items-center gap-1.5 px-4 pointer-events-none z-[9000]">
             <div className="pointer-events-auto inline-flex flex-wrap items-center justify-center gap-2 rounded-xl border border-[#7c5c3c] bg-[#fbf6ec]/96 px-3 py-1.5 shadow-lg text-xs">
               <span className="font-semibold text-[#2c221a]">
-                Kéo thả nội thất, bình thuốc, Vạc &amp; Nhân vật chính
+                Kéo di chuyển · Kéo 4 góc đổi cỡ · Kéo nút trên để xoay hướng
               </span>
               <span className="text-[#c8b393] hidden sm:inline">|</span>
               <button
@@ -895,7 +1473,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                   step={0.05}
                   value={selectedMeta.scale}
                   onChange={(e) => setSelectedScale(parseFloat(e.target.value))}
-                  className="w-24 sm:w-32 accent-[#f59e0b] cursor-pointer"
+                  className="w-24 sm:w-28 accent-[#f59e0b] cursor-pointer"
                   aria-label="Phóng to thu nhỏ"
                 />
                 <span className="tabular-nums text-[11px] w-10 text-center font-semibold">
@@ -909,6 +1487,33 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                 >
                   <Plus className="w-3.5 h-3.5" />
                 </button>
+                <span className="text-white/25 mx-0.5">|</span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedRotation(selectedMeta.rotation - 15)}
+                  className="rounded-md bg-white/10 p-1 hover:bg-white/20 cursor-pointer"
+                  title="Xoay ngược chiều kim đồng hồ 15°"
+                  aria-label="Xoay trái 15 độ"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedRotation(0)}
+                  className="rounded-md bg-white/10 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums hover:bg-white/20 cursor-pointer min-w-[38px] text-center"
+                  title="Nhấn để đặt lại góc xoay về 0°"
+                >
+                  {Math.round(selectedMeta.rotation)}°
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedRotation(selectedMeta.rotation + 15)}
+                  className="rounded-md bg-white/10 p-1 hover:bg-white/20 cursor-pointer"
+                  title="Xoay thuận chiều kim đồng hồ 15°"
+                  aria-label="Xoay phải 15 độ"
+                >
+                  <RotateCw className="w-3.5 h-3.5" />
+                </button>
                 {selectedMeta.canFlip && (
                   <button
                     type="button"
@@ -920,14 +1525,58 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                   </button>
                 )}
                 {selectedMeta.canReorder && (
-                  <button
-                    type="button"
-                    onClick={bringSelectedToFront}
-                    className="inline-flex items-center gap-1 rounded-md bg-white/10 px-2 py-1 hover:bg-white/20 cursor-pointer"
-                    title="Đưa lên phía trước"
-                  >
-                    <Layers className="w-3.5 h-3.5" />
-                  </button>
+                  <>
+                    <span className="text-white/25 mx-0.5">|</span>
+                    <span
+                      className="inline-flex items-center gap-1 text-[11px] text-[#e5d8c3] font-medium"
+                      title="Thứ tự lớp hiển thị hiện tại"
+                    >
+                      <Layers className="w-3.5 h-3.5" />
+                      <span className="tabular-nums">
+                        {selectedLayerRank >= 0 ? `${selectedLayerRank + 1}/${totalLayers}` : '-'}
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      disabled={!canMoveLayerDown}
+                      onClick={() => moveSelectedLayer('bottom')}
+                      className="rounded-md bg-white/10 p-1 hover:bg-white/20 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                      title="Đưa xuống lớp dưới cùng"
+                      aria-label="Đưa xuống lớp dưới cùng"
+                    >
+                      <ArrowDownToLine className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!canMoveLayerDown}
+                      onClick={() => moveSelectedLayer('down')}
+                      className="rounded-md bg-white/10 p-1 hover:bg-white/20 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                      title="Xuống 1 lớp"
+                      aria-label="Xuống 1 lớp"
+                    >
+                      <ArrowDown className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!canMoveLayerUp}
+                      onClick={() => moveSelectedLayer('up')}
+                      className="rounded-md bg-white/10 p-1 hover:bg-white/20 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                      title="Lên 1 lớp"
+                      aria-label="Lên 1 lớp"
+                    >
+                      <ArrowUp className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!canMoveLayerUp}
+                      onClick={() => moveSelectedLayer('top')}
+                      className="rounded-md bg-white/10 p-1 hover:bg-white/20 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                      title="Đưa lên lớp trên cùng"
+                      aria-label="Đưa lên lớp trên cùng"
+                    >
+                      <ArrowUpToLine className="w-3.5 h-3.5" />
+                    </button>
+                  </>
                 )}
                 {selectedMeta.canRemove && (
                   <button

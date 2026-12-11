@@ -844,6 +844,8 @@ export interface PlacedShopItem {
   yPercent: number;
   scale: number;
   flipped?: boolean;
+  rotation?: number;
+  zOrder?: number;
 }
 
 export interface ShopEntityPlacement {
@@ -851,6 +853,8 @@ export interface ShopEntityPlacement {
   yPercent: number;
   scale: number;
   flipped?: boolean;
+  rotation?: number;
+  zOrder?: number;
 }
 
 export interface PlacedShopPotion {
@@ -858,6 +862,8 @@ export interface PlacedShopPotion {
   xPercent: number;
   yPercent: number;
   scale: number;
+  rotation?: number;
+  zOrder?: number;
 }
 
 export interface SaveData {

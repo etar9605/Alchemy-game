@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   BookOpen,
   CheckCircle2,
+  ClipboardList,
   Flame,
   FlaskConical,
   ScrollText,
@@ -48,8 +49,10 @@ interface AlchemyModalProps {
   onClose: () => void;
   onGoToNpcVendor: (npcId: NpcId) => void;
   onBrewComplete: (usedHerbs: HerbId[], result: PotionItem, isNewDiscovery: boolean) => void;
-  /** The herbalist's notebook, opened beside the cauldron on wide screens. */
+  /** The herbalist's notebook, shown beside the cauldron or stacked below on narrow screens. */
   sidePanel?: React.ReactNode;
+  isSidePanelOpen?: boolean;
+  onToggleSidePanel?: () => void;
 }
 
 interface RecipeRequirement {
@@ -86,6 +89,8 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
   onGoToNpcVendor,
   onBrewComplete,
   sidePanel,
+  isSidePanelOpen = Boolean(sidePanel),
+  onToggleSidePanel,
 }) => {
   const [workspaceTab, setWorkspaceTab] = useState<'recipes' | 'herbs'>('recipes');
   const [selectedHerbs, setSelectedHerbs] = useState<HerbId[]>([]);
@@ -108,6 +113,7 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
   const [recipeFilter, setRecipeFilter] = useState<'all' | 'brewable'>('all');
 
   const timerRef = useRef<number | null>(null);
+  const sidePanelRef = useRef<HTMLDivElement | null>(null);
 
   const allHerbIds = useMemo(() => Object.keys(HERBS) as HerbId[], []);
   const subTypeCounts = useMemo(
@@ -339,18 +345,18 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.22 }}
-      className="fixed inset-0 z-40 flex items-center justify-center bg-black/60 backdrop-blur-[2px] p-2.5 sm:p-4"
+      className="fixed inset-0 z-40 flex items-center justify-center bg-black/60 backdrop-blur-[2px] p-2 sm:p-4"
     >
       <div
-        className={`flex w-full items-stretch justify-center gap-3 ${
-          sidePanel ? 'max-w-[1460px] xl:h-[92vh]' : 'max-w-5xl'
+        className={`flex flex-col md:flex-row w-full max-h-[94vh] md:max-h-[92vh] md:h-[92vh] overflow-y-auto md:overflow-visible items-stretch justify-center gap-2.5 sm:gap-3 ${
+          isSidePanelOpen && sidePanel ? 'max-w-[1460px]' : 'max-w-5xl'
         }`}
       >
       <motion.div
         initial={{ opacity: 0, scale: 0.96, y: 12 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-        className="w-full max-w-5xl min-w-0 rounded-2xl border-2 border-[#7c5c3c] bg-[#fbf6ec] text-[#2c221a] shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
+        className="w-full flex-1 max-w-5xl min-w-0 rounded-2xl border-2 border-[#7c5c3c] bg-[#fbf6ec] text-[#2c221a] shadow-2xl overflow-hidden flex flex-col shrink-0 md:shrink md:h-full"
       >
         {/* Clean Header with Supplies */}
         <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#dfd1ba] bg-[#f3ead8] px-4 sm:px-5 py-3">
@@ -411,6 +417,30 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
               </button>
             )}
 
+            {onToggleSidePanel && (
+              <button
+                type="button"
+                onClick={() => {
+                  const willOpen = !isSidePanelOpen;
+                  onToggleSidePanel();
+                  if (willOpen) {
+                    window.requestAnimationFrame(() => {
+                      sidePanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                    });
+                  }
+                }}
+                className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  isSidePanelOpen
+                    ? 'border-[#5d4677] bg-[#5d4677] text-white hover:bg-[#4a3761]'
+                    : 'border-[#cbb99b] bg-white text-[#47382b] hover:bg-[#efe5d2]'
+                }`}
+                title={isSidePanelOpen ? 'Ẩn Sổ Tay Hái Thuốc' : 'Mở Sổ Tay Hái Thuốc'}
+              >
+                <ClipboardList className="w-3.5 h-3.5" />
+                <span>Sổ Tay</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={onClose}
@@ -423,34 +453,34 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
         </div>
 
         {/* Main 2-Column Studio Body */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 flex-1 min-h-0 overflow-hidden">
+        <div className="grid grid-cols-1 lg:grid-cols-12 flex-1 min-h-0 overflow-y-auto lg:overflow-hidden">
           {/* LEFT WORKSPACE: Fast Recipe Search OR Manual Herb Selection + Vial Picker */}
-          <div className="lg:col-span-7 flex flex-col min-h-0 border-b lg:border-b-0 lg:border-r border-[#dfd1ba] bg-[#fbf6ec]">
+          <div className="lg:col-span-7 flex flex-col lg:min-h-0 border-b lg:border-b-0 lg:border-r border-[#dfd1ba] bg-[#fbf6ec]">
             {/* Clean Mode Switcher */}
-            <div className="flex items-center justify-between gap-2 px-4 sm:px-5 pt-3.5 pb-2.5 border-b border-[#ebe0ce] bg-[#f8f1e4]">
-              <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-[#dfd1ba] bg-[#efe5d2] p-1 w-full sm:w-auto">
+            <div className="flex items-center justify-between gap-2 px-3 sm:px-5 pt-3 pb-2.5 border-b border-[#ebe0ce] bg-[#f8f1e4]">
+              <div className="grid grid-cols-2 gap-1 rounded-xl border border-[#dfd1ba] bg-[#efe5d2] p-1 w-full sm:w-auto">
                 <button
                   type="button"
                   onClick={() => setWorkspaceTab('recipes')}
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`inline-flex items-center justify-center gap-1 rounded-lg px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
                     workspaceTab === 'recipes'
                       ? 'bg-white text-[#2c221a] shadow-sm ring-1 ring-[#cbb99b]'
                       : 'text-[#5c4938] hover:bg-[#e5d8c3]'
                   }`}
                 >
-                  <BookOpen className="w-3.5 h-3.5" />
+                  <BookOpen className="w-3.5 h-3.5 shrink-0" />
                   Tìm Công Thức ({brewableCount}/{RECIPE_LIST.length})
                 </button>
                 <button
                   type="button"
                   onClick={() => setWorkspaceTab('herbs')}
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`inline-flex items-center justify-center gap-1 rounded-lg px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
                     workspaceTab === 'herbs'
                       ? 'bg-white text-[#2c221a] shadow-sm ring-1 ring-[#cbb99b]'
                       : 'text-[#5c4938] hover:bg-[#e5d8c3]'
                   }`}
                 >
-                  <Sparkles className="w-3.5 h-3.5" />
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
                   Chọn Nguyên Liệu ({allHerbIds.length})
                 </button>
               </div>
@@ -718,7 +748,7 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
                   Lọ đẹp tăng thêm giá bán thành phẩm
                 </span>
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div className="grid grid-cols-2 xl:grid-cols-4 gap-2">
                 {(Object.keys(VIALS) as VialShapeId[]).map((vId) => {
                   const v = VIALS[vId];
                   const unlocked = v.unlockedByDefault || (vId === 'star' && hasStarVials);
@@ -1007,7 +1037,14 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
           </div>
         </div>
       </motion.div>
-      {sidePanel && <div className="hidden xl:block w-[400px] shrink-0">{sidePanel}</div>}
+      {isSidePanelOpen && sidePanel && (
+        <div
+          ref={sidePanelRef}
+          className="w-full h-[420px] md:h-auto md:w-[clamp(270px,31vw,400px)] shrink-0"
+        >
+          {sidePanel}
+        </div>
+      )}
       </div>
     </motion.div>
   );
