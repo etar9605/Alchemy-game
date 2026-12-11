@@ -428,28 +428,39 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
       !isDecoratingShop,
   );
 
-  // Characters are drawn 1.5x their earlier size (192 / 272 / 320 px by screen width),
-  // but never taller than the room above the dialogue box.
+  // Characters are drawn 2.25x their original size (192 / 272 / 320 px by screen width),
+  // but never taller than the room they have.
   const baseCharH = stageSize.w >= 768 ? 320 : stageSize.w >= 640 ? 272 : 192;
-  const bigCharH = Math.round(baseCharH * 1.5);
+  const bigCharH = Math.round(baseCharH * 2.25);
   const roomAboveDialogue = Math.max(160, stageSize.h - dialogueH - 24 - 16);
   const playerStandH = Math.min(bigCharH, roomAboveDialogue);
-  const gatherPlayerH = Math.min(Math.round((stageSize.w >= 768 ? 240 : 192) * 1.5), roomAboveDialogue);
+  const gatherPlayerH = Math.min(Math.round((stageSize.w >= 768 ? 240 : 192) * 2.25), roomAboveDialogue);
 
-  // On wide screens the speaking NPC becomes a visual-novel portrait anchored to the bottom,
-  // centred in the space between the dialogue box's right edge and the screen's right edge.
+  // On wide screens the conversation is shown visual-novel style: the player faces us from the
+  // space between the left edge and the dialogue box, the NPC from the space between the box
+  // and the right edge. Both are anchored to the bottom. The box narrows or shifts to make room.
   const DIALOGUE_BOX_MAX_W = 768;
+  const DIALOGUE_BOX_MIN_W = 480;
   const dialoguePadX = stageSize.w >= 640 ? 24 : 12;
-  const useSidePortrait = isVnDialoguePairActive && stageSize.w >= 900;
-  const speakerH = Math.min(bigCharH, Math.max(200, stageSize.h - 16));
-  const speakerSlotW = Math.round(speakerH * (npc?.portraitImgSecondary ? 1.05 : 0.62));
+  const PLAYER_SLOT = 0.52;
+  const NPC_SLOT = npc?.portraitImgSecondary ? 1.1 : 0.7;
+  const roomForSlots = stageSize.w - 2 * dialoguePadX - DIALOGUE_BOX_MIN_W;
+  const speakerH = Math.round(
+    Math.min(bigCharH, stageSize.h - 16, roomForSlots / (PLAYER_SLOT + NPC_SLOT)),
+  );
+  const useSidePortrait = isVnDialoguePairActive && stageSize.w >= 900 && speakerH >= 300;
+  const playerSlotW = Math.round(speakerH * PLAYER_SLOT);
+  const npcSlotW = Math.round(speakerH * NPC_SLOT);
   const centeredGap =
     (stageSize.w - Math.min(DIALOGUE_BOX_MAX_W, stageSize.w - 2 * dialoguePadX)) / 2;
-  const shiftDialogue = useSidePortrait && centeredGap < speakerSlotW;
-  const dialoguePadRight = shiftDialogue ? speakerSlotW : dialoguePadX;
-  const dialogueInnerW = stageSize.w - dialoguePadX - dialoguePadRight;
+  const dialoguePadLeft = useSidePortrait && centeredGap < playerSlotW ? playerSlotW : dialoguePadX;
+  const dialoguePadRight = useSidePortrait && centeredGap < npcSlotW ? npcSlotW : dialoguePadX;
+  const shiftDialogue = dialoguePadLeft !== dialoguePadX || dialoguePadRight !== dialoguePadX;
+  const dialogueInnerW = stageSize.w - dialoguePadLeft - dialoguePadRight;
   const dialogueBoxW = Math.min(DIALOGUE_BOX_MAX_W, dialogueInnerW);
-  const dialogueBoxRight = dialoguePadX + (dialogueInnerW - dialogueBoxW) / 2 + dialogueBoxW;
+  const dialogueBoxLeft = dialoguePadLeft + (dialogueInnerW - dialogueBoxW) / 2;
+  const dialogueBoxRight = dialogueBoxLeft + dialogueBoxW;
+  const playerCenterX = dialogueBoxLeft / 2;
   const speakerCenterX = (dialogueBoxRight + stageSize.w) / 2;
 
   const collapsedSummaryTitle =
@@ -500,8 +511,8 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
         />
       )}
 
-      {/* Visual Novel Large Left-Right Dialogue Stage (Shop Customer & Plaza Villager) */}
-      {isVnDialoguePairActive && npc && (
+      {/* Visual Novel Large Left-Right Dialogue Stage (narrow screens: both stand above the box) */}
+      {isVnDialoguePairActive && npc && !useSidePortrait && (
         <div
           style={standAboveDialogue}
           className="pointer-events-none absolute inset-x-0 z-15 mx-auto max-w-6xl px-4 sm:px-10 flex items-end justify-between transition-[bottom] duration-300"
@@ -557,6 +568,30 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
             </motion.div>
           </AnimatePresence>
           )}
+        </div>
+      )}
+
+      {/* Player facing us, between the left edge and the dialogue box (wide screens) */}
+      {useSidePortrait && npc && (
+        <div
+          style={{ left: playerCenterX }}
+          className="pointer-events-none absolute bottom-0 z-[16] -translate-x-1/2 transition-[left] duration-300"
+        >
+          <motion.div
+            key={`side_player_${scene}_${playerGender}`}
+            initial={{ opacity: 0, x: -24 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <CharacterAuraPortrait
+              src={playerPortrait}
+              alt={playerGender === 'male' ? 'Nam Phù Thủy' : 'Nữ Phù Thủy'}
+              heightClass=""
+              heightPx={speakerH}
+              grounded={false}
+              dimmed={Boolean(currentLine && !isPlayerSpeakingLine)}
+            />
+          </motion.div>
         </div>
       )}
 
@@ -685,7 +720,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
       {/* Collapsible Visual Novel Dialogue Box */}
       {!isDecoratingShop && !isPanoramic && (
         <div
-          style={shiftDialogue ? { paddingRight: dialoguePadRight } : undefined}
+          style={shiftDialogue ? { paddingLeft: dialoguePadLeft, paddingRight: dialoguePadRight } : undefined}
           className="absolute inset-x-0 bottom-3 z-20 px-3 sm:px-6 pointer-events-none"
         >
           <div ref={dialogueBoxRef} className="mx-auto max-w-3xl pointer-events-auto">

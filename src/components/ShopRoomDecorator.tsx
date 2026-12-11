@@ -29,6 +29,7 @@ import {
   normalizePotionQuality,
 } from '../types/game';
 import { PotionBottleSVG } from './PotionSVG';
+import { PlayerFloorActivity } from './PlayerFloorActivity';
 
 interface ShopRoomDecoratorProps {
   items: PlacedShopItem[];
@@ -55,7 +56,7 @@ const DECOR_MAP: Record<string, ShopDecorDef> = Object.fromEntries(
   SHOP_DECOR_CATALOG.map((d) => [d.id, d]),
 );
 
-const PLAYER_BASE_HEIGHT_PX = 348; // 1.5x the original 232px
+const PLAYER_BASE_HEIGHT_PX = 522; // 2.25x the original 232px
 const CAULDRON_BASE_SIZE_PX = 122;
 const POTION_BASE_SIZE_PX = 52;
 
@@ -634,8 +635,11 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
         )}
       </div>
 
-      {/* 4. Player Witch — Fixed at saved position in Shop (hidden during left-right VN dialogue) */}
-      {(!hideFloorPlayer || isEditing) && (
+      {/* 4a. Player going about the day on the shop floor (hidden while talking to a customer) */}
+      {!hideFloorPlayer && !isEditing && <PlayerFloorActivity playerGender={playerGender} />}
+
+      {/* 4b. Player Witch — draggable at the saved position while arranging the shop */}
+      {isEditing && (
         <div
           onPointerDown={(e) =>
             startDrag(e, { kind: 'player' }, playerPlacement.xPercent, playerPlacement.yPercent)
