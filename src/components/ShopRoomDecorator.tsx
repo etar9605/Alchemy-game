@@ -4,7 +4,6 @@ import {
   ChevronDown,
   ChevronUp,
   Coins,
-  Flame,
   FlipHorizontal2,
   FlaskConical,
   Hammer,
@@ -629,12 +628,6 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
           }`}
           draggable={false}
         />
-        {!isEditing && !isPanoramic && (
-          <span className="absolute -bottom-5 left-1/2 -translate-x-1/2 inline-flex items-center gap-1 rounded-lg border border-[#7c5c3c] bg-[#fbf6ec]/95 px-2 py-0.5 text-[10px] font-semibold text-[#2c221a] shadow group-hover:bg-[#2d5a3d] group-hover:text-white transition-colors whitespace-nowrap">
-            <Flame className="w-3 h-3 text-[#c2410c] group-hover:text-[#fde68a]" />
-            Vạc Giả Kim
-          </span>
-        )}
       </div>
 
       {/* 4a. Player going about the day on the shop floor (hidden while talking to a customer) */}
