@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import {
   AlertTriangle,
   Compass,
+  Dices,
   Footprints,
   ScrollText,
   Sparkles,
@@ -19,8 +20,8 @@ import {
 import { GUILD_QUEST_DEFS, WildEncounterDef } from '../game/guildQuests';
 
 export type ActiveEncounter =
-  | { kind: 'relic'; questId: GuildQuestId; scene: GatheringSceneId }
-  | { kind: 'wild'; event: WildEncounterDef; scene: GatheringSceneId };
+  | { kind: 'relic'; questId: GuildQuestId; scene: GatheringSceneId; d100Roll: number }
+  | { kind: 'wild'; event: WildEncounterDef; scene: GatheringSceneId; d100Roll: number };
 
 interface EncounterModalProps {
   encounter: ActiveEncounter;
@@ -101,12 +102,16 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
               </div>
               <div className="min-w-0 flex-1 space-y-1.5">
                 <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1 rounded-md bg-[#fef3c7] border border-[#f59e0b] px-2 py-0.5 text-[11px] font-bold text-[#92400e] tabular-nums">
+                    <Dices className="w-3.5 h-3.5 shrink-0" />
+                    d100: {encounter.d100Roll}/100 · Bảo Vật (80–100)
+                  </span>
                   <span className="inline-flex items-center gap-1.5 rounded-md bg-[#fef2f2] border border-[#fecaca] px-2 py-0.5 text-[11px] font-bold text-[#991b1b]">
                     <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                    Ma vật: {def.monsterName}
+                    Hộ vệ cố định: {def.monsterName} ({def.crLabel})
                   </span>
                   <span className="inline-flex items-center gap-1 rounded-md bg-[#ede9fe] border border-[#ddd6fe] px-2 py-0.5 text-[11px] font-bold text-[#5d4677]">
-                    Độ khó {def.difficultyLabel} · Đề xuất {def.recommendedPartySize} người
+                    {def.difficultyLabel} · Đề xuất {def.recommendedPartySize} người
                   </span>
                 </div>
                 <p className="text-xs sm:text-sm text-[#3d3024] leading-relaxed">
@@ -232,10 +237,22 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
 
         <div className="p-4 sm:p-5 space-y-4">
           <div className="rounded-xl border border-[#dfd1ba] bg-white p-3.5 space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span
+                className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-bold tabular-nums ${
+                  event.difficulty === 'hard'
+                    ? 'border-[#fca5a5] bg-[#fee2e2] text-[#991b1b]'
+                    : event.difficulty === 'medium'
+                      ? 'border-[#fed7aa] bg-[#ffedd5] text-[#9a3412]'
+                      : 'border-[#bbf7d0] bg-[#f0fdf4] text-[#166534]'
+                }`}
+              >
+                <Dices className="w-3 h-3 shrink-0" />
+                d100: {encounter.d100Roll}/100 · {event.dangerLabel} ({event.crLabel})
+              </span>
               <span className="text-xs font-bold text-[#991b1b]">{event.monsterName}</span>
               <span className="rounded-md bg-[#ede9fe] px-2 py-0.5 text-[10px] font-bold text-[#5d4677]">
-                Độ khó {bountyDef.difficultyLabel} · Đề xuất {bountyDef.recommendedPartySize} người
+                Đề xuất {bountyDef.recommendedPartySize} người
               </span>
             </div>
             <p className="text-xs sm:text-sm text-[#3d3024] leading-relaxed">{event.story}</p>

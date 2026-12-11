@@ -566,8 +566,17 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                 <div className="rounded-xl border border-[#d6c6ab] bg-[#f8f1e4] p-3.5 space-y-2.5">
                   <div className="text-xs font-bold text-[#2c221a] flex items-center gap-1.5">
                     <MapPin className="w-4 h-4 text-[#5d4677]" />
-                    Các vùng thường xuất hiện dấu vết:
+                    {def.kind === 'relic'
+                      ? `Vị trí cố định duy nhất & Hộ vệ (${def.crLabel}):`
+                      : 'Các vùng thường xuất hiện dấu vết:'}
                   </div>
+                  {def.kind === 'relic' && (
+                    <div className="text-[11px] text-[#5c4938] leading-relaxed">
+                      • <strong>Địa điểm:</strong> {def.locationLabel}
+                      <br />• <strong>Ma vật canh giữ cố định:</strong> {def.monsterName} ({def.crLabel})
+                      <br />• <strong>Điều kiện gặp:</strong> Tung sự kiện <strong>d100 ra từ 80–100</strong> khi khám phá đúng vùng này.
+                    </div>
+                  )}
                   <div className="flex flex-wrap gap-2">
                     {def.biomes.slice(0, 4).map((bId) => {
                       const bm = GATHERING_SCENES_META[bId];

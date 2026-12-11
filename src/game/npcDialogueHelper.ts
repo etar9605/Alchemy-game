@@ -408,7 +408,7 @@ const NPC_TALK_PROFILES: Partial<Record<NpcId, NpcSmallTalkProfile>> = {
     tipLine: 'Những vùng khắc nghiệt như Đỉnh Tuyết hay Hang Tinh Thể ẩn chứa rất nhiều khoáng thạch và hoa băng quý. Khi cần kỳ thảo viễn chinh, em cứ tìm chị ở Quảng Trường.',
     farewells: [
       'Chị về quán trọ thu dọn hành lý cho chặng đường kế tiếp đây. Chúc tiệm em ngày càng hưng thịnh!',
-      'Rất vui được trò chuyện cùng em. Hẹn ngày gặp lại khi chị trở về từ phương Bắc!',
+      'Nói chuyện với em lúc nào cũng thấy ấm lòng. Chị đi chuẩn bị hành trang đây, hẹn dịp chị từ phương Bắc về lại ghé nhé!',
     ],
   },
   thao_chi: {
@@ -493,7 +493,7 @@ const NPC_TALK_PROFILES: Partial<Record<NpcId, NpcSmallTalkProfile>> = {
       'Anh vừa chép lại hai cuộn sơ đồ dòng khí trọng lực sau cuộc trò chuyện với chị Lyra ngoài Quảng Trường.',
     ],
     villageLines: [
-      'Mấy em nhỏ như Ti Na với Linnea thích xem anh làm tia lửa nhỏ xíu trên đầu trượng lắm, cứ vỗ tay suốt thôi.',
+      'Mấy em nhỏ như Leif với Linnea thích xem anh làm tia lửa nhỏ xíu trên đầu trượng lắm, cứ vỗ tay suốt thôi.',
       'Bác Bá Tùng đang nhận tiện giúp anh một đế gỗ nhỏ để đặt cuộn giấy phép thuật cho khỏi lăn trên bàn ở Hội.',
     ],
     teaLines: [

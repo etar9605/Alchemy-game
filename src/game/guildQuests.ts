@@ -1,6 +1,7 @@
 import {
   GatheringSceneId,
   GuildQuestId,
+  GuildQuestState,
   HERBS,
   HerbId,
   NPCS,
@@ -11,6 +12,7 @@ import {
   WildBountyId,
   getPotionDisplay,
 } from '../types/game';
+import { rollD100 } from './dnd5e/dice';
 
 export type QuestDifficulty = 'easy' | 'medium' | 'hard';
 
@@ -42,6 +44,11 @@ export interface GuildQuestDef {
   rewardHerbs?: { herbId: HerbId; amount: number }[];
   rewardReputation: number;
   biomes: GatheringSceneId[];
+  /** For relics, strictly locked to ONE fixed biome so skipping never spawns it elsewhere. */
+  fixedScene?: GatheringSceneId;
+  /** Linked D&D 5e stat block ID in MONSTER_STAT_BLOCKS. */
+  guardianMonsterId: string;
+  crLabel: string;
   locationLabel: string;
   monsterName: string;
   encounterTitle: string;
@@ -62,6 +69,10 @@ export interface GuildQuestDef {
 export interface WildEncounterDef {
   id: string;
   bountyQuestId: WildBountyId;
+  monsterId: string;
+  difficulty: QuestDifficulty;
+  crLabel: string;
+  dangerLabel: string;
   biomes: GatheringSceneId[];
   monsterName: string;
   title: string;
@@ -99,8 +110,11 @@ export const GUILD_QUEST_DEFS: Record<GuildQuestId, GuildQuestDef> = {
     powerSummary:
       'Đặt trong tiệm sẽ ban phúc cho Vạc Giả Kim: tăng mạnh tỉ lệ ra thuốc phẩm chất cao và có 25% cơ hội giữ lại 1 nguyên liệu vừa nấu.',
     rewardReputation: 5,
-    biomes: ['forest', 'marsh', 'cavern', 'brook'],
-    locationLabel: 'Hốc Cây Sồi Phủ Độc · Rừng Sương Sâu',
+    biomes: ['forest'],
+    fixedScene: 'forest',
+    guardianMonsterId: 'mire_blight_spirit',
+    crLabel: 'CR 2',
+    locationLabel: 'Hốc Cây Sồi Phủ Độc · Rừng Sương Mù',
     monsterName: 'Tinh Linh Bùn Độc & Rễ Tầm Xuân Gai',
     encounterTitle: 'Phát Hiện Chiếc Vạc Đội Mũ Bị Ma Vật Canh Giữ!',
     encounterStory:
@@ -190,8 +204,11 @@ export const GUILD_QUEST_DEFS: Record<GuildQuestId, GuildQuestDef> = {
     powerSummary:
       'Đặt trong tiệm sẽ mở khóa phép "Bay lơ lửng" khi Sắp Xếp Tiệm: cho phép mọi đồ trang trí và bình thuốc lơ lửng nhẹ nhàng giữa không trung!',
     rewardReputation: 5,
-    biomes: ['frost_peak', 'mine', 'cavern', 'meadow', 'orchard', 'harbor'],
-    locationLabel: 'Khe Nứt Trọng Lực · Sườn Đá Tinh Tú',
+    biomes: ['frost_peak'],
+    fixedScene: 'frost_peak',
+    guardianMonsterId: 'gravity_stone_warden',
+    crLabel: 'CR 4',
+    locationLabel: 'Khe Nứt Trọng Lực · Đỉnh Tuyết & Hồ Băng',
     monsterName: 'Hộ Vệ Đá Treo & Sương Mù Đảo Chiều',
     encounterTitle: 'Phát Hiện Quả Cầu Hỗn Thiên Nghi Lơ Lửng Giữa Không Trung!',
     encounterStory:
@@ -292,6 +309,8 @@ export const GUILD_QUEST_DEFS: Record<GuildQuestId, GuildQuestDef> = {
     ],
     rewardReputation: 2,
     biomes: ['brook', 'orchard', 'harbor'],
+    guardianMonsterId: 'mist_wisp_swarm',
+    crLabel: 'CR 1/2',
     locationLabel: 'Bờ Đá Sương Lam · Ven Suối & Bến Nước',
     monsterName: 'Bầy Đom Đóm Ma Trơi Tinh Nghịch',
     encounterTitle: 'Bầy Ma Trơi Quấy Nhiễu Lối Đi!',
@@ -370,6 +389,8 @@ export const GUILD_QUEST_DEFS: Record<GuildQuestId, GuildQuestDef> = {
     ],
     rewardReputation: 3,
     biomes: ['forest', 'meadow'],
+    guardianMonsterId: 'shadow_wolf',
+    crLabel: 'CR 1',
     locationLabel: 'Lối Mòn Rừng Sương & Đồi Cỏ Rậm',
     monsterName: 'Sói Bóng Đêm Lảng Vảng',
     encounterTitle: 'Chạm Trán Sói Bóng Đêm Trên Đường Hái Thuốc!',
@@ -438,7 +459,7 @@ export const GUILD_QUEST_DEFS: Record<GuildQuestId, GuildQuestDef> = {
     maxPartySize: 3,
     eligibleNpcIds: ['thiet_hung', 'minh_khoi', 'to_tam', 'bram'],
     relicName: 'Phá Vây Bọ Giáp Đá Khổng Lồ',
-    relicImg: '/assets/sprites/stone_amethyst_geode.webp',
+    relicImg: '/assets/sprites/crys_amethyst_geode.webp',
     powerSummary:
       'Đánh bật Bọ Giáp Đá khỏi hành lang mỏ cổ. Nhận ngay Mảnh Ngọc Lục Bảo, Cụm Pyrite Vàng & Thạch Anh Tím!',
     rewardHerbs: [
@@ -448,6 +469,8 @@ export const GUILD_QUEST_DEFS: Record<GuildQuestId, GuildQuestDef> = {
     ],
     rewardReputation: 3,
     biomes: ['mine', 'cavern', 'frost_peak'],
+    guardianMonsterId: 'giant_stone_beetle',
+    crLabel: 'CR 2',
     locationLabel: 'Hành Lang Hang Quặng & Vách Đá Lạnh',
     monsterName: 'Bọ Giáp Đá Khổng Lồ',
     encounterTitle: 'Ma Vật Chắn Lối Hang Đá!',
@@ -513,12 +536,36 @@ export const RELIC_QUEST_DEFS: Record<RelicId, GuildQuestDef> = {
 };
 
 export const WILD_ENCOUNTERS: WildEncounterDef[] = [
+  // === EASY (d100: 45–79 · CR 1/2) ===
+  {
+    id: 'wild_mist_wisp',
+    bountyQuestId: 'bounty_mist_wisp',
+    monsterId: 'mist_wisp_swarm',
+    difficulty: 'easy',
+    crLabel: 'CR 1/2',
+    dangerLabel: 'Nguy Hiểm Thấp',
+    biomes: ['brook', 'orchard', 'harbor', 'meadow'],
+    monsterName: 'Đom Đóm Ma Trơi Tinh Nghịch',
+    title: 'Bầy Ma Trơi Quấy Nhiễu Lối Đi!',
+    story:
+      'Một cụm Ma Trơi ánh lam bất ngờ vây quanh lối đi, nhấp nháy ánh sáng lạnh hòng dụ người qua đường đi lạc vào bụi gai.',
+    clueNote:
+      'Đi đường vòng sẽ mất thêm chút bước chân, hoặc bạn có thể về Hội Mạo Hiểm Giả treo ủy thác xua đuổi Ma Trơi.',
+    suggestedNpcId: 'nguyet_linh',
+    detourNote:
+      'Bạn che đèn bước men theo bờ đá sáng, tránh khỏi vòng vây Ma Trơi an toàn.',
+  },
+  // === MEDIUM (d100: 18–44 · CR 1–2) ===
   {
     id: 'wild_shadow_wolf',
     bountyQuestId: 'bounty_shadow_wolf',
-    biomes: ['forest', 'marsh', 'meadow'],
+    monsterId: 'shadow_wolf',
+    difficulty: 'medium',
+    crLabel: 'CR 1',
+    dangerLabel: 'Nguy Hiểm Trung Bình',
+    biomes: ['forest', 'marsh', 'meadow', 'orchard'],
     monsterName: 'Sói Bóng Đêm Lảng Vảng',
-    title: 'Chạm Trán Ma Vật Trên Đường Hái Thuốc!',
+    title: 'Chạm Trán Sói Bóng Đêm Trên Đường Hái Thuốc!',
     story:
       'Một con Sói Bóng Đêm mắt phát sáng lục vừa nhảy từ bụi rậm ra chặn ngay lối mòn phía trước. Nó gầm gừ cảnh giác như đang bảo vệ lãnh thổ kiếm ăn quanh đây.',
     clueNote:
@@ -530,7 +577,11 @@ export const WILD_ENCOUNTERS: WildEncounterDef[] = [
   {
     id: 'wild_stone_beetle',
     bountyQuestId: 'bounty_stone_beetle',
-    biomes: ['mine', 'cavern', 'frost_peak'],
+    monsterId: 'giant_stone_beetle',
+    difficulty: 'medium',
+    crLabel: 'CR 2',
+    dangerLabel: 'Nguy Hiểm Trung Bình',
+    biomes: ['mine', 'cavern', 'frost_peak', 'harbor', 'brook'],
     monsterName: 'Bọ Giáp Đá Khổng Lồ',
     title: 'Ma Vật Chắn Lối Hang Đá!',
     story:
@@ -541,21 +592,104 @@ export const WILD_ENCOUNTERS: WildEncounterDef[] = [
     detourNote:
       'Bạn rẽ sang lối hẹp bên sườn đá, giữ im lặng vòng qua chỗ Bọ Giáp Đá bình yên vô sự.',
   },
+  // === HIGH DANGER (d100: 1–17 · CR 3–4) ===
   {
-    id: 'wild_mist_wisp',
-    bountyQuestId: 'bounty_mist_wisp',
-    biomes: ['brook', 'orchard', 'harbor'],
-    monsterName: 'Đom Đóm Ma Trơi Tinh Nghịch',
-    title: 'Bầy Ma Trơi Quấy Nhiễu Lối Đi!',
+    id: 'wild_alpha_shadow_wolf',
+    bountyQuestId: 'bounty_shadow_wolf',
+    monsterId: 'alpha_shadow_wolf',
+    difficulty: 'hard',
+    crLabel: 'CR 3',
+    dangerLabel: 'Nguy Hiểm Cao · Phục Kích',
+    biomes: ['forest', 'marsh', 'meadow', 'orchard'],
+    monsterName: 'Sói Đầu Đàn Rừng Sâu (Hung Hãn)',
+    title: 'Báo Động! Sói Đầu Đàn Rừng Sâu Phục Kích!',
     story:
-      'Một cụm Ma Trơi ánh lam bất ngờ vây quanh lối đi ven nước, nhấp nháy ánh sáng lạnh hòng dụ người qua đường đi lạc vào bụi gai.',
+      'Gió rừng chợt lặng ngắt. Một con Sói Đầu Đàn khổng lồ với bờm đen phủ sương lạnh bước chậm ra khỏi tán cây, tiếng gầm trầm khiến cành lá xung quanh rung bần bật!',
     clueNote:
-      'Đi đường vòng sẽ mất thêm chút bước chân, hoặc bạn có thể về Hội Mạo Hiểm Giả treo ủy thác xua đuổi Ma Trơi.',
+      'Xúc xắc d100 rơi vào vùng nguy hiểm cao! Tuyệt đối không nên đơn độc lại gần — hãy lùi bước đi đường vòng hoặc về Hội lập tổ đội mạnh.',
     suggestedNpcId: 'nguyet_linh',
     detourNote:
-      'Bạn che đèn bước men theo bờ đá sáng, tránh khỏi vòng vây Ma Trơi an toàn.',
+      'Bạn nín thở rút êm theo chiều gió ngược, thoát khỏi tầm săn của Sói Đầu Đàn trong gang tấc.',
+  },
+  {
+    id: 'wild_ancient_crystal_golem',
+    bountyQuestId: 'bounty_stone_beetle',
+    monsterId: 'ancient_crystal_golem',
+    difficulty: 'hard',
+    crLabel: 'CR 4',
+    dangerLabel: 'Nguy Hiểm Rất Cao · Cổ Vật Bạo Loạn',
+    biomes: ['mine', 'cavern', 'frost_peak', 'harbor', 'brook'],
+    monsterName: 'Cự Giáp Tinh Thể Cổ Đại',
+    title: 'Nguy Hiểm Cực Độ! Cự Giáp Tinh Thể Thức Giấc!',
+    story:
+      'Mặt đất rung chuyển dữ dội khi những khối đá thạch anh tự lắp ghép thành một Cự Giáp Tinh Thể cao quá đầu người, đôi nắm đấm pha lê phát sáng chói lòa chắn kín lối đi!',
+    clueNote:
+      'Xúc xắc d100 quá thấp nên gặp ma vật cấp cao (CR 4)! Nên khẩn trương rẽ đường vòng an toàn hoặc gọi tổ đội chiến binh & pháp sư ở Hội.',
+    suggestedNpcId: 'thiet_hung',
+    detourNote:
+      'Bạn nhanh chân luồn qua khe đá hẹp trước khi Cự Giáp Tinh Thể kịp vung tay, bình an trở lại đường mòn.',
   },
 ];
+
+export type D100EncounterRollResult =
+  | { kind: 'relic'; questId: RelicId; scene: GatheringSceneId; d100Roll: number }
+  | { kind: 'wild'; event: WildEncounterDef; scene: GatheringSceneId; d100Roll: number }
+  | { kind: 'none'; d100Roll: number };
+
+/**
+ * D&D d100 Random Outdoor Encounter Table:
+ * - 80–100: Relic Discovery ONLY if `targetScene` has an undiscovered fixed relic.
+ *           (Fixed guardian & fixed biome: never duplicates or spawns on another map!)
+ * - 45–79 : Easy / Low-Danger wild encounter (CR 1/2).
+ * - 18–44 : Medium-Danger wild encounter (CR 1–2).
+ * - 1–17  : High-Danger / Deadly ambush (CR 3–4).
+ */
+export function rollD100OutdoorEncounter(params: {
+  targetScene: GatheringSceneId;
+  guildQuests: Partial<Record<GuildQuestId, GuildQuestState>>;
+  unlockedRelics: RelicId[];
+  rng?: () => number;
+}): D100EncounterRollResult {
+  const rng = params.rng ?? Math.random;
+  const d100Roll = rollD100(rng);
+
+  // 80–100: Relic Treasure Roll (strictly locked to the relic's single fixedScene)
+  if (d100Roll >= 80) {
+    const fixedRelic = RELIC_QUEST_ORDER.find((qId) => {
+      if (params.unlockedRelics.includes(qId)) return false;
+      const st = params.guildQuests[qId]?.stage || 'undiscovered';
+      if (st !== 'undiscovered') return false;
+      const def = RELIC_QUEST_DEFS[qId];
+      return def.fixedScene === params.targetScene;
+    });
+    if (fixedRelic) {
+      return {
+        kind: 'relic',
+        questId: fixedRelic,
+        scene: params.targetScene,
+        d100Roll,
+      };
+    }
+    // High roll (80–100) on a map with no remaining undiscovered relic = peaceful lucky exploration!
+    return { kind: 'none', d100Roll };
+  }
+
+  // Lower rolls -> higher difficulty & danger
+  const targetTier: QuestDifficulty =
+    d100Roll <= 17 ? 'hard' : d100Roll <= 44 ? 'medium' : 'easy';
+
+  const tierMatches = WILD_ENCOUNTERS.filter((w) => w.difficulty === targetTier);
+  const biomeMatches = tierMatches.filter((w) => w.biomes.includes(params.targetScene));
+  const pool = biomeMatches.length > 0 ? biomeMatches : tierMatches;
+  const picked = pool[Math.floor(rng() * pool.length)];
+
+  return {
+    kind: 'wild',
+    event: picked,
+    scene: params.targetScene,
+    d100Roll,
+  };
+}
 
 export interface ContractAppealEvaluation {
   isGoldEnough: boolean;

@@ -65,7 +65,7 @@ interface DialogueShopModalProps {
   onBuyNpcGood: (npcId: NpcId, goodId: string) => void;
   onBuyDecor: (decorId: string) => void;
   onAdvanceStory: (npcId: NpcId) => void;
-  onNpcLeaveShop: (npcId: NpcId, toastNote?: string) => void;
+  onNpcLeaveScene: (npcId: NpcId, leaveScene: SceneId, toastNote?: string) => void;
   onRewardHeart: (npcId: NpcId, delta: number) => void;
   onOpenBrew: () => void;
   onUpdateShelf: (slotIndex: number, potionUid: string | null) => void;
@@ -97,7 +97,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
   onBuyNpcGood,
   onBuyDecor,
   onAdvanceStory,
-  onNpcLeaveShop,
+  onNpcLeaveScene,
   onRewardHeart,
   onOpenBrew,
   onUpdateShelf,
@@ -182,9 +182,15 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
         if (leaveTimerRef.current !== null) window.clearTimeout(leaveTimerRef.current);
         leaveTimerRef.current = window.setTimeout(() => {
           leaveTimerRef.current = null;
-          if (scene === 'shop') onNpcLeaveShop(npcId, `${npc.name} kể chuyện xong, chào bạn rồi rời tiệm.`);
+          onNpcLeaveScene(
+            npcId,
+            scene,
+            scene === 'shop'
+              ? `${npc.name} kể chuyện xong, chào bạn rồi rời tiệm.`
+              : `${npc.name} kể chuyện xong, chào tạm biệt rồi rời đi.`,
+          );
           onClose();
-        }, 2400);
+        }, 2200);
       }
     };
 
@@ -201,16 +207,8 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
         reason === 'out_of_potion'
           ? `${npc.name} thông cảm vì tiệm đang hết thuốc và rời đi.`
           : `${npc.name} hẹn hôm khác ghé lại sau khi bạn kiếm đủ nguyên liệu.`;
-      if (scene === 'shop') {
-        onNpcLeaveShop(npcId, note);
-        onClose();
-      } else {
-        setSoldFeedback(
-          reason === 'out_of_potion'
-            ? say('Không sao đâu, hết hàng rồi thì hôm khác {ta} ghé lại mua sau nhé!')
-            : say('{Ban} cứ thong thả đi hái thêm nguyên liệu, khi nào pha xong {ta} sẽ ghé tiệm!'),
-        );
-      }
+      onNpcLeaveScene(npcId, scene, note);
+      onClose();
     };
 
     const handleTopicTalk = (
@@ -694,14 +692,14 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                           onClick={() => handleDeclineOrder('out_of_potion')}
                           className="rounded-lg border border-[#cbb99b] bg-white px-3 py-1.5 text-xs font-medium text-[#2c221a] hover:bg-[#f3ead8] cursor-pointer"
                         >
-                          “Xin lỗi, tiệm vừa hết loại thuốc này rồi...”
+                          “{say('Tiếc quá {goi} ơi, loại thuốc này tiệm vừa bán hết mất rồi{ạ}...')}”
                         </button>
                         <button
                           type="button"
                           onClick={() => handleDeclineOrder('out_of_ingredients')}
                           className="rounded-lg border border-[#cbb99b] bg-white px-3 py-1.5 text-xs font-medium text-[#2c221a] hover:bg-[#f3ead8] cursor-pointer"
                         >
-                          “Mình đang thiếu nguyên liệu, hẹn hôm khác nhé!”
+                          “{say('Mẻ này {xung} đang thiếu nguyên liệu mất rồi, hẹn {goi} hôm khác nhé{ạ}!')}”
                         </button>
                         <button
                           type="button"
