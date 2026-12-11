@@ -6,6 +6,7 @@ import {
   ChevronDown,
   Coins,
   Compass,
+  Download,
   Eye,
   EyeOff,
   FlaskConical,
@@ -21,6 +22,7 @@ import {
   Sunrise,
   Sunset,
   Users,
+  Upload,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -66,6 +68,8 @@ interface GameHUDProps {
   onToggleMute: () => void;
   onToggleMusic: () => void;
   onPause: () => void;
+  onExportSave: () => void;
+  onImportSave: (file: File) => void;
 }
 
 const PHASE_LABELS: Record<TimePhase, string> = {
@@ -104,7 +108,10 @@ export const GameHUD: React.FC<GameHUDProps> = ({
   onToggleMute,
   onToggleMusic,
   onPause,
+  onExportSave,
+  onImportSave,
 }) => {
+  const importInputRef = useRef<HTMLInputElement>(null);
   const [satchelOpen, setSatchelOpen] = useState(false);
   const [mapMenuOpen, setMapMenuOpen] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
@@ -409,7 +416,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
             className={`h-9 w-9 inline-flex items-center justify-center rounded-lg transition-colors cursor-pointer ${
               moreMenuOpen ? 'bg-[#e5d8c3] text-[#2c221a] ring-1 ring-inset ring-[#bfa98a]' : 'text-[#5c4938] hover:bg-[#efe4d0]'
             }`}
-            title="Tiện ích (Quầy hàng, Nâng cấp tiệm, Ngày mới, Toàn cảnh, Âm thanh, Tạm dừng)"
+            title="Tiện ích (Quầy hàng, Nâng cấp tiệm, Ngày mới, Toàn cảnh, Âm thanh, Bản lưu, Tạm dừng)"
             aria-label="Tiện ích khác"
           >
             <MoreHorizontal className="w-4 h-4" />
@@ -589,6 +596,29 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                   type="button"
                   onClick={() => {
                     setMoreMenuOpen(false);
+                    onExportSave();
+                  }}
+                  className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-semibold text-[#2c221a] hover:bg-[#efe4d0] transition-colors cursor-pointer"
+                >
+                  <Download className="w-4 h-4 text-[#7c5c3c]" />
+                  <span>Xuất Bản Lưu</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMoreMenuOpen(false);
+                    importInputRef.current?.click();
+                  }}
+                  className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-semibold text-[#2c221a] hover:bg-[#efe4d0] transition-colors cursor-pointer"
+                >
+                  <Upload className="w-4 h-4 text-[#7c5c3c]" />
+                  <span>Nhập Bản Lưu</span>
+                </button>
+                <div className="my-1 border-t border-[#e5d8c3]" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMoreMenuOpen(false);
                     onPause();
                   }}
                   className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-semibold text-[#2c221a] hover:bg-[#efe4d0] transition-colors cursor-pointer"
@@ -601,6 +631,17 @@ export const GameHUD: React.FC<GameHUDProps> = ({
           </AnimatePresence>
         </div>
       </div>
+      <input
+        ref={importInputRef}
+        type="file"
+        accept="application/json,.json"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = '';
+          if (file) onImportSave(file);
+        }}
+      />
     </header>
   );
 };

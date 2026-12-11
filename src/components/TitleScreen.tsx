@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { PlayerGender } from '../types/game';
 
 interface TitleScreenProps {
@@ -9,6 +9,7 @@ interface TitleScreenProps {
   onSelectGender: (gender: PlayerGender) => void;
   onStartContinue: () => void;
   onStartNew: () => void;
+  onImportSave: (file: File) => void;
 }
 
 export const TitleScreen: React.FC<TitleScreenProps> = ({
@@ -19,7 +20,9 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   onSelectGender,
   onStartContinue,
   onStartNew,
+  onImportSave,
 }) => {
+  const importInputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.code === 'Enter' || e.code === 'Space') {
@@ -126,6 +129,24 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             </button>
           )}
         </div>
+        <button
+          type="button"
+          onClick={() => importInputRef.current?.click()}
+          className="mt-3 text-xs font-semibold text-[#e7dcc7] underline underline-offset-4 decoration-[#e7dcc7]/50 hover:text-white cursor-pointer"
+        >
+          Nhập bản lưu từ tệp
+        </button>
+        <input
+          ref={importInputRef}
+          type="file"
+          accept="application/json,.json"
+          className="hidden"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            if (file) onImportSave(file);
+          }}
+        />
       </div>
 
       {/* Single Flat Control-Hint Line */}

@@ -4,8 +4,13 @@ import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 
+// GitHub Pages serves the game under /<repo>/, so the Pages build sets PAGES_BASE.
+// Local dev and AI Studio leave it unset and keep serving from "/".
+const base = process.env.PAGES_BASE || '/';
+
 export default defineConfig(() => {
   return {
+    base,
     plugins: [
       react(),
       tailwindcss(),
@@ -27,7 +32,19 @@ export default defineConfig(() => {
           }
         },
       },
-    ],
+      // The code refers to images as "/assets/..." and "/src/assets/...". Under a
+      // sub-path base those must start with the base, so prefix them at build time.
+      base !== '/' && {
+        name: 'prefix-root-asset-urls',
+        apply: 'build' as const,
+        enforce: 'pre' as const,
+        transform(code: string, id: string) {
+          if (!/\/src\/.*\.[jt]sx?$/.test(id)) return null;
+          const out = code.replace(/(['"`(])\/(assets|src\/assets)\//g, `$1${base}$2/`);
+          return out === code ? null : { code: out, map: null };
+        },
+      },
+    ].filter(Boolean),
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),

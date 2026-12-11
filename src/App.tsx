@@ -97,8 +97,14 @@ function sanitizeEntityPlacement(
 }
 
 function loadSave(): SaveData | null {
+  return parseSave(localStorage.getItem(STORAGE_KEY));
+}
+
+// Set while an imported save is being written, so the autosave can't overwrite it before the reload.
+let importingSave = false;
+
+function parseSave(raw: string | null): SaveData | null {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<SaveData>;
     if (!parsed || typeof parsed.gold !== 'number') return null;
@@ -306,12 +312,60 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (importingSave) return;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(save));
     } catch {
       // Ignore storage quota errors
     }
   }, [save]);
+
+  const saveRef = useRef(save);
+  saveRef.current = save;
+
+  const handleExportSave = useCallback(() => {
+    const current = saveRef.current;
+    const blob = new Blob([JSON.stringify(current, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const stamp = new Date().toISOString().slice(0, 10);
+    a.href = url;
+    a.download = `tiem-thuoc-rung-suong-ngay-${current.day}-${stamp}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }, []);
+
+  const handleImportSave = useCallback(async (file: File) => {
+    let text: string;
+    try {
+      text = await file.text();
+    } catch {
+      window.alert('Không đọc được tệp này.');
+      return;
+    }
+    const incoming = parseSave(text);
+    if (!incoming) {
+      window.alert('Tệp này không phải bản lưu của Tiệm Thuốc Rừng Sương.');
+      return;
+    }
+    const hasCurrent = localStorage.getItem(STORAGE_KEY) !== null;
+    const current = saveRef.current;
+    const question = hasCurrent
+      ? `Nhập bản lưu Ngày ${incoming.day} (${incoming.gold} vàng)? Tiến trình đang có (Ngày ${current.day}, ${current.gold} vàng) sẽ bị thay thế. Nên xuất bản lưu hiện tại trước nếu muốn giữ lại.`
+      : `Nhập bản lưu Ngày ${incoming.day} (${incoming.gold} vàng)?`;
+    if (!window.confirm(question)) return;
+    importingSave = true;
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(incoming));
+    } catch {
+      importingSave = false;
+      window.alert('Không ghi được bản lưu, có thể bộ nhớ trình duyệt đã đầy.');
+      return;
+    }
+    window.location.reload();
+  }, []);
 
   const advanceToNextDay = useCallback(
     (isAuto: boolean) => {
@@ -1004,6 +1058,8 @@ export default function App() {
           onToggleMute={handleToggleMute}
           onToggleMusic={handleToggleMusic}
           onPause={() => setGamePhase((p) => (p === 'PLAYING' ? 'PAUSED' : 'PLAYING'))}
+          onExportSave={handleExportSave}
+          onImportSave={handleImportSave}
         />
       )}
 
@@ -1019,6 +1075,7 @@ export default function App() {
             onSelectGender={handleSelectGender}
             onStartContinue={startContinue}
             onStartNew={startNew}
+            onImportSave={handleImportSave}
           />
         </>
       ) : (
