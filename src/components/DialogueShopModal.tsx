@@ -160,6 +160,11 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
         // One story per NPC per day: after it they say goodbye and go.
         setStoryStep(0);
         onAdvanceStory(npcId);
+        // A customer still waiting to buy stays until the purchase is done.
+        if (order && !soldFeedback) {
+          setStoryGoodbye(say('Kể xong rồi, {ta} còn chờ mua thuốc nên chưa về đâu. Mua xong {ta} mới chào {ban} nhé!'));
+          return;
+        }
         const goodbye = getScriptedTopicReply(npc, 'farewell', {
           day,
           playerGender,

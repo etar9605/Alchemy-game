@@ -415,6 +415,12 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
       setStoryLineIdx(0);
       setVnMode('greeting');
       setTopicTurnOffset((t) => t + 1);
+      // A customer still waiting to buy stays until the purchase is done.
+      if (activeOrder && !hasAlreadyBoughtToday) {
+        clearLeaveTimer();
+        setCustomNpcSpeech(say('Kể xong rồi, {ta} còn chờ mua thuốc nên chưa về đâu. Mua xong {ta} mới chào {ban} nhé!'));
+        return;
+      }
       const goodbye = getScriptedTopicReply(npc, 'farewell', {
         day,
         playerGender,
