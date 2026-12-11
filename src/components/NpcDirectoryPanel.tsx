@@ -20,7 +20,7 @@ interface NpcDirectoryPanelProps {
   npcHearts: Record<NpcId, number>;
   npcStoryIndex: Record<NpcId, number>;
   npcOrders: Record<NpcId, number | null>;
-  onMeetNpc: (npcId: NpcId, scene: 'shop' | 'plaza') => void;
+  onMeetNpc: (npcId: NpcId, scene: 'shop' | 'plaza' | 'guild') => void;
   onOpenNpcShop: (npcId: NpcId, tab: 'shop' | 'order' | 'story') => void;
   onClose: () => void;
 }
@@ -231,6 +231,9 @@ export const NpcDirectoryPanel: React.FC<NpcDirectoryPanelProps> = ({
                       {vendorLabel && (
                         <span className="font-medium text-[#7c5c3c]">· {vendorLabel}</span>
                       )}
+                      {v.homeScene === 'guild' && (
+                        <span className="font-medium text-[#5d4677]">· Hội Mạo Hiểm Giả</span>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -240,13 +243,22 @@ export const NpcDirectoryPanel: React.FC<NpcDirectoryPanelProps> = ({
                     type="button"
                     onClick={() => {
                       soundEngine.playTalk();
-                      onMeetNpc(v.id, inShopWaiting ? 'shop' : 'plaza');
+                      const targetLoc: 'shop' | 'plaza' | 'guild' = inShopWaiting
+                        ? 'shop'
+                        : v.homeScene === 'guild'
+                          ? 'guild'
+                          : 'plaza';
+                      onMeetNpc(v.id, targetLoc);
                       onClose();
                     }}
                     className="inline-flex items-center gap-1 rounded-lg bg-[#5d4677] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#4a3761] transition-colors cursor-pointer"
                   >
                     <MapPin className="w-3 h-3" />
-                    {inShopWaiting ? 'Tiếp tại Tiệm' : 'Gặp ở Làng'}
+                    {inShopWaiting
+                      ? 'Tiếp tại Tiệm'
+                      : v.homeScene === 'guild'
+                        ? 'Gặp ở Hội'
+                        : 'Gặp ở Làng'}
                   </button>
 
                   {isVendor && (

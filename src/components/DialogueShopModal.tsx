@@ -162,7 +162,13 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
         onAdvanceStory(npcId);
         // A customer still waiting to buy stays until the purchase is done.
         if (order && !soldFeedback) {
-          setStoryGoodbye(say('Kể xong rồi, {ta} còn chờ mua thuốc nên chưa về đâu. Mua xong {ta} mới chào {ban} nhé!'));
+          setStoryGoodbye(
+            say(
+              scene === 'shop'
+                ? 'Kể xong rồi, {ta} còn chờ mua thuốc nên chưa về đâu. Mua xong {ta} mới đi nhé!'
+                : 'Kể xong rồi đấy! À, {ta} vẫn đang cần mua lọ thuốc lúc nãy dặn {ban}, mua xong {ta} mới đi nhé!',
+            ),
+          );
           return;
         }
         const goodbye = getScriptedTopicReply(npc, 'farewell', {

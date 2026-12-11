@@ -12,21 +12,21 @@ import {
 import {
   GATHERING_SCENES_META,
   GatheringSceneId,
+  GuildQuestId,
   NPCS,
   NpcId,
-  RelicId,
 } from '../types/game';
-import { RELIC_QUEST_DEFS, WildEncounterDef } from '../game/guildQuests';
+import { GUILD_QUEST_DEFS, WildEncounterDef } from '../game/guildQuests';
 
 export type ActiveEncounter =
-  | { kind: 'relic'; questId: RelicId; scene: GatheringSceneId }
+  | { kind: 'relic'; questId: GuildQuestId; scene: GatheringSceneId }
   | { kind: 'wild'; event: WildEncounterDef; scene: GatheringSceneId };
 
 interface EncounterModalProps {
   encounter: ActiveEncounter;
   onDetour: () => void;
   onReturnToVillage: (suggestedNpcId: NpcId) => void;
-  onGoToGuildHouse: (focusQuestId?: RelicId) => void;
+  onGoToGuildHouse: (focusQuestId?: GuildQuestId) => void;
 }
 
 export const EncounterModal: React.FC<EncounterModalProps> = ({
@@ -38,7 +38,7 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
   const sceneMeta = GATHERING_SCENES_META[encounter.scene];
 
   if (encounter.kind === 'relic') {
-    const def = RELIC_QUEST_DEFS[encounter.questId];
+    const def = GUILD_QUEST_DEFS[encounter.questId];
     const advNpc = NPCS[def.adventurerNpcId];
     return (
       <motion.div
@@ -100,9 +100,14 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
                 />
               </div>
               <div className="min-w-0 flex-1 space-y-1.5">
-                <div className="inline-flex items-center gap-1.5 rounded-md bg-[#fef2f2] border border-[#fecaca] px-2 py-0.5 text-[11px] font-bold text-[#991b1b]">
-                  <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                  Ma vật canh giữ: {def.monsterName}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1.5 rounded-md bg-[#fef2f2] border border-[#fecaca] px-2 py-0.5 text-[11px] font-bold text-[#991b1b]">
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                    Ma vật: {def.monsterName}
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded-md bg-[#ede9fe] border border-[#ddd6fe] px-2 py-0.5 text-[11px] font-bold text-[#5d4677]">
+                    Độ khó {def.difficultyLabel} · Đề xuất {def.recommendedPartySize} người
+                  </span>
                 </div>
                 <p className="text-xs sm:text-sm text-[#3d3024] leading-relaxed">
                   {def.encounterStory}
@@ -122,7 +127,7 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
                 ))}
               </ul>
               <p className="mt-2 text-[11px] text-[#6d5a47] italic">
-                Một mình bạn khó đối phó trực diện với ma vật này. Hãy ghi nhớ những manh mối trên để về làng nhờ trợ giúp hoặc treo ủy thác tại Hội Mạo Hiểm Giả!
+                Một mình bạn khó đối phó trực diện với ma vật này. Hãy ghi nhớ những manh mối trên để về Hội Mạo Hiểm Giả gặp lễ tân Thảo Chi treo ủy thác!
               </p>
             </div>
 
@@ -137,14 +142,14 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
                   <ScrollText className="w-4 h-4 shrink-0" />
                   <div>
                     <div className="text-xs sm:text-sm font-bold">
-                      Về Hội Mạo Hiểm Giả treo nhiệm vụ
+                      Về Hội Mạo Hiểm Giả gửi lễ tân Thảo Chi treo ủy thác
                     </div>
                     <div className="text-[11px] text-white/80">
-                      Treo thưởng hậu hĩnh &amp; chuẩn bị thuốc chỉ định để chiêu mộ mạo hiểm giả
+                      Độ khó {def.difficultyLabel} · Đề xuất {def.recommendedPartySize} mạo hiểm giả
                     </div>
                   </div>
                 </div>
-                <span className="text-xs font-bold shrink-0">Đi ngay →</span>
+                <span className="text-xs font-bold shrink-0">Vào Hội →</span>
               </button>
 
               <button
@@ -156,10 +161,10 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
                   <Users className="w-4 h-4 text-[#5d4677] shrink-0" />
                   <div>
                     <div className="text-xs sm:text-sm font-bold">
-                      Trở về Làng Sương tìm người giúp ({advNpc.name})
+                      Trở về Làng tìm người giúp ({advNpc.name})
                     </div>
                     <div className="text-[11px] text-[#6d5a47]">
-                      Về Quảng Trường trò chuyện hoặc ghé Hội Mạo Hiểm Giả sau
+                      Gặp {advNpc.name} trò chuyện trước khi treo bảng nhiệm vụ
                     </div>
                   </div>
                 </div>
@@ -182,8 +187,9 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
     );
   }
 
-  // Wild outdoor monster encounter
+  // Wild outdoor monster encounter (also unlocks its Guild Bounty!)
   const { event } = encounter;
+  const bountyDef = GUILD_QUEST_DEFS[event.bountyQuestId];
   const suggestedNpc = NPCS[event.suggestedNpcId];
 
   return (
@@ -225,8 +231,13 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
         </div>
 
         <div className="p-4 sm:p-5 space-y-4">
-          <div className="rounded-xl border border-[#dfd1ba] bg-white p-3.5 space-y-1.5">
-            <div className="text-xs font-bold text-[#991b1b]">{event.monsterName}</div>
+          <div className="rounded-xl border border-[#dfd1ba] bg-white p-3.5 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <span className="text-xs font-bold text-[#991b1b]">{event.monsterName}</span>
+              <span className="rounded-md bg-[#ede9fe] px-2 py-0.5 text-[10px] font-bold text-[#5d4677]">
+                Độ khó {bountyDef.difficultyLabel} · Đề xuất {bountyDef.recommendedPartySize} người
+              </span>
+            </div>
             <p className="text-xs sm:text-sm text-[#3d3024] leading-relaxed">{event.story}</p>
             <p className="text-[11px] text-[#6d5a47] pt-1 border-t border-[#f3ead8]">
               {event.clueNote}
@@ -236,11 +247,14 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
           <div className="space-y-2">
             <button
               type="button"
-              onClick={onDetour}
-              className="w-full flex items-center gap-2.5 rounded-xl bg-[#5d4677] px-4 py-2.5 text-left text-xs sm:text-sm font-bold text-white hover:bg-[#4a3761] transition-colors cursor-pointer"
+              onClick={() => onGoToGuildHouse(event.bountyQuestId)}
+              className="w-full flex items-center justify-between gap-2.5 rounded-xl bg-[#5d4677] px-4 py-2.5 text-left text-xs sm:text-sm font-bold text-white hover:bg-[#4a3761] transition-colors cursor-pointer"
             >
-              <Footprints className="w-4 h-4 shrink-0" />
-              <span>Từ bỏ lối này, khéo léo đi đường vòng an toàn</span>
+              <span className="inline-flex items-center gap-2">
+                <ScrollText className="w-4 h-4 shrink-0" />
+                <span>Về Hội Mạo Hiểm Giả treo ủy thác ({bountyDef.recommendedPartySize} người)</span>
+              </span>
+              <span className="text-xs shrink-0">Vào Hội →</span>
             </button>
 
             <button
@@ -249,16 +263,16 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
               className="w-full flex items-center gap-2.5 rounded-xl border border-[#bfa98a] bg-white px-4 py-2.5 text-left text-xs sm:text-sm font-semibold text-[#2c221a] hover:bg-[#f3ead8] transition-colors cursor-pointer"
             >
               <Users className="w-4 h-4 text-[#5d4677] shrink-0" />
-              <span>Về Làng Sương tìm {suggestedNpc.name} giúp sức</span>
+              <span>Về Hội gặp {suggestedNpc.name} trò chuyện &amp; nhờ giúp</span>
             </button>
 
             <button
               type="button"
-              onClick={() => onGoToGuildHouse()}
+              onClick={onDetour}
               className="w-full flex items-center gap-2.5 rounded-xl border border-[#dfd1ba] bg-[#f3ead8] px-4 py-2.5 text-left text-xs sm:text-sm font-semibold text-[#47382b] hover:bg-[#e5d8c3] transition-colors cursor-pointer"
             >
-              <ScrollText className="w-4 h-4 text-[#b45309] shrink-0" />
-              <span>Về Hội Mạo Hiểm Giả xem bảng ủy thác</span>
+              <Footprints className="w-4 h-4 shrink-0" />
+              <span>Từ bỏ lối này, khéo léo đi đường vòng an toàn</span>
             </button>
           </div>
         </div>

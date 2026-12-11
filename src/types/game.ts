@@ -11,7 +11,7 @@ export type GatheringSceneId =
   | 'orchard'
   | 'harbor';
 
-export type SceneId = 'shop' | 'plaza' | GatheringSceneId;
+export type SceneId = 'shop' | 'plaza' | 'guild' | GatheringSceneId;
 
 export interface GatheringSceneMeta {
   id: GatheringSceneId;
@@ -591,7 +591,12 @@ export type NpcId =
   | 'da_huong'
   | 'huu_dien'
   | 'phong_vu'
-  | 'tuyet_lan';
+  | 'tuyet_lan'
+  | 'thao_chi'
+  | 'nguyet_linh'
+  | 'thiet_hung'
+  | 'to_tam'
+  | 'minh_khoi';
 
 export type AcquisitionTier = 'easy' | 'medium' | 'rare' | 'npc_shop';
 
@@ -814,6 +819,7 @@ export interface NpcDef {
   stories: NpcStoryLine[][];
   orders: NpcOrder[];
   homePos: { x: number; z: number };
+  homeScene?: 'plaza' | 'guild';
   shopTitle?: string;
   shopIntro?: string;
   shopGoods?: NpcShopGood[];
@@ -832,6 +838,10 @@ export interface UpgradeDef {
 
 export type RelicId = 'hat_cauldron' | 'levitation_sphere';
 
+export type WildBountyId = 'bounty_mist_wisp' | 'bounty_shadow_wolf' | 'bounty_stone_beetle';
+
+export type GuildQuestId = RelicId | WildBountyId;
+
 export type QuestStage = 'undiscovered' | 'encountered' | 'posted' | 'accepted' | 'completed';
 
 export interface PostedGuildContract {
@@ -840,7 +850,10 @@ export interface PostedGuildContract {
   potionId: PotionId;
   potionName: string;
   acceptedNpcId: NpcId;
+  acceptedNpcIds?: NpcId[];
+  requestedPartySize?: number;
   postedDay: number;
+  postedTimePhase?: TimePhase;
 }
 
 export interface GuildQuestState {
@@ -923,7 +936,7 @@ export interface SaveData {
   notebookChecks?: Record<string, boolean>;
   pinnedRecipes?: PotionId[];
   unlockedRelics?: RelicId[];
-  guildQuests?: Partial<Record<RelicId, GuildQuestState>>;
+  guildQuests?: Partial<Record<GuildQuestId, GuildQuestState>>;
 }
 
 export const HERBS: Record<HerbId, HerbDef> = {
@@ -7207,12 +7220,12 @@ export const NPCS: Record<NpcId, NpcDef> = {
     emblemImg: '/assets/sprites/sword.webp',
     emblemName: 'Khiên Điểu Sư Tập Sự',
     favoritePotions: ['ruby_vitality', 'lionheart_potion', 'hunter_feather_wind', 'sunburst_nectar'],
-    greeting: 'Xin chào {ban}! Em vừa tập kiếm ngoài Quảng Trường xong, tiện đường ghé qua chào {ban} một chút thôi ạ!',
+    greeting: 'Xin chào {ban}! Em vừa tập kiếm xong, tiện đường ghé qua thăm {ban} một chút ạ!',
     homePos: { x: 9.5, z: 4.5 },
     stories: [
       [
-        { speaker: 'Lancel', text: 'Đội trưởng Garen nghiêm khắc lắm nhưng rất thương lính mới. Hôm nay em chỉ đi tuần quanh làng chứ chưa vào rừng sâu nên chưa cần mua thuốc đâu ạ!' },
-        { speaker: 'Lancel', text: 'Nhưng em cứ ghé chào {ban} trước, sau này đi xa em biết tìm ai rồi.' },
+        { speaker: 'Lancel', text: 'Đội trưởng Garen nghiêm khắc lắm nhưng rất thương lính mới. Hồi mới nhận giáp, em chỉ được phân đi tuần quanh làng chứ chưa dám vào rừng sâu đâu ạ!' },
+        { speaker: 'Lancel', text: 'Hồi đó em hay ghé qua làm quen với {ban} trước, nghĩ bụng sau này đi xa sẽ biết tìm ai pha thuốc.' },
       ],
       [
         { speaker: 'Lancel', text: 'Hôm đầu tiên đeo kiếm gỗ đi tuần thử, em hồi hộp đến mức đi nhầm luôn vào đường mòn ra Đầm Lầy Sương!' },
@@ -7851,6 +7864,215 @@ export const NPCS: Record<NpcId, NpcDef> = {
       },
     ],
   },
+  thao_chi: {
+    id: 'thao_chi',
+    name: 'Thảo Chi',
+    role: 'Lễ tân Hội Mạo Hiểm Giả',
+    spriteKey: 'npc_guild_receptionist',
+    emblemImg: '/assets/sprites/decor_book_red_moon.webp',
+    emblemName: 'Sổ Ủy Thác & Ấn Triện Hội',
+    portraitImg: '/assets/sprites/npc_guild_receptionist.webp',
+    favoritePotions: ['chamomile_marigold_tea', 'lavender_calm_mist', 'moondust_serenity', 'cardamom_peace_tea'],
+    greeting: 'Chào mừng {ban} đến Hội Mạo Hiểm Giả Làng Sương! Mọi tờ ủy thác, lịch tuần tra hay tin đồn ma vật quanh vùng chị đều ghi cẩn thận trong cuốn sổ này cả.',
+    homePos: { x: 11.5, z: 1.0 },
+    homeScene: 'guild',
+    stories: [
+      [
+        { speaker: 'Thảo Chi', text: 'Trước khi Hội Mạo Hiểm Giả Làng Sương dựng lại bảng gỗ, mấy anh em đánh thuê toàn tự nhận việc ngoài quán trọ, thiếu người hỗ trợ là gặp rắc rối ngay.' },
+        { speaker: 'Thảo Chi', text: 'Từ ngày chị nhận giữ sổ lễ tân, cứ hễ có ủy thác mới là chị phân loại độ khó rõ ràng rồi đề xuất đủ số người cùng đi.' },
+        { speaker: 'Bạn', text: 'Nhờ {goi} mà người treo ủy thác như {xung} cũng yên tâm hẳn{ạ}.' },
+        { speaker: 'Thảo Chi', text: 'Hi hi, giữ bình an cho cả người giao việc lẫn mạo hiểm giả chính là niềm vui mỗi ngày của chị đấy!' },
+      ],
+      [
+        { speaker: 'Thảo Chi', text: 'Trước kia chị từng làm thư ký hậu cần cho đồn biên ải phía Tây. Ở đó chị học được rằng một bình thuốc chuẩn công dụng còn quý hơn cả thanh kiếm sắc.' },
+        { speaker: 'Thảo Chi', text: 'Thế nên khi duyệt tờ ủy thác nào, chị luôn bắt buộc ghi rõ loại thuốc đi kèm để anh em ra trận không bị bất ngờ.' },
+      ],
+      [
+        { speaker: 'Thảo Chi', text: 'Hôm qua chú Thiết Hùng với em Tố Tâm tranh nhau xem ai chạy đi giao báo cáo nhanh hơn, kết quả làm rơi cả hũ mực lên bàn gỗ.' },
+        { speaker: 'Bạn', text: 'Rồi {goi} xử lý hai người họ sao ạ?' },
+        { speaker: 'Thảo Chi', text: 'Chị bắt cả hai đứng lau sạch sàn sảnh Hội rồi mới cho nhận trà hoa cúc! Mấy người cứng đầu thế mà lại nghe lời lễ tân răm rắp đấy.' },
+      ],
+      [
+        { speaker: 'Thảo Chi', text: 'Cuốn sổ da dày cộp trên tay chị ghi tên gần trăm tuyến đường quanh Làng Sương, từ Rừng Sương đến tận Đỉnh Tuyết.' },
+        { speaker: 'Thảo Chi', text: 'Chị luôn chừa sẵn mấy trang cuối ghi công thức thuốc gợi ý từ tiệm {ban}, phòng khi có người mới đến hỏi đường.' },
+      ],
+      [
+        { speaker: 'Thảo Chi', text: 'Đêm mưa gió ở sảnh Hội ấm lắm nhé — bếp lò đốt củi thông kêu lách tách, Nguyệt Linh ngồi lau dây cung còn Minh Khôi thì lúi húi vẽ bản đồ.' },
+        { speaker: 'Thảo Chi', text: 'Nếu lúc nào pha thuốc mệt mỏi, {ban} cứ ghé Hội ngồi bên bếp lửa uống trà cùng mọi người cho khuây khỏa.' },
+      ],
+    ],
+    orders: [
+      {
+        requestText: 'Chị ngồi đối chiếu sổ sách ủy thác từ sáng đến giờ hơi nhức mắt. {Ban} có Trà Hoa Cúc Kim Tiền hay Sương Oải Hương Tĩnh Tâm không?',
+        acceptedPotions: ['chamomile_marigold_tea', 'lavender_calm_mist', 'moondust_serenity', 'cardamom_peace_tea', 'slumbermist_tea'],
+        rewardBonus: 16,
+        thankYouText: 'Thơm dịu quá! Uống xong đầu óc chị nhẹ bẫng để tiếp tục duyệt ủy thác ngay!',
+      },
+    ],
+  },
+  nguyet_linh: {
+    id: 'nguyet_linh',
+    name: 'Nguyệt Linh',
+    role: 'Cung thủ Elf Rừng Bạc',
+    spriteKey: 'npc_elf_archer',
+    emblemImg: '/assets/sprites/bow.webp',
+    emblemName: 'Cung Gỗ Bạch Dương Rừng Bạc',
+    portraitImg: '/assets/sprites/npc_elf_archer.webp',
+    favoritePotions: ['hunter_feather_wind', 'owleye_philter', 'forest_antidote', 'skyfeather_breeze'],
+    greeting: 'Rất vui được gặp {ban}. Gió từ Rừng Sương mang theo hương thảo mộc rất quen, giống khu rừng bạc nơi quê hương {ta}.',
+    homePos: { x: 13.0, z: 2.0 },
+    homeScene: 'guild',
+    stories: [
+      [
+        { speaker: 'Nguyệt Linh', text: 'Người Elf quê chị tin rằng mỗi tán cây đều ghi nhớ bước chân của những người biết nâng niu cỏ dại.' },
+        { speaker: 'Nguyệt Linh', text: 'Khi mới đến Làng Sương, chị ngạc nhiên lắm khi thấy một {nữ|nam} phù thủy trẻ chỉ hái vừa đủ lá cho mẻ thuốc rồi tưới nước lại gốc cây.' },
+        { speaker: 'Bạn', text: 'Vì rừng khỏe thì thuốc mới có linh khí tốt mà {goi}.' },
+        { speaker: 'Nguyệt Linh', text: 'Đúng vậy. Cũng vì câu nói đó mà chị quyết định ở lại đầu quân cho Hội Mạo Hiểm Giả ở đây lâu hơn một mùa trăng.' },
+      ],
+      [
+        { speaker: 'Nguyệt Linh', text: 'Đôi mắt Elf giúp chị nhìn xuyên màn sương dày ở cự ly hàng trăm bước, nhưng đối mặt với bào tử độc thì mắt tinh đến mấy cũng phải nhờ thuốc giải độc.' },
+        { speaker: 'Nguyệt Linh', text: 'Chị từng phối hợp cùng Phong Vũ đánh dấu các bụi cây gai quanh Hốc Sồi Cổ — cậu ấy đọc hướng gió dưới đất, còn chị canh từ cành cao.' },
+      ],
+      [
+        { speaker: 'Nguyệt Linh', text: 'Sợi dây cung của chị bện từ tơ kén rừng ngâm tinh dầu bạc hà sương để không bị ẩm mốc trong Đầm Lầy.' },
+        { speaker: 'Bạn', text: 'Hèn gì tiếng dây cung nghe thanh và gọn đến thế!' },
+        { speaker: 'Nguyệt Linh', text: 'Lần sau nếu {ban} thu được lá bạc hà tươi phẩm chất tốt, chia cho chị vài nhánh làm sáp bôi cung nhé.' },
+      ],
+      [
+        { speaker: 'Nguyệt Linh', text: 'Mỗi buổi chiều yên ả, chị hay ngồi gần cửa sổ vòm của Hội nghe tiếng chim gọi đàn ngoài quảng trường.' },
+        { speaker: 'Nguyệt Linh', text: 'Ở thành thị ồn ào chẳng ai nghe nổi tiếng gió, nhưng Làng Sương lại giữ được sự bình yên hiếm có ấy.' },
+      ],
+    ],
+    orders: [
+      {
+        requestText: 'Chị sắp nhận chuyến trinh sát ban đêm xuyên tán rừng rậm. {Ban} có Phong Linh Vũ Dược hay Thuốc Tầm Nhìn Đêm không?',
+        acceptedPotions: ['hunter_feather_wind', 'owleye_philter', 'forest_antidote', 'skyfeather_breeze', 'lantern_berry_glow'],
+        rewardBonus: 18,
+        thankYouText: 'Dược lực trong trẻo lắm! Mũi tên của chị sẽ không bao giờ trượt giữa màn sương nữa.',
+      },
+    ],
+  },
+  thiet_hung: {
+    id: 'thiet_hung',
+    name: 'Thiết Hùng',
+    role: 'Chiến binh Khiên & Rìu',
+    spriteKey: 'npc_axe_warrior',
+    emblemImg: '/assets/sprites/sword.webp',
+    emblemName: 'Khiên Sồi & Rìu Chiến Biên Ải',
+    portraitImg: '/assets/sprites/npc_axe_warrior.webp',
+    favoritePotions: ['lionheart_potion', 'iron_coal_blacksmith_draught', 'hearthfire_tonic', 'amber_warmth_balm'],
+    greeting: 'Khà khà, chào cháu! Nhìn dáng đứng vững chãi thế này là biết không ngại lội rừng vào hang tìm thảo dược rồi.',
+    homePos: { x: 14.2, z: -1.5 },
+    homeScene: 'guild',
+    stories: [
+      [
+        { speaker: 'Thiết Hùng', text: 'Hồi trẻ chú cầm rìu đứng tuyến đầu suốt hai mươi mùa đông trên đèo Tuyết. Vết sẹo trên cầu vai sắt này là kỷ niệm trận chặn bầy bọ giáp đá ở mỏ cổ.' },
+        { speaker: 'Bạn', text: 'Bọ giáp đá hung dữ thế mà chú vẫn giữ vững đội hình được ạ?' },
+        { speaker: 'Thiết Hùng', text: 'Một mình thì khó, nhưng có đồng đội giữ sườn và vài ngụm thuốc hồi sức kịp lúc thì tường thành nào cũng đứng vững!' },
+      ],
+      [
+        { speaker: 'Thiết Hùng', text: 'Dạo này chú hay ghé lò rèn của lão Gorm mài lại lưỡi rìu chiến. Hai ông già vừa gõ thép vừa cãi nhau xem than đá hay củi sồi đượm lửa hơn.' },
+        { speaker: 'Thiết Hùng', text: 'Lão Gorm bảo thuốc Luyện Kim Hắc Thạch của tiệm cháu uống vào đánh búa khỏe gấp đôi, làm chú cũng phải ghé mua thử cho biết.' },
+      ],
+      [
+        { speaker: 'Thiết Hùng', text: 'Nhiều lính mới vào Hội hay hăm hở đòi nhận ủy thác khó một mình để lấy tiếng. Chú toàn kéo cổ tụi nhỏ lại bắt ngồi nghe Thảo Chi đọc lại bảng độ khó.' },
+        { speaker: 'Thiết Hùng', text: 'Làm mạo hiểm giả không phải để tỏ ra liều mạng, mà là để cả tổ đội mang chiến lợi phẩm về nguyên vẹn.' },
+      ],
+      [
+        { speaker: 'Thiết Hùng', text: 'Chiếc tù và sừng treo bên thắt lưng chú chỉ thổi khi gặp ma vật hạng nặng trong khe núi. Âm thanh trầm lắm, vang xa cả ba dặm rừng.' },
+        { speaker: 'Thiết Hùng', text: 'Nếu có chuyến ủy thác khó cần người đứng mũi chịu sào che chắn cho mọi người, cứ ghi tên chú vào đội hình đầu tiên nhé!' },
+      ],
+    ],
+    orders: [
+      {
+        requestText: 'Sắp tới chú đi dọn đường hang sâu đầy quái giáp cứng. Cháu có Thuốc Dũng Khí hay Thuốc Luyện Kim Hắc Thạch không?',
+        acceptedPotions: ['lionheart_potion', 'iron_coal_blacksmith_draught', 'hearthfire_tonic', 'amber_warmth_balm', 'mandrake_vigor'],
+        rewardBonus: 20,
+        thankYouText: 'Khà khà, uống vào gân cốt nóng rần rần! Đủ sức bổ đôi cả tảng đá rồi!',
+      },
+    ],
+  },
+  to_tam: {
+    id: 'to_tam',
+    name: 'Tố Tâm',
+    role: 'Nữ thích khách Song Kiếm',
+    spriteKey: 'npc_rogue_twinblade',
+    emblemImg: '/assets/sprites/dagger.webp',
+    emblemName: 'Song Kiếm Tản Sương',
+    portraitImg: '/assets/sprites/npc_rogue_twinblade.webp',
+    favoritePotions: ['shadow_whisker_stealth', 'azure_weevil_swiftness', 'ruby_vitality', 'forest_antidote'],
+    greeting: 'Chào {ban}! Cần người mở đường nhanh, luồn qua bẫy gai hay do thám điểm yếu ma vật thì cứ gọi chị nhé.',
+    homePos: { x: 15.0, z: 1.5 },
+    homeScene: 'guild',
+    stories: [
+      [
+        { speaker: 'Tố Tâm', text: 'Trước khi vào Hội, chị làm người đưa thư đêm vượt qua mấy khe núi sương mù. Đường tắt nào quanh Hang Tinh Thể chị cũng thuộc lòng như lòng bàn tay.' },
+        { speaker: 'Bạn', text: 'Thảo nào trên thắt lưng {goi} lúc nào cũng giắt sẵn hai ống thủy tinh nhỏ!' },
+        { speaker: 'Tố Tâm', text: 'Một ống đựng dầu sáng, ống kia dự phòng thuốc hồi máu đấy. Dân đi đêm không bao giờ được phép chủ quan dù chỉ nửa bước.' },
+      ],
+      [
+        { speaker: 'Tố Tâm', text: 'Cặp song đoản kiếm này rèn nhẹ hơn kiếm kỵ sĩ nhiều, để khi cần có thể leo vách đá hoặc cắt dây tầm xuân trong chớp mắt.' },
+        { speaker: 'Tố Tâm', text: 'Có lần đi chung đội với chú Thiết Hùng: chú ấy đứng làm bia thu hút bọ đá, còn chị vòng ra sau lưng tìm khe hở giáp — phối hợp ăn ý cực kỳ!' },
+      ],
+      [
+        { speaker: 'Tố Tâm', text: 'Chiếc khăn choàng xanh lam cũ kỹ này là món quà cô thợ may Linh Lan vá lại giúp chị sau một chuyến trượt chân xuống suối đá.' },
+        { speaker: 'Tố Tâm', text: 'Bình thường chị ít ở yên một chỗ, nhưng ở Làng Sương ai cũng tử tế quá làm chị cứ lấn cấn chẳng nỡ dời đi.' },
+      ],
+      [
+        { speaker: 'Tố Tâm', text: 'Nếu cậu Minh Khôi mà lại lỡ làm rơi cuộn giấy da giữa đường trinh sát, chắc chắn lại là chị phải chạy quay lại nhặt giùm cậu nhóc đó.' },
+        { speaker: 'Tố Tâm', text: 'Nhưng công nhận lúc cậu ta niệm chú soi sáng lõi ma vật thì cực kỳ chuẩn xác — tổ đội mà có đủ cả công lẫn phép là yên tâm nhất.' },
+      ],
+    ],
+    orders: [
+      {
+        requestText: 'Chị sắp nhận kèo bám theo dấu vết ma vật ban đêm. {Ban} có Thuốc Ẩn Thân Râu Bóng Đêm hay Thuốc Nhanh Nhẹn Không?',
+        acceptedPotions: ['shadow_whisker_stealth', 'azure_weevil_swiftness', 'ruby_vitality', 'forest_antidote', 'skyfeather_breeze'],
+        rewardBonus: 18,
+        thankYouText: 'Chuẩn bài luôn! Nhẹ tênh như gió thế này thì ma vật nào cũng không phát hiện nổi bước chân chị.',
+      },
+    ],
+  },
+  minh_khoi: {
+    id: 'minh_khoi',
+    name: 'Minh Khôi',
+    role: 'Pháp sư Tập Sự Hổ Phách',
+    spriteKey: 'npc_young_mage',
+    emblemImg: '/assets/sprites/staff.webp',
+    emblemName: 'Quyền Trượng Hổ Phách Cổ',
+    portraitImg: '/assets/sprites/npc_young_mage.webp',
+    favoritePotions: ['moonlight_mana', 'starlight_elixir', 'astral_nebula_philter', 'moondust_serenity'],
+    greeting: 'Chào {ban}! Cây trượng hổ phách của anh vừa rung nhẹ khi đi ngang tiệm thuốc — hẳn trong tiệm có nhiều nguyên liệu ma lực mạnh lắm!',
+    homePos: { x: 16.0, z: -2.0 },
+    homeScene: 'guild',
+    stories: [
+      [
+        { speaker: 'Minh Khôi', text: 'Anh rời học viện phép thuật để đi thực địa tìm hiểu cách các trường năng lượng cổ ảnh hưởng lên thực vật và khoáng thạch tự nhiên.' },
+        { speaker: 'Minh Khôi', text: 'Đá hổ phách trên đầu quyền trượng sẽ sáng vàng rực lên mỗi khi ở gần khe nứt không gian hoặc cổ vật giả kim.' },
+        { speaker: 'Bạn', text: 'Vậy lúc gặp hiện tượng kỳ lạ ngoài bản đồ, anh có thể đọc được quy luật của nó đúng không ạ?' },
+        { speaker: 'Minh Khôi', text: 'Chuẩn luôn! Anh còn hay trao đổi ghi chép cùng chị Lyra ở quảng trường — hai chị em toàn thức khuya vẽ bản đồ linh khí.' },
+      ],
+      [
+        { speaker: 'Minh Khôi', text: 'Hồi mới tới Hội, anh xung phong đi hang quặng một mình rồi hết mana giữa đường, phải nhờ chị Tố Tâm dìu ra.' },
+        { speaker: 'Minh Khôi', text: 'Từ đó chị Thảo Chi bắt anh luôn mang theo Thuốc Ánh Trăng và chỉ nhận ủy thác khó khi đã có đủ người bọc lót.' },
+      ],
+      [
+        { speaker: 'Minh Khôi', text: 'Chiếc túi da đeo chéo này nặng trĩu nào là đá rune, la bàn đồng, phấn vẽ trận đồ và bản phác thảo cơ chế của Hỗn Thiên Nghi.' },
+        { speaker: 'Minh Khôi', text: 'Anh tin rằng đồ giả kim và phép thuật không hề đối lập — nếu kết hợp đúng cách, tiệm thuốc của {ban} có thể làm ra những điều kỳ diệu thật sự!' },
+      ],
+      [
+        { speaker: 'Minh Khôi', text: 'Thỉnh thoảng buổi tối rảnh rỗi, anh lại mượn vạc đồng trong đầu suy nghĩ công thức tinh chế từ bụi sao và rêu phát sáng.' },
+        { speaker: 'Minh Khôi', text: 'Khi nào {ban} mở ủy thác thám hiểm khu vực có trường lực lạ, nhất định cho anh góp một chân cùng đội nhé!' },
+      ],
+    ],
+    orders: [
+      {
+        requestText: 'Anh vừa vẽ xong trận pháp dò linh khí nên cạn sạch tinh lực. {Ban} có Thuốc Ánh Trăng Mana hay Tinh Chất Ánh Sao không?',
+        acceptedPotions: ['moonlight_mana', 'starlight_elixir', 'astral_nebula_philter', 'moondust_serenity', 'glacier_clarity_draft'],
+        rewardBonus: 19,
+        thankYouText: 'Tuyệt vời! Tinh thể trên quyền trượng sáng rực trở lại ngay lập tức luôn!',
+      },
+    ],
+  },
 };
 
 type AddressWord = string | [string, string];
@@ -7880,6 +8102,11 @@ export const NPC_ADDRESS: Record<NpcId, { ta: AddressWord; ban: AddressWord; xun
   huu_dien: { ta: 'bác', ban: 'cháu', xung: 'cháu', goi: 'bác' },
   phong_vu: { ta: 'anh', ban: 'em', xung: 'em', goi: 'anh' },
   tuyet_lan: { ta: 'chị', ban: 'em', xung: 'em', goi: 'chị' },
+  thao_chi: { ta: 'chị', ban: 'em', xung: 'em', goi: 'chị' },
+  nguyet_linh: { ta: 'chị', ban: 'em', xung: 'em', goi: 'chị' },
+  thiet_hung: { ta: 'chú', ban: 'cháu', xung: 'cháu', goi: 'chú' },
+  to_tam: { ta: 'chị', ban: 'em', xung: 'em', goi: 'chị' },
+  minh_khoi: { ta: 'anh', ban: 'em', xung: 'em', goi: 'anh' },
 };
 
 const DEFAULT_ADDRESS = { ta: 'tôi', ban: 'bạn', xung: 'mình', goi: 'bạn' } as const;
@@ -8610,6 +8837,11 @@ export const INITIAL_SAVE: SaveData = {
     huu_dien: 0,
     phong_vu: 0,
     tuyet_lan: 0,
+    thao_chi: 0,
+    nguyet_linh: 0,
+    thiet_hung: 0,
+    to_tam: 0,
+    minh_khoi: 0,
   },
   npcStoryDay: {},
   npcStoryIndex: {
@@ -8633,6 +8865,11 @@ export const INITIAL_SAVE: SaveData = {
     huu_dien: 0,
     phong_vu: 0,
     tuyet_lan: 0,
+    thao_chi: 0,
+    nguyet_linh: 0,
+    thiet_hung: 0,
+    to_tam: 0,
+    minh_khoi: 0,
   },
   upgrades: [],
   shopDecor: DEFAULT_SHOP_DECOR,

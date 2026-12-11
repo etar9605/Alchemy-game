@@ -1,11 +1,18 @@
 import {
   GatheringSceneId,
+  GuildQuestId,
+  HERBS,
+  HerbId,
+  NPCS,
   NpcId,
   PotionId,
   PotionItem,
   RelicId,
+  WildBountyId,
   getPotionDisplay,
 } from '../types/game';
+
+export type QuestDifficulty = 'easy' | 'medium' | 'hard';
 
 export interface BriefingClueChoice {
   id: string;
@@ -20,11 +27,20 @@ export interface ExpeditionStepDef {
   actionLabel: string;
 }
 
-export interface RelicQuestDef {
-  id: RelicId;
+export interface GuildQuestDef {
+  id: GuildQuestId;
+  kind: 'relic' | 'bounty';
+  difficulty: QuestDifficulty;
+  difficultyLabel: string;
+  recommendedPartySize: number;
+  minPartySize: number;
+  maxPartySize: number;
+  eligibleNpcIds: NpcId[];
   relicName: string;
   relicImg: string;
   powerSummary: string;
+  rewardHerbs?: { herbId: HerbId; amount: number }[];
+  rewardReputation: number;
   biomes: GatheringSceneId[];
   locationLabel: string;
   monsterName: string;
@@ -45,6 +61,7 @@ export interface RelicQuestDef {
 
 export interface WildEncounterDef {
   id: string;
+  bountyQuestId: WildBountyId;
   biomes: GatheringSceneId[];
   monsterName: string;
   title: string;
@@ -56,13 +73,32 @@ export interface WildEncounterDef {
 
 export const RELIC_QUEST_ORDER: RelicId[] = ['hat_cauldron', 'levitation_sphere'];
 
-export const RELIC_QUEST_DEFS: Record<RelicId, RelicQuestDef> = {
+export const WILD_BOUNTY_ORDER: WildBountyId[] = [
+  'bounty_mist_wisp',
+  'bounty_shadow_wolf',
+  'bounty_stone_beetle',
+];
+
+export const GUILD_QUEST_ORDER: GuildQuestId[] = [
+  ...RELIC_QUEST_ORDER,
+  ...WILD_BOUNTY_ORDER,
+];
+
+export const GUILD_QUEST_DEFS: Record<GuildQuestId, GuildQuestDef> = {
   hat_cauldron: {
     id: 'hat_cauldron',
+    kind: 'relic',
+    difficulty: 'medium',
+    difficultyLabel: 'Trung Bình · (★★☆)',
+    recommendedPartySize: 2,
+    minPartySize: 1,
+    maxPartySize: 2,
+    eligibleNpcIds: ['phong_vu', 'nguyet_linh', 'to_tam', 'thiet_hung'],
     relicName: 'Vạc Đội Mũ Rừng Sương',
     relicImg: '/assets/sprites/decor_hat_cauldron.webp',
     powerSummary:
       'Đặt trong tiệm sẽ ban phúc cho Vạc Giả Kim: tăng mạnh tỉ lệ ra thuốc phẩm chất cao và có 25% cơ hội giữ lại 1 nguyên liệu vừa nấu.',
+    rewardReputation: 5,
     biomes: ['forest', 'marsh', 'cavern', 'brook'],
     locationLabel: 'Hốc Cây Sồi Phủ Độc · Rừng Sương Sâu',
     monsterName: 'Tinh Linh Bùn Độc & Rễ Tầm Xuân Gai',
@@ -94,7 +130,7 @@ export const RELIC_QUEST_DEFS: Record<RelicId, RelicQuestDef> = {
         text: 'Lớp rễ sẽ héo rũ nếu tưới thuốc thanh tẩy đúng vào gốc cây trước khi nhấc vạc lên.',
         isAccurate: true,
         npcReaction:
-          'Chi tiết đắt giá đấy! Thay vì chém bừa làm trầy cổ vật, mình sẽ dội thuốc thẳng vào gốc rễ.',
+          'Chi tiết đắt giá đấy! Thay vì chém bừa làm trầy cổ vật, cả đội sẽ dội thuốc thẳng vào gốc rễ.',
       },
       {
         id: 'hat_clue_wrong',
@@ -106,24 +142,24 @@ export const RELIC_QUEST_DEFS: Record<RelicId, RelicQuestDef> = {
     ],
     contractTitle: 'Ủy Thác: Giải Cứu Vạc Đội Mũ Rừng Sương',
     contractDescription:
-      'Cần mạo hiểm giả thông thuộc địa hình rừng sâu cùng áp sát Hốc Sồi Cổ, vượt qua màn bào tử tím của Tinh Linh Bùn Độc để thu hồi cổ vật Vạc Đội Mũ.',
+      'Lễ tân Thảo Chi đánh giá đây là sự kiện Trung Bình: nên đi tổ đội 2 mạo hiểm giả (1 người bắn tỉa/dẫn hướng xuyên tán cây + 1 người cắt rễ gai) để vượt màn bào tử tím an toàn.',
     requiredPotions: ['forest_antidote', 'ruby_vitality', 'sacred_panacea', 'nacre_purifier'],
     minGenerousGold: 90,
-    recommendedGold: 120,
-    adventurerNpcId: 'phong_vu',
+    recommendedGold: 130,
+    adventurerNpcId: 'nguyet_linh',
     npcAcceptLine:
-      'Bảng ủy thác này viết rất rõ ràng, thù lao lại hậu hĩnh và đúng loại thuốc chống độc {ta} đang cần cho tuyến rừng sâu. {Ban} kể lại mọi chi tiết đã quan sát được đi, xong rồi mình cùng lên đường!',
+      'Bảng ủy thác từ quầy lễ tân viết rất rõ ràng, thù lao lại hậu hĩnh và đúng loại thuốc chống độc tụi {ta} đang cần cho tuyến rừng sâu. {Ban} kể lại mọi chi tiết đã quan sát được đi, xong rồi mình cùng lên đường!',
     expeditionSteps: [
       {
         narration:
-          'Phong Vũ dẫn lối men theo triền gió ngược tiến vào Hốc Cây Sồi Cổ. Đúng như lời bạn mô tả, làn khói bào tử tím đang cuộn quanh chiếc vạc cổ.',
+          'Tổ đội men theo triền gió ngược tiến vào Hốc Cây Sồi Cổ. Đúng như lời bạn mô tả, làn khói bào tử tím đang cuộn quanh chiếc vạc cổ.',
         npcDialogue:
           'Đúng y như {ban} kể! Đưa {ta} lọ thuốc trong gói ủy thác nào, {ta} sẽ phủ một lớp sương giải độc lên mũi tên rồi bắn mở đường.',
         actionLabel: 'Trao thuốc & mở đường xuyên khói tím',
       },
       {
         narration:
-          'Mũi tên thấm dược lực rạch tan màn khói tím. Tinh Linh Bùn Độc gầm khẽ rồi lùi vào bóng tối, nhưng đám rễ tầm xuân gai vẫn siết chặt quanh quai vạc.',
+          'Mũi tên thấm dược lực rạch tan màn khói tím. Tinh Linh Bùn Độc gầm khẽ rồi lùi vào bóng tối, còn đồng đội áp sát gốc rễ tầm xuân gai.',
         npcDialogue:
           'Con tinh linh lùi rồi! Giờ mình rưới phần thuốc còn lại vào gốc rễ như kế hoạch — nhẹ tay thôi kẻo làm móp chiếc mũ rêu trên vạc.',
         actionLabel: 'Rưới thuốc làm héo rễ gai cổ thụ',
@@ -142,10 +178,18 @@ export const RELIC_QUEST_DEFS: Record<RelicId, RelicQuestDef> = {
 
   levitation_sphere: {
     id: 'levitation_sphere',
+    kind: 'relic',
+    difficulty: 'hard',
+    difficultyLabel: 'Khó · Nguy Hiểm Cao (★★★)',
+    recommendedPartySize: 3,
+    minPartySize: 2,
+    maxPartySize: 3,
+    eligibleNpcIds: ['minh_khoi', 'thiet_hung', 'tuyet_lan', 'to_tam', 'nguyet_linh'],
     relicName: 'Hỗn Thiên Nghi Trọng Lực',
     relicImg: '/assets/sprites/decor_levitation_sphere.webp',
     powerSummary:
       'Đặt trong tiệm sẽ mở khóa phép "Bay lơ lửng" khi Sắp Xếp Tiệm: cho phép mọi đồ trang trí và bình thuốc lơ lửng nhẹ nhàng giữa không trung!',
+    rewardReputation: 5,
     biomes: ['frost_peak', 'mine', 'cavern', 'meadow', 'orchard', 'harbor'],
     locationLabel: 'Khe Nứt Trọng Lực · Sườn Đá Tinh Tú',
     monsterName: 'Hộ Vệ Đá Treo & Sương Mù Đảo Chiều',
@@ -163,21 +207,21 @@ export const RELIC_QUEST_DEFS: Record<RelicId, RelicQuestDef> = {
         text: 'Khe nứt làm mất trọng lực khiến đá trôi nổi xung quanh Hỗn Thiên Nghi.',
         isAccurate: true,
         npcReaction:
-          'Hiểu rồi, {ta} sẽ ghìm mũi kiếm vào vách đá làm điểm tựa để không bị hất bay.',
+          'Hiểu rồi! Đội sẽ chia người giăng dây neo vào vách đá làm điểm tựa để không bị hất bay.',
       },
       {
         id: 'sphere_clue_2',
         text: 'Sương mù tinh tú quanh đó gây lóa mắt và mất phương hướng nếu không có thuốc nhìn đêm hoặc định thần.',
         isAccurate: true,
         npcReaction:
-          'Chuẩn xác! Nhờ bình thuốc {ban} chuẩn bị sẵn mà {ta} có thể nhìn xuyên màn sương mù đó.',
+          'Chuẩn xác! Nhờ bình thuốc {ban} chuẩn bị sẵn mà cả đội có thể nhìn xuyên màn sương mù đó.',
       },
       {
         id: 'sphere_clue_3',
         text: 'Phải canh đúng lúc các vòng đồng của quả cầu xoay thẳng hàng mới đánh trúng lõi pha lê sau lưng Hộ Vệ.',
         isAccurate: true,
         npcReaction:
-          'Thông tin cực kỳ quan trọng! Nếu không biết nhịp xoay đó thì có chém cả ngày cũng trượt.',
+          'Thông tin cực kỳ quan trọng! Nếu không biết nhịp xoay đó thì có đánh cả ngày cũng trượt.',
       },
       {
         id: 'sphere_clue_wrong',
@@ -189,31 +233,31 @@ export const RELIC_QUEST_DEFS: Record<RelicId, RelicQuestDef> = {
     ],
     contractTitle: 'Ủy Thác: Thu Hồi Hỗn Thiên Nghi Trọng Lực',
     contractDescription:
-      'Xâm nhập khe nứt không trọng lực, giữ tỉnh táo xuyên qua màn sương sao và đánh trúng điểm yếu của Hộ Vệ Đá Treo để mang Hỗn Thiên Nghi trở về.',
+      'Độ khó Cao (Khuyên dùng tổ đội 3 người): Cần tiên phong khiên đỡ đá bay, pháp sư định vị nhịp xoay và thích khách/kiếm sĩ đánh trúng lõi pha lê sau lưng Hộ Vệ.',
     requiredPotions: [
       'owleye_philter',
       'moondust_serenity',
       'starlight_elixir',
       'glacier_clarity_draft',
     ],
-    minGenerousGold: 120,
-    recommendedGold: 150,
-    adventurerNpcId: 'tuyet_lan',
+    minGenerousGold: 130,
+    recommendedGold: 180,
+    adventurerNpcId: 'minh_khoi',
     npcAcceptLine:
-      'Nhiệm vụ về Hỗn Thiên Nghi này đúng sở trường viễn chinh của {ta}. Thù lao rất xứng đáng kèm đúng bình thuốc xuyên sương mù! {Ban} hãy kể rõ những gì đã thấy ở khe nứt rồi hai chị em mình cùng xuất phát.',
+      'Ủy thác hạng Khó về Hỗn Thiên Nghi này đúng chuyên môn của tụi {ta}! Thù lao rất xứng đáng kèm đúng bình thuốc xuyên sương mù. {Ban} hãy kể rõ những gì đã thấy ở khe nứt rồi cả đội cùng xuất phát!',
     expeditionSteps: [
       {
         narration:
-          'Càng gần Khe Nứt Trọng Lực, những viên sỏi dưới chân càng khẽ nhấc mình lên không trung. Màn sương sao trắng xóa che khuất toàn bộ lối đi.',
+          'Càng gần Khe Nứt Trọng Lực, những viên sỏi dưới chân càng khẽ nhấc mình lên không trung. Tổ đội chia đội hình: tiên phong giữ dây neo, còn lại uống thuốc xuyên sương.',
         npcDialogue:
-          'Khí trường mạnh thật! Nào, uống một ngụm thuốc {ban} mang theo để giữ mắt sáng và đầu óc minh mẫn trước khi bước vào vòng sương.',
-        actionLabel: 'Dùng thuốc xuyên sương & tiến vào khe nứt',
+          'Khí trường mạnh thật! Nào, chia nhau một ngụm thuốc {ban} mang theo để giữ mắt sáng và đầu óc minh mẫn trước khi bước vào vòng sương.',
+        actionLabel: 'Dùng thuốc xuyên sương & ổn định đội hình',
       },
       {
         narration:
-          'Nhờ dược lực, bóng dáng Hộ Vệ Đá Treo hiện rõ giữa màn sương. Các vòng đồng của Hỗn Thiên Nghi bắt đầu xoay chậm dần rồi khớp thành một đường thẳng rực sáng!',
+          'Nhờ dược lực và ánh trượng hổ phách soi nhịp, bóng dáng Hộ Vệ Đá Treo hiện rõ. Các vòng đồng của Hỗn Thiên Nghi xoay chậm dần rồi khớp thành một đường thẳng rực sáng!',
         npcDialogue:
-          'Chính là khoảnh khắc này! {Ban} giữ vững nhịp ánh sáng để {ta} lao tới đánh thẳng vào lõi pha lê phía sau lưng nó!',
+          'Chính là khoảnh khắc này! Tiên phong ghìm khiên giữ chân nó để đồng đội vòng ra sau đánh thẳng vào lõi pha lê!',
         actionLabel: 'Phối hợp đánh trúng lõi pha lê của Hộ Vệ',
       },
       {
@@ -225,43 +269,291 @@ export const RELIC_QUEST_DEFS: Record<RelicId, RelicQuestDef> = {
       },
     ],
     completionDialogue:
-      'Một chuyến hợp tác hoàn hảo! Hẹn gặp lại {ban} ở tiệm thuốc để {ta} xem những món đồ bay lơ lửng đẹp mắt nhé.',
+      'Một chuyến hợp tác ăn ý tuyệt đối! Hẹn gặp lại {ban} ở tiệm thuốc để ngắm những món đồ bay lơ lửng đẹp mắt nhé.',
   },
+
+  bounty_mist_wisp: {
+    id: 'bounty_mist_wisp',
+    kind: 'bounty',
+    difficulty: 'easy',
+    difficultyLabel: 'Dễ · (★☆☆)',
+    recommendedPartySize: 1,
+    minPartySize: 1,
+    maxPartySize: 2,
+    eligibleNpcIds: ['nguyet_linh', 'minh_khoi', 'to_tam'],
+    relicName: 'Xua Đuổi Bầy Ma Trơi Ven Nước',
+    relicImg: '/assets/sprites/herb_moonbloom.webp',
+    powerSummary:
+      'Dọn sạch bầy Ma Trơi quấy nhiễu lối hái thuốc ven nước. Nhận ngay nguyên liệu hiếm ven suối & danh tiếng tại Hội!',
+    rewardHerbs: [
+      { herbId: 'moonbloom', amount: 3 },
+      { herbId: 'clover', amount: 2 },
+      { herbId: 'moondust', amount: 2 },
+    ],
+    rewardReputation: 2,
+    biomes: ['brook', 'orchard', 'harbor'],
+    locationLabel: 'Bờ Đá Sương Lam · Ven Suối & Bến Nước',
+    monsterName: 'Bầy Đom Đóm Ma Trơi Tinh Nghịch',
+    encounterTitle: 'Bầy Ma Trơi Quấy Nhiễu Lối Đi!',
+    encounterStory:
+      'Một cụm Ma Trơi ánh lam bất ngờ vây quanh lối đi ven nước, nhấp nháy ánh sáng lạnh hòng dụ người qua đường đi lạc vào bụi gai.',
+    observedClues: [
+      'Đom Đóm Ma Trơi sợ ánh sáng dịu của thuốc soi đêm hoặc gió thoảng hương thảo mộc.',
+      'Chúng tụ tập đông nhất quanh các khóm hoa phát sáng ở bờ đá ẩm.',
+    ],
+    briefingClues: [
+      {
+        id: 'wisp_clue_1',
+        text: 'Lũ Ma Trơi tụ lại quanh bờ đá ẩm ven nước và lóa sáng khi có người lại gần.',
+        isAccurate: true,
+        npcReaction: 'Dễ xử lý thôi! Chỉ cần đứng ở mép đá khô là tránh được bẫy sương.',
+      },
+      {
+        id: 'wisp_clue_2',
+        text: 'Dùng thuốc Tầm Nhìn Đêm hoặc Sương Tĩnh Tâm giúp nhìn xuyên ánh sáng giả để giải tán cả bầy.',
+        isAccurate: true,
+        npcReaction: 'Đúng chuẩn luôn! Bình thuốc {ban} đính kèm sẽ dập tắt hào quang dụ đường của chúng.',
+      },
+      {
+        id: 'wisp_clue_wrong',
+        text: 'Phải dùng rìu nặng chém thật mạnh vào mặt nước mới đuổi được Ma Trơi.',
+        isAccurate: false,
+        npcReaction: 'Ơ kìa, Ma Trơi là tinh linh sương mù, chém xuống nước chỉ ướt áo thôi! {Ban} nhớ kỹ lại xem.',
+      },
+    ],
+    contractTitle: 'Ủy Thác: Dọn Đường Bầy Đom Đóm Ma Trơi',
+    contractDescription:
+      'Nhiệm vụ Dễ (Đề xuất 1 mạo hiểm giả): Lối đi ven nước bị bầy Ma Trơi trêu chọc người hái thuốc. Chỉ cần 1 mạo hiểm giả mang thuốc soi sáng hoặc gió nhẹ là đủ xua tan.',
+    requiredPotions: ['owleye_philter', 'lantern_berry_glow', 'moondust_serenity', 'skyfeather_breeze'],
+    minGenerousGold: 45,
+    recommendedGold: 65,
+    adventurerNpcId: 'to_tam',
+    npcAcceptLine:
+      'Nhiệm vụ nhẹ nhàng nhưng thù lao sòng phẳng thế này để {ta} xử lý giúp cho! {Ban} kể lại vị trí đám Ma Trơi rồi mình xuất phát ngay.',
+    expeditionSteps: [
+      {
+        narration:
+          'Ánh sáng lam ma quái lập lòe giữa màn sương ven bờ nước đúng như bạn chỉ dẫn.',
+        npcDialogue:
+          'Thấy bầy đèn ma kia rồi! Mở nắp bình thuốc trong túi ủy thác để hất luồng hương thanh tẩy theo gió nào.',
+        actionLabel: 'Tỏa dược lực phá ánh sáng giả',
+      },
+      {
+        narration:
+          'Bầy Ma Trơi tan tác như tàn tro dịu, để lộ một khóm Hoa Ánh Trăng và Cỏ Bốn Lá mọc tươi tốt ven bờ.',
+        npcDialogue:
+          'Lối đi thông thoáng rồi nhé! Mấy nhành hoa quý lộ ra sau màn sương này gửi lại cho tiệm thuốc của {ban} cả đấy.',
+        actionLabel: 'Thu lượm chiến lợi phẩm & về Hội',
+      },
+    ],
+    completionDialogue:
+      'Xong gọn nhẹ! Có dịp lại giao thêm việc qua lễ tân Thảo Chi cho tụi {ta} nhé.',
+  },
+
+  bounty_shadow_wolf: {
+    id: 'bounty_shadow_wolf',
+    kind: 'bounty',
+    difficulty: 'medium',
+    difficultyLabel: 'Trung Bình · (★★☆)',
+    recommendedPartySize: 2,
+    minPartySize: 1,
+    maxPartySize: 2,
+    eligibleNpcIds: ['to_tam', 'nguyet_linh', 'thiet_hung', 'phong_vu'],
+    relicName: 'Đẩy Lùi Sói Bóng Đêm',
+    relicImg: '/assets/sprites/herb_mandrake.webp',
+    powerSummary:
+      'Đuổi bầy Sói Bóng Đêm ra khỏi lối mòn Rừng Sương & Đồi Hoa. Thu về Rễ Nhân Sâm, Dây Leo Lam Quang & Lông Chim Rừng.',
+    rewardHerbs: [
+      { herbId: 'mandrake', amount: 3 },
+      { herbId: 'glow_vine', amount: 2 },
+      { herbId: 'bird_feather', amount: 2 },
+    ],
+    rewardReputation: 3,
+    biomes: ['forest', 'meadow'],
+    locationLabel: 'Lối Mòn Rừng Sương & Đồi Cỏ Rậm',
+    monsterName: 'Sói Bóng Đêm Lảng Vảng',
+    encounterTitle: 'Chạm Trán Sói Bóng Đêm Trên Đường Hái Thuốc!',
+    encounterStory:
+      'Một con Sói Bóng Đêm mắt phát sáng lục vừa nhảy từ bụi rậm ra chặn ngay lối mòn phía trước. Nó gầm gừ cảnh giác như đang bảo vệ lãnh thổ kiếm ăn quanh đây.',
+    observedClues: [
+      'Sói Bóng Đêm di chuyển rất nhanh trong bụi rậm và nhạy với mùi máu hoặc tiếng động lớn.',
+      'Nếu phối hợp gọng kìm hai người — một đánh lạc hướng, một tiếp cận thầm lặng — sẽ ép nó bỏ chạy ngay.',
+    ],
+    briefingClues: [
+      {
+        id: 'wolf_clue_1',
+        text: 'Con sói thường nấp sau bụi tầm xuân dày và lao ra bất ngờ khi nghe tiếng bước chân.',
+        isAccurate: true,
+        npcReaction: 'Biết điểm ẩn nấp của nó rồi thì cung thủ hoặc trinh sát sẽ chặn đầu từ sườn đồi.',
+      },
+      {
+        id: 'wolf_clue_2',
+        text: 'Cần mang theo thuốc tăng tốc độ, ẩn thân hoặc hồi máu để giữ an toàn khi áp sát.',
+        isAccurate: true,
+        npcReaction: 'Rất chu đáo! Bình thuốc này giúp nhịp di chuyển của đội nhanh hơn cả phản xạ của sói.',
+      },
+      {
+        id: 'wolf_clue_wrong',
+        text: 'Con sói rất hiền và thích ăn mật ong rừng nếu đưa tay lại gần.',
+        isAccurate: false,
+        npcReaction: 'Đừng đùa chứ! Sói Bóng Đêm hung hãn lắm, đưa tay lại gần là gặp nguy ngay.',
+      },
+    ],
+    contractTitle: 'Ủy Thác: Đẩy Lùi Sói Bóng Đêm Lảng Vảng',
+    contractDescription:
+      'Độ khó Trung Bình (Đề xuất 2 mạo hiểm giả): Con sói rất tinh ranh và nhanh nhẹn; Thảo Chi đề xuất cử 2 người phối hợp khép góc để đuổi nó vào rừng sâu an toàn.',
+    requiredPotions: ['ruby_vitality', 'hunter_feather_wind', 'shadow_whisker_stealth', 'lionheart_potion'],
+    minGenerousGold: 70,
+    recommendedGold: 95,
+    adventurerNpcId: 'to_tam',
+    npcAcceptLine:
+      'Kèo đuổi Sói Bóng Đêm này tụi {ta} nhận ngay! Có người bọc sườn cùng phối hợp với đúng loại thuốc {ban} chuẩn bị là quá yên tâm.',
+    expeditionSteps: [
+      {
+        narration:
+          'Từ trên triền gió, tổ đội phát hiện bóng Sói Bóng Đêm đang rình rập quanh gốc sồi rậm.',
+        npcDialogue:
+          'Phát hiện dấu chân sói rồi! Uống một ngụm thuốc để giữ bước chân nhẹ êm rồi mình áp sát theo thế gọng kìm.',
+        actionLabel: 'Khép vòng vây đánh lạc hướng sói',
+      },
+      {
+        narration:
+          'Bị kẹp giữa mũi tên cảnh cáo và song kiếm vây sườn, con Sói Bóng Đêm cụp đuôi phóng thẳng vào rừng sâu, trả lại lối mòn bình yên.',
+        npcDialogue:
+          'Nó chạy mất dạng rồi! Dưới hang bụi vừa rồi lộ ra mấy củ Nhân Sâm Rừng và dây leo lam quang nguyên vẹn luôn này.',
+        actionLabel: 'Thu chiến lợi phẩm & trở về',
+      },
+    ],
+    completionDialogue:
+      'Đường mòn rừng giờ an toàn rồi! Cảm ơn {ban} đã tin tưởng Hội Mạo Hiểm Giả nhé.',
+  },
+
+  bounty_stone_beetle: {
+    id: 'bounty_stone_beetle',
+    kind: 'bounty',
+    difficulty: 'medium',
+    difficultyLabel: 'Trung Bình · (★★☆)',
+    recommendedPartySize: 2,
+    minPartySize: 2,
+    maxPartySize: 3,
+    eligibleNpcIds: ['thiet_hung', 'minh_khoi', 'to_tam', 'bram'],
+    relicName: 'Phá Vây Bọ Giáp Đá Khổng Lồ',
+    relicImg: '/assets/sprites/stone_amethyst_geode.webp',
+    powerSummary:
+      'Đánh bật Bọ Giáp Đá khỏi hành lang mỏ cổ. Nhận ngay Mảnh Ngọc Lục Bảo, Cụm Pyrite Vàng & Thạch Anh Tím!',
+    rewardHerbs: [
+      { herbId: 'emerald_shard', amount: 2 },
+      { herbId: 'pyrite_cluster', amount: 2 },
+      { herbId: 'amethyst_geode', amount: 2 },
+    ],
+    rewardReputation: 3,
+    biomes: ['mine', 'cavern', 'frost_peak'],
+    locationLabel: 'Hành Lang Hang Quặng & Vách Đá Lạnh',
+    monsterName: 'Bọ Giáp Đá Khổng Lồ',
+    encounterTitle: 'Ma Vật Chắn Lối Hang Đá!',
+    encounterStory:
+      'Tiếng lạo xạo vang lên từ vách đá — một con Bọ Giáp Đá to bằng chiếc bàn gỗ đang chắn ngang lối hẹp, hai chiếc càng sắc lẹm va vào nhau tóe lửa.',
+    observedClues: [
+      'Lớp vỏ lưng của Bọ Giáp Đá cứng như sắt nguội, nhưng phần khớp bụng dưới rất yếu.',
+      'Không gian hang hẹp cần người cầm khiên đứng chặn càng trước khi đồng đội đánh vào khe giáp.',
+    ],
+    briefingClues: [
+      {
+        id: 'beetle_clue_1',
+        text: 'Con bọ chắn ngang khe đá hẹp, hai chiếc càng trước kẹp rất khỏe và bắn tia lửa.',
+        isAccurate: true,
+        npcReaction: 'May quá! Khiên sồi và thuốc tăng lực sẽ giúp đội đứng vững trước cú húc của nó.',
+      },
+      {
+        id: 'beetle_clue_2',
+        text: 'Lớp mai trên cứng nhưng phần bụng dưới mềm, phải có người ghìm mặt trước để người khác tấn công sườn.',
+        isAccurate: true,
+        npcReaction: 'Chiến thuật chuẩn không cần chỉnh! Cứ làm đúng bài đó là bọ lớn mấy cũng chịu thua.',
+      },
+      {
+        id: 'beetle_clue_wrong',
+        text: 'Lớp mai của nó làm bằng rêu mềm nên chỉ cần chạm nhẹ là vỡ tan.',
+        isAccurate: false,
+        npcReaction: 'Khà khà, không có chuyện mai bọ đá lại mềm như rêu đâu! {Ban} nhớ lại kỹ xem.',
+      },
+    ],
+    contractTitle: 'Ủy Thác: Dọn Lối Bọ Giáp Đá Hang Sâu',
+    contractDescription:
+      'Độ khó Trung Bình (Khuyên dùng 2–3 mạo hiểm giả): Trong hang đá chật hẹp cần 1 tiên phong khiên đỡ càng bọ và đồng đội đánh điểm yếu dưới bụng.',
+    requiredPotions: ['iron_coal_blacksmith_draught', 'hearthfire_tonic', 'amber_warmth_balm', 'mandrake_vigor'],
+    minGenerousGold: 85,
+    recommendedGold: 115,
+    adventurerNpcId: 'thiet_hung',
+    npcAcceptLine:
+      'Khà khà, gặp đúng món bọ giáp cứng sở trường của {ta} rồi! Có tổ đội hợp sức kèm bình thuốc tăng lực này thì nó không cản nổi nửa bước.',
+    expeditionSteps: [
+      {
+        narration:
+          'Tiếng càng đá va nhau vang dội khắp vách hang. Tiên phong nâng khiên sồi bước lên chặn đòn đầu tiên.',
+        npcDialogue:
+          'Uống xong lọ thuốc ấm người này thấy gân cốt khỏe hẳn! Giờ giữ vững mặt trước để anh em tìm khe giáp dưới bụng nó!',
+        actionLabel: 'Chặn đòn càng bọ & phá thế cân bằng',
+      },
+      {
+        narration:
+          'Bị hất ngửa giữa khe đá, Bọ Giáp Đá vội bò lùi vào mạch hầm bỏ hoang, để lại phía sau những cụm tinh thể lấp lánh gắn trên vách.',
+        npcDialogue:
+          'Xong việc! Mấy mảnh ngọc lục bảo với thạch anh vừa lộ sau vách đá này đều là phần của {ban} đấy.',
+        actionLabel: 'Thu khoáng thạch quý & quay về Hội',
+      },
+    ],
+    completionDialogue:
+      'Hang đá thông thoáng rồi nhé! Lúc nào cần đi kèo nặng ký cứ ghé Hội gọi {ta}!',
+  },
+};
+
+export const RELIC_QUEST_DEFS: Record<RelicId, GuildQuestDef> = {
+  hat_cauldron: GUILD_QUEST_DEFS.hat_cauldron,
+  levitation_sphere: GUILD_QUEST_DEFS.levitation_sphere,
 };
 
 export const WILD_ENCOUNTERS: WildEncounterDef[] = [
   {
     id: 'wild_shadow_wolf',
+    bountyQuestId: 'bounty_shadow_wolf',
     biomes: ['forest', 'marsh', 'meadow'],
     monsterName: 'Sói Bóng Đêm Lảng Vảng',
     title: 'Chạm Trán Ma Vật Trên Đường Hái Thuốc!',
     story:
       'Một con Sói Bóng Đêm mắt phát sáng lục vừa nhảy từ bụi rậm ra chặn ngay lối mòn phía trước. Nó gầm gừ cảnh giác như đang bảo vệ lãnh thổ kiếm ăn quanh đây.',
-    clueNote: 'Nếu không có vũ khí bên mình, bạn có thể đi đường vòng an toàn hoặc quay về làng nhờ Kael / Hội Mạo Hiểm Giả hỗ trợ.',
-    suggestedNpcId: 'kael',
-    detourNote: 'Bạn khéo léo lùi bước men theo triền cỏ rậm đi đường vòng, tránh được Sói Bóng Đêm an toàn.',
+    clueNote:
+      'Nếu không có vũ khí bên mình, bạn có thể đi đường vòng an toàn hoặc về Hội Mạo Hiểm Giả gặp lễ tân Thảo Chi treo ủy thác đuổi sói.',
+    suggestedNpcId: 'to_tam',
+    detourNote:
+      'Bạn khéo léo lùi bước men theo triền cỏ rậm đi đường vòng, tránh được Sói Bóng Đêm an toàn.',
   },
   {
     id: 'wild_stone_beetle',
+    bountyQuestId: 'bounty_stone_beetle',
     biomes: ['mine', 'cavern', 'frost_peak'],
     monsterName: 'Bọ Giáp Đá Khổng Lồ',
     title: 'Ma Vật Chắn Lối Hang Đá!',
     story:
       'Tiếng lạo xạo vang lên từ vách đá — một con Bọ Giáp Đá to bằng chiếc bàn gỗ đang chắn ngang lối hẹp, hai chiếc càng sắc lẹm va vào nhau tóe lửa.',
-    clueNote: 'Bạn có thể quay gót đi vòng sang khe suối khác, hoặc về làng tìm Đội trưởng Garen hay ghé Hội Mạo Hiểm Giả.',
-    suggestedNpcId: 'garen',
-    detourNote: 'Bạn rẽ sang lối hẹp bên sườn đá, giữ im lặng vòng qua chỗ Bọ Giáp Đá bình yên vô sự.',
+    clueNote:
+      'Bạn có thể quay gót đi vòng sang khe suối khác, hoặc về Hội Mạo Hiểm Giả chiêu mộ tổ đội phá vây Bọ Giáp Đá.',
+    suggestedNpcId: 'thiet_hung',
+    detourNote:
+      'Bạn rẽ sang lối hẹp bên sườn đá, giữ im lặng vòng qua chỗ Bọ Giáp Đá bình yên vô sự.',
   },
   {
     id: 'wild_mist_wisp',
+    bountyQuestId: 'bounty_mist_wisp',
     biomes: ['brook', 'orchard', 'harbor'],
     monsterName: 'Đom Đóm Ma Trơi Tinh Nghịch',
     title: 'Bầy Ma Trơi Quấy Nhiễu Lối Đi!',
     story:
       'Một cụm Ma Trơi ánh lam bất ngờ vây quanh lối đi ven nước, nhấp nháy ánh sáng lạnh hòng dụ người qua đường đi lạc vào bụi gai.',
-    clueNote: 'Đi đường vòng sẽ mất thêm chút bước chân, hoặc bạn có thể về Làng Sương tìm mạo hiểm giả giúp sức.',
-    suggestedNpcId: 'lancel',
-    detourNote: 'Bạn che đèn bước men theo bờ đá sáng, tránh khỏi vòng vây Ma Trơi an toàn.',
+    clueNote:
+      'Đi đường vòng sẽ mất thêm chút bước chân, hoặc bạn có thể về Hội Mạo Hiểm Giả treo ủy thác xua đuổi Ma Trơi.',
+    suggestedNpcId: 'nguyet_linh',
+    detourNote:
+      'Bạn che đèn bước men theo bờ đá sáng, tránh khỏi vòng vây Ma Trơi an toàn.',
   },
 ];
 
@@ -269,29 +561,57 @@ export interface ContractAppealEvaluation {
   isGoldEnough: boolean;
   isPotionValid: boolean;
   isAttractive: boolean;
+  willAcceptImmediately: boolean;
+  minGoldRequired: number;
+  recommendedGoldForParty: number;
   appealLabel: string;
   npcComment: string;
 }
 
+export function getPartyGoldTargets(
+  questId: GuildQuestId,
+  partySize?: number,
+): { minGold: number; recommendedGold: number } {
+  const def = GUILD_QUEST_DEFS[questId];
+  const size = Math.max(
+    def.minPartySize,
+    Math.min(def.maxPartySize, partySize ?? def.recommendedPartySize),
+  );
+  // Extra companions split travel provisions: +15G min / +20G rec per extra slot beyond 1
+  const extraMembers = Math.max(0, size - def.minPartySize);
+  return {
+    minGold: def.minGenerousGold + extraMembers * 15,
+    recommendedGold: def.recommendedGold + extraMembers * 20,
+  };
+}
+
 export function evaluateContractAppeal(
-  questId: RelicId,
+  questId: GuildQuestId,
   goldBounty: number,
   selectedPotion: PotionItem | null,
+  partySize?: number,
 ): ContractAppealEvaluation {
-  const def = RELIC_QUEST_DEFS[questId];
-  const isGoldEnough = goldBounty >= def.minGenerousGold;
+  const def = GUILD_QUEST_DEFS[questId];
+  const targetPartySize = partySize ?? def.recommendedPartySize;
+  const { minGold, recommendedGold } = getPartyGoldTargets(questId, targetPartySize);
+  const isGoldEnough = goldBounty >= minGold;
   const isPotionValid = Boolean(
     selectedPotion && def.requiredPotions.includes(selectedPotion.potionId),
   );
   const isAttractive = isGoldEnough && isPotionValid;
+  const willAcceptImmediately = isAttractive && goldBounty >= recommendedGold;
 
   if (!selectedPotion) {
     return {
       isGoldEnough,
       isPotionValid: false,
       isAttractive: false,
+      willAcceptImmediately: false,
+      minGoldRequired: minGold,
+      recommendedGoldForParty: recommendedGold,
       appealLabel: 'Thiếu bình thuốc chỉ định',
-      npcComment: 'Tờ giao nhiệm vụ ghi rõ cần đính kèm 1 bình thuốc phù hợp mới đủ an toàn xuất phát.',
+      npcComment:
+        'Tờ giao nhiệm vụ ghi rõ cần đính kèm 1 bình thuốc phù hợp mới đủ an toàn xuất phát.',
     };
   }
   if (!isPotionValid) {
@@ -300,6 +620,9 @@ export function evaluateContractAppeal(
       isGoldEnough,
       isPotionValid: false,
       isAttractive: false,
+      willAcceptImmediately: false,
+      minGoldRequired: minGold,
+      recommendedGoldForParty: recommendedGold,
       appealLabel: 'Thuốc chưa đúng yêu cầu',
       npcComment: `${pName} không phù hợp với đặc tính của ma vật trong bản ủy thác này.`,
     };
@@ -309,20 +632,49 @@ export function evaluateContractAppeal(
       isGoldEnough: false,
       isPotionValid: true,
       isAttractive: false,
-      appealLabel: `Thù lao còn thấp (Cần tối thiểu ${def.minGenerousGold} Vàng)`,
-      npcComment: `Chuyến đi có ma vật nguy hiểm, thù lao ${goldBounty} Vàng chưa đủ hấp dẫn để mạo hiểm giả nhận kèo.`,
+      willAcceptImmediately: false,
+      minGoldRequired: minGold,
+      recommendedGoldForParty: recommendedGold,
+      appealLabel: `Thù lao còn thấp (Cần tối thiểu ${minGold} Vàng cho ${targetPartySize} người)`,
+      npcComment: `Với độ khó ${def.difficultyLabel} và tổ đội ${targetPartySize} người, thù lao ${goldBounty} Vàng chưa đủ hấp dẫn để lễ tân Thảo Chi niêm yết.`,
     };
   }
-  const extraGenerous = goldBounty >= def.recommendedGold;
+  if (willAcceptImmediately) {
+    return {
+      isGoldEnough: true,
+      isPotionValid: true,
+      isAttractive: true,
+      willAcceptImmediately: true,
+      minGoldRequired: minGold,
+      recommendedGoldForParty: recommendedGold,
+      appealLabel: 'Rất hậu hĩnh — Sẽ có đội nhận rất nhanh!',
+      npcComment: `Thù lao hậu hĩnh cho ${targetPartySize} mạo hiểm giả kèm thuốc chuẩn bài — ghé hỏi Thảo Chi là thấy người nhận ngay!`,
+    };
+  }
   return {
     isGoldEnough: true,
     isPotionValid: true,
     isAttractive: true,
-    appealLabel: extraGenerous
-      ? 'Rất hậu hĩnh — Mạo hiểm giả tranh nhau nhận!'
-      : 'Đủ hấp dẫn — Mạo hiểm giả sẵn sàng nhận!',
-    npcComment: extraGenerous
-      ? 'Thù lao hậu hĩnh kèm thuốc chuẩn bài thế này chắc chắn sẽ có người nhận ngay lập tức!'
-      : 'Điều kiện hợp lý và đủ an toàn, mạo hiểm giả ở Hội sẵn sàng nhận ủy thác.',
+    willAcceptImmediately: false,
+    minGoldRequired: minGold,
+    recommendedGoldForParty: recommendedGold,
+    appealLabel: 'Đủ điều kiện niêm yết — Chờ mạo hiểm giả ký nhận',
+    npcComment: `Thảo Chi sẽ dán tờ ủy thác lên bảng (${targetPartySize} người). Bạn có thể quay lại hỏi thăm tình hình hoặc tăng thêm thưởng lên ${recommendedGold}G để chốt đội sớm.`,
   };
+}
+
+export function formatPartyNames(npcIds: NpcId[]): string {
+  const names = npcIds.map((id) => NPCS[id]?.name).filter(Boolean);
+  if (names.length === 0) return 'Mạo hiểm giả';
+  if (names.length === 1) return names[0];
+  if (names.length === 2) return `${names[0]} & ${names[1]}`;
+  return `${names.slice(0, -1).join(', ')} & ${names[names.length - 1]}`;
+}
+
+export function getQuestRewardSummaryText(def: GuildQuestDef): string {
+  if (def.kind === 'relic') return def.powerSummary;
+  const herbStr = (def.rewardHerbs || [])
+    .map((r) => `+${r.amount} ${HERBS[r.herbId]?.name || r.herbId}`)
+    .join(' · ');
+  return herbStr || def.powerSummary;
 }

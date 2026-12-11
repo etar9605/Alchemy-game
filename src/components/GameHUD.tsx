@@ -57,6 +57,7 @@ interface GameHUDProps {
   musicOn: boolean;
   isPanoramic: boolean;
   isDecoratingShop: boolean;
+  hasGuildAlert?: boolean;
   onSelectScene: (scene: SceneId) => void;
   onTogglePanoramic: () => void;
   onToggleNpcDirectory: () => void;
@@ -99,6 +100,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
   musicOn,
   isPanoramic,
   isDecoratingShop,
+  hasGuildAlert = false,
   onSelectScene,
   onTogglePanoramic,
   onToggleNpcDirectory,
@@ -154,7 +156,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
     .sort((a, b) => (herbs[b] || 0) - (herbs[a] || 0))
     .slice(0, 8);
 
-  const isGathering = scene !== 'shop' && scene !== 'plaza';
+  const isGathering = scene !== 'shop' && scene !== 'plaza' && scene !== 'guild';
   const activeGatherMeta = isGathering ? GATHERING_SCENES_META[scene as GatheringSceneId] : null;
   const totalNpcCount = Object.keys(NPCS).length;
 
@@ -245,6 +247,28 @@ export const GameHUD: React.FC<GameHUDProps> = ({
             title="Quảng Trường Làng — Gặp dân làng & sạp hàng"
           >
             Làng Sương
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              closePopovers();
+              onSelectScene('guild');
+            }}
+            className={`relative h-8 rounded-lg px-3 text-[13px] font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              scene === 'guild'
+                ? 'bg-white text-[#2c221a] shadow-sm ring-1 ring-[#cbb99b]'
+                : 'text-[#5c4938] hover:bg-[#e5d8c3] hover:text-[#2c221a]'
+            }`}
+            title="Hội Mạo Hiểm Giả — Gặp lễ tân Thảo Chi, gửi & hỏi thăm ủy thác"
+          >
+            Hội Mạo Hiểm
+            {hasGuildAlert && (
+              <span
+                aria-hidden="true"
+                className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[#b45309] ring-2 ring-[#f3ead8]"
+              />
+            )}
           </button>
 
           <button

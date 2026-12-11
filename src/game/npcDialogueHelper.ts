@@ -27,7 +27,7 @@ interface NpcSmallTalkProfile {
 
 const DEFAULT_FAREWELLS = [
   'Trò chuyện với {ban} nãy giờ thấy nhẹ cả người! Thôi {ta} xin phép về làm nốt việc kẻo muộn, hẹn mai lại ghé nhé.',
-  'Ngửi mùi thảo mộc trong tiệm dễ chịu quá mà ngồi hoài lại quên giờ mất. {Ta} về trước đây, chúc tiệm luôn đông khách!',
+  'Ngồi trò chuyện dễ chịu quá mà nói hoài lại quên giờ mất. {Ta} về trước đây, chúc tiệm {ban} luôn đông khách!',
 ]
 
 const NPC_TALK_PROFILES: Partial<Record<NpcId, NpcSmallTalkProfile>> = {
@@ -52,7 +52,7 @@ const NPC_TALK_PROFILES: Partial<Record<NpcId, NpcSmallTalkProfile>> = {
   },
   gorm: {
     workLines: [
-      'Sáng giờ bác quai búa rèn liền ba lưỡi rìu cho dân đốn củi, mồ hôi ướt đẫm cả tạp dề da. May mà trong tiệm cháu lúc nào cũng mát rượi mùi lá cây.',
+      'Sáng giờ bác quai búa rèn liền ba lưỡi rìu cho dân đốn củi, mồ hôi ướt đẫm cả tạp dề da. Ngửi thoảng mùi lá cây từ tiệm cháu sang mà thấy dịu hẳn.',
       'Than đá chuyến vừa rồi Đội trưởng Garen mang về cháy đượm lắm, giữ lửa lò suốt buổi mà chẳng khói chút nào.',
     ],
     villageLines: [
@@ -84,7 +84,7 @@ const NPC_TALK_PROFILES: Partial<Record<NpcId, NpcSmallTalkProfile>> = {
     ],
     tipLine: 'Em đi tuần thấy ngoài Đồng Cỏ Mây hay mọc bồ công anh với cỏ bốn lá lắm, còn sau Vườn Quả có mấy cây táo dễ trèo nữa đó {ban}!',
     farewells: [
-      'Em phải về phụ mẹ dọn cơm đây ạ! Chiều em đi tuần ngang tiệm sẽ ghé chào {ban} nha!',
+      'Em phải về phụ mẹ dọn cơm đây ạ! Lát đi tuần ngang tiệm em lại ghé thăm {ban} nha!',
       'Tạm biệt {ban} nhé, em ra Quảng Trường chơi trốn tìm, lần này em nhất định thắng!',
     ],
   },
@@ -198,7 +198,7 @@ const NPC_TALK_PROFILES: Partial<Record<NpcId, NpcSmallTalkProfile>> = {
     ],
     tipLine: 'Lông chim rừng, lông chim xanh, kén tằm hay trứng chim đốm khó nhặt trực tiếp ngoài đất lắm. Em cứ ghé sạp của anh ở Quảng Trường chọn là có ngay!',
     farewells: [
-      'Anh về kiểm tra lại giỏ hàng ngoài Quảng Trường xem còn thiếu gì không. Chào em nhé!',
+      'Anh quay lại sắp xếp mấy món hàng trên sạp kẻo khách hỏi. Chào em nhé!',
       'Cần lông chim hay kén tằm gì cứ gọi anh một tiếng ở Quảng Trường. Hẹn gặp lại!',
     ],
   },
@@ -274,7 +274,7 @@ const NPC_TALK_PROFILES: Partial<Record<NpcId, NpcSmallTalkProfile>> = {
     ],
     tipLine: 'Mấy anh lính tuần tra bảo quanh Vách Đá với Vườn Quả hay có nhiều thảo mộc tươi. Còn muốn mua quặng thì {ban} cứ hỏi Đội trưởng Garen nhé!',
     farewells: [
-      'Chết rồi, sắp tới giờ điểm danh buổi chiều của Đội trưởng Garen! Em chạy về cổng Nam đây, chào {ban} ạ!',
+      'Chết rồi, sắp tới giờ điểm danh của Đội trưởng Garen! Em chạy về cổng Nam đây, tạm biệt {ban} ạ!',
       'Em cảm ơn {ban} đã mời trà nhé! Hẹn gặp lại {ban} sau ca trực!',
     ],
   },
@@ -350,7 +350,7 @@ const NPC_TALK_PROFILES: Partial<Record<NpcId, NpcSmallTalkProfile>> = {
     ],
     tipLine: 'Hoa dễ tìm như cúc, oải hương có nhiều ở Đồng Cỏ và Rừng Sương. Còn hoa hiếm theo giờ như Hắc Mẫu Đơn hay Liên Hoa Phỉ Thúy thì em cứ ghé giỏ hoa của chị nhé!',
     farewells: [
-      'Chị phải chạy về tưới nước giữ ẩm cho giỏ hoa ngoài Quảng Trường kẻo nắng trưa làm héo cánh mất. Tạm biệt em!',
+      'Chị phải đi tưới nước giữ ẩm cho mấy giỏ hoa kẻo héo cánh mất. Tạm biệt em!',
       'Hôm khác chị mang thêm mẫu hoa mới qua cho tiệm em xem thử nha!',
     ],
   },
@@ -411,6 +411,101 @@ const NPC_TALK_PROFILES: Partial<Record<NpcId, NpcSmallTalkProfile>> = {
       'Rất vui được trò chuyện cùng em. Hẹn ngày gặp lại khi chị trở về từ phương Bắc!',
     ],
   },
+  thao_chi: {
+    workLines: [
+      'Sáng nay chị đã phân loại lại toàn bộ bảng ủy thác theo độ khó để mạo hiểm giả chọn đội hình phù hợp trước khi lên đường.',
+      'Mực đỏ dùng đóng dấu xác nhận ủy thác vừa hết nên chị phải mượn tạm cô Linh Lan chút bột cánh hoa ép tạo sắc son cho triện Hội.',
+    ],
+    villageLines: [
+      'Từ ngày Hội Mạo Hiểm Giả mở lại quầy tiếp nhận, khách vãng lai qua Làng Sương ghé tiệm thuốc của {ban} hỏi mua thuốc đi đường cũng tăng hẳn lên!',
+      'Chú Thiết Hùng vừa nhận chỉ dẫn đường núi cho hai cậu lính trẻ ở cổng làng, nghe đâu chú ấy rèn kỷ luật nghiêm chẳng kém Đội trưởng Garen.',
+    ],
+    teaLines: [
+      'Ôi chà, ngụm trà hoa cúc ấm dịu đúng lúc đang mỏi mắt đọc sổ sách quá {ban} ơi! Vị ngọt thanh rất dễ chịu.',
+      'Chị ước gì quầy lễ tân cũng đặt được một ấm trà thảo mộc thơm như thế này để mời anh em mạo hiểm giả mỗi khi ký nhận nhiệm vụ.',
+    ],
+    tipLine: 'Khi treo ủy thác ở Hội, {ban} nhớ xem kỹ cấp độ khó và số mạo hiểm giả được đề xuất: việc khó mà đủ người chia vai trò cùng đi thì khả năng thu hồi thành công sẽ cao hơn nhiều!',
+    farewells: [
+      'Chị quay lại bàn sổ trực quầy lễ tân kẻo có mạo hiểm giả vào nhận ủy thác mới. Lúc nào rảnh ghé Hội nhé {ban}!',
+      'Cảm ơn {ban} nhiều lắm! Có tin mới về tờ ủy thác nào chị sẽ ghi ngay vào sổ để {ban} tiện hỏi thăm.',
+    ],
+  },
+  nguyet_linh: {
+    workLines: [
+      'Sáng nay chị ngồi trên cành sồi cao lắng nghe gió từ Rừng Sương. Không có bước chân thú dữ lạ gần lối hái thuốc đâu.',
+      'Chị vừa vót thêm một ống tên gỗ bạch dương nhẹ tay, mũi tên cân bằng hẳn khi bắn ngược gió.',
+    ],
+    villageLines: [
+      'Cô bé Linnea hôm qua mang tặng chị một chiếc vòng cỏ bốn lá tự đan, khéo tay đáng yêu lắm.',
+      'Chị hay trao đổi đường mòn rừng sâu với Phong Vũ — hai chị em đều thích những khoảng rừng tĩnh lặng lúc sương tan.',
+    ],
+    teaLines: [
+      'Trà của {ban} thanh khiết như giọt sương đầu lá ở Rừng Bạc quê chị vậy. Uống vào thấy tai mắt nhẹ bẫng.',
+      'Hương bạc hà và hoa cỏ tự nhiên trong tiệm khiến người xa quê như chị cảm thấy rất yên lòng.',
+    ],
+    tipLine: 'Vùng Rừng Sương và Suối Ngọc mọc rất nhiều thảo mộc xanh buổi sáng; nếu cần vượt màn sương độc, {ban} nhớ chuẩn bị thuốc giải độc trước khi lập tổ đội nhé.',
+    farewells: [
+      'Chị quay về sảnh Hội lau lại cung tên chờ ủy thác mới. Hẹn gặp lại {ban}!',
+      'Chúc {ban} thu thập được thật nhiều kỳ thảo tươi tốt. Chị đi tuần rìa rừng đây!',
+    ],
+  },
+  thiet_hung: {
+    workLines: [
+      'Sáng giờ chú thử khiêng mấy kiện quặng giúp bác Gorm rồi lại về Hội lau rìu mài khiên cho sáng bóng.',
+      'Mấy chốt khóa dây da trên giáp vai hơi lỏng, chú vừa tự đóng lại hai chiếc đinh tán đồng mới toanh.',
+    ],
+    villageLines: [
+      'Thằng nhóc Lancel sáng nào cũng chạy qua cửa Hội nhìn cây rìu của chú trầm trồ. Chú hẹn cuối tuần chỉ cho nó mấy thế đỡ khiên căn bản.',
+      'Ngoài quán trọ bữa nay nấu món hầm thơm phức, làm mấy lão già tụi chú ngồi tán gẫu quên cả giờ.',
+    ],
+    teaLines: [
+      'Khà khà, uống ngụm trà đậm ấm của cháu xong chú thấy vai lưng đỡ mỏi hẳn sau cả buổi vác khiên!',
+      'Tiệm cháu nấu nước mát mà giữ được vị ấm của rễ cây, hợp với dân đánh đấm đường dài tụi chú lắm.',
+    ],
+    tipLine: 'Trong Hang Quặng Cổ và Hang Tinh Thể đá cứng lại lắm bọ giáp, cháu đi hái khoáng thì nhớ để ý lối vòng, còn treo ủy thác khó thì cứ gọi đủ 2-3 người tụi chú gánh cho!',
+    farewells: [
+      'Thôi chú quay lại sảnh Hội kiểm tra bảng ủy thác của cô Thảo Chi đây. Chào cháu nhé!',
+      'Chú về ngồi bên bếp lửa Hội Mạo Hiểm đây, khi nào có kèo khó cứ hú chú một tiếng!',
+    ],
+  },
+  to_tam: {
+    workLines: [
+      'Sáng nay chị chạy một vòng kiểm tra các lối tắt quanh Đầm Lầy Sương. Dây gai mọc hơi rậm nhưng đường mòn vẫn thông thoáng.',
+      'Chị vừa bôi một lớp dầu chống ẩm lên bao da của cặp song kiếm để rút ra luôn mượt tay.',
+    ],
+    villageLines: [
+      'Linh Lan vừa sửa giúp chị đường viền chiếc khăn choàng xanh lam, đường kim mũi chỉ khéo không chê vào đâu được.',
+      'Trong Hội dạo này đông vui hẳn nhờ Thảo Chi sắp xếp lịch trực, ai cũng biết giờ nào có ủy thác mới.',
+    ],
+    teaLines: [
+      'Trà thơm dịu mà tỉnh táo thật! Đi đêm về sáng mà có một tách thế này là hết ý.',
+      'Chị thích nhất mấy bình thuốc nhỏ gọn có thể giắt vào thắt lưng — vừa tiện mở nhanh lúc cần vừa đẹp mắt nữa.',
+    ],
+    tipLine: 'Đầm Lầy Sương Đêm hay có dây leo lạ và nấm huỳnh quang vào chiều tối. Nếu gặp quái cản đường mà chỉ có một mình, cứ khéo léo đi đường vòng về báo Hội là an toàn nhất!',
+    farewells: [
+      'Chị đi kiểm tra lại túi dụng cụ trinh sát ở sảnh Hội đây. Tạm biệt {ban} nhé!',
+      'Hẹn gặp {ban} ở Hội Mạo Hiểm Giả khi có chuyến thám hiểm mới nha!',
+    ],
+  },
+  minh_khoi: {
+    workLines: [
+      'Sáng nay viên hổ phách trên quyền trượng của anh bỗng phát sáng nhè nhẹ hướng về phía Hang Tinh Thể — chắc mạch ma lực đang dâng cao đấy!',
+      'Anh vừa chép lại hai cuộn sơ đồ dòng khí trọng lực sau cuộc trò chuyện với chị Lyra ngoài Quảng Trường.',
+    ],
+    villageLines: [
+      'Mấy em nhỏ như Ti Na với Linnea thích xem anh làm tia lửa nhỏ xíu trên đầu trượng lắm, cứ vỗ tay suốt thôi.',
+      'Bác Bá Tùng đang nhận tiện giúp anh một đế gỗ nhỏ để đặt cuộn giấy phép thuật cho khỏi lăn trên bàn ở Hội.',
+    ],
+    teaLines: [
+      'Cảm ơn {ban} tách trà ấm! Uống một ngụm mà đầu óc đang rối vì mấy ký tự rune cổ bỗng thông suốt hẳn ra.',
+      'Khí hương trong tiệm thuốc của {ban} rất hợp để dưỡng thần. Anh chỉ muốn ngồi góc phòng đọc sách suốt buổi chiều luôn ấy.',
+    ],
+    tipLine: 'Những nơi có dị thường như Đỉnh Tuyết hay Khe Nứt Tinh Tú cần cả thuốc giữ tỉnh táo lẫn đội hình có người che chắn và người đọc trận pháp đấy!',
+    farewells: [
+      'Anh về sảnh Hội cất lại cuộn ghi chép và kiểm tra bảng ủy thác đây. Chào {ban} nhé!',
+      'Chúc {ban} pha được thật nhiều lọ thuốc Thượng Phẩm! Có việc cần đến phép thuật cứ ghé Hội gọi anh!',
+    ],
+  },
 };
 
 export function getNpcAllStories(npc: NpcDef): NpcStoryLine[][] {
@@ -439,7 +534,9 @@ export function getContextualTimeRemark(
   const sceneNote =
     scene === 'plaza'
       ? 'Ngoài Quảng Trường hôm nay mọi người qua lại rôm rả ghê.'
-      : 'Bước vào tiệm lúc nào cũng nghe thoang thoảng mùi thảo mộc dễ chịu.';
+      : scene === 'guild'
+        ? 'Trong sảnh Hội Mạo Hiểm Giả lúc nào cũng ấm áp tiếng củi nổ và mùi giấy ủy thác mới.'
+        : 'Bước vào tiệm lúc nào cũng nghe thoang thoảng mùi thảo mộc dễ chịu.';
 
   const profile = NPC_TALK_PROFILES[npc.id];
   const extraWork = profile ? pickBySeed(profile.workLines, day) : '';

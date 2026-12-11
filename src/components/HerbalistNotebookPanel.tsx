@@ -44,7 +44,7 @@ interface HerbalistNotebookPanelProps {
   onTogglePinRecipe: (potionId: PotionId) => void;
   onGoToScene: (scene: SceneId) => void;
   onGoToNpcVendor: (npcId: NpcId) => void;
-  onGoToNpcCustomer: (npcId: NpcId, location: 'shop' | 'plaza') => void;
+  onGoToNpcCustomer: (npcId: NpcId, location: 'shop' | 'plaza' | 'guild') => void;
   onOpenBrew?: () => void;
   onClose: () => void;
   /** Shown beside the brewing cauldron instead of floating over the scene. */
@@ -473,8 +473,12 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
                               {npc.name}
                             </div>
                             <div className="text-[11px] text-[#6d5a47] tabular-nums">
-                              {isInShop ? 'Khách trong tiệm' : 'Ngoài Quảng Trường'} · +
-                              {order.rewardBonus} Vàng
+                              {isInShop
+                                ? 'Khách trong tiệm'
+                                : npc.homeScene === 'guild'
+                                  ? 'Hội Mạo Hiểm Giả'
+                                  : 'Ngoài Quảng Trường'}{' '}
+                              · +{order.rewardBonus} Vàng
                             </div>
                           </div>
                         </div>
@@ -483,7 +487,14 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
                           type="button"
                           onClick={() => {
                             soundEngine.playTalk();
-                            onGoToNpcCustomer(npc.id, isInShop ? 'shop' : 'plaza');
+                            onGoToNpcCustomer(
+                              npc.id,
+                              isInShop
+                                ? 'shop'
+                                : npc.homeScene === 'guild'
+                                  ? 'guild'
+                                  : 'plaza',
+                            );
                           }}
                           className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                             hasMatchInBag

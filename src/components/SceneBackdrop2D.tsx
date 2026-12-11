@@ -21,6 +21,7 @@ type PaintedSceneId =
   | 'forest'
   | 'brook'
   | 'plaza'
+  | 'guild'
   | 'meadow'
   | 'frost_peak'
   | 'cavern'
@@ -30,7 +31,7 @@ type PaintedSceneId =
   | 'harbor';
 type ScenicPlaceholderId = 'orchard' | 'harbor';
 
-const SINGLE_IMAGE_SCENES = new Set<PaintedSceneId>(['cavern', 'marsh']);
+const SINGLE_IMAGE_SCENES = new Set<PaintedSceneId>(['guild', 'cavern', 'marsh']);
 
 const SCENE_BACKGROUNDS: Record<PaintedSceneId, Record<LightingKey, string>> = {
   shop: {
@@ -52,6 +53,11 @@ const SCENE_BACKGROUNDS: Record<PaintedSceneId, Record<LightingKey, string>> = {
     day: '/assets/backgrounds/plaza_day.webp',
     dusk: '/assets/backgrounds/plaza_dusk.webp',
     night: '/assets/backgrounds/plaza_night.webp',
+  },
+  guild: {
+    day: '/assets/backgrounds/guild.webp',
+    dusk: '/assets/backgrounds/guild.webp',
+    night: '/assets/backgrounds/guild.webp',
   },
   meadow: {
     day: '/assets/backgrounds/meadow_day.webp',
@@ -95,6 +101,7 @@ const SCENE_ALT_NAMES: Record<PaintedSceneId, string> = {
   forest: 'Rừng Sương Mù',
   brook: 'Cầu Gỗ Suối Ngọc',
   plaza: 'Quảng Trường Làng Sương',
+  guild: 'Hội Mạo Hiểm Giả Làng Sương',
   meadow: 'Đồi Hoa Nắng Sớm',
   frost_peak: 'Đỉnh Tuyết & Hồ Băng',
   cavern: 'Hang Tinh Thể',
@@ -148,6 +155,7 @@ function isPaintedScene(scene: SceneId): scene is PaintedSceneId {
     scene === 'forest' ||
     scene === 'brook' ||
     scene === 'plaza' ||
+    scene === 'guild' ||
     scene === 'meadow' ||
     scene === 'frost_peak' ||
     scene === 'cavern' ||
@@ -259,13 +267,21 @@ export const SceneBackdrop2D: React.FC<SceneBackdrop2DProps> = ({
 
   const isSingleImageScene = painted && SINGLE_IMAGE_SCENES.has(scene);
   const lightingFilterClass = isSingleImageScene
-    ? isNight
-      ? 'brightness-[0.82] saturate-[0.9] hue-rotate-[-8deg]'
-      : isDusk
-        ? 'brightness-[0.92] saturate-[1.08] sepia-[0.14]'
-        : isAfternoon
-          ? 'brightness-[0.99] saturate-[1.06] sepia-[0.06]'
-          : ''
+    ? scene === 'guild'
+      ? isNight
+        ? 'brightness-[0.86] saturate-[1.06] sepia-[0.14]'
+        : isDusk
+          ? 'brightness-[0.95] saturate-[1.1] sepia-[0.16]'
+          : isAfternoon
+            ? 'brightness-[0.99] saturate-[1.05] sepia-[0.06]'
+            : ''
+      : isNight
+        ? 'brightness-[0.82] saturate-[0.9] hue-rotate-[-8deg]'
+        : isDusk
+          ? 'brightness-[0.92] saturate-[1.08] sepia-[0.14]'
+          : isAfternoon
+            ? 'brightness-[0.99] saturate-[1.06] sepia-[0.06]'
+            : ''
     : isAfternoon
       ? 'brightness-[0.99] saturate-[1.06] sepia-[0.06]'
       : '';

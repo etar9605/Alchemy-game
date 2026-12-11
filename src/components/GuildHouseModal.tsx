@@ -2,22 +2,29 @@ import React, { useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   CheckCircle2,
+  Clock,
   Coins,
   Compass,
   Flame,
   Heart,
   MapPin,
+  RefreshCw,
   ScrollText,
   ShieldCheck,
   Sparkles,
   Swords,
+  UserCheck,
+  Users,
   X,
 } from 'lucide-react';
 import {
   GATHERING_SCENES_META,
   GatheringSceneId,
+  GuildQuestId,
   GuildQuestState,
+  HERBS,
   NPCS,
+  NpcId,
   POTIONS,
   POTION_QUALITY_META,
   PlayerGender,
@@ -28,25 +35,41 @@ import {
   normalizePotionQuality,
 } from '../types/game';
 import {
-  RELIC_QUEST_DEFS,
+  GUILD_QUEST_DEFS,
+  GUILD_QUEST_ORDER,
   RELIC_QUEST_ORDER,
+  WILD_BOUNTY_ORDER,
   evaluateContractAppeal,
+  formatPartyNames,
+  getPartyGoldTargets,
+  getQuestRewardSummaryText,
 } from '../game/guildQuests';
 import { PotionBottleSVG } from './PotionSVG';
 import { soundEngine } from '../game/audio';
 
 interface GuildHouseModalProps {
-  initialQuestId?: RelicId;
+  initialQuestId?: GuildQuestId;
   playerGender: PlayerGender;
   gold: number;
   potions: PotionItem[];
-  guildQuests: Partial<Record<RelicId, GuildQuestState>>;
+  guildQuests: Partial<Record<GuildQuestId, GuildQuestState>>;
   unlockedRelics: RelicId[];
   onClose: () => void;
   onGoToScene: (scene: GatheringSceneId) => void;
   onOpenBrew: () => void;
-  onPostContract: (questId: RelicId, goldBounty: number, potionUid: string) => void;
-  onCompleteExpedition: (questId: RelicId) => void;
+  onPostContract: (
+    questId: GuildQuestId,
+    goldBounty: number,
+    potionUid: string,
+    partyNpcIds: NpcId[],
+  ) => void;
+  onCheckContractStatus: (questId: GuildQuestId) => {
+    accepted: boolean;
+    message: string;
+  };
+  onBoostContractGold: (questId: GuildQuestId, extraGold: number) => void;
+  onCompleteExpedition: (questId: GuildQuestId) => void;
+  onResetBountyQuest?: (questId: GuildQuestId) => void;
   onGoToShopDecorate: () => void;
 }
 
@@ -61,43 +84,43 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
   onGoToScene,
   onOpenBrew,
   onPostContract,
+  onCheckContractStatus,
+  onBoostContractGold,
   onCompleteExpedition,
+  onResetBountyQuest,
   onGoToShopDecorate,
 }) => {
-  const defaultQuestId: RelicId = useMemo(() => {
+  const defaultQuestId: GuildQuestId = useMemo(() => {
     if (initialQuestId) return initialQuestId;
-    const accepted = RELIC_QUEST_ORDER.find((id) => guildQuests[id]?.stage === 'accepted');
+    const accepted = GUILD_QUEST_ORDER.find((id) => guildQuests[id]?.stage === 'accepted');
     if (accepted) return accepted;
-    const encountered = RELIC_QUEST_ORDER.find((id) => guildQuests[id]?.stage === 'encountered');
+    const posted = GUILD_QUEST_ORDER.find((id) => guildQuests[id]?.stage === 'posted');
+    if (posted) return posted;
+    const encountered = GUILD_QUEST_ORDER.find((id) => guildQuests[id]?.stage === 'encountered');
     if (encountered) return encountered;
-    return RELIC_QUEST_ORDER[0];
+    return GUILD_QUEST_ORDER[0];
   }, [guildQuests, initialQuestId]);
 
-  const [selectedQuestId, setSelectedQuestId] = useState<RelicId>(defaultQuestId);
-  const def = RELIC_QUEST_DEFS[selectedQuestId];
+  const [selectedQuestId, setSelectedQuestId] = useState<GuildQuestId>(defaultQuestId);
+  const def = GUILD_QUEST_DEFS[selectedQuestId];
   const questState: GuildQuestState = guildQuests[selectedQuestId] || { stage: 'undiscovered' };
   const isCompleted =
-    questState.stage === 'completed' || unlockedRelics.includes(selectedQuestId);
+    questState.stage === 'completed' ||
+    (def.kind === 'relic' && unlockedRelics.includes(selectedQuestId as RelicId));
 
-  // Contract drafting state
-  const [goldBounty, setGoldBounty] = useState<number>(def.recommendedGold);
+  // Party & Contract drafting state
+  const [partySize, setPartySize] = useState<number>(def.recommendedPartySize);
+  const [selectedPartyIds, setSelectedPartyIds] = useState<NpcId[]>(() =>
+    def.eligibleNpcIds.slice(0, def.recommendedPartySize),
+  );
+  const [goldBounty, setGoldBounty] = useState<number>(
+    getPartyGoldTargets(defaultQuestId, def.recommendedPartySize).recommendedGold,
+  );
   const [selectedPotionUid, setSelectedPotionUid] = useState<string>(() => {
     const match = potions.find((p) => def.requiredPotions.includes(p.potionId));
     return match?.uid || potions[0]?.uid || '';
   });
-
-  // Reset drafting defaults smoothly when switching selected quest
-  const handleSelectQuest = (qId: RelicId) => {
-    setSelectedQuestId(qId);
-    const qDef = RELIC_QUEST_DEFS[qId];
-    setGoldBounty(qDef.recommendedGold);
-    const match = potions.find((p) => qDef.requiredPotions.includes(p.potionId));
-    setSelectedPotionUid(match?.uid || potions[0]?.uid || '');
-    setBriefingSelectedIds([]);
-    setLastClueReaction(null);
-    setExpeditionStepIdx(-1);
-    setJustAwardedQuestId(null);
-  };
+  const [statusInquiryNote, setStatusInquiryNote] = useState<string | null>(null);
 
   // Interactive NPC Briefing & Expedition state
   const [briefingSelectedIds, setBriefingSelectedIds] = useState<string[]>([]);
@@ -105,9 +128,52 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
     text: string;
     isAccurate: boolean;
   } | null>(null);
-  // -1 = briefing with NPC; 0..2 = joint expedition step; 3 = final claim ready
   const [expeditionStepIdx, setExpeditionStepIdx] = useState<number>(-1);
-  const [justAwardedQuestId, setJustAwardedQuestId] = useState<RelicId | null>(null);
+  const [justAwardedQuestId, setJustAwardedQuestId] = useState<GuildQuestId | null>(null);
+
+  const handleSelectQuest = (qId: GuildQuestId) => {
+    setSelectedQuestId(qId);
+    const qDef = GUILD_QUEST_DEFS[qId];
+    setPartySize(qDef.recommendedPartySize);
+    setSelectedPartyIds(qDef.eligibleNpcIds.slice(0, qDef.recommendedPartySize));
+    setGoldBounty(getPartyGoldTargets(qId, qDef.recommendedPartySize).recommendedGold);
+    const match = potions.find((p) => qDef.requiredPotions.includes(p.potionId));
+    setSelectedPotionUid(match?.uid || potions[0]?.uid || '');
+    setBriefingSelectedIds([]);
+    setLastClueReaction(null);
+    setStatusInquiryNote(null);
+    setExpeditionStepIdx(-1);
+    setJustAwardedQuestId(null);
+  };
+
+  const handleChangePartySize = (nextSize: number) => {
+    const clamped = Math.max(def.minPartySize, Math.min(def.maxPartySize, nextSize));
+    setPartySize(clamped);
+    setSelectedPartyIds((prev) => {
+      const kept = prev.filter((id) => def.eligibleNpcIds.includes(id)).slice(0, clamped);
+      for (const cand of def.eligibleNpcIds) {
+        if (kept.length >= clamped) break;
+        if (!kept.includes(cand)) kept.push(cand);
+      }
+      return kept;
+    });
+    const nextTargets = getPartyGoldTargets(selectedQuestId, clamped);
+    setGoldBounty(nextTargets.recommendedGold);
+  };
+
+  const handleTogglePartyMember = (npcId: NpcId) => {
+    setSelectedPartyIds((prev) => {
+      if (prev.includes(npcId)) {
+        if (prev.length <= 1) return prev;
+        const next = prev.filter((id) => id !== npcId);
+        return next;
+      }
+      if (prev.length >= partySize) {
+        return [...prev.slice(1), npcId];
+      }
+      return [...prev, npcId];
+    });
+  };
 
   const selectedPotion = useMemo(
     () => potions.find((p) => p.uid === selectedPotionUid) || null,
@@ -115,8 +181,8 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
   );
 
   const appeal = useMemo(
-    () => evaluateContractAppeal(selectedQuestId, goldBounty, selectedPotion),
-    [selectedQuestId, goldBounty, selectedPotion],
+    () => evaluateContractAppeal(selectedQuestId, goldBounty, selectedPotion, partySize),
+    [selectedQuestId, goldBounty, selectedPotion, partySize],
   );
 
   const hasEnoughGold = gold >= goldBounty;
@@ -129,9 +195,17 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
     [briefingSelectedIds, def.briefingClues],
   );
 
-  const acceptedNpcId = questState.contract?.acceptedNpcId || def.adventurerNpcId;
+  const contractPartyIds: NpcId[] =
+    questState.contract?.acceptedNpcIds && questState.contract.acceptedNpcIds.length > 0
+      ? questState.contract.acceptedNpcIds
+      : questState.contract?.acceptedNpcId
+        ? [questState.contract.acceptedNpcId]
+        : [def.adventurerNpcId];
+  const acceptedNpcId = contractPartyIds[0] || def.adventurerNpcId;
   const acceptedNpc = NPCS[acceptedNpcId];
+  const receptionist = NPCS.thao_chi;
   const sayNpc = (raw: string) => formatNpcDialogue(raw, playerGender, acceptedNpcId);
+  const sayReceptionist = (raw: string) => formatNpcDialogue(raw, playerGender, 'thao_chi');
 
   const handleToggleClue = (clueId: string) => {
     const clue = def.briefingClues.find((c) => c.id === clueId);
@@ -146,11 +220,98 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
   const handlePostClick = () => {
     if (!selectedPotion || !appeal.isAttractive || !hasEnoughGold) return;
     soundEngine.playCoin();
-    onPostContract(selectedQuestId, goldBounty, selectedPotion.uid);
+    const partyToAssign = selectedPartyIds.slice(0, partySize);
+    onPostContract(
+      selectedQuestId,
+      goldBounty,
+      selectedPotion.uid,
+      partyToAssign.length > 0 ? partyToAssign : [def.adventurerNpcId],
+    );
     setBriefingSelectedIds([]);
     setLastClueReaction(null);
+    setStatusInquiryNote(null);
     setExpeditionStepIdx(-1);
   };
+
+  const handleCheckStatusClick = () => {
+    soundEngine.playTalk();
+    const result = onCheckContractStatus(selectedQuestId);
+    setStatusInquiryNote(result.message);
+  };
+
+  const renderQuestButton = (qId: GuildQuestId) => {
+    const qDef = GUILD_QUEST_DEFS[qId];
+    const qState = guildQuests[qId] || { stage: 'undiscovered' };
+    const done =
+      qState.stage === 'completed' ||
+      (qDef.kind === 'relic' && unlockedRelics.includes(qId as RelicId));
+    const active = selectedQuestId === qId;
+    const partyNames =
+      qState.contract?.acceptedNpcIds && qState.contract.acceptedNpcIds.length > 0
+        ? formatPartyNames(qState.contract.acceptedNpcIds)
+        : NPCS[qState.contract?.acceptedNpcId || qDef.adventurerNpcId].name;
+
+    const statusText = done
+      ? qDef.kind === 'relic'
+        ? 'Đã sở hữu báu vật'
+        : 'Đã hoàn thành tuần tra'
+      : qState.stage === 'accepted'
+        ? `${partyNames} đã nhận kèo`
+        : qState.stage === 'posted'
+          ? 'Đang treo bảng · Chờ người nhận'
+          : qState.stage === 'encountered'
+            ? 'Sẵn sàng gửi Thảo Chi'
+            : 'Chưa phát hiện ngoài bản đồ';
+
+    return (
+      <button
+        key={qId}
+        type="button"
+        onClick={() => handleSelectQuest(qId)}
+        className={`w-full flex items-center gap-2.5 rounded-xl border p-2 text-left transition-colors cursor-pointer ${
+          active
+            ? 'border-[#5d4677] bg-white ring-1 ring-[#5d4677] shadow-sm'
+            : 'border-[#dfd1ba] bg-[#fbf6ec] hover:border-[#bfa98a]'
+        }`}
+      >
+        <div className="w-11 h-11 rounded-xl border border-[#e5d8c3] bg-[#f3ead8] flex items-center justify-center shrink-0">
+          <img
+            src={qDef.relicImg}
+            alt={qDef.relicName}
+            referrerPolicy="no-referrer"
+            className={`w-9 h-9 object-contain ${
+              qState.stage === 'undiscovered' && !done ? 'opacity-55 grayscale-[35%]' : ''
+            }`}
+            draggable={false}
+          />
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="text-xs font-bold text-[#2c221a] truncate">{qDef.relicName}</div>
+          <div className="text-[10px] text-[#6d5a47] truncate">
+            {qDef.difficultyLabel} · Đề xuất {qDef.recommendedPartySize} người
+          </div>
+          <div
+            className={`mt-0.5 text-[10px] font-semibold truncate ${
+              done
+                ? 'text-[#166534]'
+                : qState.stage === 'accepted'
+                  ? 'text-[#5d4677]'
+                  : qState.stage === 'posted'
+                    ? 'text-[#0369a1]'
+                    : qState.stage === 'encountered'
+                      ? 'text-[#b45309]'
+                      : 'text-[#7c6955]'
+            }`}
+          >
+            {statusText}
+          </div>
+        </div>
+      </button>
+    );
+  };
+
+  const minRequired = getPartyGoldTargets(selectedQuestId, partySize).minGold;
+  const recRequired = getPartyGoldTargets(selectedQuestId, partySize).recommendedGold;
 
   return (
     <motion.div
@@ -164,20 +325,24 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
         initial={{ opacity: 0, scale: 0.95, y: 12 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-        className="w-full max-w-4xl max-h-[92vh] rounded-2xl border-2 border-[#7c5c3c] bg-[#fbf6ec] text-[#2c221a] shadow-2xl overflow-hidden flex flex-col"
+        className="w-full max-w-5xl max-h-[92vh] rounded-2xl border-2 border-[#7c5c3c] bg-[#fbf6ec] text-[#2c221a] shadow-2xl overflow-hidden flex flex-col"
       >
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#dfd1ba] bg-[#f3ead8] px-4 sm:px-5 py-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl border border-[#cbb99b] bg-[#fbf6ec] flex items-center justify-center shrink-0">
-              <ScrollText className="w-5 h-5 text-[#b45309]" />
-            </div>
+            <img
+              src={receptionist.portraitImg}
+              alt={receptionist.name}
+              referrerPolicy="no-referrer"
+              className="w-10 h-10 npc-cameo shrink-0"
+              draggable={false}
+            />
             <div>
               <h2 className="font-display text-lg sm:text-xl font-bold text-[#2c221a] leading-tight">
-                Hội Mạo Hiểm Giả Làng Sương
+                Quầy Ủy Thác Hội Mạo Hiểm Giả · Lễ tân {receptionist.name}
               </h2>
               <p className="text-[11px] text-[#6d5a47]">
-                Treo tờ giao nhiệm vụ · Chiêu mộ mạo hiểm giả · Cùng thu hồi báu vật ma thuật
+                Tiếp nhận tờ ủy thác theo độ khó · Đề xuất tổ đội · Theo dõi tình trạng mạo hiểm giả
               </p>
             </div>
           </div>
@@ -191,7 +356,7 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
               type="button"
               onClick={onClose}
               className="rounded-lg p-1.5 text-[#5c4938] hover:bg-[#e5d8c3] cursor-pointer"
-              aria-label="Đóng Hội Mạo Hiểm Giả"
+              aria-label="Đóng Quầy Ủy Thác"
             >
               <X className="w-5 h-5" />
             </button>
@@ -201,75 +366,27 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
         {/* Body */}
         <div className="grid grid-cols-1 md:grid-cols-12 flex-1 min-h-0 overflow-y-auto md:overflow-hidden">
           {/* Left Quest List Sidebar */}
-          <div className="md:col-span-4 border-b md:border-b-0 md:border-r border-[#dfd1ba] bg-[#f6efe2] p-3.5 space-y-2.5 overflow-y-auto">
-            <div className="text-[11px] font-bold uppercase tracking-wide text-[#7c6955]">
-              Hồ Sơ Báu Vật ({unlockedRelics.length}/{RELIC_QUEST_ORDER.length})
+          <div className="md:col-span-4 border-b md:border-b-0 md:border-r border-[#dfd1ba] bg-[#f6efe2] p-3.5 space-y-3 overflow-y-auto">
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-bold uppercase tracking-wide text-[#7c6955]">
+                Báu Vật Ma Thuật ({unlockedRelics.length}/{RELIC_QUEST_ORDER.length})
+              </div>
+              <div className="space-y-2">{RELIC_QUEST_ORDER.map(renderQuestButton)}</div>
             </div>
 
-            {RELIC_QUEST_ORDER.map((qId) => {
-              const qDef = RELIC_QUEST_DEFS[qId];
-              const qState = guildQuests[qId] || { stage: 'undiscovered' };
-              const done = qState.stage === 'completed' || unlockedRelics.includes(qId);
-              const active = selectedQuestId === qId;
-
-              const statusText = done
-                ? 'Đã sở hữu báu vật'
-                : qState.stage === 'accepted'
-                  ? `${NPCS[qState.contract?.acceptedNpcId || qDef.adventurerNpcId].name} đang tìm bạn`
-                  : qState.stage === 'encountered'
-                    ? 'Sẵn sàng treo ủy thác'
-                    : 'Chưa phát hiện ngoài bản đồ';
-
-              return (
-                <button
-                  key={qId}
-                  type="button"
-                  onClick={() => handleSelectQuest(qId)}
-                  className={`w-full flex items-center gap-3 rounded-xl border p-2.5 text-left transition-colors cursor-pointer ${
-                    active
-                      ? 'border-[#5d4677] bg-white ring-1 ring-[#5d4677] shadow-sm'
-                      : 'border-[#dfd1ba] bg-[#fbf6ec] hover:border-[#bfa98a]'
-                  }`}
-                >
-                  <div className="w-12 h-12 rounded-xl border border-[#e5d8c3] bg-[#f3ead8] flex items-center justify-center shrink-0">
-                    <img
-                      src={qDef.relicImg}
-                      alt={qDef.relicName}
-                      referrerPolicy="no-referrer"
-                      className={`w-10 h-10 object-contain ${
-                        qState.stage === 'undiscovered' && !done ? 'opacity-55 grayscale-[35%]' : ''
-                      }`}
-                      draggable={false}
-                    />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="text-xs font-bold text-[#2c221a] truncate">
-                      {qDef.relicName}
-                    </div>
-                    <div
-                      className={`mt-0.5 text-[11px] font-semibold truncate ${
-                        done
-                          ? 'text-[#166534]'
-                          : qState.stage === 'accepted'
-                            ? 'text-[#5d4677]'
-                            : qState.stage === 'encountered'
-                              ? 'text-[#b45309]'
-                              : 'text-[#7c6955]'
-                      }`}
-                    >
-                      {statusText}
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-bold uppercase tracking-wide text-[#7c6955]">
+                Ủy Thác Dọn Quái Đường Rừng ({WILD_BOUNTY_ORDER.length})
+              </div>
+              <div className="space-y-2">{WILD_BOUNTY_ORDER.map(renderQuestButton)}</div>
+            </div>
 
             <div className="rounded-xl border border-[#dfd1ba] bg-[#fbf6ec] p-3 text-[11px] text-[#5c4938] leading-relaxed">
-              <div className="font-bold text-[#2c221a] mb-1">Quy trình ủy thác:</div>
+              <div className="font-bold text-[#2c221a] mb-1">Quy trình qua lễ tân Thảo Chi:</div>
               <ol className="list-decimal pl-4 space-y-0.5">
-                <li>Khám phá bản đồ ngoài làng để gặp sự kiện báu vật.</li>
-                <li>Quay về Hội viết thù lao hậu hĩnh kèm bình thuốc đúng loại trên tờ giao nhiệm vụ.</li>
-                <li>Gặp mạo hiểm giả nhận kèo, kể lại manh mối bạn đã thấy rồi cùng đi thu hồi!</li>
+                <li>Gặp sự kiện ngoài bản đồ để ghi lại manh mối ma vật.</li>
+                <li>Gửi Thảo Chi chọn số mạo hiểm giả theo độ khó, đặt thưởng &amp; bình thuốc.</li>
+                <li>Hỏi thăm Thảo Chi xem đã có đội ký nhận chưa rồi giải thích manh mối &amp; xuất phát!</li>
               </ol>
             </div>
           </div>
@@ -281,7 +398,9 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
               <div className="rounded-2xl border-2 border-[#a7f3d0] bg-[#ecfdf5] p-5 text-center space-y-4">
                 <div className="inline-flex items-center gap-1.5 rounded-lg bg-[#166534] px-3 py-1 text-xs font-bold text-white">
                   <Sparkles className="w-3.5 h-3.5" />
-                  Thu Hồi Thành Công Báu Vật Ma Thuật!
+                  {def.kind === 'relic'
+                    ? 'Thu Hồi Thành Công Báu Vật Ma Thuật!'
+                    : 'Hoàn Thành Xuất Sắc Ủy Thác Tuần Tra!'}
                 </div>
                 <div className="mx-auto w-28 h-28 rounded-2xl border border-[#a7f3d0] bg-white flex items-center justify-center shadow-md">
                   <img
@@ -293,27 +412,29 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                   />
                 </div>
                 <div>
-                  <h3 className="font-display text-xl font-bold text-[#065f46]">
-                    {def.relicName}
-                  </h3>
+                  <h3 className="font-display text-xl font-bold text-[#065f46]">{def.relicName}</h3>
                   <p className="mt-1.5 text-xs sm:text-sm text-[#064e3b] max-w-md mx-auto leading-relaxed">
-                    {def.powerSummary}
+                    {getQuestRewardSummaryText(def)}
                   </p>
                 </div>
                 <div className="rounded-xl border border-[#a7f3d0] bg-white/80 p-3 text-xs text-[#065f46]">
-                  Đã cất vào kho đồ trang trí tiệm · +2 ♥ cùng {acceptedNpc.name} · +5 Danh tiếng!
+                  {def.kind === 'relic'
+                    ? `Đã cất vào kho đồ trang trí tiệm · +2 ♥ cùng ${formatPartyNames(contractPartyIds)} · +${def.rewardReputation} Danh tiếng!`
+                    : `Đã chuyển chiến lợi phẩm vào túi · +2 ♥ cùng ${formatPartyNames(contractPartyIds)} · +${def.rewardReputation} Danh tiếng!`}
                 </div>
                 <div className="flex flex-wrap items-center justify-center gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClose();
-                      onGoToShopDecorate();
-                    }}
-                    className="rounded-xl bg-[#5d4677] px-4 py-2 text-xs sm:text-sm font-bold text-white hover:bg-[#4a3761] cursor-pointer"
-                  >
-                    Về Tiệm Đặt Báu Vật Ngay
-                  </button>
+                  {def.kind === 'relic' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onGoToShopDecorate();
+                      }}
+                      className="rounded-xl bg-[#5d4677] px-4 py-2 text-xs sm:text-sm font-bold text-white hover:bg-[#4a3761] cursor-pointer"
+                    >
+                      Về Tiệm Đặt Báu Vật Ngay
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => setJustAwardedQuestId(null)}
@@ -324,7 +445,7 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                 </div>
               </div>
             ) : isCompleted ? (
-              /* Completed Relic Card */
+              /* Completed Quest Card */
               <div className="space-y-4">
                 <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 rounded-2xl border border-[#a7f3d0] bg-[#ecfdf5] p-4">
                   <div className="w-24 h-24 rounded-2xl border border-[#a7f3d0] bg-white flex items-center justify-center shrink-0 shadow-sm">
@@ -337,15 +458,18 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <div className="inline-flex items-center gap-1 rounded-md bg-[#166534] px-2 py-0.5 text-[11px] font-bold text-white">
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      Đã Hoàn Thành Ủy Thác
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="inline-flex items-center gap-1 rounded-md bg-[#166534] px-2 py-0.5 text-[11px] font-bold text-white">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        Đã Hoàn Thành Ủy Thác
+                      </span>
+                      <span className="rounded-md bg-white border border-[#bbf7d0] px-2 py-0.5 text-[11px] font-bold text-[#065f46]">
+                        {def.difficultyLabel}
+                      </span>
                     </div>
-                    <h3 className="font-display text-lg font-bold text-[#065f46]">
-                      {def.relicName}
-                    </h3>
+                    <h3 className="font-display text-lg font-bold text-[#065f46]">{def.relicName}</h3>
                     <p className="text-xs sm:text-sm text-[#064e3b] leading-relaxed">
-                      {def.powerSummary}
+                      {getQuestRewardSummaryText(def)}
                     </p>
                   </div>
                 </div>
@@ -359,26 +483,60 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                   />
                   <div className="text-xs text-[#47382b]">
                     <div className="font-bold text-[#2c221a]">
-                      {acceptedNpc.name} · {acceptedNpc.role}
+                      Tổ đội tham gia: {formatPartyNames(contractPartyIds)}
                     </div>
                     <p className="mt-0.5 italic">“{sayNpc(def.completionDialogue)}”</p>
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    onGoToShopDecorate();
-                  }}
-                  className="rounded-xl bg-[#5d4677] px-4 py-2 text-xs font-bold text-white hover:bg-[#4a3761] cursor-pointer"
-                >
-                  Sắp Xếp Báu Vật Trong Tiệm
-                </button>
+                <div className="flex flex-wrap gap-2">
+                  {def.kind === 'relic' ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onGoToShopDecorate();
+                      }}
+                      className="rounded-xl bg-[#5d4677] px-4 py-2 text-xs font-bold text-white hover:bg-[#4a3761] cursor-pointer"
+                    >
+                      Sắp Xếp Báu Vật Trong Tiệm
+                    </button>
+                  ) : (
+                    onResetBountyQuest && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundEngine.playTalk();
+                          onResetBountyQuest(selectedQuestId);
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#5d4677] px-4 py-2 text-xs font-bold text-white hover:bg-[#4a3761] cursor-pointer"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" />
+                        Treo Lại Ủy Thác Tuần Tra Này
+                      </button>
+                    )
+                  )}
+                </div>
               </div>
             ) : questState.stage === 'undiscovered' ? (
               /* Undiscovered Rumors Panel */
               <div className="space-y-4">
+                <div className="flex items-start gap-3 rounded-xl border border-[#dfd1ba] bg-[#f8f1e4] p-3">
+                  <img
+                    src={receptionist.portraitImg}
+                    alt={receptionist.name}
+                    referrerPolicy="no-referrer"
+                    className="w-11 h-11 npc-cameo shrink-0"
+                  />
+                  <div className="text-xs text-[#47382b] leading-relaxed">
+                    <strong className="text-[#2c221a]">Lễ tân Thảo Chi:</strong> “
+                    {sayReceptionist(
+                      'Sự kiện này mới chỉ có tin đồn ngoài làng, chưa có nhân chứng thực địa nên chị chưa mở đơn ủy thác chính thức được. {Ban} thử ghé các vùng đất dưới đây hái thảo dược xem có chạm trán manh mối không nhé!',
+                    )}
+                    ”
+                  </div>
+                </div>
+
                 <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 rounded-2xl border border-[#dfd1ba] bg-white p-4">
                   <div className="w-24 h-24 rounded-2xl border border-[#dfd1ba] bg-[#f3ead8] flex items-center justify-center shrink-0">
                     <img
@@ -390,14 +548,17 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <div className="text-[11px] font-bold uppercase tracking-wide text-[#7c5c3c]">
-                      Tin Đồn Báu Vật Chưa Xác Thực
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[11px] font-bold uppercase tracking-wide text-[#7c5c3c]">
+                        Tin Đồn Chưa Xác Thực
+                      </span>
+                      <span className="rounded-md bg-[#ede9fe] px-2 py-0.5 text-[10px] font-bold text-[#5d4677]">
+                        {def.difficultyLabel} · Đề xuất {def.recommendedPartySize} người
+                      </span>
                     </div>
-                    <h3 className="font-display text-lg font-bold text-[#2c221a]">
-                      {def.relicName}
-                    </h3>
+                    <h3 className="font-display text-lg font-bold text-[#2c221a]">{def.relicName}</h3>
                     <p className="text-xs sm:text-sm text-[#47382b] leading-relaxed">
-                      Hội Mạo Hiểm Giả chưa nhận được báo cáo thực địa nào về báu vật này. Bạn cần trực tiếp đi thu thập ở các khu vực ngoài làng để tận mắt chạm trán manh mối trước khi treo tờ giao nhiệm vụ!
+                      {def.contractDescription}
                     </p>
                   </div>
                 </div>
@@ -428,25 +589,102 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                   </div>
                 </div>
               </div>
-            ) : questState.stage === 'accepted' ? (
-              /* NPC Accepted & Came to Find Player -> Briefing -> Joint Expedition */
+            ) : questState.stage === 'posted' ? (
+              /* Posted on Guild Board -> Ask Receptionist Thảo Chi about applicant status! */
               <div className="space-y-4">
-                <div className="flex items-start gap-3.5 rounded-2xl border-2 border-[#cfc2dd] bg-white p-4 shadow-sm">
+                <div className="flex items-start gap-3.5 rounded-2xl border-2 border-[#bae6fd] bg-white p-4 shadow-sm">
                   <img
-                    src={acceptedNpc.portraitImg}
-                    alt={acceptedNpc.name}
+                    src={receptionist.portraitImg}
+                    alt={receptionist.name}
                     referrerPolicy="no-referrer"
                     className="w-16 h-16 npc-cameo shrink-0"
                   />
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-display text-base font-bold text-[#2c221a]">
+                        Lễ tân {receptionist.name}
+                      </span>
+                      <span className="inline-flex items-center gap-1 rounded-md bg-[#e0f2fe] px-2 py-0.5 text-[10px] font-bold text-[#0369a1]">
+                        <Clock className="w-3 h-3" />
+                        Đang niêm yết trên bảng · Chờ người nhận
+                      </span>
+                    </div>
+                    <p className="text-xs sm:text-sm text-[#3d3024] leading-relaxed">
+                      “
+                      {statusInquiryNote ||
+                        sayReceptionist(
+                          `Chị đã đóng dấu niêm yết tờ ủy thác (${questState.contract?.requestedPartySize || def.recommendedPartySize} người, ${questState.contract?.goldBounty} Vàng + ${questState.contract?.potionName}) lên bảng gỗ của Hội rồi nhé! {Ban} nhấn kiểm tra sổ bên dưới để xem đã có ai ký nhận chưa nào.`,
+                        )}
+                      ”
+                    </p>
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-[#dfd1ba] bg-[#f8f1e4] p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="font-bold text-[#2c221a]">
+                      Đội hình dự kiến: {formatPartyNames(contractPartyIds)} (
+                      {contractPartyIds.length} người)
+                    </span>
+                    <span className="font-semibold text-[#b45309] tabular-nums">
+                      Thù lao đã treo: {questState.contract?.goldBounty} Vàng
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleCheckStatusClick}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#5d4677] px-4 py-2 text-xs sm:text-sm font-bold text-white hover:bg-[#4a3761] transition-colors cursor-pointer shadow-sm"
+                    >
+                      <UserCheck className="w-4 h-4" />
+                      Hỏi Thăm Thảo Chi Xem Có Ai Nhận Chưa
+                    </button>
+
+                    {gold >= 20 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundEngine.playCoin();
+                          onBoostContractGold(selectedQuestId, 20);
+                          setStatusInquiryNote(
+                            sayReceptionist(
+                              'Đã cộng thêm +20 Vàng vào quỹ thưởng! Với mức thù lao hấp dẫn hơn thế này, mạo hiểm giả chắc chắn ký nhận ngay thôi!',
+                            ),
+                          );
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-[#f59e0b] bg-[#fef3c7] px-3 py-2 text-xs font-bold text-[#92400e] hover:bg-[#fde68a] transition-colors cursor-pointer"
+                      >
+                        <Coins className="w-3.5 h-3.5" />
+                        Tăng Thưởng +20 Vàng
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ) : questState.stage === 'accepted' ? (
+              /* Adventurer Party Accepted -> Briefing -> Joint Expedition */
+              <div className="space-y-4">
+                <div className="flex items-start gap-3.5 rounded-2xl border-2 border-[#cfc2dd] bg-white p-4 shadow-sm">
+                  <div className="flex items-center -space-x-3 shrink-0">
+                    {contractPartyIds.map((mId) => (
+                      <img
+                        key={mId}
+                        src={NPCS[mId].portraitImg}
+                        alt={NPCS[mId].name}
+                        referrerPolicy="no-referrer"
+                        className="w-14 h-14 npc-cameo bg-[#fbf6ec]"
+                      />
+                    ))}
+                  </div>
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-display text-base font-bold text-[#2c221a]">
-                        {acceptedNpc.name}
+                        {formatPartyNames(contractPartyIds)}
                       </span>
-                      <span className="text-[11px] text-[#6d5a47]">{acceptedNpc.role}</span>
                       <span className="inline-flex items-center gap-1 rounded-md bg-[#ede9fe] px-2 py-0.5 text-[10px] font-bold text-[#5d4677]">
                         <ShieldCheck className="w-3 h-3" />
-                        Đã nhận ủy thác ({questState.contract?.goldBounty} Vàng +{' '}
+                        Đã ký nhận tại Hội ({questState.contract?.goldBounty} Vàng +{' '}
                         {questState.contract?.potionName})
                       </span>
                     </div>
@@ -457,14 +695,15 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                 </div>
 
                 {expeditionStepIdx < 0 ? (
-                  /* Step 1: Player Explains Observed Clues to NPC */
+                  /* Step 1: Player Explains Observed Clues */
                   <div className="rounded-2xl border border-[#d6c6ab] bg-[#f8f1e4] p-4 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="text-xs sm:text-sm font-bold text-[#2c221a]">
-                        Giải thích cho {acceptedNpc.name} những gì bạn đã tận mắt thấy:
+                        Giải thích cho {formatPartyNames(contractPartyIds)} những gì bạn đã tận mắt thấy:
                       </div>
                       <span className="rounded-md bg-white border border-[#dfd1ba] px-2 py-0.5 text-[11px] font-bold text-[#5d4677] tabular-nums">
-                        Manh mối đúng: {accurateCluesPickedCount}/3
+                        Manh mối đúng: {accurateCluesPickedCount}/
+                        {def.briefingClues.filter((c) => c.isAccurate).length}
                       </span>
                     </div>
 
@@ -508,8 +747,8 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                     <div className="pt-1 flex flex-wrap items-center justify-between gap-2">
                       <span className="text-[11px] text-[#6d5a47]">
                         {accurateCluesPickedCount < 2
-                          ? `Hãy chia sẻ ít nhất 2 manh mối chính xác để ${acceptedNpc.name} nắm rõ địa hình.`
-                          : `${acceptedNpc.name} đã nắm rõ kế hoạch và sẵn sàng xuất phát cùng bạn!`}
+                          ? `Hãy chia sẻ ít nhất 2 manh mối chính xác để tổ đội nắm rõ địa hình.`
+                          : `Tổ đội đã nắm rõ kế hoạch và sẵn sàng xuất phát cùng bạn!`}
                       </span>
                       <button
                         type="button"
@@ -521,7 +760,7 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                         className="inline-flex items-center gap-1.5 rounded-xl bg-[#5d4677] px-4 py-2 text-xs sm:text-sm font-bold text-white hover:bg-[#4a3761] disabled:bg-[#e5d8c3] disabled:text-[#8c7862] disabled:cursor-not-allowed transition-colors cursor-pointer"
                       >
                         <Swords className="w-4 h-4" />
-                        Cùng Lên Đường Làm Nhiệm Vụ
+                        Cùng Tổ Đội Lên Đường
                       </button>
                     </div>
                   </div>
@@ -575,13 +814,18 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                 )}
               </div>
             ) : (
-              /* Stage === 'encountered': Contract Posting Form (Tờ Giao Nhiệm Vụ) */
+              /* Stage === 'encountered': Contract Drafting Form with Thảo Chi + Difficulty Party Picker */
               <div className="space-y-4">
                 <div className="rounded-2xl border-2 border-[#d6c2a5] bg-[#fffdf7] p-4 space-y-3 shadow-sm">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="space-y-1 min-w-0 flex-1">
-                      <div className="text-[11px] font-bold uppercase tracking-wide text-[#b45309]">
-                        Tờ Giao Nhiệm Vụ · Hội Mạo Hiểm Giả
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-[11px] font-bold uppercase tracking-wide text-[#b45309]">
+                          Tờ Giao Ủy Thác · Thảo Chi Duyệt
+                        </span>
+                        <span className="rounded-md bg-[#ede9fe] px-2 py-0.5 text-[10px] font-bold text-[#5d4677]">
+                          {def.difficultyLabel} · Đề xuất {def.recommendedPartySize} người
+                        </span>
                       </div>
                       <h3 className="font-display text-base sm:text-lg font-bold text-[#2c221a]">
                         {def.contractTitle}
@@ -597,6 +841,64 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                       className="w-16 h-16 object-contain rounded-xl border border-[#e5d8c3] bg-[#f7f0e2] p-1 shrink-0"
                       draggable={false}
                     />
+                  </div>
+
+                  {/* Difficulty-based Party Size & Adventurer Roster Selector */}
+                  <div className="rounded-xl border border-[#d6c6ab] bg-[#f8f1e4] p-3 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-[#2c221a] flex items-center gap-1.5">
+                        <Users className="w-4 h-4 text-[#5d4677]" />
+                        1. Chọn số mạo hiểm giả theo độ khó (Đề xuất: {def.recommendedPartySize}{' '}
+                        người):
+                      </span>
+                      <div className="flex items-center gap-1">
+                        {Array.from(
+                          { length: def.maxPartySize - def.minPartySize + 1 },
+                          (_, i) => def.minPartySize + i,
+                        ).map((sz) => (
+                          <button
+                            key={sz}
+                            type="button"
+                            onClick={() => handleChangePartySize(sz)}
+                            className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold cursor-pointer ${
+                              partySize === sz
+                                ? 'border-[#5d4677] bg-[#5d4677] text-white'
+                                : 'border-[#dfd1ba] bg-white text-[#47382b] hover:bg-[#f3ead8]'
+                            }`}
+                          >
+                            {sz} người{sz === def.recommendedPartySize ? ' ★' : ''}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap gap-1.5">
+                      {def.eligibleNpcIds.map((candId) => {
+                        const cand = NPCS[candId];
+                        const picked = selectedPartyIds.includes(candId);
+                        return (
+                          <button
+                            key={candId}
+                            type="button"
+                            onClick={() => handleTogglePartyMember(candId)}
+                            className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer ${
+                              picked
+                                ? 'border-[#5d4677] bg-white text-[#2c221a] ring-1 ring-[#5d4677]'
+                                : 'border-[#dfd1ba] bg-[#fbf6ec] text-[#5c4938] hover:border-[#bfa98a]'
+                            }`}
+                          >
+                            <img
+                              src={cand.portraitImg}
+                              alt={cand.name}
+                              referrerPolicy="no-referrer"
+                              className="w-6 h-6 npc-cameo shrink-0"
+                            />
+                            <span>{cand.name}</span>
+                            {picked && <span className="text-[#5d4677] font-bold">✓</span>}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
 
                   {/* Required Potions explicitly printed on the contract */}
@@ -648,7 +950,7 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                 {/* Attach Potion from Bag */}
                 <div className="rounded-xl border border-[#dfd1ba] bg-white p-3.5 space-y-2">
                   <div className="text-xs font-bold text-[#2c221a]">
-                    1. Đính kèm 1 bình thuốc từ túi ({potions.length} lọ hiện có):
+                    2. Đính kèm 1 bình thuốc từ túi ({potions.length} lọ hiện có):
                   </div>
                   {potions.length === 0 ? (
                     <div className="rounded-lg border border-dashed border-[#cbb99b] bg-[#faf5eb] p-3 text-xs text-[#6d5a47] flex items-center justify-between gap-2">
@@ -665,7 +967,7 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                       </button>
                     </div>
                   ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-40 overflow-y-auto pr-1">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-36 overflow-y-auto pr-1">
                       {potions.map((p) => {
                         const disp = getPotionDisplay(p);
                         const isMatch = def.requiredPotions.includes(p.potionId);
@@ -715,12 +1017,12 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                 <div className="rounded-xl border border-[#dfd1ba] bg-white p-3.5 space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-bold text-[#2c221a]">
-                      2. Đặt thù lao Vàng trả cho mạo hiểm giả:
+                      3. Đặt thù lao Vàng trả cho tổ đội ({partySize} người):
                     </span>
                     <span className="text-xs font-bold text-[#b45309] tabular-nums">
                       {goldBounty} Vàng{' '}
                       <span className="font-normal text-[#6d5a47]">
-                        (Đề xuất: {def.recommendedGold}+ Vàng)
+                        (Đề xuất nhận nhanh: {recRequired}+ Vàng)
                       </span>
                     </span>
                   </div>
@@ -729,14 +1031,14 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                     <input
                       type="range"
                       min={20}
-                      max={Math.max(220, def.recommendedGold + 60)}
-                      step={10}
+                      max={Math.max(240, recRequired + 60)}
+                      step={5}
                       value={goldBounty}
                       onChange={(e) => setGoldBounty(Number(e.target.value))}
                       className="flex-1 min-w-[140px] accent-[#b45309] cursor-pointer"
                       aria-label="Mức thù lao Vàng"
                     />
-                    {[50, def.minGenerousGold, def.recommendedGold].map((preset) => (
+                    {[minRequired, recRequired, recRequired + 30].map((preset) => (
                       <button
                         key={preset}
                         type="button"
@@ -769,7 +1071,7 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                           : 'text-[#92400e]'
                       }`}
                     >
-                      Đánh giá độ hấp dẫn: {appeal.appealLabel}
+                      Nhận xét của Thảo Chi: {appeal.appealLabel}
                     </span>
                     {!hasEnoughGold && (
                       <span className="text-[11px] font-bold text-[#b91c1c]">
@@ -782,7 +1084,10 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                   <div className="pt-1 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 text-[11px] text-[#5c4938]">
                       <Heart className="w-3.5 h-3.5 text-[#b91c1c]" />
-                      <span>Mạo hiểm giả phù hợp nhất: <strong>{acceptedNpc.name}</strong></span>
+                      <span>
+                        Đội mời tham gia:{' '}
+                        <strong>{formatPartyNames(selectedPartyIds.slice(0, partySize))}</strong>
+                      </span>
                     </div>
                     <button
                       type="button"
@@ -791,7 +1096,7 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                       className="inline-flex items-center gap-1.5 rounded-xl bg-[#5d4677] px-4 py-2 text-xs sm:text-sm font-bold text-white hover:bg-[#4a3761] disabled:bg-[#e5d8c3] disabled:text-[#8c7862] disabled:cursor-not-allowed transition-colors cursor-pointer shadow-sm"
                     >
                       <ScrollText className="w-4 h-4" />
-                      Treo Nhiệm Vụ (-{goldBounty} Vàng &amp; 1 Thuốc)
+                      Gửi Thảo Chi Treo Ủy Thác (-{goldBounty} Vàng &amp; 1 Thuốc)
                     </button>
                   </div>
                 </div>
