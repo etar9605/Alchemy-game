@@ -116,6 +116,39 @@ const CharacterAuraPortrait: React.FC<{
   </div>
 );
 
+/**
+ * How tall each NPC sprite is drawn next to the teenage player (1 = the player's height),
+ * set by the character's age: children small, grown-ups taller. The numbers also even out
+ * the empty margin some sprite files have above the head.
+ */
+const NPC_SPRITE_HEIGHT: Record<string, number> = {
+  npc_aria: 1.103,
+  npc_ba_may: 0.912,
+  npc_bram: 1.172,
+  npc_carpenter: 1.131,
+  npc_farmer: 1.132,
+  npc_florist: 1.027,
+  npc_gorm: 1.195,
+  npc_guard_captain: 1.164,
+  npc_harvester: 1.145,
+  npc_herbalist_elder: 1.044,
+  npc_hunter: 1.143,
+  npc_lyra: 1.05,
+  npc_na: 0.676,
+  npc_ranger: 1.181,
+  npc_rowan: 1.095,
+  npc_shepherdess: 1.058,
+  npc_swordswoman: 1.074,
+  npc_tailor: 1.037,
+  npc_ti: 0.718,
+  npc_young_knight: 1.077,
+};
+const npcHeightFactor = (src?: string) => {
+  if (!src) return 1;
+  const key = src.split('/').pop()?.replace(/\.\w+$/, '') ?? '';
+  return NPC_SPRITE_HEIGHT[key] ?? 1.08;
+};
+
 interface VisualNovelStageProps {
   day: number;
   scene: SceneId;
@@ -433,7 +466,11 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
   const baseCharH = stageSize.w >= 768 ? 320 : stageSize.w >= 640 ? 272 : 192;
   const bigCharH = Math.round(baseCharH * 2.25);
   const roomAboveDialogue = Math.max(160, stageSize.h - dialogueH - 24 - 16);
-  const playerStandH = Math.min(bigCharH, roomAboveDialogue);
+  const npcFactor = npcHeightFactor(npcPortrait);
+  const npcSecondFactor = npcHeightFactor(npc?.portraitImgSecondary);
+  const npcTallest = Math.max(1, npcFactor, npc?.portraitImgSecondary ? npcSecondFactor : 0);
+  // The player shrinks a little when a taller grown-up would not fit otherwise.
+  const playerStandH = Math.min(bigCharH, roomAboveDialogue / npcTallest);
   const gatherPlayerH = Math.min(Math.round((stageSize.w >= 768 ? 240 : 192) * 2.25), roomAboveDialogue);
 
   // On wide screens the conversation is shown visual-novel style: the player faces us from the
@@ -443,14 +480,18 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
   const DIALOGUE_BOX_MIN_W = 480;
   const dialoguePadX = stageSize.w >= 640 ? 24 : 12;
   const PLAYER_SLOT = 0.52;
-  const NPC_SLOT = npc?.portraitImgSecondary ? 1.1 : 0.7;
+  const NPC_SLOT = npc?.portraitImgSecondary ? 0.95 : 0.7;
   const roomForSlots = stageSize.w - 2 * dialoguePadX - DIALOGUE_BOX_MIN_W;
   const speakerH = Math.round(
-    Math.min(bigCharH, stageSize.h - 16, roomForSlots / (PLAYER_SLOT + NPC_SLOT)),
+    Math.min(
+      bigCharH,
+      (stageSize.h - 16) / npcTallest,
+      roomForSlots / (PLAYER_SLOT + NPC_SLOT * npcTallest),
+    ),
   );
   const useSidePortrait = isVnDialoguePairActive && stageSize.w >= 900 && speakerH >= 300;
   const playerSlotW = Math.round(speakerH * PLAYER_SLOT);
-  const npcSlotW = Math.round(speakerH * NPC_SLOT);
+  const npcSlotW = Math.round(speakerH * npcTallest * NPC_SLOT);
   const centeredGap =
     (stageSize.w - Math.min(DIALOGUE_BOX_MAX_W, stageSize.w - 2 * dialoguePadX)) / 2;
   const dialoguePadLeft = useSidePortrait && centeredGap < playerSlotW ? playerSlotW : dialoguePadX;
@@ -553,7 +594,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                 src={npcPortrait}
                 alt={npc.name}
                 heightClass=""
-                heightPx={playerStandH}
+                heightPx={Math.round(playerStandH * npcFactor)}
                 dimmed={isPlayerSpeakingLine}
               />
               {npc.portraitImgSecondary && (
@@ -561,7 +602,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                   src={npc.portraitImgSecondary}
                   alt={npc.name}
                   heightClass=""
-                  heightPx={Math.round(playerStandH * 0.9)}
+                  heightPx={Math.round(playerStandH * npcSecondFactor)}
                   dimmed={isPlayerSpeakingLine}
                 />
               )}
@@ -617,7 +658,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                 src={npcPortrait}
                 alt={npc.name}
                 heightClass=""
-                heightPx={speakerH}
+                heightPx={Math.round(speakerH * npcFactor)}
                 grounded={false}
                 dimmed={isPlayerSpeakingLine}
               />
@@ -626,7 +667,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                   src={npc.portraitImgSecondary}
                   alt={npc.name}
                   heightClass=""
-                  heightPx={Math.round(speakerH * 0.9)}
+                  heightPx={Math.round(speakerH * npcSecondFactor)}
                   grounded={false}
                   dimmed={isPlayerSpeakingLine}
                 />
