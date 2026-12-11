@@ -5,6 +5,7 @@ interface TitleScreenProps {
   hasSave: boolean;
   savedDay: number;
   savedGold: number;
+  savedGender?: PlayerGender;
   selectedGender: PlayerGender;
   onSelectGender: (gender: PlayerGender) => void;
   onStartContinue: () => void;
@@ -16,6 +17,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   hasSave,
   savedDay,
   savedGold,
+  savedGender,
   selectedGender,
   onSelectGender,
   onStartContinue,
@@ -129,6 +131,12 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             </button>
           )}
         </div>
+        {hasSave && savedGender && selectedGender !== savedGender && (
+          <p className="mt-3 max-w-md rounded-lg bg-[#17211a]/70 px-3 py-1.5 text-xs text-[#e7dcc7]">
+            Nhân vật chọn ở đây chỉ dùng cho ván mới. Chơi Tiếp vẫn giữ{' '}
+            {savedGender === 'male' ? 'Nam Phù Thủy' : 'Nữ Phù Thủy'} như bản lưu.
+          </p>
+        )}
         <button
           type="button"
           onClick={() => importInputRef.current?.click()}

@@ -316,13 +316,14 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (importingSave) return;
+    // Nothing is written from the title screen: opening the game must never touch the save.
+    if (importingSave || gamePhase === 'TITLE_MENU') return;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(save));
     } catch {
       // Ignore storage quota errors
     }
-  }, [save]);
+  }, [save, gamePhase]);
 
   const saveRef = useRef(save);
   saveRef.current = save;
@@ -519,15 +520,18 @@ export default function App() {
   }, []);
 
   const startContinue = useCallback(() => {
+    // Continue with the save as it is stored right now, gender included. The title
+    // screen's character choice only applies to a new game, and the save is re-read
+    // so a copy loaded earlier (or in another tab) can't overwrite newer progress.
+    const stored = loadSave();
     setSave((prev) => ({
-      ...prev,
-      gender: selectedGender,
+      ...(stored || prev),
       discoveredPotions: ALL_RECIPE_IDS,
     }));
     soundEngine.startMusic();
     setGamePhase('PLAYING');
     showToast('Chào mừng trở lại Tiệm Thuốc Rừng Sương!');
-  }, [selectedGender, showToast]);
+  }, [showToast]);
 
   const startNew = useCallback(() => {
     const schedule = generateDailySchedule(true);
@@ -1112,6 +1116,7 @@ export default function App() {
             hasSave={Boolean(existingSave)}
             savedDay={existingSave?.day || 1}
             savedGold={existingSave?.gold || 0}
+            savedGender={existingSave?.gender}
             selectedGender={selectedGender}
             onSelectGender={handleSelectGender}
             onStartContinue={startContinue}
