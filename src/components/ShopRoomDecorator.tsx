@@ -638,7 +638,30 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
       </div>
 
       {/* 4a. Player going about the day on the shop floor (hidden while talking to a customer) */}
-      {!hideFloorPlayer && !isEditing && <PlayerFloorActivity playerGender={playerGender} />}
+      {!hideFloorPlayer && !isEditing && (
+        <PlayerFloorActivity
+          playerGender={playerGender}
+          obstacles={[
+            ...items.flatMap((item) => {
+              const def = DECOR_MAP[item.decorId];
+              return def
+                ? [
+                    {
+                      xPercent: item.xPercent,
+                      yPercent: item.yPercent,
+                      sizePx: def.defaultSizePx * DECOR_SIZE_MULT * item.scale,
+                    },
+                  ]
+                : [];
+            }),
+            {
+              xPercent: cauldronPlacement.xPercent,
+              yPercent: cauldronPlacement.yPercent,
+              sizePx: cauldronSizePx,
+            },
+          ]}
+        />
+      )}
 
       {/* 4b. Player Witch — draggable at the saved position while arranging the shop */}
       {isEditing && (
