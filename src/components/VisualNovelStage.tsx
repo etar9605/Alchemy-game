@@ -64,9 +64,20 @@ const CharacterAuraPortrait: React.FC<{
   alt: string;
   heightClass: string;
   className?: string;
+  heightPx?: number;
+  grounded?: boolean;
   breathing?: boolean;
   dimmed?: boolean;
-}> = ({ src, alt, heightClass, className = '', breathing = true, dimmed = false }) => (
+}> = ({
+  src,
+  alt,
+  heightClass,
+  heightPx,
+  grounded = true,
+  className = '',
+  breathing = true,
+  dimmed = false,
+}) => (
   <div
     className={`relative inline-flex items-end justify-center transition-all duration-300 ${
       dimmed ? 'opacity-70 scale-[0.96]' : 'opacity-100 scale-100'
@@ -81,11 +92,13 @@ const CharacterAuraPortrait: React.FC<{
       }}
     />
     {/* Soft ground shadow keeps the figure planted when lifted above the dialogue box */}
+    {grounded && (
     <span
       aria-hidden="true"
       className="pointer-events-none absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-[70%] h-4 rounded-[50%] blur-[3px]"
       style={{ background: 'radial-gradient(ellipse at center, rgba(40,28,18,0.38) 0%, rgba(40,28,18,0) 70%)' }}
     />
+    )}
     <img
       src={src}
       alt={alt}
@@ -94,6 +107,7 @@ const CharacterAuraPortrait: React.FC<{
         breathing ? 'animate-soft-breath' : ''
       }`}
       style={{
+        height: heightPx ? `${heightPx}px` : undefined,
         filter:
           'drop-shadow(0 0 6px rgba(232, 236, 240, 0.42)) drop-shadow(0 0 2px rgba(205, 212, 220, 0.32))',
       }}
@@ -201,6 +215,15 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
     dialogueObserverRef.current = ro;
   }, []);
   const standAboveDialogue = { bottom: `calc(${dialogueH}px + 1.5rem)` };
+  const [stageSize, setStageSize] = useState({ w: 0, h: 0 });
+  const stageObserverRef = useRef<ResizeObserver | null>(null);
+  const stageRef = useCallback((el: HTMLDivElement | null) => {
+    stageObserverRef.current?.disconnect();
+    if (!el) return;
+    const ro = new ResizeObserver(() => setStageSize({ w: el.clientWidth, h: el.clientHeight }));
+    ro.observe(el);
+    stageObserverRef.current = ro;
+  }, []);
 
   const clearLeaveTimer = () => {
     if (leaveTimerRef.current) {
@@ -405,6 +428,30 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
       !isDecoratingShop,
   );
 
+  // Characters are drawn 1.5x their earlier size (192 / 272 / 320 px by screen width),
+  // but never taller than the room above the dialogue box.
+  const baseCharH = stageSize.w >= 768 ? 320 : stageSize.w >= 640 ? 272 : 192;
+  const bigCharH = Math.round(baseCharH * 1.5);
+  const roomAboveDialogue = Math.max(160, stageSize.h - dialogueH - 24 - 16);
+  const playerStandH = Math.min(bigCharH, roomAboveDialogue);
+  const gatherPlayerH = Math.min(Math.round((stageSize.w >= 768 ? 240 : 192) * 1.5), roomAboveDialogue);
+
+  // On wide screens the speaking NPC becomes a visual-novel portrait anchored to the bottom,
+  // centred in the space between the dialogue box's right edge and the screen's right edge.
+  const DIALOGUE_BOX_MAX_W = 768;
+  const dialoguePadX = stageSize.w >= 640 ? 24 : 12;
+  const useSidePortrait = isVnDialoguePairActive && stageSize.w >= 900;
+  const speakerH = Math.min(bigCharH, Math.max(200, stageSize.h - 16));
+  const speakerSlotW = Math.round(speakerH * (npc?.portraitImgSecondary ? 1.05 : 0.62));
+  const centeredGap =
+    (stageSize.w - Math.min(DIALOGUE_BOX_MAX_W, stageSize.w - 2 * dialoguePadX)) / 2;
+  const shiftDialogue = useSidePortrait && centeredGap < speakerSlotW;
+  const dialoguePadRight = shiftDialogue ? speakerSlotW : dialoguePadX;
+  const dialogueInnerW = stageSize.w - dialoguePadX - dialoguePadRight;
+  const dialogueBoxW = Math.min(DIALOGUE_BOX_MAX_W, dialogueInnerW);
+  const dialogueBoxRight = dialoguePadX + (dialogueInnerW - dialogueBoxW) / 2 + dialogueBoxW;
+  const speakerCenterX = (dialogueBoxRight + stageSize.w) / 2;
+
   const collapsedSummaryTitle =
     scene === 'shop' && (!npc || hasCompletedShopVisit)
       ? 'Tiệm Thuốc Rừng Sương (Yên tĩnh)'
@@ -425,7 +472,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
           : '';
 
   return (
-    <div className="relative w-full h-full overflow-hidden">
+    <div ref={stageRef} className="relative w-full h-full overflow-hidden">
       {/* 2D Watercolor Backdrop */}
       <SceneBackdrop2D scene={scene} timePhase={timePhase} upgrades={upgrades} />
 
@@ -470,12 +517,14 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
             <CharacterAuraPortrait
               src={playerPortrait}
               alt={playerGender === 'male' ? 'Nam Phù Thủy' : 'Nữ Phù Thủy'}
-              heightClass="h-48 sm:h-68 md:h-80 max-h-[48vh]"
+              heightClass=""
+              heightPx={playerStandH}
               dimmed={Boolean(currentLine && !isPlayerSpeakingLine)}
             />
           </motion.div>
 
-          {/* NPC Large on Right */}
+          {/* NPC Large on Right (narrow screens; wide screens use the side portrait below) */}
+          {!useSidePortrait && (
           <AnimatePresence mode="wait">
             <motion.div
               key={`${scene}_${npc.id}`}
@@ -492,14 +541,58 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
               <CharacterAuraPortrait
                 src={npcPortrait}
                 alt={npc.name}
-                heightClass="h-48 sm:h-68 md:h-80 max-h-[48vh]"
+                heightClass=""
+                heightPx={playerStandH}
                 dimmed={isPlayerSpeakingLine}
               />
               {npc.portraitImgSecondary && (
                 <CharacterAuraPortrait
                   src={npc.portraitImgSecondary}
                   alt={npc.name}
-                  heightClass="h-44 sm:h-64 md:h-72 max-h-[44vh]"
+                  heightClass=""
+                  heightPx={Math.round(playerStandH * 0.9)}
+                  dimmed={isPlayerSpeakingLine}
+                />
+              )}
+            </motion.div>
+          </AnimatePresence>
+          )}
+        </div>
+      )}
+
+      {/* Speaking NPC as a visual-novel portrait beside the dialogue box (wide screens) */}
+      {useSidePortrait && npc && (
+        <div
+          style={{ left: speakerCenterX }}
+          className="pointer-events-none absolute bottom-0 z-[16] -translate-x-1/2 transition-[left] duration-300"
+        >
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={`side_${scene}_${npc.id}`}
+              initial={{ opacity: 0, x: 24 }}
+              animate={{
+                opacity: pendingLeaveNpcId === currentNpcId ? 0.52 : 1,
+                x: pendingLeaveNpcId === currentNpcId ? 18 : 0,
+              }}
+              exit={{ opacity: 0, x: 24 }}
+              transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+              className="flex items-end -space-x-8"
+            >
+              <CharacterAuraPortrait
+                src={npcPortrait}
+                alt={npc.name}
+                heightClass=""
+                heightPx={speakerH}
+                grounded={false}
+                dimmed={isPlayerSpeakingLine}
+              />
+              {npc.portraitImgSecondary && (
+                <CharacterAuraPortrait
+                  src={npc.portraitImgSecondary}
+                  alt={npc.name}
+                  heightClass=""
+                  heightPx={Math.round(speakerH * 0.9)}
+                  grounded={false}
                   dimmed={isPlayerSpeakingLine}
                 />
               )}
@@ -522,7 +615,8 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
             <CharacterAuraPortrait
               src={playerPortrait}
               alt="Phù thủy đang hái thuốc"
-              heightClass="h-48 md:h-60 max-h-[42vh]"
+              heightClass=""
+              heightPx={gatherPlayerH}
             />
           </motion.div>
 
@@ -590,7 +684,10 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
 
       {/* Collapsible Visual Novel Dialogue Box */}
       {!isDecoratingShop && !isPanoramic && (
-        <div className="absolute inset-x-0 bottom-3 z-20 px-3 sm:px-6 pointer-events-none">
+        <div
+          style={shiftDialogue ? { paddingRight: dialoguePadRight } : undefined}
+          className="absolute inset-x-0 bottom-3 z-20 px-3 sm:px-6 pointer-events-none"
+        >
           <div ref={dialogueBoxRef} className="mx-auto max-w-3xl pointer-events-auto">
             {isDialogueCollapsed ? (
               <div className="flex items-center justify-between gap-3 rounded-xl border border-[#7c5c3c] bg-[#fbf6ec]/95 px-3.5 py-2 text-[#2c221a] shadow-lg">

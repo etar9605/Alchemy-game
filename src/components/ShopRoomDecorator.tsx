@@ -55,7 +55,7 @@ const DECOR_MAP: Record<string, ShopDecorDef> = Object.fromEntries(
   SHOP_DECOR_CATALOG.map((d) => [d.id, d]),
 );
 
-const PLAYER_BASE_HEIGHT_PX = 232;
+const PLAYER_BASE_HEIGHT_PX = 348; // 1.5x the original 232px
 const CAULDRON_BASE_SIZE_PX = 122;
 const POTION_BASE_SIZE_PX = 52;
 
