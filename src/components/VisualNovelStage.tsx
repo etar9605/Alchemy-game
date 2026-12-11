@@ -55,6 +55,7 @@ import {
   ActiveNightEmergency,
   NIGHT_EMERGENCY_DEFS,
 } from '../game/nightEmergencies';
+import { PlayerRestState } from '../game/timeSystem';
 import {
   ConversationTopic,
   getContextualTimeRemark,
@@ -260,10 +261,11 @@ interface VisualNovelStageProps {
   onOpenBrew: () => void;
   onOpenNpcShopModal: (npcId: NpcId, initialTab?: 'order' | 'shop' | 'story') => void;
   onAdvanceStory: (npcId: NpcId) => void;
-  onOpenGuildHouse?: (focusQuestId?: GuildQuestId) => void;
+  onOpenGuildHouse?: (focusQuestId?: GuildQuestId, initialTab?: 'mine' | 'village') => void;
   onCheckContractStatus?: (questId: GuildQuestId) => { accepted: boolean; message: string };
   clockText: string;
   isNightClosed: boolean;
+  playerRestState?: PlayerRestState;
   activeNightEmergency: ActiveNightEmergency | null;
   onAdvanceEmergencyStory: () => void;
   onResolveEmergencyWithPotion: (potionUid: string) => void;
@@ -321,6 +323,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
   onCheckContractStatus,
   clockText,
   isNightClosed,
+  playerRestState = 'awake',
   activeNightEmergency,
   onAdvanceEmergencyStory,
   onResolveEmergencyWithPotion,
@@ -437,8 +440,9 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
     (npc?.shopGoods && npc.shopGoods.length > 0) || npc?.sellsFurniture,
   );
 
-  const playerPortrait =
-    playerGender === 'male'
+  const playerPortrait = isEmergencyActiveInShop
+    ? `/assets/sprites/player_${playerGender}_sleepy_cloak.webp`
+    : playerGender === 'male'
       ? '/assets/sprites/player_witch_male.webp'
       : '/assets/sprites/player_witch.webp';
 
@@ -787,9 +791,11 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
       ? say(customNpcSpeech)
       : activeOrder && !hasAlreadyBoughtToday
         ? say(activeOrder.requestText)
-        : npc
-          ? getContextualTimeRemark(npc, timePhase, scene, day, playerGender)
-          : '';
+        : scene === 'guild' && currentNpcId === 'thao_chi' && npc
+          ? say(npc.greeting)
+          : npc
+            ? getContextualTimeRemark(npc, timePhase, scene, day, playerGender)
+            : '';
 
   return (
     <div ref={stageRef} className="relative w-full h-full overflow-hidden">
@@ -810,6 +816,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
           isPanoramic={isPanoramic}
           hideFloorPlayer={isVnDialoguePairActive}
           hasLevitationRelic={hasLevitationRelic}
+          playerRestState={playerRestState}
           onChangeItems={onChangeShopDecor}
           onChangePlacedPotions={onChangePlacedPotions}
           onChangePlayerPlacement={onChangePlayerPlacement}
@@ -1359,10 +1366,28 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                 <div className="flex items-start gap-2.5 text-xs sm:text-sm text-[#4a3b5c] flex-1 min-w-[220px]">
                   <Moon className="w-4 h-4 text-[#5d4677] shrink-0 mt-0.5" />
                   <div>
-                    <span className="font-bold text-[#2c221a]">
-                      Giờ nghỉ đêm ({clockText} · 19:00 – 07:00).
-                    </span>{' '}
-                    Tiệm đã đóng cửa đón khách thường — dân làng sẽ ghé lại từ 07:00 sáng mai, trừ phi có tình huống khẩn cấp ban đêm.
+                    {playerRestState === 'sleeping' ? (
+                      <>
+                        <span className="font-bold text-[#2c221a]">
+                          Đang ngủ say trên giường gỗ ({clockText} · 00:00 – 07:00).
+                        </span>{' '}
+                        Chủ tiệm đang nghỉ giấc sâu tới sáng — tiệm sẽ mở cửa đón khách lại lúc 07:00, trừ phi có việc khẩn cấp gọi dậy ban đêm.
+                      </>
+                    ) : playerRestState === 'sleepy' ? (
+                      <>
+                        <span className="font-bold text-[#2c221a]">
+                          Đã khuya rồi ({clockText} · sau 22:00).
+                        </span>{' '}
+                        Chủ tiệm bắt đầu buồn ngủ và thu dọn quán — đến 00:00 sẽ lên giường ngủ cho tới 07:00 sáng.
+                      </>
+                    ) : (
+                      <>
+                        <span className="font-bold text-[#2c221a]">
+                          Giờ nghỉ đêm ({clockText} · 19:00 – 07:00).
+                        </span>{' '}
+                        Tiệm đã đóng cửa đón khách thường — dân làng sẽ ghé lại từ 07:00 sáng mai, trừ phi có tình huống khẩn cấp ban đêm.
+                      </>
+                    )}
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -1795,28 +1820,49 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                             <button
                               type="button"
                               onClick={() =>
-                                onOpenGuildHouse(
-                                  firstEncounteredQuestId ||
-                                    firstPostedQuestId ||
-                                    firstAcceptedQuestId ||
-                                    undefined,
-                                )
+                                onOpenGuildHouse(firstEncounteredQuestId || undefined, 'mine')
                               }
                               className="inline-flex items-center gap-1.5 rounded-xl bg-[#5d4677] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#4a3761] transition-colors cursor-pointer whitespace-nowrap"
                             >
                               <ScrollText className="w-3.5 h-3.5" />
-                              {firstEncounteredQuestId
-                                ? 'Gửi Ủy Thác Mới'
-                                : 'Mở Quầy Ủy Thác'}
+                              {firstEncounteredQuestId ? 'Treo Ủy Thác Mới (Có manh mối!)' : 'Treo Ủy Thác Mới'}
                             </button>
-                            {firstPostedQuestId && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (firstPostedQuestId) {
+                                  handleInquireReceptionistStatus(firstPostedQuestId);
+                                } else if (firstAcceptedQuestId) {
+                                  onOpenGuildHouse(firstAcceptedQuestId, 'mine');
+                                } else {
+                                  onOpenGuildHouse(undefined, 'mine');
+                                }
+                              }}
+                              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0369a1] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#075985] transition-colors cursor-pointer whitespace-nowrap"
+                            >
+                              <UserCheck className="w-3.5 h-3.5" />
+                              {firstPostedQuestId
+                                ? 'Hỏi Tình Trạng Ủy Thác'
+                                : firstAcceptedQuestId
+                                  ? 'Ủy Thác Đã Có Đội Nhận!'
+                                  : 'Xem Ủy Thác Của Bạn'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onOpenGuildHouse(undefined, 'village')}
+                              className="inline-flex items-center gap-1.5 rounded-xl border border-[#7c5c3c] bg-[#fef3c7] px-3 py-1.5 text-xs font-semibold text-[#78350f] hover:bg-[#fde68a] transition-colors cursor-pointer whitespace-nowrap"
+                            >
+                              <Users className="w-3.5 h-3.5" />
+                              Ủy Thác Dân Làng &amp; NPC
+                            </button>
+                            {scene === 'guild' && (
                               <button
                                 type="button"
-                                onClick={() => handleInquireReceptionistStatus(firstPostedQuestId)}
-                                className="inline-flex items-center gap-1.5 rounded-xl bg-[#0369a1] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#075985] transition-colors cursor-pointer whitespace-nowrap"
+                                onClick={handleRotateNpc}
+                                className="inline-flex items-center gap-1.5 rounded-xl border border-[#cfc2dd] bg-[#f4effa] px-3 py-1.5 text-xs font-semibold text-[#5d4677] hover:bg-[#e8def5] transition-colors cursor-pointer whitespace-nowrap"
                               >
-                                <UserCheck className="w-3.5 h-3.5" />
-                                Hỏi Thăm Ủy Thác
+                                <Users className="w-3.5 h-3.5" />
+                                Gặp Mạo Hiểm Giả
                               </button>
                             )}
                           </>

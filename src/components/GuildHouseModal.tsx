@@ -46,9 +46,13 @@ import {
 } from '../game/guildQuests';
 import { PotionBottleSVG } from './PotionSVG';
 import { soundEngine } from '../game/audio';
+import { VILLAGE_GUILD_POSTINGS } from '../game/villageGuildBoard';
 
 interface GuildHouseModalProps {
   initialQuestId?: GuildQuestId;
+  initialTab?: 'mine' | 'village';
+  day?: number;
+  completedVillagePostings?: Record<string, number>;
   playerGender: PlayerGender;
   gold: number;
   potions: PotionItem[];
@@ -70,11 +74,15 @@ interface GuildHouseModalProps {
   onBoostContractGold: (questId: GuildQuestId, extraGold: number) => void;
   onCompleteExpedition: (questId: GuildQuestId) => void;
   onResetBountyQuest?: (questId: GuildQuestId) => void;
+  onFulfillVillagePosting?: (postingId: string, potionUid: string) => void;
   onGoToShopDecorate: () => void;
 }
 
 export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
   initialQuestId,
+  initialTab = 'mine',
+  day = 1,
+  completedVillagePostings = {},
   playerGender,
   gold,
   potions,
@@ -88,8 +96,10 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
   onBoostContractGold,
   onCompleteExpedition,
   onResetBountyQuest,
+  onFulfillVillagePosting,
   onGoToShopDecorate,
 }) => {
+  const [boardTab, setBoardTab] = useState<'mine' | 'village'>(initialTab);
   const defaultQuestId: GuildQuestId = useMemo(() => {
     if (initialQuestId) return initialQuestId;
     const accepted = GUILD_QUEST_ORDER.find((id) => guildQuests[id]?.stage === 'accepted');
@@ -363,7 +373,198 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
           </div>
         </div>
 
+        {/* Board Switcher Tabs */}
+        <div className="flex flex-wrap items-center gap-2 border-b border-[#dfd1ba] bg-[#f8f1e4] px-4 sm:px-5 py-2">
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playTalk();
+              setBoardTab('mine');
+            }}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
+              boardTab === 'mine'
+                ? 'bg-[#5d4677] text-white shadow-sm'
+                : 'border border-[#dfd1ba] bg-white text-[#47382b] hover:bg-[#f3ead8]'
+            }`}
+          >
+            <ScrollText className="w-3.5 h-3.5" />
+            Ủy Thác Của Bạn (Treo &amp; Theo Dõi)
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playTalk();
+              setBoardTab('village');
+            }}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
+              boardTab === 'village'
+                ? 'bg-[#5d4677] text-white shadow-sm'
+                : 'border border-[#dfd1ba] bg-white text-[#47382b] hover:bg-[#f3ead8]'
+            }`}
+          >
+            <Users className="w-3.5 h-3.5" />
+            Ủy Thác Dân Làng &amp; NPC Khác ({VILLAGE_GUILD_POSTINGS.length})
+          </button>
+        </div>
+
         {/* Body */}
+        {boardTab === 'village' ? (
+          <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 bg-[#fbf6ec] space-y-4">
+            <div className="flex items-start gap-3 rounded-xl border border-[#dfd1ba] bg-[#f8f1e4] p-3">
+              <img
+                src={receptionist.portraitImg}
+                alt={receptionist.name}
+                referrerPolicy="no-referrer"
+                className="w-11 h-11 npc-cameo shrink-0"
+              />
+              <div className="text-xs text-[#47382b] leading-relaxed">
+                <strong className="text-[#2c221a]">Lễ tân {receptionist.name}:</strong> “
+                {sayReceptionist(
+                  'Đây là các tờ ủy thác của bà con Làng Sương và các đội mạo hiểm giả gửi tại Hội hôm nay. Những đơn cần tiếp tế thuốc thì {ban} có thể giao trực tiếp ngay tại quầy để nhận Vàng, Uy tín và thêm thân thiết với người gửi nhé!',
+                )}
+                ”
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {VILLAGE_GUILD_POSTINGS.map((posting) => {
+                const poster = NPCS[posting.posterNpcId];
+                const isDoneToday = completedVillagePostings[posting.id] === day;
+                const reqPotionDef = posting.requiredPotionId
+                  ? POTIONS[posting.requiredPotionId]
+                  : null;
+                const matchingPotion = posting.requiredPotionId
+                  ? potions.find((p) => p.potionId === posting.requiredPotionId) || null
+                  : null;
+
+                return (
+                  <div
+                    key={posting.id}
+                    className={`rounded-2xl border p-3.5 flex flex-col justify-between gap-3 ${
+                      posting.kind === 'potion_supply'
+                        ? isDoneToday
+                          ? 'border-[#bbf7d0] bg-[#f0fdf4]'
+                          : 'border-[#d6c2a5] bg-white shadow-sm'
+                        : 'border-[#dfd1ba] bg-[#f8f1e4]/85'
+                    }`}
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-start gap-2.5">
+                        <img
+                          src={poster.portraitImg}
+                          alt={poster.name}
+                          referrerPolicy="no-referrer"
+                          className="w-11 h-11 npc-cameo shrink-0"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
+                            <span className="rounded bg-[#5d4677] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                              Hạng {posting.rank}
+                            </span>
+                            <span
+                              className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                                posting.kind === 'potion_supply'
+                                  ? 'bg-[#fef3c7] text-[#92400e]'
+                                  : 'bg-[#e5e7eb] text-[#374151]'
+                              }`}
+                            >
+                              {posting.kind === 'potion_supply'
+                                ? 'Đơn tiếp tế thuốc'
+                                : 'Thông báo mạo hiểm giả'}
+                            </span>
+                            {isDoneToday && (
+                              <span className="inline-flex items-center gap-0.5 rounded bg-[#166534] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                                <CheckCircle2 className="w-3 h-3" />
+                                Đã giao hôm nay
+                              </span>
+                            )}
+                          </div>
+                          <h3 className="text-xs sm:text-sm font-bold text-[#2c221a] leading-snug">
+                            {posting.title}
+                          </h3>
+                          <div className="text-[10px] text-[#6d5a47] mt-0.5">
+                            Người gửi: <strong>{poster.name}</strong> · {posting.locationLabel}
+                          </div>
+                        </div>
+                      </div>
+
+                      <p className="text-xs text-[#47382b] leading-relaxed">{posting.description}</p>
+                    </div>
+
+                    {posting.kind === 'potion_supply' && reqPotionDef ? (
+                      <div className="rounded-xl border border-[#dfd1ba] bg-[#fbf6ec] p-2.5 space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                          <div className="inline-flex items-center gap-1.5 font-bold text-[#2c221a]">
+                            <PotionBottleSVG
+                              vial="round"
+                              liquidColor={reqPotionDef.liquidColor}
+                              highlightColor={reqPotionDef.liquidHighlight}
+                              size={20}
+                            />
+                            <span>Cần: 1 × {reqPotionDef.name}</span>
+                          </div>
+                          <span className="font-bold text-[#b45309] tabular-nums">
+                            +{posting.rewardGold}G · +{posting.rewardReputation} Uy tín · +
+                            {posting.rewardHearts}♥
+                          </span>
+                        </div>
+
+                        {isDoneToday ? (
+                          <div className="text-[11px] font-semibold text-[#166534]">
+                            Thảo Chi đã chuyển thuốc tận tay {poster.name}. Cảm ơn bạn đã hỗ trợ làng!
+                          </div>
+                        ) : matchingPotion && onFulfillVillagePosting ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              soundEngine.playCoin();
+                              onFulfillVillagePosting(posting.id, matchingPotion.uid);
+                            }}
+                            className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#5d4677] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#4a3761] transition-colors cursor-pointer"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            Giao {getPotionDisplay(matchingPotion).name} (+{posting.rewardGold} Vàng)
+                          </button>
+                        ) : (
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] text-[#7c6955]">
+                              Chưa có {reqPotionDef.name} trong túi
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onClose();
+                                onOpenBrew();
+                              }}
+                              className="inline-flex items-center gap-1 rounded-lg border border-[#bfa98a] bg-white px-2.5 py-1 text-[11px] font-bold text-[#2c221a] hover:bg-[#f3ead8] cursor-pointer"
+                            >
+                              <Flame className="w-3 h-3 text-[#5d4677]" />
+                              Về Vạc Pha
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="rounded-xl border border-[#dfd1ba] bg-white/80 p-2.5 text-[11px] text-[#5c4938] space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-[#2c221a]">
+                            {posting.assignedParty || 'Đang mở tại bảng Hội'}
+                          </span>
+                          <span className="font-bold text-[#b45309] tabular-nums">
+                            Thù lao: {posting.rewardGold}G
+                          </span>
+                        </div>
+                        {posting.statusNote && (
+                          <div className="text-[10px] text-[#6d5a47]">{posting.statusNote}</div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
         <div className="grid grid-cols-1 md:grid-cols-12 flex-1 min-h-0 overflow-y-auto md:overflow-hidden">
           {/* Left Quest List Sidebar */}
           <div className="md:col-span-4 border-b md:border-b-0 md:border-r border-[#dfd1ba] bg-[#f6efe2] p-3.5 space-y-3 overflow-y-auto">
@@ -1113,6 +1314,7 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
             )}
           </div>
         </div>
+        )}
       </motion.div>
     </motion.div>
   );

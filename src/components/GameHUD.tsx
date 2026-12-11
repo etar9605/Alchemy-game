@@ -479,6 +479,20 @@ export const GameHUD: React.FC<GameHUDProps> = ({
 
           <button
             type="button"
+            onClick={onToggleMusic}
+            className={`h-9 w-9 inline-flex items-center justify-center rounded-lg transition-colors cursor-pointer ${
+              musicOn && !muted
+                ? 'bg-[#f0eaf5] text-[#5d4677] ring-1 ring-inset ring-[#cfc2dd] hover:bg-[#e5dcf0]'
+                : 'text-[#5c4938] hover:bg-[#efe4d0]'
+            }`}
+            title={musicOn ? 'Đang phát nhạc nền (Nhấn để tắt)' : 'Bật nhạc nền game'}
+            aria-label={musicOn ? 'Tắt nhạc nền' : 'Bật nhạc nền'}
+          >
+            <Music className={`w-4 h-4 ${musicOn && !muted ? '' : 'opacity-55'}`} />
+          </button>
+
+          <button
+            type="button"
             onClick={() => {
               setMapMenuOpen(false);
               setSatchelOpen(false);

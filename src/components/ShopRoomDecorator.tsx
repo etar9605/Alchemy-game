@@ -37,6 +37,7 @@ import { PotionBottleSVG } from './PotionSVG';
 import { FLOOR_LINE, PlayerFloorActivity, floorDepthZ } from './PlayerFloorActivity';
 import { CAULDRON_FOOTPRINT, DECOR_FOOTPRINT } from '../game/floorFootprints';
 import { CAULDRON_BASE_SIZE_PX, DECOR_SIZE_MULT, POTION_BASE_SIZE_PX } from '../game/potionSlots';
+import { PlayerRestState } from '../game/timeSystem';
 
 // A mirrored piece's opaque area is mirrored too.
 const flipFootprint = (
@@ -56,6 +57,7 @@ interface ShopRoomDecoratorProps {
   isPanoramic: boolean;
   hideFloorPlayer?: boolean;
   hasLevitationRelic?: boolean;
+  playerRestState?: PlayerRestState;
   onChangeItems: (next: PlacedShopItem[]) => void;
   onChangePlacedPotions: (next: PlacedShopPotion[]) => void;
   onChangePlayerPlacement: (next: ShopEntityPlacement) => void;
@@ -206,6 +208,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
   isPanoramic,
   hideFloorPlayer = false,
   hasLevitationRelic = false,
+  playerRestState = 'awake',
   onChangeItems,
   onChangePlacedPotions,
   onChangePlayerPlacement,
@@ -216,6 +219,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
   onDoneEditing,
 }) => {
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const trayScrollRef = useRef<HTMLDivElement | null>(null);
   // Stage height, for drawing what stands lower on the floor in front of what stands behind it.
   const [stageSize, setStageSize] = useState({ w: 0, h: 0 });
   const stageW = stageSize.w;
@@ -235,6 +239,21 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
     'all' | 'furniture' | 'decor' | 'tool' | 'gear' | 'potions'
   >('all');
   const [isTrayCollapsed, setIsTrayCollapsed] = useState<boolean>(false);
+
+  // Translate mouse wheel vertical scroll into smooth horizontal scroll on the arrange catalog strip
+  useEffect(() => {
+    if (!isEditing || isTrayCollapsed) return;
+    const el = trayScrollRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        e.preventDefault();
+        el.scrollLeft += e.deltaY;
+      }
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [isEditing, isTrayCollapsed, trayTab]);
 
   // Dragging an already-placed target (1:1 identical size, zero scaling distortion)
   const [dragTarget, setDragTarget] = useState<{
@@ -704,9 +723,23 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
   };
 
   const ownedCatalogDefs = SHOP_DECOR_CATALOG.filter((d) => (ownedDecor[d.id] || 0) > 0);
-  const filteredOwnedCatalog = ownedCatalogDefs.filter(
-    (d) => trayTab === 'all' || d.category === trayTab,
-  );
+  // Show all non-hidden catalog items sorted strictly: owned & available first -> owned & all placed -> unowned last
+  const sortedCatalogForTray = SHOP_DECOR_CATALOG.filter((d) => {
+    if (d.relicOnly && (ownedDecor[d.id] || 0) <= 0) return false;
+    return trayTab === 'all' || d.category === trayTab;
+  }).sort((a, b) => {
+    const ownedA = ownedDecor[a.id] || 0;
+    const ownedB = ownedDecor[b.id] || 0;
+    const availA = getAvailableDecorCount(a.id);
+    const availB = getAvailableDecorCount(b.id);
+    const rankA = availA > 0 ? 0 : ownedA > 0 ? 1 : 2;
+    const rankB = availB > 0 ? 0 : ownedB > 0 ? 1 : 2;
+    if (rankA !== rankB) return rankA - rankB;
+    if (availA !== availB) return availB - availA;
+    if (ownedA !== ownedB) return ownedB - ownedA;
+    return a.price - b.price;
+  });
+  const firstBedUid = items.find((it) => it.decorId === 'wood_bed')?.uid ?? null;
 
   const playerHeightPx = Math.round(PLAYER_BASE_HEIGHT_PX * playerPlacement.scale);
   const cauldronSizePx = Math.round(CAULDRON_BASE_SIZE_PX * cauldronPlacement.scale);
@@ -1052,6 +1085,43 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                 }`}
                 draggable={false}
               />
+              {/* Protagonist sleeping under blanket on the wooden bed from 00:00 to 07:00 */}
+              {!isEditing &&
+                !hideFloorPlayer &&
+                playerRestState === 'sleeping' &&
+                item.uid === firstBedUid && (
+                  <>
+                    <img
+                      src={
+                        playerGender === 'male'
+                          ? '/assets/sprites/player_male_sleeping.webp'
+                          : '/assets/sprites/player_female_sleeping.webp'
+                      }
+                      alt={
+                        playerGender === 'male'
+                          ? 'Nam Phù Thủy đang ngủ say trên giường gỗ'
+                          : 'Nữ Phù Thủy đang ngủ say trên giường gỗ'
+                      }
+                      referrerPolicy="no-referrer"
+                      draggable={false}
+                      style={{
+                        top: '10%',
+                        left: '50%',
+                        height: '74%',
+                        transform: item.flipped
+                          ? 'translateX(-50%) scaleX(-1)'
+                          : 'translateX(-50%)',
+                      }}
+                      className="pointer-events-none absolute w-auto max-w-none object-contain drop-shadow-[0_3px_5px_rgba(24,16,10,0.28)]"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute top-[4%] right-[16%] rounded-full bg-[#1e1b4b]/80 border border-[#c4b5fd]/50 px-2 py-0.5 text-[11px] font-bold tracking-wider text-[#e9d5ff] shadow animate-pulse"
+                    >
+                      Zzz
+                    </span>
+                  </>
+                )}
             </div>
             {isSelected && (
               <SelectionHandles
@@ -1334,10 +1404,12 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
         );
       })()}
 
-      {/* 4a. Player going about the day on the shop floor (hidden while talking to a customer) */}
+      {/* 4a. Player going about the day on the shop floor (hidden while talking to a customer or sleeping in bed) */}
       {!hideFloorPlayer && !isEditing && (
         <PlayerFloorActivity
           playerGender={playerGender}
+          restState={playerRestState}
+          hasPlacedBed={Boolean(firstBedUid)}
           obstacles={[
             ...items.flatMap((item) => {
               const def = DECOR_MAP[item.decorId];
@@ -1745,7 +1817,10 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
               </div>
 
               {!isTrayCollapsed && (
-                <div className="mt-2 flex items-center gap-2 overflow-x-auto pb-1 min-h-[78px]">
+                <div
+                  ref={trayScrollRef}
+                  className="mt-2 flex items-center gap-2 overflow-x-scroll pb-2 min-h-[86px] [scrollbar-color:#8a6d4b_#efe4d0] [scrollbar-width:thin]"
+                >
                   {trayTab === 'potions' ? (
                     unplacedPotions.length === 0 ? (
                       <div className="w-full py-3 text-center text-xs text-[#6d5a47] flex items-center justify-center gap-2">
@@ -1792,19 +1867,15 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                         );
                       })
                     )
-                  ) : filteredOwnedCatalog.length === 0 ? (
-                    <div className="w-full py-3 text-center text-xs text-[#6d5a47]">
-                      Bạn chưa có món nào trong mục này — hãy ghé <strong>Tiệm Mộc của Bác Bá Tùng</strong> hoặc ra rừng thu thập thêm cành hoa, dây leo miễn phí!
-                    </div>
                   ) : (
-                    filteredOwnedCatalog.map((def) => {
+                    sortedCatalogForTray.map((def) => {
                       const totalOwned = ownedDecor[def.id] || 0;
                       const avail = getAvailableDecorCount(def.id);
+                      const isUnowned = totalOwned <= 0;
                       return (
                         <button
                           key={def.id}
                           type="button"
-                          disabled={avail <= 0}
                           onPointerDown={(e) => {
                             if (avail <= 0) return;
                             e.preventDefault();
@@ -1815,34 +1886,57 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                               clientY: e.clientY,
                             });
                           }}
-                          onClick={() => handleQuickAddDecor(def)}
-                          className={`relative shrink-0 w-22 rounded-xl border p-1.5 flex flex-col items-center transition-colors ${
+                          onClick={() => {
+                            if (avail > 0) {
+                              handleQuickAddDecor(def);
+                            } else if (isUnowned && !def.collectibleOnly) {
+                              onDoneEditing();
+                              onGoToCarpenterShop();
+                            }
+                          }}
+                          className={`relative shrink-0 w-24 rounded-xl border p-1.5 flex flex-col items-center transition-colors ${
                             avail > 0
-                              ? 'border-[#dfd1ba] bg-white hover:border-[#5d4677] hover:bg-[#f2f9f4] cursor-grab active:cursor-grabbing'
-                              : 'border-dashed border-[#d8cbb8] bg-[#f3ead8]/65 opacity-55 cursor-not-allowed'
+                              ? 'border-[#5d4677]/45 bg-white hover:border-[#5d4677] hover:bg-[#f2f9f4] cursor-grab active:cursor-grabbing shadow-xs'
+                              : totalOwned > 0
+                                ? 'border-dashed border-[#c7b396] bg-[#f5ecdc] opacity-75 cursor-default'
+                                : !def.collectibleOnly
+                                  ? 'border-dashed border-[#d8cbb8] bg-[#f3ead8]/55 opacity-60 hover:opacity-90 hover:border-[#8a6d4b] cursor-pointer'
+                                  : 'border-dashed border-[#d8cbb8] bg-[#f3ead8]/45 opacity-50 cursor-default'
                           }`}
                           title={
                             avail > 0
                               ? `Kéo hoặc nhấn để đặt ${def.name} (Còn ${avail}/${totalOwned})`
-                              : `${def.name} đã đặt hết (${totalOwned}/${totalOwned}) — ${
-                                  def.collectibleOnly ? 'Nhặt thêm ngoài rừng' : 'Mua thêm tại Tiệm Mộc'
-                                }`
+                              : totalOwned > 0
+                                ? `${def.name} đã đặt hết (${totalOwned}/${totalOwned}) — ${
+                                    def.collectibleOnly ? 'Nhặt thêm ngoài rừng' : 'Mua thêm tại Tiệm Mộc'
+                                  }`
+                                : def.collectibleOnly
+                                  ? `${def.name} (Chưa có) — Nhặt miễn phí khi đi thu thập thảo mộc ngoài 9 vùng`
+                                  : `${def.name} (Chưa có · ${def.price} Vàng) — Nhấn để sang Tiệm Mộc Bác Bá Tùng mua`
                           }
                         >
                           <span
                             className={`absolute top-1 right-1 rounded px-1 py-0.2 text-[9px] font-bold tabular-nums ${
                               avail > 0
                                 ? 'bg-[#dcfce7] text-[#166534]'
-                                : 'bg-[#e5d8c3] text-[#6d5a47]'
+                                : totalOwned > 0
+                                  ? 'bg-[#e5d8c3] text-[#5c4938]'
+                                  : def.collectibleOnly
+                                    ? 'bg-[#e7f4ec] text-[#2d6a4f]'
+                                    : 'bg-[#fef3c7] text-[#92400e]'
                             }`}
                           >
-                            {avail}/{totalOwned}
+                            {totalOwned > 0
+                              ? `${avail}/${totalOwned}`
+                              : def.collectibleOnly
+                                ? 'Nhặt rừng'
+                                : `${def.price}g`}
                           </span>
                           <img
                             src={def.img}
                             alt={def.name}
                             referrerPolicy="no-referrer"
-                            className="w-10 h-10 object-contain"
+                            className={`w-10 h-10 object-contain ${isUnowned ? 'grayscale-[45%]' : ''}`}
                             draggable={false}
                           />
                           <span className="mt-1 text-[10px] font-semibold text-[#47382b] line-clamp-1 w-full text-center">

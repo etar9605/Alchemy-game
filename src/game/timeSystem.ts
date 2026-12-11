@@ -3,18 +3,39 @@
  * - Regular Shop Open Hours: 07:00 – 19:00 (villagers & customers can visit the shop).
  * - Night Rest Hours: 19:00 – 07:00 next day (shop closes for rest; no regular visitors,
  *   unless a special Late-Night Emergency Story Event occurs).
+ * - Player Rest States:
+ *   - 07:00 – 21:59: 'awake' (normal daytime / evening idle)
+ *   - 22:00 – 23:59: 'sleepy' (late-night sleepy/yawning idle poses)
+ *   - 00:00 – 06:59: 'sleeping' (lying asleep under blanket on the wooden bed)
  */
 
 import { TimePhase } from '../types/game';
 
 export const SHOP_OPEN_MINUTE = 7 * 60; // 07:00 (420)
 export const SHOP_CLOSE_MINUTE = 19 * 60; // 19:00 (1140)
+export const SLEEPY_START_MINUTE = 22 * 60; // 22:00 (1320)
+export const SLEEP_START_MINUTE = 0; // 00:00 (0)
 export const MINUTES_PER_DAY = 24 * 60; // 1440
+
+export type PlayerRestState = 'awake' | 'sleepy' | 'sleeping';
 
 /** Returns true during 07:00–18:59 when regular villagers may visit the shop. */
 export function isShopOpenHours(clockMinute: number): boolean {
   const m = ((Math.floor(clockMinute) % MINUTES_PER_DAY) + MINUTES_PER_DAY) % MINUTES_PER_DAY;
   return m >= SHOP_OPEN_MINUTE && m < SHOP_CLOSE_MINUTE;
+}
+
+/**
+ * Determine the protagonist's current rest posture from the 24-hour clock:
+ * - 00:00 – 06:59 -> 'sleeping' (on the wooden bed until morning)
+ * - 22:00 – 23:59 -> 'sleepy' (sleepy idle after 10 PM)
+ * - 07:00 – 21:59 -> 'awake'
+ */
+export function getPlayerRestState(clockMinute: number): PlayerRestState {
+  const m = ((Math.floor(clockMinute) % MINUTES_PER_DAY) + MINUTES_PER_DAY) % MINUTES_PER_DAY;
+  if (m < SHOP_OPEN_MINUTE) return 'sleeping'; // 00:00 – 06:59
+  if (m >= SLEEPY_START_MINUTE) return 'sleepy'; // 22:00 – 23:59
+  return 'awake'; // 07:00 – 21:59
 }
 
 /** Map clock minute (0..1439) to the 4 visual lighting & forage forecast phases. */
@@ -66,7 +87,7 @@ export function advanceClockMinute(
 
 /**
  * Jump to the next major time-of-day milestone when the player clicks the HUD clock:
- * 07:00 -> 12:00 -> 16:00 -> 19:00 (Night Rest) -> 07:00 (Next Day).
+ * 07:00 -> 12:00 -> 16:00 -> 19:00 (Đóng tiệm) -> 22:00 (Khuya buồn ngủ) -> 00:00 (Đi ngủ) -> 07:00 (Ngày mới).
  */
 export function getNextClockMilestone(clockMinute: number): {
   nextMinute: number;
@@ -82,6 +103,12 @@ export function getNextClockMilestone(clockMinute: number): {
   if (m >= 16 * 60 && m < 19 * 60) {
     return { nextMinute: 19 * 60, crossesNewDay: false };
   }
-  // During 19:00 – 06:59 -> advance to 07:00 morning of the next day
+  if (m >= 19 * 60 && m < 22 * 60) {
+    return { nextMinute: 22 * 60, crossesNewDay: false };
+  }
+  if (m >= 22 * 60) {
+    return { nextMinute: 0, crossesNewDay: false };
+  }
+  // During 00:00 – 06:59 -> advance to 07:00 morning of the next day
   return { nextMinute: SHOP_OPEN_MINUTE, crossesNewDay: true };
 }

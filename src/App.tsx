@@ -34,6 +34,9 @@ import {
   TimePhase,
   UPGRADES,
   UpgradeId,
+  VIALS,
+  VIAL_ORDER,
+  VialShapeId,
   buildOwnedDecorFromPlaced,
   formatNpcDialogue,
   getPotionDisplay,
@@ -50,12 +53,14 @@ import {
   getQuestRewardSummaryText,
   rollD100OutdoorEncounter,
 } from './game/guildQuests';
+import { VILLAGE_GUILD_POSTINGS } from './game/villageGuildBoard';
 import {
   SHOP_CLOSE_MINUTE,
   SHOP_OPEN_MINUTE,
   advanceClockMinute,
   formatClockTime,
   getNextClockMilestone,
+  getPlayerRestState,
   getTimePhaseFromMinute,
   isShopOpenHours,
 } from './game/timeSystem';
@@ -95,7 +100,7 @@ type ActiveModal =
   | { type: 'counter' }
   | { type: 'npc'; npcId: NpcId; initialTab?: 'order' | 'shop' | 'story' }
   | { type: 'grimoire'; tab: GrimoireTabId }
-  | { type: 'guild'; focusQuestId?: GuildQuestId };
+  | { type: 'guild'; focusQuestId?: GuildQuestId; initialTab?: 'mine' | 'village' };
 
 const SCENE_LABELS: Record<SceneId, string> = {
   shop: 'Tiệm Thuốc Rừng Sương (Quầy & Vạc)',
@@ -148,6 +153,34 @@ function loadSave(): SaveData | null {
 // Set while an imported save is being written, so the autosave can't overwrite it before the reload.
 let importingSave = false;
 
+function sumVials(map: Partial<Record<VialShapeId, number>>): number {
+  return VIAL_ORDER.reduce((acc, id) => acc + Math.max(0, Math.floor(map[id] || 0)), 0);
+}
+
+function normalizeEmptyVialsByType(
+  raw: Partial<Record<VialShapeId, number>> | undefined,
+  legacyTotal: number,
+): Record<VialShapeId, number> {
+  if (raw && typeof raw === 'object') {
+    const out: Record<VialShapeId, number> = { round: 0, teardrop: 0, gourd: 0, star: 0 };
+    let hasValid = false;
+    for (const id of VIAL_ORDER) {
+      const val = raw[id];
+      if (typeof val === 'number' && Number.isFinite(val)) {
+        out[id] = Math.max(0, Math.floor(val));
+        hasValid = true;
+      }
+    }
+    if (hasValid) return out;
+  }
+  return {
+    round: Math.max(0, Math.floor(legacyTotal)),
+    teardrop: 0,
+    gourd: 0,
+    star: 0,
+  };
+}
+
 function parseSave(raw: string | null): SaveData | null {
   try {
     if (!raw) return null;
@@ -160,7 +193,7 @@ function parseSave(raw: string | null): SaveData | null {
             .filter((item) => !REMOVED_DECOR_IDS.has(item.decorId))
             .map(migrateCounter)
         : DEFAULT_SHOP_DECOR;
-    const finalDecor = cleanedDecor.length > 0 ? cleanedDecor : DEFAULT_SHOP_DECOR;
+    let finalDecor = cleanedDecor.length > 0 ? cleanedDecor : DEFAULT_SHOP_DECOR;
 
     const placedCounts = buildOwnedDecorFromPlaced(finalDecor);
     const mergedOwnedDecor: Record<string, number> = { ...placedCounts };
@@ -179,6 +212,26 @@ function parseSave(raw: string | null): SaveData | null {
         mergedOwnedDecor[decorId] = Math.max(mergedOwnedDecor[decorId] || 0, Math.floor(qty));
       }
     }
+
+    // Ensure returning players automatically receive a wooden bed for 00:00–07:00 sleep
+    if (!(mergedOwnedDecor.wood_bed > 0)) {
+      mergedOwnedDecor.wood_bed = 1;
+      if (!finalDecor.some((d) => d.decorId === 'wood_bed')) {
+        finalDecor = [
+          ...finalDecor,
+          { uid: 'd_bed_1', decorId: 'wood_bed', xPercent: 84, yPercent: 72, scale: 1.15 },
+        ];
+      }
+    }
+
+    const legacyVialCount =
+      typeof parsed.emptyVials === 'number' && Number.isFinite(parsed.emptyVials)
+        ? Math.max(0, Math.floor(parsed.emptyVials))
+        : INITIAL_SAVE.emptyVials;
+    const normalizedVialsByType = normalizeEmptyVialsByType(
+      parsed.emptyVialsByType,
+      legacyVialCount,
+    );
 
     const normalizedPotions: PotionItem[] = Array.isArray(parsed.potions)
       ? parsed.potions.map((p) => ({
@@ -202,10 +255,8 @@ function parseSave(raw: string | null): SaveData | null {
         ...INITIAL_SAVE.herbs,
         ...(parsed.herbs || {}),
       },
-      emptyVials:
-        typeof parsed.emptyVials === 'number' && Number.isFinite(parsed.emptyVials)
-          ? Math.max(0, Math.floor(parsed.emptyVials))
-          : INITIAL_SAVE.emptyVials,
+      emptyVials: sumVials(normalizedVialsByType),
+      emptyVialsByType: normalizedVialsByType,
       labelPaper:
         typeof parsed.labelPaper === 'number' && Number.isFinite(parsed.labelPaper)
           ? Math.max(0, Math.floor(parsed.labelPaper))
@@ -249,6 +300,14 @@ function parseSave(raw: string | null): SaveData | null {
         parsed.guildQuests && typeof parsed.guildQuests === 'object'
           ? (parsed.guildQuests as Partial<Record<GuildQuestId, GuildQuestState>>)
           : {},
+      completedVillagePostings:
+        parsed.completedVillagePostings && typeof parsed.completedVillagePostings === 'object'
+          ? Object.fromEntries(
+              Object.entries(parsed.completedVillagePostings).filter(
+                ([, val]) => typeof val === 'number' && Number.isFinite(val),
+              ),
+            )
+          : {},
       completedNightEmergencies: Array.isArray(parsed.completedNightEmergencies)
         ? parsed.completedNightEmergencies.filter((id): id is string => typeof id === 'string')
         : [],
@@ -271,7 +330,9 @@ interface DailySchedule {
  */
 function generateDailySchedule(isFirstDay = false): DailySchedule {
   const allIds = Object.keys(NPCS) as NpcId[];
-  const shuffled = [...allIds].sort(() => Math.random() - 0.5);
+  // Keep Receptionist Thảo Chi stationed at the Guild House desk so entering the Guild always greets her first
+  const visitorPool = allIds.filter((id) => id !== 'thao_chi');
+  const shuffled = [...visitorPool].sort(() => Math.random() - 0.5);
 
   let visitorCount: number;
   if (isFirstDay) {
@@ -285,7 +346,7 @@ function generateDailySchedule(isFirstDay = false): DailySchedule {
     else visitorCount = 4;
   }
 
-  const visitors = shuffled.slice(0, visitorCount);
+  const visitors: NpcId[] = shuffled.slice(0, visitorCount);
   const orders = {} as Record<NpcId, number | null>;
 
   allIds.forEach((id) => {
@@ -340,6 +401,7 @@ export default function App() {
   const clockText = formatClockTime(clockMinute);
   const isShopOpenNow = isShopOpenHours(clockMinute);
   const isNightClosed = !isShopOpenNow;
+  const playerRestState = getPlayerRestState(clockMinute);
   const [activeNightEmergency, setActiveNightEmergency] = useState<ActiveNightEmergency | null>(
     null,
   );
@@ -348,6 +410,11 @@ export default function App() {
   const [musicOn, setMusicOn] = useState<boolean>(() => soundEngine.isMusicEnabled());
   const [toast, setToast] = useState<string | null>(null);
   const [activeEncounter, setActiveEncounter] = useState<ActiveEncounter | null>(null);
+
+  // Initialize YouTube BGM player on mount so music starts smoothly on first user interaction
+  useEffect(() => {
+    soundEngine.startMusic();
+  }, []);
 
   const toastTimerRef = useRef<number | null>(null);
   const dayRef = useRef<number>(save.day);
@@ -497,9 +564,9 @@ export default function App() {
     [showToast],
   );
 
-  // Automatic 24-hour clock:
-  // - 07:00–19:00: Shop open for regular village customers (+6 game min/sec)
-  // - 19:00–07:00: Automatic Night Rest Hours (+10 game min/sec); pauses during an active emergency
+  // Automatic 24-hour clock (3× stretched day duration):
+  // - 07:00–19:00: Shop open for regular village customers (+2 game min/sec)
+  // - 19:00–07:00: Automatic Night Rest Hours (+10/3 game min/sec); pauses during an active emergency
   const isRestingRef = useRef(isResting);
   isRestingRef.current = isResting;
   useEffect(() => {
@@ -507,7 +574,7 @@ export default function App() {
     const id = window.setInterval(() => {
       if (activeNightEmergencyRef.current) return;
       setClockMinute((prev) => {
-        const baseStep = isShopOpenHours(prev) ? 6 : 10;
+        const baseStep = isShopOpenHours(prev) ? 2 : 10 / 3;
         const delta = isRestingRef.current ? baseStep / REST_SLOWDOWN : baseStep;
         const res = advanceClockMinute(prev, delta);
         if (res.crossedClosingTime) {
@@ -821,13 +888,19 @@ export default function App() {
   const handleBrewComplete = (usedHerbs: HerbId[], result: PotionItem) => {
     const disp = getPotionDisplay(result);
     const qMeta = POTION_QUALITY_META[normalizePotionQuality(result.quality)];
+    const vialDef = VIALS[result.vial];
     const sparedHerb =
       hasHatCauldron && usedHerbs.length > 0 && Math.random() < 0.25
         ? usedHerbs[Math.floor(Math.random() * usedHerbs.length)]
         : null;
 
     setSave((prev) => {
-      if (prev.emptyVials < 1 || prev.labelPaper < 1) return prev;
+      const currentVials = normalizeEmptyVialsByType(prev.emptyVialsByType, prev.emptyVials);
+      if ((currentVials[result.vial] || 0) < 1 || prev.labelPaper < 1) return prev;
+      const nextVials: Record<VialShapeId, number> = {
+        ...currentVials,
+        [result.vial]: Math.max(0, (currentVials[result.vial] || 0) - 1),
+      };
       const nextHerbs = { ...prev.herbs };
       for (const h of usedHerbs) {
         nextHerbs[h] = Math.max(0, (nextHerbs[h] || 0) - 1);
@@ -847,7 +920,8 @@ export default function App() {
       return {
         ...prev,
         herbs: nextHerbs,
-        emptyVials: prev.emptyVials - 1,
+        emptyVials: sumVials(nextVials),
+        emptyVialsByType: nextVials,
         labelPaper: prev.labelPaper - 1,
         potions: [...prev.potions, result],
         placedPotions: nextPlacedPotions,
@@ -856,7 +930,7 @@ export default function App() {
       };
     });
     showToast(
-      `Đã đóng lọ & dán nhãn ${disp.name} (${qMeta.label} · ${qMeta.colorName})! (-1 lọ rỗng, -1 giấy nhãn)${
+      `Đã đóng ${vialDef.name} & dán nhãn ${disp.name} (${qMeta.label} · ${qMeta.colorName})! (-1 ${vialDef.name}, -1 giấy nhãn)${
         sparedHerb ? ` · Vạc Đội Mũ giữ lại 1 ${HERBS[sparedHerb].name}!` : ''
       }`,
     );
@@ -959,7 +1033,15 @@ export default function App() {
             }
           }
         }
-        const addVials = good.supplyRewards?.emptyVials || 0;
+        const nextVials = normalizeEmptyVialsByType(prev.emptyVialsByType, prev.emptyVials);
+        if (good.supplyRewards?.emptyVialsByType) {
+          for (const vId of VIAL_ORDER) {
+            const qty = good.supplyRewards.emptyVialsByType[vId] || 0;
+            if (qty > 0) nextVials[vId] = (nextVials[vId] || 0) + qty;
+          }
+        } else if (good.supplyRewards?.emptyVials) {
+          nextVials.round = (nextVials.round || 0) + good.supplyRewards.emptyVials;
+        }
         const addPaper = good.supplyRewards?.labelPaper || 0;
         const nextUpgrades = good.upgradeUnlock
           ? [...prev.upgrades, good.upgradeUnlock]
@@ -969,7 +1051,8 @@ export default function App() {
           ...prev,
           gold: prev.gold - good.cost,
           herbs: nextHerbs,
-          emptyVials: prev.emptyVials + addVials,
+          emptyVials: sumVials(nextVials),
+          emptyVialsByType: nextVials,
           labelPaper: prev.labelPaper + addPaper,
           upgrades: nextUpgrades,
           notebookChecks: nextChecks,
@@ -981,7 +1064,12 @@ export default function App() {
         const upg = UPGRADES.find((u) => u.id === good.upgradeUnlock);
         if (upg) parts.push(`Mở khóa ${upg.name}`);
       }
-      if (good.supplyRewards?.emptyVials) {
+      if (good.supplyRewards?.emptyVialsByType) {
+        for (const vId of VIAL_ORDER) {
+          const qty = good.supplyRewards.emptyVialsByType[vId] || 0;
+          if (qty > 0) parts.push(`+${qty} ${VIALS[vId].name}`);
+        }
+      } else if (good.supplyRewards?.emptyVials) {
         parts.push(`+${good.supplyRewards.emptyVials} Lọ rỗng`);
       }
       if (good.supplyRewards?.labelPaper) {
@@ -1586,6 +1674,47 @@ export default function App() {
     [showToast],
   );
 
+  const handleFulfillVillagePosting = useCallback(
+    (postingId: string, potionUid: string) => {
+      const posting = VILLAGE_GUILD_POSTINGS.find((p) => p.id === postingId);
+      if (!posting || posting.kind !== 'potion_supply' || !posting.requiredPotionId) return;
+      const current = saveRef.current;
+      if (current.completedVillagePostings?.[postingId] === current.day) return;
+      const potion = current.potions.find(
+        (p) => p.uid === potionUid && p.potionId === posting.requiredPotionId,
+      );
+      if (!potion) return;
+
+      const poster = NPCS[posting.posterNpcId];
+      setSave((prev) => {
+        if (prev.completedVillagePostings?.[postingId] === prev.day) return prev;
+        if (!prev.potions.some((p) => p.uid === potionUid)) return prev;
+        return {
+          ...prev,
+          gold: prev.gold + posting.rewardGold,
+          reputation: prev.reputation + posting.rewardReputation,
+          potions: prev.potions.filter((p) => p.uid !== potionUid),
+          placedPotions: prev.placedPotions.filter((pp) => pp.potionUid !== potionUid),
+          shelfPotionIds: prev.shelfPotionIds.map((id) => (id === potionUid ? null : id)),
+          npcHearts: {
+            ...prev.npcHearts,
+            [posting.posterNpcId]:
+              (prev.npcHearts[posting.posterNpcId] || 0) + posting.rewardHearts,
+          },
+          totalSold: prev.totalSold + 1,
+          completedVillagePostings: {
+            ...(prev.completedVillagePostings || {}),
+            [postingId]: prev.day,
+          },
+        };
+      });
+      showToast(
+        `Đã giao thuốc ủy thác cho ${poster.name} qua quầy Thảo Chi! (+${posting.rewardGold} Vàng, +${posting.rewardReputation} Uy tín, +${posting.rewardHearts}♥)`,
+      );
+    },
+    [showToast],
+  );
+
   const navigateScene = useCallback(
     (nextScene: SceneId) => {
       soundEngine.playTalk();
@@ -1610,17 +1739,9 @@ export default function App() {
           prev && availablePlaza.includes(prev) ? prev : availablePlaza[0] || null,
         );
       } else if (nextScene === 'guild') {
-        const availableGuild = (Object.keys(NPCS) as NpcId[]).filter(
-          (id) =>
-            NPCS[id].homeScene === 'guild' &&
-            !waitingInShop.includes(id) &&
-            !departedOutdoorNpcs.includes(id),
-        );
-        setActiveNpcId((prev) => {
-          if (prev && availableGuild.includes(prev)) return prev;
-          if (availableGuild.includes('thao_chi')) return 'thao_chi';
-          return availableGuild[0] || null;
-        });
+        // Entering the Guild House always starts at the reception desk with Thảo Chi greeting the player
+        setDepartedOutdoorNpcs((prev) => prev.filter((id) => id !== 'thao_chi'));
+        setActiveNpcId('thao_chi');
       }
       setScene(nextScene);
       if (nextScene !== 'shop' && nextScene !== 'plaza' && nextScene !== 'guild') {
@@ -1726,13 +1847,14 @@ export default function App() {
         setModal({ type: 'npc', npcId, initialTab });
       }}
       onAdvanceStory={handleAdvanceStory}
-      onOpenGuildHouse={(focusQuestId) => {
+      onOpenGuildHouse={(focusQuestId, initialTab) => {
         soundEngine.playTalk();
-        setModal({ type: 'guild', focusQuestId });
+        setModal({ type: 'guild', focusQuestId, initialTab });
       }}
       onCheckContractStatus={handleCheckContractStatus}
       clockText={clockText}
       isNightClosed={isNightClosed}
+      playerRestState={playerRestState}
       activeNightEmergency={activeNightEmergency}
       onAdvanceEmergencyStory={handleAdvanceEmergencyStory}
       onResolveEmergencyWithPotion={handleResolveEmergencyWithPotion}
@@ -1879,6 +2001,7 @@ export default function App() {
         <AlchemyModal
           herbs={save.herbs}
           emptyVials={save.emptyVials}
+          emptyVialsByType={save.emptyVialsByType}
           labelPaper={save.labelPaper}
           discoveredPotions={ALL_RECIPE_IDS}
           upgrades={save.upgrades}
@@ -1940,6 +2063,7 @@ export default function App() {
           gold={save.gold}
           herbs={save.herbs}
           emptyVials={save.emptyVials}
+          emptyVialsByType={save.emptyVialsByType}
           labelPaper={save.labelPaper}
           ownedDecor={save.ownedDecor}
           potions={save.potions}
@@ -1993,6 +2117,9 @@ export default function App() {
       {modal.type === 'guild' && (
         <GuildHouseModal
           initialQuestId={modal.focusQuestId}
+          initialTab={modal.initialTab}
+          day={save.day}
+          completedVillagePostings={save.completedVillagePostings || {}}
           playerGender={save.gender}
           gold={save.gold}
           potions={save.potions}
@@ -2012,6 +2139,7 @@ export default function App() {
           onBoostContractGold={handleBoostContractGold}
           onCompleteExpedition={handleCompleteGuildExpedition}
           onResetBountyQuest={handleResetBountyQuest}
+          onFulfillVillagePosting={handleFulfillVillagePosting}
           onGoToShopDecorate={() => {
             setIsNpcDirectoryOpen(false);
             setIsPanoramic(false);

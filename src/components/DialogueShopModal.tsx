@@ -28,6 +28,9 @@ import {
   SceneId,
   TimePhase,
   UpgradeId,
+  VIAL_ORDER,
+  VIALS,
+  VialShapeId,
   formatNpcDialogue,
   getPotionDisplay,
   normalizePotionQuality,
@@ -51,6 +54,7 @@ interface DialogueShopModalProps {
   gold: number;
   herbs: Record<HerbId, number>;
   emptyVials: number;
+  emptyVialsByType?: Record<VialShapeId, number>;
   labelPaper: number;
   ownedDecor: Record<string, number>;
   potions: PotionItem[];
@@ -83,6 +87,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
   gold,
   herbs,
   emptyVials,
+  emptyVialsByType,
   labelPaper,
   ownedDecor,
   potions,
@@ -365,15 +370,34 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                     {npc.shopIntro ||
                       'Mua sản vật tương ứng để thu ngay nguyên liệu quý vào túi giả kim.'}
                   </p>
-                  {(npc.id === 'lao_thao' || npc.id === 'linh_lan') && (
-                    <div className="mt-2 flex flex-wrap gap-2 text-[11px] font-semibold">
-                      <span className="inline-flex items-center gap-1 rounded-md border border-[#bae6fd] bg-[#f0f9ff] px-2 py-0.5 text-[#0369a1] tabular-nums">
-                        <FlaskConical className="w-3 h-3" />
-                        Lọ rỗng hiện có: {emptyVials}
-                      </span>
+                  {(npc.id === 'lao_thao' || npc.id === 'linh_lan' || npc.id === 'lyra') && (
+                    <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-semibold">
+                      {VIAL_ORDER.map((vId) => {
+                        const v = VIALS[vId];
+                        const cnt = emptyVialsByType
+                          ? emptyVialsByType[vId] || 0
+                          : vId === 'round'
+                            ? emptyVials
+                            : 0;
+                        return (
+                          <span
+                            key={vId}
+                            className="inline-flex items-center gap-1 rounded-md border border-[#bae6fd] bg-[#f0f9ff] px-2 py-0.5 text-[#0369a1] tabular-nums"
+                            title={`${v.name} (${v.unitPrice} Vàng/lọ)`}
+                          >
+                            <img
+                              src={v.emptyImg}
+                              alt={v.name}
+                              className="w-3.5 h-3.5 object-contain"
+                              draggable={false}
+                            />
+                            {cnt}
+                          </span>
+                        );
+                      })}
                       <span className="inline-flex items-center gap-1 rounded-md border border-[#fde68a] bg-[#fffbeb] px-2 py-0.5 text-[#92400e] tabular-nums">
                         <ScrollText className="w-3 h-3" />
-                        Giấy nhãn hiện có: {labelPaper}
+                        Giấy nhãn: {labelPaper}
                       </span>
                     </div>
                   )}
@@ -517,6 +541,26 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                                   </span>
                                 </span>
                               ))}
+                              {good.supplyRewards?.emptyVialsByType &&
+                                VIAL_ORDER.map((vId) => {
+                                  const qty = good.supplyRewards?.emptyVialsByType?.[vId] || 0;
+                                  if (qty <= 0) return null;
+                                  const v = VIALS[vId];
+                                  return (
+                                    <span
+                                      key={vId}
+                                      className="inline-flex items-center gap-1 rounded-md bg-[#f0f9ff] border border-[#bae6fd] px-2 py-0.5 text-[11px] font-semibold text-[#0369a1]"
+                                    >
+                                      <img
+                                        src={v.emptyImg}
+                                        alt={v.name}
+                                        className="w-4 h-4 object-contain"
+                                        draggable={false}
+                                      />
+                                      +{qty} {v.name}
+                                    </span>
+                                  );
+                                })}
                               {good.supplyRewards?.emptyVials && (
                                 <span className="inline-flex items-center gap-1 rounded-md bg-[#f0f9ff] border border-[#bae6fd] px-2 py-0.5 text-[11px] font-semibold text-[#0369a1]">
                                   <FlaskConical className="w-3.5 h-3.5" />

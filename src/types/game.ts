@@ -608,7 +608,11 @@ export interface NpcShopGood {
   description: string;
   harvestNote: string;
   rewards: { herbId: HerbId; amount: number }[];
-  supplyRewards?: { emptyVials?: number; labelPaper?: number };
+  supplyRewards?: {
+    emptyVials?: number;
+    emptyVialsByType?: Partial<Record<VialShapeId, number>>;
+    labelPaper?: number;
+  };
   upgradeUnlock?: UpgradeId;
 }
 
@@ -644,6 +648,8 @@ export interface HerbDef {
 export interface VialDef {
   id: VialShapeId;
   name: string;
+  emptyImg: string;
+  unitPrice: number;
   bonusMultiplier: number;
   description: string;
   unlockedByDefault: boolean;
@@ -930,6 +936,7 @@ export interface SaveData {
   playerPlacement: ShopEntityPlacement;
   cauldronPlacement: ShopEntityPlacement;
   emptyVials: number;
+  emptyVialsByType?: Record<VialShapeId, number>;
   labelPaper: number;
   totalSold: number;
   totalBrewed: number;
@@ -938,6 +945,7 @@ export interface SaveData {
   unlockedRelics?: RelicId[];
   guildQuests?: Partial<Record<GuildQuestId, GuildQuestState>>;
   completedNightEmergencies?: string[];
+  completedVillagePostings?: Record<string, number>;
 }
 
 export const HERBS: Record<HerbId, HerbDef> = {
@@ -4520,10 +4528,14 @@ export function getIngredientGuide(id: HerbId): IngredientGuideInfo {
   };
 }
 
+export const VIAL_ORDER: VialShapeId[] = ['round', 'teardrop', 'gourd', 'star'];
+
 export const VIALS: Record<VialShapeId, VialDef> = {
   round: {
     id: 'round',
     name: 'Lọ Tròn Cổ Điển',
+    emptyImg: '/assets/sprites/vial_empty_round.webp',
+    unitPrice: 4,
     bonusMultiplier: 1.0,
     description: 'Bình cầu thủy tinh thổi tay mộc mạc, giữ nhiệt thảo dược ổn định.',
     unlockedByDefault: true,
@@ -4531,22 +4543,28 @@ export const VIALS: Record<VialShapeId, VialDef> = {
   teardrop: {
     id: 'teardrop',
     name: 'Lọ Bình Tam Giác',
+    emptyImg: '/assets/sprites/vial_empty_flask.webp',
+    unitPrice: 6,
     bonusMultiplier: 1.15,
     description: 'Bình chóp nón cổ điển giúp tinh chất cô đọng hơn (+15% giá trị).',
+    unlockedByDefault: true,
+  },
+  gourd: {
+    id: 'gourd',
+    name: 'Lọ Ống Thử Thuốc',
+    emptyImg: '/assets/sprites/vial_empty_tube.webp',
+    unitPrice: 8,
+    bonusMultiplier: 1.25,
+    description: 'Ống thủy tinh gọn nhẹ được các mạo hiểm giả ưa chuộng mang theo đường dài (+25% giá trị).',
     unlockedByDefault: true,
   },
   star: {
     id: 'star',
     name: 'Lọ Trái Tim Pha Lê',
+    emptyImg: '/assets/sprites/vial_empty_heart.webp',
+    unitPrice: 11,
     bonusMultiplier: 1.35,
     description: 'Lọ hình trái tim trong suốt lưu giữ ánh ma thuật dịu dàng (+35% giá trị).',
-    unlockedByDefault: false,
-  },
-  gourd: {
-    id: 'gourd',
-    name: 'Lọ Ống Thử Thuốc',
-    bonusMultiplier: 1.25,
-    description: 'Ống thủy tinh gọn nhẹ được các mạo hiểm giả ưa chuộng mang theo đường dài (+25% giá trị).',
     unlockedByDefault: true,
   },
 };
@@ -6629,6 +6647,16 @@ export const NPCS: Record<NpcId, NpcDef> = {
         upgradeUnlock: 'star_chime',
       },
       {
+        id: 'lyra_heart_vials_3',
+        title: 'Bộ 3 Lọ Trái Tim Pha Lê Rỗng',
+        cost: 33,
+        iconImg: '/assets/sprites/vial_empty_heart.webp',
+        description: 'Lọ pha lê hình trái tim thổi phép giúp giữ hương tinh tú lâu hơn (+35% giá bán thuốc khi pha chế).',
+        harvestNote: '+3 Lọ Trái Tim Pha Lê Rỗng (11 Vàng/lọ)',
+        rewards: [],
+        supplyRewards: { emptyVialsByType: { star: 3 } },
+      },
+      {
         id: 'lyra_stardust_vial',
         title: 'Túi Bụi Sao & Bụi Ánh Trăng',
         cost: 26,
@@ -7109,24 +7137,54 @@ export const NPCS: Record<NpcId, NpcDef> = {
     shopIntro: 'Chuyên cung cấp Lọ Thủy Tinh Rỗng để đóng thuốc, Giấy Dán Nhãn và các dược liệu cổ phương từ phương xa.',
     shopGoods: [
       {
-        id: 'laothao_vials_3',
-        title: 'Bộ 3 Lọ Thủy Tinh Rỗng',
+        id: 'laothao_vials_round_3',
+        title: 'Bộ 3 Lọ Tròn Cổ Điển Rỗng',
         cost: 12,
-        iconImg: '/assets/sprites/vial_round.webp',
-        description: 'Thủy tinh trong suốt thổi thủ công, cần 1 lọ rỗng cho mỗi lần pha chế thuốc.',
-        harvestNote: '+3 Lọ Thủy Tinh Rỗng',
+        iconImg: '/assets/sprites/vial_empty_round.webp',
+        description: 'Thủy tinh tròn thổi tay mộc mạc (4 Vàng/lọ · Giá gốc 1.0x), bền bỉ và dễ đóng thuốc hằng ngày.',
+        harvestNote: '+3 Lọ Tròn Cổ Điển Rỗng',
         rewards: [],
-        supplyRewards: { emptyVials: 3 },
+        supplyRewards: { emptyVialsByType: { round: 3 } },
       },
       {
-        id: 'laothao_vials_10',
-        title: 'Thùng 10 Lọ Thủy Tinh Lữ Hành',
+        id: 'laothao_vials_round_10',
+        title: 'Thùng 10 Lọ Tròn Lữ Hành (Giá Sỉ)',
         cost: 34,
-        iconImg: '/assets/sprites/decor_vial_stamp_tray.webp',
-        description: 'Mua sỉ giá hời từ thương nhân lữ hành — đủ dùng dài ngày cho tiệm thuốc bận rộn.',
-        harvestNote: '+10 Lọ Thủy Tinh Rỗng',
+        iconImg: '/assets/sprites/vial_empty_round.webp',
+        description: 'Mua sỉ 10 Lọ Tròn Cổ Điển tiết kiệm vàng — đủ dùng dài ngày cho tiệm thuốc bận rộn.',
+        harvestNote: '+10 Lọ Tròn Cổ Điển Rỗng',
         rewards: [],
-        supplyRewards: { emptyVials: 10 },
+        supplyRewards: { emptyVialsByType: { round: 10 } },
+      },
+      {
+        id: 'laothao_vials_flask_3',
+        title: 'Bộ 3 Lọ Bình Tam Giác Rỗng',
+        cost: 18,
+        iconImg: '/assets/sprites/vial_empty_flask.webp',
+        description: 'Bình chóp nón cổ điển (6 Vàng/lọ) giúp tinh chất cô đọng, tăng +15% giá trị lọ thuốc.',
+        harvestNote: '+3 Lọ Bình Tam Giác Rỗng',
+        rewards: [],
+        supplyRewards: { emptyVialsByType: { teardrop: 3 } },
+      },
+      {
+        id: 'laothao_vials_tube_3',
+        title: 'Bộ 3 Lọ Ống Thử Thuốc Rỗng',
+        cost: 24,
+        iconImg: '/assets/sprites/vial_empty_tube.webp',
+        description: 'Ống thủy tinh gọn nhẹ chuẩn mạo hiểm giả (8 Vàng/lọ), tăng +25% giá trị lọ thuốc.',
+        harvestNote: '+3 Lọ Ống Thử Thuốc Rỗng',
+        rewards: [],
+        supplyRewards: { emptyVialsByType: { gourd: 3 } },
+      },
+      {
+        id: 'laothao_vials_heart_3',
+        title: 'Bộ 3 Lọ Trái Tim Pha Lê Rỗng',
+        cost: 33,
+        iconImg: '/assets/sprites/vial_empty_heart.webp',
+        description: 'Lọ pha lê trái tim thượng hạng (11 Vàng/lọ), lưu giữ ma lực dịu dàng và tăng +35% giá trị lọ thuốc!',
+        harvestNote: '+3 Lọ Trái Tim Pha Lê Rỗng',
+        rewards: [],
+        supplyRewards: { emptyVialsByType: { star: 3 } },
       },
       {
         id: 'laothao_paper_5',
@@ -7874,7 +7932,7 @@ export const NPCS: Record<NpcId, NpcDef> = {
     emblemName: 'Sổ Ủy Thác & Ấn Triện Hội',
     portraitImg: '/assets/sprites/npc_guild_receptionist.webp',
     favoritePotions: ['chamomile_marigold_tea', 'lavender_calm_mist', 'moondust_serenity', 'cardamom_peace_tea'],
-    greeting: '{Ban} ghé Hội đấy à? Mọi tờ ủy thác, lịch tuần tra hay tin đồn ma vật quanh vùng chị đều ghi kỹ trong cuốn sổ này, cần gì cứ bảo chị nhé!',
+    greeting: 'Chào mừng {ban} đến Hội Mạo Hiểm Giả Làng Sương! Hôm nay {ban} ghé quầy lễ tân có việc gì cần chị hỗ trợ nào — muốn xem tình trạng ủy thác của mình, treo ủy thác mới hay ngó qua bảng ủy thác của bà con trong làng?',
     homePos: { x: 11.5, z: 1.0 },
     homeScene: 'guild',
     stories: [
@@ -8393,6 +8451,7 @@ export const SHOP_DECOR_CATALOG: ShopDecorDef[] = [
   { id: 'wall_clock', name: 'Đồng Hồ Quả Lắc Gỗ', img: '/assets/sprites/decor_wall_clock.webp', category: 'furniture', defaultSizePx: 108, price: 48 },
   { id: 'glass_cabinet', name: 'Tủ Kính Trưng Bày Cổ', img: '/assets/sprites/decor_glass_cabinet.webp', category: 'furniture', defaultSizePx: 178, price: 95 },
   { id: 'linen_chest', name: 'Tủ Gỗ Khăn Trải Thêu', img: '/assets/sprites/decor_linen_chest.webp', category: 'furniture', defaultSizePx: 132, price: 62 },
+  { id: 'wood_bed', name: 'Giường Gỗ Êm Ái', img: '/assets/sprites/decor_wood_bed.webp', category: 'furniture', defaultSizePx: 175, price: 85 },
   { id: 'wood_bench', name: 'Ghế Băng Gỗ Đắp Chăn', img: '/assets/sprites/decor_wood_bench.webp', category: 'furniture', defaultSizePx: 136, price: 58 },
   { id: 'coat_rack', name: 'Giá Treo Áo Choàng Gỗ', img: '/assets/sprites/decor_coat_rack.webp', category: 'furniture', defaultSizePx: 152, price: 46 },
   { id: 'iron_stove', name: 'Lò Sưởi Gang Đỏ Lửa', img: '/assets/sprites/decor_iron_stove.webp', category: 'furniture', defaultSizePx: 144, price: 90 },
@@ -8541,6 +8600,7 @@ export const DEFAULT_SHOP_DECOR: PlacedShopItem[] = [
   { uid: 'd_candle_1', decorId: 'candle', xPercent: 57, yPercent: 58, scale: 0.95 },
   { uid: 'd_mortar_1', decorId: 'mortar', xPercent: 46, yPercent: 60, scale: 0.95 },
   { uid: 'd_stool_1', decorId: 'wood_stool', xPercent: 67, yPercent: 72, scale: 0.95 },
+  { uid: 'd_bed_1', decorId: 'wood_bed', xPercent: 84, yPercent: 72, scale: 1.15 },
 ];
 
 export function buildOwnedDecorFromPlaced(items: PlacedShopItem[]): Record<string, number> {
@@ -8877,7 +8937,13 @@ export const INITIAL_SAVE: SaveData = {
   ownedDecor: buildOwnedDecorFromPlaced(DEFAULT_SHOP_DECOR),
   playerPlacement: DEFAULT_PLAYER_PLACEMENT,
   cauldronPlacement: DEFAULT_CAULDRON_PLACEMENT,
-  emptyVials: 6,
+  emptyVials: 7,
+  emptyVialsByType: {
+    round: 4,
+    teardrop: 2,
+    gourd: 1,
+    star: 0,
+  },
   labelPaper: 6,
   totalSold: 0,
   totalBrewed: 0,
@@ -8886,4 +8952,5 @@ export const INITIAL_SAVE: SaveData = {
   unlockedRelics: [],
   guildQuests: {},
   completedNightEmergencies: [],
+  completedVillagePostings: {},
 };

@@ -128,6 +128,7 @@ export const DECOR_FOOTPRINT: Record<string, [number, number, number, number]> =
   wood_hourglass: [0.192, 0.0, 0.808, 1.0],
   hat_cauldron: [0.123, 0.0, 0.877, 1.0],
   levitation_sphere: [0.131, 0.0, 0.869, 1.0],
+  wood_bed: [0.03, 0.05, 0.97, 0.96],
 };
 export const CAULDRON_FOOTPRINT: [number, number, number, number] = [0.061, 0.079, 0.943, 0.921];
 
@@ -143,6 +144,8 @@ export const KEEPER_FEET_EXTENT: Record<string, [number, number]> = {
   female_spell: [-0.151, 0.184],
   female_herbs: [-0.052, 0.179],
   female_read: [-0.097, 0.133],
+  female_sleepy_home: [-0.11, 0.11],
+  female_sleepy_cloak: [-0.12, 0.12],
   male_broom: [-0.248, 0.148],
   male_book: [-0.09, 0.167],
   male_open: [-0.178, 0.117],
@@ -151,4 +154,6 @@ export const KEEPER_FEET_EXTENT: Record<string, [number, number]> = {
   male_spell: [-0.196, 0.154],
   male_herbs: [-0.064, 0.203],
   male_read: [-0.14, 0.124],
+  male_sleepy_home: [-0.12, 0.12],
+  male_sleepy_cloak: [-0.12, 0.12],
 };

@@ -27,6 +27,7 @@ import {
   PotionItem,
   RECIPE_LIST,
   UpgradeId,
+  VIAL_ORDER,
   VIALS,
   VialShapeId,
   getIngredientSubType,
@@ -43,6 +44,7 @@ const MAX_CAULDRON_SLOTS = 16;
 interface AlchemyModalProps {
   herbs: Record<HerbId, number>;
   emptyVials: number;
+  emptyVialsByType?: Record<VialShapeId, number>;
   labelPaper: number;
   discoveredPotions: PotionId[];
   upgrades: UpgradeId[];
@@ -83,6 +85,7 @@ function getRecipeRequirements(
 export const AlchemyModal: React.FC<AlchemyModalProps> = ({
   herbs,
   emptyVials,
+  emptyVialsByType,
   labelPaper,
   discoveredPotions,
   upgrades,
@@ -94,9 +97,17 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
   isSidePanelOpen = Boolean(sidePanel),
   onToggleSidePanel,
 }) => {
+  const vialStock: Record<VialShapeId, number> = emptyVialsByType ?? {
+    round: emptyVials,
+    teardrop: 0,
+    gourd: 0,
+    star: 0,
+  };
   const [workspaceTab, setWorkspaceTab] = useState<'recipes' | 'herbs'>('recipes');
   const [selectedHerbs, setSelectedHerbs] = useState<HerbId[]>([]);
-  const [selectedVial, setSelectedVial] = useState<VialShapeId>('round');
+  const [selectedVial, setSelectedVial] = useState<VialShapeId>(
+    () => VIAL_ORDER.find((id) => (vialStock[id] || 0) > 0) ?? 'round',
+  );
   const [isBrewing, setIsBrewing] = useState(false);
   const [brewProgress, setBrewProgress] = useState(0);
   const [brewedResult, setBrewedResult] = useState<{
@@ -253,7 +264,17 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
         ? customPreview.liquidColor
         : '#34d399';
 
-  const hasEnoughSupplies = emptyVials >= 1 && labelPaper >= 1;
+  const selectedVialCount = vialStock[selectedVial] || 0;
+  const hasEnoughSupplies = selectedVialCount >= 1 && labelPaper >= 1;
+
+  // Auto-switch to another owned vial shape if the currently selected one just ran out
+  useEffect(() => {
+    if (selectedVialCount > 0) return;
+    const nextAvail = VIAL_ORDER.find((id) => (vialStock[id] || 0) > 0);
+    if (nextAvail && nextAvail !== selectedVial) {
+      setSelectedVial(nextAvail);
+    }
+  }, [selectedVialCount, selectedVial, vialStock]);
 
   const startBrewing = () => {
     if (selectedHerbs.length < 2 || isBrewing || !hasEnoughSupplies) return;
@@ -748,42 +769,76 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
 
             {/* Always-Accessible Vial Picker Footer inside Left Column */}
             <div className="border-t border-[#ebe0ce] bg-[#f8f1e4] px-4 sm:px-5 py-2.5">
-              <div className="flex items-center justify-between mb-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
                 <span className="text-[11px] font-bold text-[#5c4938]">
-                  Chọn mẫu Lọ Thủy Tinh
+                  Chọn mẫu Lọ Thủy Tinh Rỗng
                 </span>
-                <span className="text-[11px] text-[#7c6955]">
-                  Lọ đẹp tăng thêm giá bán thành phẩm
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] text-[#7c6955]">
+                    Lọ xịn tăng thêm giá bán thuốc
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onGoToNpcVendor('lao_thao')}
+                    className="inline-flex items-center gap-1 rounded-md border border-[#cbb99b] bg-white px-2 py-0.5 text-[10px] font-bold text-[#5d4677] hover:bg-[#efe4d0] cursor-pointer"
+                  >
+                    <Store className="w-3 h-3" />
+                    Mua thêm lọ
+                  </button>
+                </div>
               </div>
               <div className="grid grid-cols-2 xl:grid-cols-4 gap-2">
-                {(Object.keys(VIALS) as VialShapeId[]).map((vId) => {
+                {VIAL_ORDER.map((vId) => {
                   const v = VIALS[vId];
+                  const count = vialStock[vId] || 0;
                   const unlocked = v.unlockedByDefault || (vId === 'star' && hasStarVials);
                   const active = selectedVial === vId;
+                  const outOfStock = count <= 0;
                   return (
                     <button
                       key={vId}
                       type="button"
-                      onClick={() =>
-                        unlocked && !isBrewing && setSelectedVial(vId)
-                      }
+                      onClick={() => unlocked && !isBrewing && setSelectedVial(vId)}
                       disabled={!unlocked}
-                      className={`flex items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left transition-colors cursor-pointer ${
+                      className={`relative flex items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left transition-colors cursor-pointer ${
                         active
-                          ? 'border-[#5d4677] bg-[#e9f5ee] ring-1 ring-[#5d4677]'
-                          : 'border-[#dfd1ba] bg-white hover:border-[#a38b6d]'
+                          ? outOfStock
+                            ? 'border-[#dc2626] bg-[#fef2f2] ring-1 ring-[#dc2626]'
+                            : 'border-[#5d4677] bg-[#e9f5ee] ring-1 ring-[#5d4677]'
+                          : outOfStock
+                            ? 'border-dashed border-[#d8cbb8] bg-[#f6efe2]/70 opacity-70 hover:opacity-100'
+                            : 'border-[#dfd1ba] bg-white hover:border-[#a38b6d]'
                       } disabled:opacity-45`}
+                      title={`${v.name} · Giá mua: ${v.unitPrice} Vàng/lọ · ${
+                        v.bonusMultiplier > 1
+                          ? `+${Math.round((v.bonusMultiplier - 1) * 100)}% giá bán`
+                          : 'Giá gốc 1.0x'
+                      } · Hiện có: ${count}`}
                     >
-                      <PotionBottleSVG vial={vId} liquidColor={activeLiquidColor} size={28} />
-                      <div className="min-w-0">
-                        <div className="text-[11px] font-bold leading-tight line-clamp-2" title={v.name}>{v.name}</div>
-                        <div className="text-[10px] text-[#6d5a47] tabular-nums">
-                          {unlocked
-                            ? v.bonusMultiplier > 1
-                              ? `+${Math.round((v.bonusMultiplier - 1) * 100)}% giá`
-                              : 'Cơ bản'
-                            : 'Cần nâng cấp'}
+                      <img
+                        src={v.emptyImg}
+                        alt={v.name}
+                        referrerPolicy="no-referrer"
+                        draggable={false}
+                        className="w-8 h-8 object-contain shrink-0 drop-shadow-[0_2px_3px_rgba(44,34,26,0.18)]"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[11px] font-bold leading-tight line-clamp-1" title={v.name}>
+                          {v.name}
+                        </div>
+                        <div className="mt-0.5 flex items-center justify-between gap-1 text-[10px] tabular-nums">
+                          <span className="text-[#5d4677] font-semibold">
+                            {v.bonusMultiplier > 1
+                              ? `+${Math.round((v.bonusMultiplier - 1) * 100)}%`
+                              : 'Cơ bản'}
+                          </span>
+                          <span
+                            className={`font-bold ${
+                              count > 0 ? 'text-[#166534]' : 'text-[#b91c1c]'
+                            }`}
+                          >
+                            Còn {count}
+                          </span>
                         </div>
                       </div>
                     </button>
@@ -1033,11 +1088,11 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
 
                   {!hasEnoughSupplies && (
                     <div className="mb-2 rounded-lg border border-[#fca5a5] bg-[#fef2f2] px-3 py-1.5 text-[11px] font-medium text-[#991b1b]">
-                      {emptyVials < 1 && labelPaper < 1
-                        ? 'Thiếu cả Lọ rỗng và Giấy nhãn! Hãy ra Làng mua thêm.'
-                        : emptyVials < 1
-                          ? 'Hết Lọ rỗng! Ghé Thương Nhân Thảo Nguyên mua thêm.'
-                          : 'Hết Giấy nhãn! Ghé Tiệm Linh Lan hoặc Thương Nhân mua thêm.'}
+                      {selectedVialCount < 1 && labelPaper < 1
+                        ? `Thiếu cả ${VIALS[selectedVial].name} và Giấy nhãn! Hãy chọn mẫu lọ khác hoặc ghé Làng mua thêm.`
+                        : selectedVialCount < 1
+                          ? `Hết ${VIALS[selectedVial].name}! Chọn mẫu lọ khác hoặc ghé Lão Thảo / Lyra mua thêm.`
+                          : 'Hết Giấy nhãn! Ghé Tiệm Linh Lan hoặc Lão Thảo mua thêm.'}
                     </div>
                   )}
 
