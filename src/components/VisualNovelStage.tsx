@@ -73,7 +73,7 @@ const GATHER_STAND: Partial<Record<SceneId, { u: number; v: number; h: number }>
   mine: { u: 0.74, v: 0.86, h: 0.5 }, // mine floor by the anvil
   marsh: { u: 0.22, v: 0.86, h: 0.5 }, // dry ground where the boardwalk starts
   orchard: { u: 0.24, v: 0.72, h: 0.34 }, // on the grass between the trees
-  harbor: { u: 0.17, v: 0.85, h: 0.5 }, // on the sand
+  harbor: { u: 0.87, v: 0.72, h: 0.28 }, // open sand right of the rowing boat, sized to the beach's depth
 };
 
 const CharacterAuraPortrait: React.FC<{
