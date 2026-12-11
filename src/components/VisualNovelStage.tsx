@@ -63,7 +63,7 @@ import {
   getScriptedTopicReply,
 } from '../game/npcDialogueHelper';
 import { SceneBackdrop2D } from './SceneBackdrop2D';
-import { HerbIconSVG } from './PotionSVG';
+import { HerbIconSVG, PotionBottleSVG } from './PotionSVG';
 import { ShopRoomDecorator } from './ShopRoomDecorator';
 import { ShopAmbientEffects } from './ShopAmbientEffects';
 
@@ -268,7 +268,8 @@ interface VisualNovelStageProps {
   playerRestState?: PlayerRestState;
   activeNightEmergency: ActiveNightEmergency | null;
   onAdvanceEmergencyStory: () => void;
-  onResolveEmergencyWithPotion: (potionUid: string) => void;
+  onSkipToEmergencyDelivery?: () => void;
+  onResolveEmergencyWithPotion: (potionUid: string, declineGold?: boolean) => void;
   onResolveEmergencyFirstAid: () => void;
   onRestUntilMorning: () => void;
 }
@@ -326,6 +327,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
   playerRestState = 'awake',
   activeNightEmergency,
   onAdvanceEmergencyStory,
+  onSkipToEmergencyDelivery,
   onResolveEmergencyWithPotion,
   onResolveEmergencyFirstAid,
   onRestUntilMorning,
@@ -441,7 +443,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
   );
 
   const playerPortrait = isEmergencyActiveInShop
-    ? `/assets/sprites/player_${playerGender}_sleepy_cloak.webp`
+    ? `/assets/sprites/player_${playerGender}_woken.webp`
     : playerGender === 'male'
       ? '/assets/sprites/player_witch_male.webp'
       : '/assets/sprites/player_witch.webp';
@@ -816,7 +818,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
           isPanoramic={isPanoramic}
           hideFloorPlayer={isVnDialoguePairActive}
           hasLevitationRelic={hasLevitationRelic}
-          playerRestState={playerRestState}
+          playerRestState={isEmergencyActiveInShop ? 'sleepy' : playerRestState}
           onChangeItems={onChangeShopDecor}
           onChangePlacedPotions={onChangePlacedPotions}
           onChangePlayerPlacement={onChangePlayerPlacement}
@@ -1264,6 +1266,9 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                       <AlertTriangle className="w-3 h-3" />
                       Khẩn Cấp Đêm Khuya · {activeNightEmergency.triggeredTimeText}
                     </span>
+                    <span className="rounded-md border border-[#fca5a5] bg-[#fef2f2] px-1.5 py-0.5 text-[10px] font-bold text-[#991b1b] tabular-nums">
+                      d100: {activeNightEmergency.d100Roll}
+                    </span>
                     <span className="text-sm font-bold text-[#2c221a] truncate">
                       {emergencyLine ? emergencyLine.speaker : npc.name}
                     </span>
@@ -1293,22 +1298,34 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                     <p className="text-xs sm:text-sm leading-relaxed text-[#2c221a]">
                       “{formatNpcDialogue(emergencyLine.text, playerGender, emergencyDef.npcId)}”
                     </p>
-                    <div className="flex items-center justify-between gap-2 pt-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                       <span className="text-[11px] font-medium text-[#7c5c3c]">
                         Diễn biến {activeNightEmergency.storyStep + 1} / {emergencyDef.storyLines.length}
                       </span>
-                      <button
-                        type="button"
-                        onClick={onAdvanceEmergencyStory}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#b91c1c] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#991b1b] transition-colors cursor-pointer"
-                      >
-                        <span>
-                          {activeNightEmergency.storyStep + 1 < emergencyDef.storyLines.length
-                            ? 'Đọc tiếp'
-                            : 'Xem nhu cầu cấp cứu'}
-                        </span>
-                        <ChevronRight className="w-3.5 h-3.5" />
-                      </button>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {matchingEmergencyPotions.length > 0 && onSkipToEmergencyDelivery && (
+                          <button
+                            type="button"
+                            onClick={onSkipToEmergencyDelivery}
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-[#166534] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#14532d] transition-colors cursor-pointer"
+                          >
+                            <Sparkles className="w-3.5 h-3.5" />
+                            Đã có thuốc ({matchingEmergencyPotions.length}) — Giao ngay
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={onAdvanceEmergencyStory}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-[#b91c1c] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#991b1b] transition-colors cursor-pointer"
+                        >
+                          <span>
+                            {activeNightEmergency.storyStep + 1 < emergencyDef.storyLines.length
+                              ? 'Đọc tiếp'
+                              : 'Xem nhu cầu & giao thuốc'}
+                          </span>
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
                   </div>
                 ) : (
@@ -1322,24 +1339,62 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                         .map((pid) => POTIONS[pid]?.name || pid)
                         .join(' · ')}
                       <span className="ml-2 font-semibold text-[#166534]">
-                        (Thưởng khẩn cấp: +{emergencyDef.rewardGoldBonus} Vàng · +{emergencyDef.rewardReputation} Uy tín · +{emergencyDef.rewardHearts} Tim + Thảo mộc cảm tạ)
+                        (Thưởng khẩn cấp: +{emergencyDef.rewardGoldBonus} Vàng · +{emergencyDef.rewardReputation} Uy tín · +{emergencyDef.rewardHearts} Tim + Quà thảo mộc)
                       </span>
                     </div>
+
+                    {matchingEmergencyPotions.length > 0 ? (
+                      <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
+                        {matchingEmergencyPotions.slice(0, 4).map((item) => {
+                          const disp = getPotionDisplay(item);
+                          const totalGold = item.sellPrice + emergencyDef.rewardGoldBonus;
+                          return (
+                            <div
+                              key={item.uid}
+                              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#bbf7d0] bg-[#f0fdf4] px-2.5 py-1.5"
+                            >
+                              <div className="flex items-center gap-2 min-w-0">
+                                <PotionBottleSVG
+                                  vial={item.vial}
+                                  liquidColor={disp.liquidColor}
+                                  highlightColor={disp.liquidHighlight}
+                                  quality={item.quality}
+                                  size={26}
+                                />
+                                <span className="text-xs font-bold text-[#14532d] truncate">
+                                  {disp.name}
+                                </span>
+                              </div>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => onResolveEmergencyWithPotion(item.uid, false)}
+                                  className="inline-flex items-center gap-1 rounded-lg bg-[#166534] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#14532d] transition-colors cursor-pointer whitespace-nowrap"
+                                >
+                                  <Sparkles className="w-3 h-3" />
+                                  Giao thuốc (+{totalGold} Vàng)
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => onResolveEmergencyWithPotion(item.uid, true)}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-[#166534] bg-white px-2.5 py-1 text-[11px] font-bold text-[#166534] hover:bg-[#dcfce7] transition-colors cursor-pointer whitespace-nowrap"
+                                  title="Không nhận tiền vàng — vẫn nhận quà thảo mộc cảm ơn, Uy tín & Tim thân thiết"
+                                >
+                                  <Heart className="w-3 h-3 text-[#e11d48]" />
+                                  Giao miễn phí (Không nhận tiền)
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div className="rounded-xl border border-dashed border-[#fca5a5] bg-[#fef2f2] px-3 py-1.5 text-[11px] text-[#991b1b]">
+                        Trong túi chưa có bình thuốc phù hợp. Hãy nhấn <strong>Ra Vạc Pha Gấp Ngay</strong> (yêu cầu khẩn cấp đã được ghim khung đỏ ở đầu Sổ Tay Hái Thuốc bên cạnh vạc!).
+                      </div>
+                    )}
+
                     <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                      {matchingEmergencyPotions.slice(0, 3).map((item) => {
-                        const disp = getPotionDisplay(item);
-                        return (
-                          <button
-                            key={item.uid}
-                            type="button"
-                            onClick={() => onResolveEmergencyWithPotion(item.uid)}
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-[#166534] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#14532d] transition-colors cursor-pointer whitespace-nowrap"
-                          >
-                            <Sparkles className="w-3.5 h-3.5" />
-                            Trao gấp: {disp.name}
-                          </button>
-                        );
-                      })}
                       <button
                         type="button"
                         onClick={onOpenBrew}

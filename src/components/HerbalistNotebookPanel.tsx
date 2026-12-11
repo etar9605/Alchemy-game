@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import {
+  AlertTriangle,
   Check,
   ClipboardList,
   Compass,
@@ -27,6 +28,7 @@ import {
   SceneId,
   getIngredientGuide,
 } from '../types/game';
+import { ActiveNightEmergency, NIGHT_EMERGENCY_DEFS } from '../game/nightEmergencies';
 import { HerbIconSVG, PotionBottleSVG } from './PotionSVG';
 import { soundEngine } from '../game/audio';
 
@@ -38,6 +40,7 @@ interface HerbalistNotebookPanelProps {
   dailyShopVisitors: NpcId[];
   departedNpcs: NpcId[];
   npcOrders: Record<NpcId, number | null>;
+  activeNightEmergency?: ActiveNightEmergency | null;
   notebookChecks: Record<string, boolean>;
   pinnedRecipes: PotionId[];
   onToggleCheck: (key: string, nextChecked: boolean) => void;
@@ -45,6 +48,7 @@ interface HerbalistNotebookPanelProps {
   onGoToScene: (scene: SceneId) => void;
   onGoToNpcVendor: (npcId: NpcId) => void;
   onGoToNpcCustomer: (npcId: NpcId, location: 'shop' | 'plaza' | 'guild') => void;
+  onGoToNightEmergency?: () => void;
   onOpenBrew?: () => void;
   onClose: () => void;
   /** Shown beside the brewing cauldron instead of floating over the scene. */
@@ -72,6 +76,7 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
   dailyShopVisitors,
   departedNpcs,
   npcOrders,
+  activeNightEmergency = null,
   notebookChecks,
   pinnedRecipes,
   onToggleCheck,
@@ -79,6 +84,7 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
   onGoToScene,
   onGoToNpcVendor,
   onGoToNpcCustomer,
+  onGoToNightEmergency,
   onOpenBrew,
   onClose,
   docked = false,
@@ -87,9 +93,23 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
   const [selectedOrderPotion, setSelectedOrderPotion] = useState<Partial<Record<NpcId, PotionId>>>(
     {},
   );
+  const [selectedEmergencyPotion, setSelectedEmergencyPotion] = useState<PotionId | null>(null);
   const [onlyMissing, setOnlyMissing] = useState(false);
   const [showPinPicker, setShowPinPicker] = useState(false);
   const [pinSearch, setPinSearch] = useState('');
+
+  const emergencyEntry = useMemo(() => {
+    if (!activeNightEmergency) return null;
+    const def = NIGHT_EMERGENCY_DEFS[activeNightEmergency.id];
+    if (!def) return null;
+    const npc = NPCS[def.npcId];
+    const targetPotionId =
+      selectedEmergencyPotion && def.acceptedPotions.includes(selectedEmergencyPotion)
+        ? selectedEmergencyPotion
+        : def.acceptedPotions[0];
+    const hasMatchInBag = potions.some((p) => def.acceptedPotions.includes(p.potionId));
+    return { emergency: activeNightEmergency, def, npc, targetPotionId, hasMatchInBag };
+  }, [activeNightEmergency, potions, selectedEmergencyPotion]);
 
   const activeOrderEntries = useMemo(() => {
     const allIds = Object.keys(NPCS) as NpcId[];
@@ -132,6 +152,9 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
       }
     };
 
+    if (emergencyEntry && !emergencyEntry.hasMatchInBag) {
+      addFromPotion(emergencyEntry.targetPotionId, `KHẨN CẤP: ${emergencyEntry.npc.name}`);
+    }
     for (const entry of activeOrderEntries) {
       if (!entry.hasMatchInBag) {
         addFromPotion(entry.targetPotionId, entry.npc.name);
@@ -158,7 +181,7 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
       return HERBS[a.herbId].name.localeCompare(HERBS[b.herbId].name, 'vi');
     });
     return rows;
-  }, [activeOrderEntries, herbs, pinnedRecipes]);
+  }, [activeOrderEntries, emergencyEntry, herbs, pinnedRecipes]);
 
   const readyCount = aggregatedIngredients.filter((r) => r.held >= r.needed).length;
   const displayedSummaryRows = onlyMissing
@@ -326,6 +349,7 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
             <h2 className="font-display text-base font-bold truncate">Sổ Tay Hái Thuốc</h2>
           </div>
           <p className="text-[11px] text-[#6d5a47] mt-0.5 tabular-nums">
+            {emergencyEntry ? '1 đơn khẩn cấp · ' : ''}
             {activeOrderEntries.length} đơn đang chờ · {readyCount}/{aggregatedIngredients.length} nguyên liệu đã đủ
           </p>
         </div>
@@ -352,7 +376,9 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
             }`}
           >
             <ClipboardList className="w-3.5 h-3.5" />
-            <span>Đơn ({activeOrderEntries.length + pinnedRecipes.length})</span>
+            <span>
+              Đơn ({(emergencyEntry ? 1 : 0) + activeOrderEntries.length + pinnedRecipes.length})
+            </span>
           </button>
           <button
             type="button"
@@ -435,7 +461,7 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
       <div className="flex-1 overflow-y-auto p-3.5 space-y-3.5">
         {viewMode === 'orders' ? (
           <>
-            {activeOrderEntries.length === 0 && pinnedRecipes.length === 0 ? (
+            {!emergencyEntry && activeOrderEntries.length === 0 && pinnedRecipes.length === 0 ? (
               <div className="rounded-xl border border-dashed border-[#cbb99b] bg-[#f6efe2] p-5 text-center space-y-2">
                 <p className="text-xs font-semibold text-[#47382b]">
                   Hôm nay chưa còn đơn đặt thuốc nào đang chờ.
@@ -446,6 +472,126 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
               </div>
             ) : (
               <>
+                {/* Red-Framed Urgent Night Emergency Card pinned at the VERY TOP */}
+                {emergencyEntry &&
+                  (() => {
+                    const { emergency, def, npc, targetPotionId, hasMatchInBag } = emergencyEntry;
+                    const targetDef = POTIONS[targetPotionId];
+                    const grouped = groupRecipeIngredients(targetDef.ingredients);
+                    const allIngredientsReady = grouped.every(
+                      (g) => (herbs[g.herbId] || 0) >= g.needed,
+                    );
+                    return (
+                      <div className="rounded-xl border-2 border-[#dc2626] bg-[#fef2f2] p-3 space-y-2.5 shadow-sm">
+                        <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[#fecaca]">
+                          <span className="inline-flex items-center gap-1 rounded bg-[#dc2626] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+                            <AlertTriangle className="w-3 h-3" />
+                            Đơn Khẩn Cấp Đêm · {emergency.triggeredTimeText}
+                          </span>
+                          <span className="text-[10px] font-bold text-[#991b1b] tabular-nums">
+                            d100: {emergency.d100Roll}
+                          </span>
+                        </div>
+
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <img
+                              src={npc.portraitImg || '/assets/sprites/npc_lyra.webp'}
+                              alt={npc.name}
+                              referrerPolicy="no-referrer"
+                              className="npc-cameo w-10 h-10 shrink-0 ring-2 ring-[#fca5a5]"
+                              draggable={false}
+                            />
+                            <div className="min-w-0">
+                              <div className="text-xs font-bold text-[#7f1d1d] truncate">
+                                {npc.name}
+                              </div>
+                              <div className="text-[11px] text-[#991b1b] truncate">
+                                {def.urgencyTag}
+                              </div>
+                            </div>
+                          </div>
+
+                          {onGoToNightEmergency && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                soundEngine.playTalk();
+                                onGoToNightEmergency();
+                              }}
+                              className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                                hasMatchInBag
+                                  ? 'bg-[#166534] text-white hover:bg-[#14532d]'
+                                  : 'bg-[#dc2626] text-white hover:bg-[#b91c1c]'
+                              }`}
+                            >
+                              {hasMatchInBag ? 'Giao gấp ngay!' : 'Về tiệm'}
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between text-[11px] text-[#7f1d1d]">
+                            <span className="font-semibold">Thuốc cấp cứu cần gấp:</span>
+                            {hasMatchInBag && (
+                              <span className="font-bold text-[#15803d]">Đã có thuốc ✓</span>
+                            )}
+                          </div>
+                          <div className="flex flex-wrap gap-1">
+                            {def.acceptedPotions.map((pId) => {
+                              const pDef = POTIONS[pId];
+                              const selected = pId === targetPotionId;
+                              const inBag = potions.some((p) => p.potionId === pId);
+                              return (
+                                <button
+                                  key={pId}
+                                  type="button"
+                                  onClick={() => setSelectedEmergencyPotion(pId)}
+                                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                                    selected
+                                      ? 'border-[#b91c1c] bg-[#b91c1c] text-white'
+                                      : 'border-[#fca5a5] bg-white text-[#7f1d1d] hover:bg-[#fee2e2]'
+                                  }`}
+                                >
+                                  <span className="truncate max-w-[165px]">{pDef.name}</span>
+                                  {inBag && <Check className="w-3 h-3 shrink-0" />}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <div className="space-y-1.5 pt-1 border-t border-[#fecaca]">
+                          <div className="flex items-center justify-between text-[11px]">
+                            <span className="font-semibold text-[#7f1d1d]">
+                              Nguyên liệu cho {targetDef.name}:
+                            </span>
+                            {allIngredientsReady && !hasMatchInBag && onOpenBrew && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  soundEngine.playBubble();
+                                  onOpenBrew();
+                                }}
+                                className="inline-flex items-center gap-1 font-bold text-[#b91c1c] hover:underline cursor-pointer"
+                              >
+                                <Flame className="w-3 h-3" />
+                                Đủ đồ — Pha ngay
+                              </button>
+                            )}
+                          </div>
+                          {grouped.map(({ herbId, needed }) =>
+                            renderIngredientCheckRow(
+                              `emergency:${emergency.id}:${targetPotionId}:${herbId}`,
+                              herbId,
+                              needed,
+                            ),
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })()}
+
                 {activeOrderEntries.map(({ npc, order, isInShop, targetPotionId, hasMatchInBag }) => {
                   const targetDef = POTIONS[targetPotionId];
                   const grouped = groupRecipeIngredients(targetDef.ingredients);

@@ -33,6 +33,7 @@ export interface NightEmergencyDef {
   secondaryHeartNpcId?: NpcId;
   rewardHerbs: { herbId: HerbId; amount: number }[];
   resolvedDialogue: string;
+  freeGiftDialogue: string;
   firstAidDialogue: string;
 }
 
@@ -80,6 +81,8 @@ export const NIGHT_EMERGENCY_DEFS: Record<NightEmergencyId, NightEmergencyDef> =
     ],
     resolvedDialogue:
       'Cảm ơn {ban} nhiều lắm! Có bình thuốc này là đồng đội anh qua cơn nguy kịch ngay đêm nay rồi. Mai trời sáng anh ghé tạ lễ thêm, giờ {ban} đóng cửa nghỉ sớm đi nhé!',
+    freeGiftDialogue:
+      '{Ban} không chịu lấy tiền sao? Ngại quá, thế thì ít thảo mộc quý anh vừa tìm được ngoài rừng này {ban} nhất định phải giữ lấy làm quà cảm ơn nhé! Cứu mạng đồng đội anh lớn lắm!',
     firstAidDialogue:
       'Không sao đâu, bọc lá thảo mộc sơ cứu {ban} gói gấp thế này cũng đủ cầm chừng đến sáng rồi. Cảm ơn {ban} đã mở cửa giúp anh giữa đêm khuya nhé!',
   },
@@ -127,6 +130,8 @@ export const NIGHT_EMERGENCY_DEFS: Record<NightEmergencyId, NightEmergencyDef> =
     ],
     resolvedDialogue:
       'Ôi quý hóa quá, đúng mùi hoa cúc dịu nhẹ con bé thích! Nhờ cháu mà đêm nay bé Linnea ngủ yên giấc rồi. Cháu cài then cửa nghỉ ngơi kẻo mệt nhé!',
+    freeGiftDialogue:
+      'Ôi cháu tốt bụng quá, đã thức khuya pha thuốc lại chẳng lấy đồng nào! Bà gửi cháu ít hoa cúc với oải hương vườn nhà hái hồi chiều làm quà cảm tạ, cháu nhớ giữ gìn sức khỏe nhé!',
     firstAidDialogue:
       'Bà cảm ơn cháu đã gói nhanh nắm lá mát giúp bà chườm trán cho con bé. Đêm khuya làm phiền cháu quá, bà về ngay đây!',
   },
@@ -173,6 +178,8 @@ export const NIGHT_EMERGENCY_DEFS: Record<NightEmergencyId, NightEmergencyDef> =
     ],
     resolvedDialogue:
       'Hơi ấm từ bình thuốc tỏa ra tận lòng bàn tay luôn rồi! Thay mặt đoàn thương nhân cảm ơn {ban} rất nhiều — chị gửi ít kỳ thảo băng tuyết cảm tạ, {ban} mau nghỉ ngơi đi nhé!',
+    freeGiftDialogue:
+      '{Ban} tặng không bình thuốc quý này thật sao? Tấm lòng của {ban} ấm hơn cả lò sưởi nữa! Chị không ép tiền nhưng ít kỳ thảo băng tuyết này {ban} phải nhận lấy làm quà cảm ơn đấy nhé!',
     firstAidDialogue:
       'Gói gừng khô với thảo mộc ấm {ban} đưa tạm cũng giúp họ cầm hơi qua cơn rét rồi. Cảm ơn {ban} đã thức khuya hỗ trợ chị nhé!',
   },
@@ -219,6 +226,8 @@ export const NIGHT_EMERGENCY_DEFS: Record<NightEmergencyId, NightEmergencyDef> =
     ],
     resolvedDialogue:
       'Khà khà, đúng là dược sư mát tay nhất Làng Sương! Có lọ thuốc này thì hai bác thợ mỏ sáng mai lại khỏe re thôi. Cháu đóng cửa nghỉ ngơi đi nhé, mai chú ghé cảm ơn tiếp!',
+    freeGiftDialogue:
+      'Chà, cháu hào phóng quá, cứu người chẳng màng vàng bạc! Thôi chú để lại mấy viên quặng đẹp vừa nhặt ngoài mỏ làm quà cảm tạ tấm lòng của cháu, nhớ đóng cửa ngủ sớm nhé!',
     firstAidDialogue:
       'Bọc thuốc đắp sơ cứu cháu chuẩn bị nhanh cũng dịu vết trầy lắm rồi! Chú cảm ơn cháu nhiều, giờ cháu nghỉ sớm kẻo mệt nhé!',
   },
@@ -228,6 +237,7 @@ export interface ActiveNightEmergency {
   id: NightEmergencyId;
   triggeredDay: number;
   triggeredTimeText: string;
+  d100Roll: number;
   storyStep: number;
   storyCompleted: boolean;
 }

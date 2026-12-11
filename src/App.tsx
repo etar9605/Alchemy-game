@@ -606,11 +606,11 @@ export default function App() {
     if (!pastClosingBuffer) return;
 
     emergencyRolledDayRef.current = save.day;
-    const completed = saveRef.current.completedNightEmergencies || [];
-    // Guarantee the first late-night emergency so players experience the new storyline right away; 45% on subsequent nights
-    const triggerChance = completed.length === 0 ? 1 : 0.45;
-    if (Math.random() > triggerChance) return;
+    // Night emergencies roll d100 (1–100): only trigger when d100 < 10 (rolls 1–9)
+    const d100Roll = Math.floor(Math.random() * 100) + 1;
+    if (d100Roll >= 10) return;
 
+    const completed = saveRef.current.completedNightEmergencies || [];
     const unseenId = NIGHT_EMERGENCY_ORDER.find((id) => !completed.includes(id));
     const chosenId: NightEmergencyId =
       unseenId || NIGHT_EMERGENCY_ORDER[completed.length % NIGHT_EMERGENCY_ORDER.length];
@@ -622,10 +622,11 @@ export default function App() {
       id: chosenId,
       triggeredDay: save.day,
       triggeredTimeText: formatClockTime(clockMinute),
+      d100Roll,
       storyStep: 0,
       storyCompleted: false,
     });
-    showToast(def.knockToast);
+    showToast(`[d100: ${d100Roll}] ${def.knockToast}`);
   }, [activeNightEmergency, clockMinute, gamePhase, isNightClosed, save.day, showToast]);
 
   const handleStartResting = useCallback(() => {
@@ -929,10 +930,18 @@ export default function App() {
         totalBrewed: prev.totalBrewed + 1,
       };
     });
+    const matchesEmergency = Boolean(
+      activeNightEmergency &&
+        NIGHT_EMERGENCY_DEFS[activeNightEmergency.id]?.acceptedPotions.includes(result.potionId),
+    );
+    if (matchesEmergency) {
+      setActiveNightEmergency((prev) => (prev ? { ...prev, storyCompleted: true } : null));
+    }
+
     showToast(
       `Đã đóng ${vialDef.name} & dán nhãn ${disp.name} (${qMeta.label} · ${qMeta.colorName})! (-1 ${vialDef.name}, -1 giấy nhãn)${
         sparedHerb ? ` · Vạc Đội Mũ giữ lại 1 ${HERBS[sparedHerb].name}!` : ''
-      }`,
+      }${matchesEmergency ? ' · Khớp đơn khẩn cấp đêm khuya — quay lại quầy giao ngay nhé!' : ''}`,
     );
   };
 
@@ -1288,15 +1297,24 @@ export default function App() {
     });
   }, []);
 
+  const handleSkipToEmergencyDelivery = useCallback(() => {
+    soundEngine.playTalk();
+    setActiveNightEmergency((prev) => (prev ? { ...prev, storyCompleted: true } : null));
+  }, []);
+
   const handleResolveEmergencyWithPotion = useCallback(
-    (potionUid: string) => {
+    (potionUid: string, declineGold = false) => {
       if (!activeNightEmergency) return;
       const def = NIGHT_EMERGENCY_DEFS[activeNightEmergency.id];
       const item = save.potions.find((p) => p.uid === potionUid);
       if (!item) return;
 
-      soundEngine.playCoin();
-      const earnedGold = item.sellPrice + def.rewardGoldBonus;
+      if (declineGold) {
+        soundEngine.playTalk();
+      } else {
+        soundEngine.playCoin();
+      }
+      const earnedGold = declineGold ? 0 : item.sellPrice + def.rewardGoldBonus;
       const herbRewardParts: string[] = [];
 
       setSave((prev) => {
@@ -1333,9 +1351,15 @@ export default function App() {
         herbRewardParts.push(`+${r.amount} ${HERBS[r.herbId].name}`);
       }
       setActiveNightEmergency(null);
-      const closingSpeech = formatNpcDialogue(def.resolvedDialogue, save.gender, def.npcId);
+      const closingSpeech = formatNpcDialogue(
+        declineGold ? def.freeGiftDialogue : def.resolvedDialogue,
+        save.gender,
+        def.npcId,
+      );
       showToast(
-        `Đã cứu nguy đêm khuya (+${earnedGold} Vàng, +${def.rewardReputation} Uy tín, ${herbRewardParts.join(', ')})! ${NPCS[def.npcId].name}: “${closingSpeech}”`,
+        declineGold
+          ? `Đã trao thuốc miễn phí (+${def.rewardReputation} Uy tín, +${def.rewardHearts}♥, quà cảm ơn: ${herbRewardParts.join(', ')})! ${NPCS[def.npcId].name}: “${closingSpeech}”`
+          : `Đã cứu nguy đêm khuya (+${earnedGold} Vàng, +${def.rewardReputation} Uy tín, ${herbRewardParts.join(', ')})! ${NPCS[def.npcId].name}: “${closingSpeech}”`,
       );
     },
     [activeNightEmergency, save.gender, save.potions, showToast],
@@ -1857,6 +1881,7 @@ export default function App() {
       playerRestState={playerRestState}
       activeNightEmergency={activeNightEmergency}
       onAdvanceEmergencyStory={handleAdvanceEmergencyStory}
+      onSkipToEmergencyDelivery={handleSkipToEmergencyDelivery}
       onResolveEmergencyWithPotion={handleResolveEmergencyWithPotion}
       onResolveEmergencyFirstAid={handleResolveEmergencyFirstAid}
       onRestUntilMorning={handleRestMorning}
@@ -2023,6 +2048,7 @@ export default function App() {
                   dailyShopVisitors={dailyShopVisitors}
                   departedNpcs={departedNpcs}
                   npcOrders={npcOrders}
+                  activeNightEmergency={activeNightEmergency}
                   notebookChecks={save.notebookChecks || {}}
                   pinnedRecipes={save.pinnedRecipes || []}
                   onToggleCheck={handleToggleNotebookCheck}
@@ -2041,6 +2067,14 @@ export default function App() {
                     if (isDecoratingShop) setIsDecoratingShop(false);
                     setScene(loc);
                     setActiveNpcId(npcId);
+                  }}
+                  onGoToNightEmergency={() => {
+                    setModal({ type: 'none' });
+                    if (isDecoratingShop) setIsDecoratingShop(false);
+                    setScene('shop');
+                    setActiveNightEmergency((prev) =>
+                      prev ? { ...prev, storyCompleted: true } : null,
+                    );
                   }}
                   onClose={() => setBrewNotebookOpen(false)}
                 />
