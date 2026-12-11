@@ -274,7 +274,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                   setTab('shop');
                 }}
                 className={`flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                  tab === 'shop' ? 'bg-[#2d5a3d] text-white' : 'text-[#5c4938] hover:bg-[#e5d8c3]'
+                  tab === 'shop' ? 'bg-[#5d4677] text-white' : 'text-[#5c4938] hover:bg-[#e5d8c3]'
                 }`}
               >
                 <Store className="w-3.5 h-3.5" />
@@ -297,7 +297,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                 setTab('order');
               }}
               className={`flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                tab === 'order' ? 'bg-[#2d5a3d] text-white' : 'text-[#5c4938] hover:bg-[#e5d8c3]'
+                tab === 'order' ? 'bg-[#5d4677] text-white' : 'text-[#5c4938] hover:bg-[#e5d8c3]'
               }`}
             >
               <ShoppingBag className="w-3.5 h-3.5" />
@@ -309,7 +309,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                 setTab('story');
               }}
               className={`flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                tab === 'story' ? 'bg-[#2d5a3d] text-white' : 'text-[#5c4938] hover:bg-[#e5d8c3]'
+                tab === 'story' ? 'bg-[#5d4677] text-white' : 'text-[#5c4938] hover:bg-[#e5d8c3]'
               }`}
             >
               <MessageCircle className="w-3.5 h-3.5" />
@@ -358,7 +358,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                           value={furnitureSearch}
                           onChange={(e) => setFurnitureSearch(e.target.value)}
                           placeholder="Tìm tủ, cửa, đèn, bàn..."
-                          className="w-full rounded-lg border border-[#dfd1ba] bg-white pl-8 pr-2.5 py-1 text-xs text-[#2c221a] placeholder:text-[#9c8770] focus:outline-none focus:border-[#2d5a3d]"
+                          className="w-full rounded-lg border border-[#dfd1ba] bg-white pl-8 pr-2.5 py-1 text-xs text-[#2c221a] placeholder:text-[#9c8770] focus:outline-none focus:border-[#5d4677]"
                         />
                       </div>
                     </div>
@@ -379,7 +379,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                           onClick={() => setFurnitureCat(c.id)}
                           className={`rounded-md px-2.5 py-0.5 transition-colors cursor-pointer whitespace-nowrap ${
                             furnitureCat === c.id
-                              ? 'bg-[#2d5a3d] text-white'
+                              ? 'bg-[#5d4677] text-white'
                               : 'text-[#5c4938] hover:bg-[#e5d8c3]'
                           }`}
                         >
@@ -425,7 +425,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                               type="button"
                               disabled={!canAfford}
                               onClick={() => onBuyDecor(def.id)}
-                              className="shrink-0 rounded-lg bg-[#2d5a3d] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[#234730] disabled:opacity-45 transition-colors cursor-pointer"
+                              className="shrink-0 rounded-lg bg-[#5d4677] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[#4a3761] disabled:opacity-45 transition-colors cursor-pointer"
                             >
                               Mua
                             </button>
@@ -471,7 +471,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                               {good.rewards.map((rw) => (
                                 <span
                                   key={rw.herbId}
-                                  className="inline-flex items-center gap-1 rounded-md bg-[#edf7f0] border border-[#cde5d5] px-2 py-0.5 text-[11px] font-semibold text-[#2d5a3d]"
+                                  className="inline-flex items-center gap-1 rounded-md bg-[#edf7f0] border border-[#cde5d5] px-2 py-0.5 text-[11px] font-semibold text-[#5d4677]"
                                 >
                                   <HerbIconSVG herbId={rw.herbId} size={15} />
                                   +{rw.amount} {HERBS[rw.herbId].name}
@@ -514,7 +514,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                                   type="button"
                                   disabled={!canAfford}
                                   onClick={() => onBuyNpcGood(npcId, good.id)}
-                                  className="rounded-lg bg-[#2d5a3d] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#234730] disabled:opacity-45 transition-colors cursor-pointer"
+                                  className="rounded-lg bg-[#5d4677] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#4a3761] disabled:opacity-45 transition-colors cursor-pointer"
                                 >
                                   {good.upgradeUnlock
                                     ? 'Mua Bảo Vật'
@@ -548,7 +548,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                   {order && !soldFeedback && (
                     <div className="mt-2.5 text-xs text-[#6d5a47]">
                       Gợi ý phù hợp:{' '}
-                      <span className="font-semibold text-[#2d5a3d]">
+                      <span className="font-semibold text-[#5d4677]">
                         {order.acceptedPotions.map((id) => POTIONS[id].name).join(' · ')}
                       </span>
                       <span className="ml-2 text-[#b45309] font-semibold tabular-nums">
@@ -568,7 +568,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                         <button
                           type="button"
                           onClick={() => setTab('shop')}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#2d5a3d] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#234730] transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#5d4677] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#4a3761] transition-colors cursor-pointer"
                         >
                           <Store className="w-3.5 h-3.5" />
                           Xem sạp nguyên liệu của {npc.name}
@@ -608,7 +608,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                                 onClick={() => handleSell(item)}
                                 className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-all duration-200 cursor-pointer ${
                                   isMatch
-                                    ? 'border-[#2d5a3d] bg-[#edf7f0] hover:bg-[#dff1e5]'
+                                    ? 'border-[#5d4677] bg-[#edf7f0] hover:bg-[#dff1e5]'
                                     : 'border-[#dfd1ba] bg-white hover:bg-[#f6efe2]'
                                 }`}
                               >
@@ -670,7 +670,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                             onClose();
                             onOpenBrew();
                           }}
-                          className="inline-flex items-center gap-1 rounded-lg bg-[#2d5a3d] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#234730] cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded-lg bg-[#5d4677] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#4a3761] cursor-pointer"
                         >
                           <Flame className="w-3.5 h-3.5" />
                           Ra Vạc pha ngay
@@ -700,7 +700,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                   <div className="mt-3 flex justify-end">
                     <button
                       onClick={handleNextStory}
-                      className="rounded-xl bg-[#2d5a3d] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#234730] transition-colors cursor-pointer"
+                      className="rounded-xl bg-[#5d4677] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#4a3761] transition-colors cursor-pointer"
                     >
                       {storyStep + 1 < storyLines.length
                         ? 'Nghe tiếp'
@@ -712,7 +712,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                 {/* Scripted Daily Conversation Box */}
                 <div className="rounded-xl border border-[#dfd1ba] bg-[#f7f0e2] p-4 space-y-3">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-[#2d5a3d]">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-[#5d4677]">
                       <MessageCircle className="w-4 h-4" />
                       Trò Chuyện Đời Thường cùng {npc.name}
                     </div>
@@ -726,7 +726,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                           key={idx}
                           className={`rounded-xl px-3 py-2 text-xs leading-relaxed ${
                             turn.role === 'player'
-                              ? 'bg-[#2d5a3d] text-white ml-8'
+                              ? 'bg-[#5d4677] text-white ml-8'
                               : 'bg-white border border-[#dfd1ba] text-[#2c221a] mr-8'
                           }`}
                         >
@@ -872,7 +872,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
       >
         <div className="flex items-center justify-between border-b border-[#e5d8c3] bg-[#f3ead8] px-6 py-4">
           <div className="flex items-center gap-2.5">
-            <ShoppingBag className="w-5 h-5 text-[#2d5a3d]" />
+            <ShoppingBag className="w-5 h-5 text-[#5d4677]" />
             <h2 className="font-display text-xl font-bold">Quầy Trưng Bày Cửa Hàng</h2>
           </div>
           <button
@@ -901,7 +901,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                     onClick={() => setSelectedShelfSlot(idx)}
                     className={`rounded-xl border p-3 flex flex-col items-center text-center cursor-pointer transition-colors ${
                       active
-                        ? 'border-[#2d5a3d] bg-[#e9f5ee] ring-1 ring-[#2d5a3d]'
+                        ? 'border-[#5d4677] bg-[#e9f5ee] ring-1 ring-[#5d4677]'
                         : 'border-[#dfd1ba] bg-white hover:border-[#a38b6d]'
                     }`}
                   >
@@ -933,7 +933,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                               soundEngine.playCoin();
                               onQuickSellFromShelf(idx);
                             }}
-                            className="flex-1 rounded-lg bg-[#2d5a3d] py-1 text-[11px] font-semibold text-white hover:bg-[#234730] cursor-pointer"
+                            className="flex-1 rounded-lg bg-[#5d4677] py-1 text-[11px] font-semibold text-white hover:bg-[#4a3761] cursor-pointer"
                           >
                             Bán Nhanh
                           </button>
@@ -981,7 +981,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                         soundEngine.playBubble();
                         onUpdateShelf(selectedShelfSlot, item.uid);
                       }}
-                      className="flex items-center gap-3 rounded-xl border border-[#dfd1ba] bg-white p-2.5 text-left hover:border-[#2d5a3d] disabled:opacity-45 transition-all duration-200 cursor-pointer"
+                      className="flex items-center gap-3 rounded-xl border border-[#dfd1ba] bg-white p-2.5 text-left hover:border-[#5d4677] disabled:opacity-45 transition-all duration-200 cursor-pointer"
                     >
                       <PotionBottleSVG
                         vial={item.vial}

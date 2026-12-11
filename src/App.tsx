@@ -154,6 +154,8 @@ function loadSave(): SaveData | null {
       discoveredPotions: ALL_RECIPE_IDS,
       npcHearts: {
         ...INITIAL_SAVE.npcHearts,
+        // Linnea used to share one card with her brother: she starts with his hearts.
+        linnea: parsed.npcHearts?.ti_na ?? INITIAL_SAVE.npcHearts.linnea,
         ...(parsed.npcHearts || {}),
       },
       npcStoryIndex: {
@@ -251,7 +253,6 @@ export default function App() {
   const [departedNpcs, setDepartedNpcs] = useState<NpcId[]>([]);
   const [isDecoratingShop, setIsDecoratingShop] = useState<boolean>(false);
   const [isPanoramic, setIsPanoramic] = useState<boolean>(false);
-  const [isNotebookOpen, setIsNotebookOpen] = useState<boolean>(false);
   // The notebook opens beside the cauldron every time the brewing window opens.
   const [brewNotebookOpen, setBrewNotebookOpen] = useState<boolean>(true);
   const [isNpcDirectoryOpen, setIsNpcDirectoryOpen] = useState<boolean>(false);
@@ -387,8 +388,6 @@ export default function App() {
         }
         if (modal.type !== 'none') {
           setModal({ type: 'none' });
-        } else if (isNotebookOpen) {
-          setIsNotebookOpen(false);
         } else if (isNpcDirectoryOpen) {
           setIsNpcDirectoryOpen(false);
         } else if (isDecoratingShop) {
@@ -409,10 +408,6 @@ export default function App() {
           setModal({ type: 'alchemy' });
         } else if (e.code === 'KeyG') {
           setModal({ type: 'grimoire', tab: 'recipes' });
-        } else if (e.code === 'KeyN') {
-          soundEngine.playTalk();
-          setIsNpcDirectoryOpen(false);
-          setIsNotebookOpen((prev) => !prev);
         } else if (e.code === 'KeyH') {
           setIsPanoramic((prev) => !prev);
         }
@@ -420,7 +415,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [gamePhase, isDecoratingShop, isNotebookOpen, isNpcDirectoryOpen, isPanoramic, modal.type]);
+  }, [gamePhase, isDecoratingShop, isNpcDirectoryOpen, isPanoramic, modal.type]);
 
   const handleSelectGender = useCallback((gender: PlayerGender) => {
     setSelectedGender(gender);
@@ -865,7 +860,6 @@ export default function App() {
 
   const handleToggleDecorateShop = useCallback(() => {
     soundEngine.playTalk();
-    setIsNotebookOpen(false);
     setIsNpcDirectoryOpen(false);
     setIsPanoramic(false);
     if (scene !== 'shop') {
@@ -907,7 +901,6 @@ export default function App() {
         setIsDecoratingShop(active);
         if (active) {
           setIsPanoramic(false);
-          setIsNotebookOpen(false);
           setIsNpcDirectoryOpen(false);
         }
         if (!active) showToast('Đã lưu cách bài trí Tiệm Thuốc!');
@@ -940,14 +933,8 @@ export default function App() {
         soundEngine.playTalk();
         setModal({ type: 'grimoire', tab: 'forecast' });
       }}
-      onOpenNotebook={() => {
-        soundEngine.playTalk();
-        setIsNpcDirectoryOpen(false);
-        setIsNotebookOpen(true);
-      }}
       onOpenNpcDirectory={() => {
         soundEngine.playTalk();
-        setIsNotebookOpen(false);
         setIsNpcDirectoryOpen(true);
       }}
       onOpenBrew={() => {
@@ -984,7 +971,6 @@ export default function App() {
           emptyVials={save.emptyVials}
           labelPaper={save.labelPaper}
           activeOrderCount={activeOrderCount}
-          isNotebookOpen={isNotebookOpen}
           isNpcDirectoryOpen={isNpcDirectoryOpen}
           muted={muted}
           musicOn={musicOn}
@@ -1003,14 +989,8 @@ export default function App() {
             setScene(nextScene);
           }}
           onTogglePanoramic={() => setIsPanoramic((p) => !p)}
-          onToggleNotebook={() => {
-            soundEngine.playTalk();
-            setIsNpcDirectoryOpen(false);
-            setIsNotebookOpen((p) => !p);
-          }}
           onToggleNpcDirectory={() => {
             soundEngine.playTalk();
-            setIsNotebookOpen(false);
             setIsNpcDirectoryOpen((p) => !p);
           }}
           onToggleDecorateShop={handleToggleDecorateShop}
@@ -1064,40 +1044,8 @@ export default function App() {
             )}
           </AnimatePresence>
 
-          {/* Non-blocking Herbalist Field Notebook & NPC Directory Drawers */}
+          {/* Non-blocking NPC Directory Drawer */}
           <AnimatePresence>
-            {isNotebookOpen && gamePhase === 'PLAYING' && !isPanoramic && modal.type === 'none' && (
-              <HerbalistNotebookPanel
-                herbs={save.herbs}
-                potions={save.potions}
-                emptyVials={save.emptyVials}
-                labelPaper={save.labelPaper}
-                dailyShopVisitors={dailyShopVisitors}
-                departedNpcs={departedNpcs}
-                npcOrders={npcOrders}
-                notebookChecks={save.notebookChecks || {}}
-                pinnedRecipes={save.pinnedRecipes || []}
-                onToggleCheck={handleToggleNotebookCheck}
-                onTogglePinRecipe={handleTogglePinRecipe}
-                onGoToScene={(nextScene) => {
-                  if (isDecoratingShop && nextScene !== 'shop') {
-                    setIsDecoratingShop(false);
-                  }
-                  setScene(nextScene);
-                }}
-                onGoToNpcVendor={handleGoToNpcVendor}
-                onGoToNpcCustomer={(npcId, loc) => {
-                  if (isDecoratingShop) setIsDecoratingShop(false);
-                  setScene(loc);
-                  setActiveNpcId(npcId);
-                }}
-                onOpenBrew={() => {
-                  soundEngine.playBubble();
-                  setModal({ type: 'alchemy' });
-                }}
-                onClose={() => setIsNotebookOpen(false)}
-              />
-            )}
 
             {isNpcDirectoryOpen &&
               gamePhase === 'PLAYING' &&
@@ -1267,7 +1215,7 @@ export default function App() {
               <div className="mt-5 flex flex-col gap-2.5">
                 <button
                   onClick={() => setGamePhase('PLAYING')}
-                  className="w-full rounded-xl bg-[#2d5a3d] py-2.5 text-sm font-semibold text-white hover:bg-[#234730] transition-colors cursor-pointer"
+                  className="w-full rounded-xl bg-[#5d4677] py-2.5 text-sm font-semibold text-white hover:bg-[#4a3761] transition-colors cursor-pointer"
                 >
                   Tiếp Tục Chơi
                 </button>

@@ -6,7 +6,7 @@ import { PlayerGender } from '../types/game';
  * The shop keeper going about their day: one pose at a time, shown at a random spot on the
  * shop floor and swapped every few seconds. Only the chosen gender's poses are used.
  */
-const POSES = ['broom', 'book', 'open', 'wave'] as const;
+const POSES = ['broom', 'book', 'open', 'wave', 'potion', 'spell', 'herbs', 'read'] as const;
 type Pose = (typeof POSES)[number];
 
 // Feet positions (% of the shop scene) along the open floor. The middle spots sit on the back

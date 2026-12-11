@@ -59,7 +59,7 @@ const NPC_TALK_PROFILES: Partial<Record<NpcId, NpcSmallTalkProfile>> = {
     ],
     villageLines: [
       'Bác Hữu Điền mới thu hoạch mẻ nho vàng đầu vụ, ngọt sắc luôn! Chiều nay thế nào ngoài chợ cũng bày bán đầy sạp.',
-      'Mấy đứa nhỏ nhà Tí Na trưa qua đứng ngoài cửa lò rèn xem bác thổi bễ, mắt tròn xoe dễ thương đáo để.',
+      'Hai anh em Leif với Linnea trưa qua đứng ngoài cửa lò rèn xem bác thổi bễ, mắt tròn xoe dễ thương đáo để.',
     ],
     teaLines: [
       'Khà khà, ngụm trà ấm này trôi xuống cổ họng êm thật! Uống trà xong chắc bác phải tìm món thuốc ấm người như Mật Mía Quế để bồi bổ thêm.',
@@ -74,22 +74,42 @@ const NPC_TALK_PROFILES: Partial<Record<NpcId, NpcSmallTalkProfile>> = {
   },
   ti_na: {
     workLines: [
-      'Sáng nay tụi em phụ mẹ phơi thảo mộc ngoài sân rồi chạy ù qua Quảng Trường xem bác Garen tập luyện cho anh Lancel đó chị ơi!',
-      'Bé Na vừa nhặt được một viên sỏi tròn xoe bên bờ Suối Ngọc lấp lánh như kẹo thủy tinh vậy đó!',
+      'Sáng nay em chạy ù qua Quảng Trường xem bác Garen tập luyện cho anh Lancel, em còn bắt chước vung gậy y hệt luôn đó chị!',
+      'Em vừa đi tuần quanh bờ Suối Ngọc, nhặt được một viên sỏi tròn lấp lánh để làm bùa hộ mệnh cho chuyến thám hiểm sau!',
     ],
     villageLines: [
-      'Bác Bá Tùng đang đẽo cho tụi em một con chim sẻ bằng gỗ nhỏ xíu, thơm mùi gỗ tuyết tùng thích lắm luôn!',
-      'Chiều qua cô Dạ Hương mang cả giỏ hoa thơm rực về làng, tụi em đi theo hít hà mãi mà không muốn về.',
+      'Bác Bá Tùng đang đẽo cho em một thanh kiếm gỗ thật sự, thơm mùi gỗ tuyết tùng, em mong từng ngày luôn!',
+      'Em Linnea cứ đòi theo em đi tuần, mà em ấy dừng lại ngắm hoa hoài nên tụi em toàn về trễ.',
     ],
     teaLines: [
-      'Trà hoa cúc có vị mật ong ngọt dịu ngon quá chị ơi! Em thích nhất mấy lọ thuốc màu hồng tím lung linh trên kệ của chị nữa.',
-      'Chị ơi sau này lớn lên tụi em cũng muốn học pha trà thảo mộc thơm thơm giống chị!',
+      'Trà mật ong của chị uống xong em thấy khỏe như hiệp sĩ luôn! Mấy lọ thuốc màu đỏ trên kệ trông như bình máu rồng vậy đó.',
+      'Ông nội bảo người đi biển phương Bắc uống trà nóng trước khi ra khơi. Em cũng uống trà trước khi đi tuần nè!',
     ],
     tipLine:
-      'Tụi em thấy ngoài Đồng Cỏ Mây hay mọc bồ công anh với cỏ bốn lá lắm, còn bờ Suối Ngọc thì nhiều hoa chuông xanh lung linh cực kỳ!',
+      'Em đi tuần thấy ngoài Đồng Cỏ Mây hay mọc bồ công anh với cỏ bốn lá lắm, còn sau Vườn Quả có mấy cây táo dễ trèo nữa!',
     farewells: [
-      'Tụi em chạy về nhà phụ mẹ dọn cơm đây ạ! Chiều rảnh tụi em lại ghé tiệm chơi với chị nha!',
-      'Tạm biệt chị chủ tiệm nhé, tụi em ra Quảng Trường chơi trốn tìm với mấy bạn đây!',
+      'Em phải về phụ mẹ dọn cơm đây ạ! Chiều em đi tuần ngang tiệm sẽ ghé chào chị nha!',
+      'Tạm biệt chị chủ tiệm nhé, em ra Quảng Trường chơi trốn tìm, lần này em nhất định thắng!',
+    ],
+  },
+  linnea: {
+    workLines: [
+      'Sáng nay em phụ mẹ phơi thảo mộc ngoài sân, em xếp từng chùm hoa cúc thẳng hàng đẹp lắm đó chị!',
+      'Em vừa ép thêm ba bông hoa chuông xanh vào sổ hoa của em, giờ sổ dày cộp rồi nè!',
+    ],
+    villageLines: [
+      'Chiều qua cô Dạ Hương mang cả giỏ hoa thơm rực về làng, em đi theo hít hà mãi mà không muốn về.',
+      'Thím Mộc Lan dạy em kết vòng hoa bằng cỏ bốn lá, em làm được hai cái rồi, một cái để dành tặng chị!',
+    ],
+    teaLines: [
+      'Trà hoa cúc có vị mật ong ngọt dịu ngon quá chị ơi! Em thích nhất mấy lọ thuốc màu hồng tím lung linh trên kệ của chị.',
+      'Chị ơi sau này lớn lên em muốn học pha trà thảo mộc thơm thơm giống chị, chị nhận em làm học trò nha!',
+    ],
+    tipLine:
+      'Bờ Suối Ngọc nhiều hoa chuông xanh lung linh lắm chị, còn trên Đồi Hoa buổi sáng sớm hoa thơm nhất đó!',
+    farewells: [
+      'Em về tưới mấy chậu hoa trước cửa đây ạ! Mai em mang hoa tươi qua cắm cho tiệm chị nha!',
+      'Tạm biệt chị! Em đi tìm anh Leif, chắc anh ấy lại trèo cây ở đâu rồi.',
     ],
   },
   ba_may: {
@@ -198,7 +218,7 @@ const NPC_TALK_PROFILES: Partial<Record<NpcId, NpcSmallTalkProfile>> = {
       'Trên đồi gió lộng dễ chịu lắm, mấy cây hạnh nhân và cam vườn cũng bắt đầu sai quả.',
     ],
     villageLines: [
-      'Bé Tí với Bé Na sáng nào cũng chạy ra đầu ngõ đếm cừu với em trước khi đi học, vui tai lắm chị ạ!',
+      'Bé Leif với Bé Linnea sáng nào cũng chạy ra đầu ngõ đếm cừu với em trước khi đi học, vui tai lắm chị ạ!',
       'Bác Hữu Điền bảo vụ nho tới sẽ chia cho em một ít để sấy khô thử cùng lát cam vườn.',
     ],
     teaLines: [
@@ -259,7 +279,7 @@ const NPC_TALK_PROFILES: Partial<Record<NpcId, NpcSmallTalkProfile>> = {
     ],
     villageLines: [
       'Ngoài cổng Nam hôm nay có mấy bác tiều phu chở củi thông thơm phức ngang qua, nhìn cảnh làng mình bình yên mà em thấy tự hào ghê.',
-      'Bé Tí với Bé Na hay chạy lại cổ vũ lúc tụi em tập kiếm khiến ai cũng bật cười quên mệt.',
+      'Bé Leif với Bé Linnea hay chạy lại cổ vũ lúc tụi em tập kiếm khiến ai cũng bật cười quên mệt.',
     ],
     teaLines: [
       'Oa, trà thơm mát quá chị ơi! Uống một hơi xong em thấy đỡ khát và tỉnh táo hẳn ra!',
@@ -466,16 +486,32 @@ const EXTRA_NPC_STORIES: Partial<Record<NpcId, NpcStoryLine[][]>> = {
   ti_na: [
     [
       {
-        speaker: 'Bé Na',
-        text: 'Chị ơi, hôm qua tụi em với thím Mộc Lan làm hẳn ba chiếc vương miện bằng hoa chuông xanh và cỏ bốn lá ngoài đồng cỏ đấy!',
+        speaker: 'Bé Leif',
+        text: 'Chị ơi, hôm qua em với em Linnea theo thím Mộc Lan ra đồng cỏ, em canh cho em ấy làm vương miện hoa để không con ong nào lại gần!',
       },
       {
-        speaker: 'Bé Tí',
-        text: 'Tụi em còn để dành một chiếc đẹp nhất định mang tặng chị treo trước quầy thuốc cho may mắn nè!',
+        speaker: 'Bé Leif',
+        text: 'Tụi em để dành một chiếc đẹp nhất mang tặng chị treo trước quầy thuốc cho may mắn. Em là người cầm về đó nha!',
       },
       {
         speaker: 'Bạn (Chủ tiệm thuốc)',
-        text: 'Cảm ơn hai đứa nhiều lắm, chị nhất định sẽ đặt chiếc vòng hoa ở chỗ sáng nhất trong tiệm!',
+        text: 'Cảm ơn hai anh em nhiều lắm, chị nhất định sẽ đặt chiếc vòng hoa ở chỗ sáng nhất trong tiệm!',
+      },
+    ],
+  ],
+  linnea: [
+    [
+      {
+        speaker: 'Bé Linnea',
+        text: 'Chị ơi, ông nội em kể ở quê ông mùa đông dài lắm, người ta ép hoa mùa hè vào sổ để ngắm cho đỡ nhớ nắng.',
+      },
+      {
+        speaker: 'Bé Linnea',
+        text: 'Nên em cũng làm một cuốn. Trang đầu tiên em để trống, dành cho bông linnea khi nào em tìm được!',
+      },
+      {
+        speaker: 'Bạn (Chủ tiệm thuốc)',
+        text: 'Lần tới đi hái thuốc, chị sẽ để ý tìm giúp em một bông nhé.',
       },
     ],
   ],

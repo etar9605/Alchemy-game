@@ -454,7 +454,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                 : 'pointer-events-none'
             } ${
               isSelected
-                ? 'ring-2 ring-inset ring-[#2d5a3d] bg-[#fbf6ec]/20'
+                ? 'ring-2 ring-inset ring-[#5d4677] bg-[#fbf6ec]/20'
                 : isEditing
                   ? 'hover:ring-1 hover:ring-inset hover:ring-[#b45309]/70'
                   : ''
@@ -520,7 +520,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                 : 'cursor-pointer hover:-translate-y-[54%] transition-transform duration-200'
             } ${
               isSelected
-                ? 'ring-2 ring-inset ring-[#2d5a3d] bg-[#fbf6ec]/25'
+                ? 'ring-2 ring-inset ring-[#5d4677] bg-[#fbf6ec]/25'
                 : isEditing
                   ? 'hover:ring-1 hover:ring-inset hover:ring-[#b45309]/70'
                   : ''
@@ -562,7 +562,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                       setInspectedPotionUid(null);
                       onQuickSellPotion(potion.uid);
                     }}
-                    className="flex-1 rounded-lg bg-[#2d5a3d] px-2 py-1 text-[11px] font-semibold text-white hover:bg-[#234730] cursor-pointer"
+                    className="flex-1 rounded-lg bg-[#5d4677] px-2 py-1 text-[11px] font-semibold text-white hover:bg-[#4a3761] cursor-pointer"
                   >
                     Bán Nhanh
                   </button>
@@ -673,9 +673,9 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
               : 'pointer-events-none'
           } ${
             isEditing && selected?.kind === 'player'
-              ? 'ring-2 ring-inset ring-[#2d5a3d] bg-[#fbf6ec]/20'
+              ? 'ring-2 ring-inset ring-[#5d4677] bg-[#fbf6ec]/20'
               : isEditing
-                ? 'hover:ring-1 hover:ring-inset hover:ring-[#2d5a3d]/75'
+                ? 'hover:ring-1 hover:ring-inset hover:ring-[#5d4677]/75'
                 : ''
           } ${
             isEditing && dragTarget?.target.kind === 'player' ? 'opacity-92 z-30' : 'z-[15]'
@@ -767,7 +767,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
               <button
                 type="button"
                 onClick={onDoneEditing}
-                className="inline-flex items-center gap-1 rounded-lg bg-[#2d5a3d] px-3 py-1 font-semibold text-white hover:bg-[#234730] cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1 rounded-lg bg-[#5d4677] px-3 py-1 font-semibold text-white hover:bg-[#4a3761] cursor-pointer whitespace-nowrap"
               >
                 <Check className="w-3.5 h-3.5" />
                 Xong
@@ -856,7 +856,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                       onDoneEditing();
                       onGoToCarpenterShop();
                     }}
-                    className="inline-flex items-center gap-1 rounded-lg bg-[#2d5a3d] px-2.5 py-0.5 text-[11px] font-semibold text-white hover:bg-[#234730] transition-colors cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-1 rounded-lg bg-[#5d4677] px-2.5 py-0.5 text-[11px] font-semibold text-white hover:bg-[#4a3761] transition-colors cursor-pointer whitespace-nowrap"
                   >
                     <Hammer className="w-3 h-3" />
                     Mua thêm ở Tiệm Mộc
@@ -898,7 +898,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                         onClick={() => setTrayTab(c.id)}
                         className={`rounded-md px-2 py-0.5 transition-colors cursor-pointer whitespace-nowrap ${
                           trayTab === c.id
-                            ? 'bg-[#2d5a3d] text-white'
+                            ? 'bg-[#5d4677] text-white'
                             : 'text-[#5c4938] hover:bg-[#e5d8c3]'
                         }`}
                       >
@@ -914,7 +914,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                   {trayTab === 'potions' ? (
                     unplacedPotions.length === 0 ? (
                       <div className="w-full py-3 text-center text-xs text-[#6d5a47] flex items-center justify-center gap-2">
-                        <FlaskConical className="w-4 h-4 text-[#2d5a3d]" />
+                        <FlaskConical className="w-4 h-4 text-[#5d4677]" />
                         {potions.length === 0
                           ? 'Chưa có bình thuốc nào trong túi. Hãy pha chế tại Vạc Giả Kim rồi mang lên kệ trưng bày!'
                           : 'Tất cả bình thuốc trong túi đều đã được bày ra tiệm rồi!'}
@@ -937,7 +937,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                               });
                             }}
                             onClick={() => handleQuickAddPotion(p)}
-                            className="shrink-0 w-24 rounded-xl border border-[#dfd1ba] bg-white p-1.5 flex flex-col items-center hover:border-[#2d5a3d] hover:bg-[#f2f9f4] transition-colors cursor-grab active:cursor-grabbing"
+                            className="shrink-0 w-24 rounded-xl border border-[#dfd1ba] bg-white p-1.5 flex flex-col items-center hover:border-[#5d4677] hover:bg-[#f2f9f4] transition-colors cursor-grab active:cursor-grabbing"
                             title={`Kéo hoặc nhấn để đặt ${d.name} (${qm.label}) lên kệ`}
                           >
                             <PotionBottleSVG
@@ -983,7 +983,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                           onClick={() => handleQuickAddDecor(def)}
                           className={`relative shrink-0 w-22 rounded-xl border p-1.5 flex flex-col items-center transition-colors ${
                             avail > 0
-                              ? 'border-[#dfd1ba] bg-white hover:border-[#2d5a3d] hover:bg-[#f2f9f4] cursor-grab active:cursor-grabbing'
+                              ? 'border-[#dfd1ba] bg-white hover:border-[#5d4677] hover:bg-[#f2f9f4] cursor-grab active:cursor-grabbing'
                               : 'border-dashed border-[#d8cbb8] bg-[#f3ead8]/65 opacity-55 cursor-not-allowed'
                           }`}
                           title={

@@ -120,7 +120,7 @@ export const NpcDirectoryPanel: React.FC<NpcDirectoryPanelProps> = ({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Tìm tên dân làng, nghề nghiệp, sạp hàng..."
-            className="w-full rounded-lg border border-[#dfd1ba] bg-white pl-8 pr-3 py-1.5 text-xs text-[#2c221a] placeholder:text-[#9c8770] focus:outline-none focus:border-[#2d5a3d]"
+            className="w-full rounded-lg border border-[#dfd1ba] bg-white pl-8 pr-3 py-1.5 text-xs text-[#2c221a] placeholder:text-[#9c8770] focus:outline-none focus:border-[#5d4677]"
           />
         </div>
         <div className="grid grid-cols-3 gap-1 rounded-lg border border-[#dfd1ba] bg-[#f3ead8] p-0.5 text-[11px] font-semibold">
@@ -128,7 +128,7 @@ export const NpcDirectoryPanel: React.FC<NpcDirectoryPanelProps> = ({
             type="button"
             onClick={() => setFilter('all')}
             className={`rounded-md py-1 transition-colors cursor-pointer ${
-              filter === 'all' ? 'bg-[#2d5a3d] text-white' : 'text-[#5c4938] hover:bg-[#e5d8c3]'
+              filter === 'all' ? 'bg-[#5d4677] text-white' : 'text-[#5c4938] hover:bg-[#e5d8c3]'
             }`}
           >
             Tất cả ({counts.total})
@@ -137,7 +137,7 @@ export const NpcDirectoryPanel: React.FC<NpcDirectoryPanelProps> = ({
             type="button"
             onClick={() => setFilter('orders')}
             className={`rounded-md py-1 transition-colors cursor-pointer ${
-              filter === 'orders' ? 'bg-[#2d5a3d] text-white' : 'text-[#5c4938] hover:bg-[#e5d8c3]'
+              filter === 'orders' ? 'bg-[#5d4677] text-white' : 'text-[#5c4938] hover:bg-[#e5d8c3]'
             }`}
           >
             Đang cần thuốc ({counts.orders})
@@ -146,7 +146,7 @@ export const NpcDirectoryPanel: React.FC<NpcDirectoryPanelProps> = ({
             type="button"
             onClick={() => setFilter('vendors')}
             className={`rounded-md py-1 transition-colors cursor-pointer ${
-              filter === 'vendors' ? 'bg-[#2d5a3d] text-white' : 'text-[#5c4938] hover:bg-[#e5d8c3]'
+              filter === 'vendors' ? 'bg-[#5d4677] text-white' : 'text-[#5c4938] hover:bg-[#e5d8c3]'
             }`}
           >
             Bán hàng ({counts.vendors})
@@ -189,7 +189,7 @@ export const NpcDirectoryPanel: React.FC<NpcDirectoryPanelProps> = ({
                 key={v.id}
                 className={`rounded-xl border p-3 transition-colors ${
                   isActive
-                    ? 'border-[#2d5a3d] bg-[#f2f9f4] shadow-sm'
+                    ? 'border-[#5d4677] bg-[#f2f9f4] shadow-sm'
                     : 'border-[#dfd1ba] bg-white hover:border-[#bfa98a]'
                 }`}
               >
@@ -244,7 +244,7 @@ export const NpcDirectoryPanel: React.FC<NpcDirectoryPanelProps> = ({
                       onMeetNpc(v.id, inShopWaiting ? 'shop' : 'plaza');
                       onClose();
                     }}
-                    className="inline-flex items-center gap-1 rounded-lg bg-[#2d5a3d] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#234730] transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded-lg bg-[#5d4677] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#4a3761] transition-colors cursor-pointer"
                   >
                     <MapPin className="w-3 h-3" />
                     {inShopWaiting ? 'Tiếp tại Tiệm' : 'Gặp ở Làng'}
@@ -258,7 +258,7 @@ export const NpcDirectoryPanel: React.FC<NpcDirectoryPanelProps> = ({
                         onOpenNpcShop(v.id, 'shop');
                         onClose();
                       }}
-                      className="inline-flex items-center gap-1 rounded-lg bg-[#2d5a3d] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#234730] transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-lg bg-[#5d4677] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#4a3761] transition-colors cursor-pointer"
                     >
                       <Store className="w-3 h-3" />
                       Mở Sạp

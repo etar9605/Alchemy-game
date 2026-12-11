@@ -575,6 +575,7 @@ export type NpcId =
   | 'rowan'
   | 'gorm'
   | 'ti_na'
+  | 'linnea'
   | 'ba_may'
   | 'lyra'
   | 'bram'
@@ -6288,52 +6289,108 @@ export const NPCS: Record<NpcId, NpcDef> = {
       },
     ],
   },
+  // Id kept as 'ti_na' so older saves keep this boy's hearts and story progress.
   ti_na: {
     id: 'ti_na',
-    name: 'Bé Tí & Bé Na',
-    role: 'Trẻ em trong làng',
-    spriteKey: 'npc_kids',
+    name: 'Bé Leif',
+    role: 'Cậu bé thích phiêu lưu',
+    spriteKey: 'npc_kid_boy',
     portraitImg: '/assets/sprites/npc_ti.webp',
-    portraitImgSecondary: '/assets/sprites/npc_na.webp',
     emblemImg: '/assets/sprites/herb_bowl.webp',
     emblemName: 'Bát Quả Mọng Ngọt',
-    favoritePotions: ['slumbermist_tea', 'hearthfire_tonic', 'sunburst_nectar', 'clover_fortune_brew'],
-    greeting: 'Chị ơi! Hôm nay chị có lọ thuốc màu sắc lấp lánh như kẹo phép thuật không ạ?',
+    favoritePotions: ['sunburst_nectar', 'hearthfire_tonic', 'lionheart_potion', 'clover_fortune_brew'],
+    greeting: 'Chị ơi! Em vừa đi tuần quanh làng về nè! Hôm nay chị có lọ thuốc nào lấp lánh như kho báu không ạ?',
     homePos: { x: 9.0, z: -5.5 },
     stories: [
       [
         {
-          speaker: 'Bé Na',
-          text: 'Chị ơi, hôm qua em thấy một chú đom đóm to bằng nắm tay bay từ bên kia cầu gỗ sang đấy! Chị có biết vị phù thủy tốt bụng trong rừng không ạ?',
+          speaker: 'Bé Leif',
+          text: 'Ông nội em hồi trẻ là thủy thủ ở Vịnh Băng Phương Bắc đó chị. Tên em với tên em Linnea là ông đặt theo tiếng quê ông, ông bảo nghe như gió biển vậy!',
         },
         {
           speaker: 'Bạn (Phù thủy ẩn danh)',
-          text: 'Suỵt... chị nghe nói vị phù thủy ấy thích những bạn nhỏ biết yêu thương cây cỏ lắm đấy.',
+          text: 'Leif nghe mạnh mẽ như một người đi biển thật đấy.',
         },
         {
-          speaker: 'Bé Tí',
-          text: 'Vậy tụi em sẽ không giẫm lên nấm đỏ trong rừng đâu! Để dành cho chị hái làm thuốc ngon!',
+          speaker: 'Bé Leif',
+          text: 'Dạ! Nên em tập làm thám hiểm mỗi ngày. Cây gậy này là kiếm của em, em đi tuần để không ai giẫm lên nấm đỏ trong rừng của chị!',
         },
       ],
       [
         {
-          speaker: 'Bé Tí',
+          speaker: 'Bé Leif',
           text: 'Ông nội kể ngày xưa thị trấn mình từng bị sương mù phủ kín, chính một phù thủy đã trồng Hoa Ánh Trăng và Hoa Chuông Xanh để dẫn đường cho dân làng về nhà.',
+        },
+        {
+          speaker: 'Bé Leif',
+          text: 'Lớn lên em sẽ làm hiệp sĩ giống anh Rowan, rồi em sẽ hộ tống chị đi hái thuốc ở những chỗ xa nhất!',
         },
       ],
     ],
     orders: [
       {
-        requestText: 'Mẹ tụi em dạo này khó ngủ lắm. Chị có Trà Cúc Vạn Thọ hay loại trà giúp ngủ ngon, bình an không ạ?',
-        acceptedPotions: ['slumbermist_tea', 'hearthfire_tonic', 'clover_fortune_brew', 'chamomile_marigold_tea'],
-        rewardBonus: 10,
-        thankYouText: 'Oa! Lọ thuốc thơm mùi mật ong với hoa cúc quá! Tụi em cảm ơn chị ạ!',
-      },
-      {
-        requestText: 'Bé Tí chạy nắng mệt quá, chị có Mật Nắng Ban Mai hay thuốc xanh mát nào không ạ?',
+        requestText: 'Em chạy nắng cả buổi đi tuần, mệt quá chị ơi. Chị có Mật Nắng Ban Mai hay thuốc xanh mát nào không ạ?',
         acceptedPotions: ['forest_antidote', 'sunburst_nectar', 'azure_frost_draught', 'teal_kelp_breath'],
         rewardBonus: 11,
-        thankYouText: 'Mát lạnh ngọt dịu luôn! Thích quá chị ơi!',
+        thankYouText: 'Mát lạnh ngọt dịu luôn! Giờ em đi tuần thêm ba vòng nữa cũng được!',
+      },
+      {
+        requestText: 'Em trèo cây hái táo bị trầy đầu gối, mà em không khóc đâu nha! Chị có lọ nào bôi cho mau lành không ạ?',
+        acceptedPotions: ['ruby_vitality', 'emerald_droplet_balm', 'sacred_panacea', 'starvine_healing_draught'],
+        rewardBonus: 10,
+        thankYouText: 'Hết rát rồi nè! Chị đúng là phù thủy giỏi nhất làng!',
+      },
+    ],
+  },
+  linnea: {
+    id: 'linnea',
+    name: 'Bé Linnea',
+    role: 'Cô bé yêu hoa',
+    spriteKey: 'npc_kid_girl',
+    portraitImg: '/assets/sprites/npc_na.webp',
+    emblemImg: '/assets/sprites/herb_bowl.webp',
+    emblemName: 'Giỏ Hoa Đồng Nội',
+    favoritePotions: ['slumbermist_tea', 'chamomile_marigold_tea', 'lavender_calm_mist', 'forget_me_not_wisteria_mist'],
+    greeting: 'Chị ơi, em hái được hoa đẹp lắm nè! Hôm nay chị có lọ trà nào thơm như hoa không ạ?',
+    homePos: { x: 9.5, z: -6.0 },
+    stories: [
+      [
+        {
+          speaker: 'Bé Linnea',
+          text: 'Chị biết không, linnea là tên một loài hoa chuông nhỏ xíu mọc trong rừng thông ở quê ông nội em. Hoa nở từng cặp, cúi đầu như đang chào nhau đó!',
+        },
+        {
+          speaker: 'Bạn (Phù thủy ẩn danh)',
+          text: 'Một cái tên dễ thương hợp với một cô bé mê hoa như em.',
+        },
+        {
+          speaker: 'Bé Linnea',
+          text: 'Em tìm khắp Đồi Hoa mà chưa thấy bông linnea nào. Nếu đi hái thuốc chị thấy thì chỉ em với nha!',
+        },
+      ],
+      [
+        {
+          speaker: 'Bé Linnea',
+          text: 'Hôm qua em thấy một chú đom đóm to bằng nắm tay bay từ bên kia cầu gỗ sang đấy! Anh Leif đòi đuổi theo, em phải kéo anh ấy lại.',
+        },
+        {
+          speaker: 'Bé Linnea',
+          text: 'Em ép hoa trong một cuốn sổ nhỏ, ghi tên từng loài. Sau này em muốn học pha trà thảo mộc giống chị!',
+        },
+      ],
+    ],
+    orders: [
+      {
+        requestText: 'Mẹ em dạo này khó ngủ lắm. Chị có Trà Cúc Vạn Thọ hay loại trà giúp ngủ ngon, bình an không ạ?',
+        acceptedPotions: ['slumbermist_tea', 'hearthfire_tonic', 'clover_fortune_brew', 'chamomile_marigold_tea'],
+        rewardBonus: 10,
+        thankYouText: 'Oa! Lọ trà thơm mùi mật ong với hoa cúc quá! Em cảm ơn chị ạ!',
+      },
+      {
+        requestText: 'Em hái hoa cả sáng nên bị phấn hoa làm hắt xì mãi. Chị có lọ nào dịu mũi, thơm mát không ạ?',
+        acceptedPotions: ['lavender_calm_mist', 'forest_antidote', 'dandelion_primrose_breeze', 'skyfeather_breeze'],
+        rewardBonus: 10,
+        thankYouText: 'Hết hắt xì rồi! Em tặng chị bông hoa đẹp nhất trong giỏ nè!',
       },
     ],
   },
@@ -7963,6 +8020,7 @@ export const INITIAL_SAVE: SaveData = {
     rowan: 0,
     gorm: 0,
     ti_na: 0,
+    linnea: 0,
     ba_may: 1,
     lyra: 0,
     bram: 0,
@@ -7984,6 +8042,7 @@ export const INITIAL_SAVE: SaveData = {
     rowan: 0,
     gorm: 0,
     ti_na: 0,
+    linnea: 0,
     ba_may: 0,
     lyra: 0,
     bram: 0,

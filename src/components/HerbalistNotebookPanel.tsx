@@ -213,8 +213,8 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
           aria-label={`Đánh dấu ${herb.name}`}
           className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border transition-colors cursor-pointer ${
             isChecked
-              ? 'border-[#2d5a3d] bg-[#2d5a3d] text-white'
-              : 'border-[#b9a385] bg-[#fbf6ec] text-transparent hover:border-[#2d5a3d]'
+              ? 'border-[#5d4677] bg-[#5d4677] text-white'
+              : 'border-[#b9a385] bg-[#fbf6ec] text-transparent hover:border-[#5d4677]'
           }`}
         >
           <Check className="h-3.5 w-3.5 stroke-[2.6]" />
@@ -226,7 +226,7 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
           <div className="flex items-center justify-between gap-2">
             <span
               className={`text-xs font-semibold truncate ${
-                isChecked ? 'text-[#1e462d] line-through decoration-[#2d5a3d]/45' : 'text-[#2c221a]'
+                isChecked ? 'text-[#1e462d] line-through decoration-[#5d4677]/45' : 'text-[#2c221a]'
               }`}
             >
               {herb.name}
@@ -265,7 +265,7 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
           >
             {mapMeta ? (
               <>
-                <Compass className="w-3 h-3 text-[#2d5a3d]" />
+                <Compass className="w-3 h-3 text-[#5d4677]" />
                 <span>{mapMeta.shortLabel}</span>
               </>
             ) : (
@@ -322,7 +322,7 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
       <div className="flex items-center justify-between border-b border-[#e5d8c3] bg-[#f3ead8] px-4 py-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <ClipboardList className="w-4 h-4 text-[#2d5a3d] shrink-0" />
+            <ClipboardList className="w-4 h-4 text-[#5d4677] shrink-0" />
             <h2 className="font-display text-base font-bold truncate">Sổ Tay Hái Thuốc</h2>
           </div>
           <p className="text-[11px] text-[#6d5a47] mt-0.5 tabular-nums">
@@ -347,7 +347,7 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
             onClick={() => setViewMode('orders')}
             className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 transition-colors cursor-pointer whitespace-nowrap ${
               viewMode === 'orders'
-                ? 'bg-[#2d5a3d] text-white shadow-sm'
+                ? 'bg-[#5d4677] text-white shadow-sm'
                 : 'text-[#5c4938] hover:text-[#2c221a]'
             }`}
           >
@@ -359,7 +359,7 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
             onClick={() => setViewMode('summary')}
             className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 transition-colors cursor-pointer whitespace-nowrap ${
               viewMode === 'summary'
-                ? 'bg-[#2d5a3d] text-white shadow-sm'
+                ? 'bg-[#5d4677] text-white shadow-sm'
                 : 'text-[#5c4938] hover:text-[#2c221a]'
             }`}
           >
@@ -371,7 +371,7 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
         <button
           type="button"
           onClick={() => setShowPinPicker((v) => !v)}
-          className="inline-flex items-center gap-1 rounded-lg border border-[#d6c2a5] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#2d5a3d] hover:bg-[#edf7f0] transition-colors cursor-pointer whitespace-nowrap"
+          className="inline-flex items-center gap-1 rounded-lg border border-[#d6c2a5] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#5d4677] hover:bg-[#edf7f0] transition-colors cursor-pointer whitespace-nowrap"
         >
           <Plus className="w-3.5 h-3.5" />
           <span>Ghim thuốc</span>
@@ -416,7 +416,7 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
                   }}
                   className={`w-full flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left text-xs transition-colors cursor-pointer ${
                     pinned
-                      ? 'border-[#2d5a3d] bg-[#edf7f0] text-[#166534] font-semibold'
+                      ? 'border-[#5d4677] bg-[#edf7f0] text-[#166534] font-semibold'
                       : 'border-[#e4d6c0] bg-white text-[#2c221a] hover:bg-[#f7f0e2]'
                   }`}
                 >
@@ -487,7 +487,7 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
                           }}
                           className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                             hasMatchInBag
-                              ? 'bg-[#2d5a3d] text-white hover:bg-[#234730]'
+                              ? 'bg-[#5d4677] text-white hover:bg-[#4a3761]'
                               : 'border border-[#d6c2a5] bg-white text-[#47382b] hover:bg-[#f3ead8]'
                           }`}
                         >
@@ -517,7 +517,7 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
                                 }
                                 className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
                                   selected
-                                    ? 'border-[#2d5a3d] bg-[#2d5a3d] text-white'
+                                    ? 'border-[#5d4677] bg-[#5d4677] text-white'
                                     : 'border-[#dfd1ba] bg-white text-[#47382b] hover:bg-[#f3ead8]'
                                 }`}
                               >
@@ -598,7 +598,7 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
                                 soundEngine.playBubble();
                                 onOpenBrew();
                               }}
-                              className="rounded-md bg-[#2d5a3d] px-2 py-1 text-[10px] font-semibold text-white hover:bg-[#234730] cursor-pointer"
+                              className="rounded-md bg-[#5d4677] px-2 py-1 text-[10px] font-semibold text-white hover:bg-[#4a3761] cursor-pointer"
                             >
                               Pha ngay
                             </button>
@@ -664,7 +664,7 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
                 onClick={() => setOnlyMissing((v) => !v)}
                 className={`rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
                   onlyMissing
-                    ? 'border-[#2d5a3d] bg-[#2d5a3d] text-white'
+                    ? 'border-[#5d4677] bg-[#5d4677] text-white'
                     : 'border-[#dfd1ba] bg-white text-[#5c4938] hover:bg-[#f3ead8]'
                 }`}
               >

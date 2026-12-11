@@ -5,7 +5,6 @@ import {
   ChevronDown,
   ChevronRight,
   ChevronUp,
-  ClipboardList,
   Flame,
   Heart,
   LogOut,
@@ -67,7 +66,7 @@ const BACKDROP_H = 756;
 const GATHER_STAND: Partial<Record<SceneId, { u: number; v: number; h: number }>> = {
   forest: { u: 0.24, v: 0.84, h: 0.55 }, // dirt path in front of the old oak
   brook: { u: 0.2, v: 0.86, h: 0.55 }, // path on the near bank
-  meadow: { u: 0.805, v: 0.63, h: 0.1 }, // on the dirt path between the cherry tree and the cart
+  meadow: { u: 0.785, v: 0.67, h: 0.105 }, // middle of the wide bend of the dirt path, left of the cart
   frost_peak: { u: 0.24, v: 0.69, h: 0.1 }, // on the trodden snow path in front of the cabin
   cavern: { u: 0.3, v: 0.86, h: 0.48 }, // on the rock ledge
   mine: { u: 0.72, v: 0.48, h: 0.12 }, // upper gallery floor behind the rails, between the barrels and the workbench
@@ -222,7 +221,6 @@ interface VisualNovelStageProps {
   onNpcLeaveShop: (npcId: NpcId, toastNote?: string) => void;
   onHarvestSpot: (spotId: string) => void;
   onOpenForecast: () => void;
-  onOpenNotebook: () => void;
   onOpenNpcDirectory: () => void;
   onOpenBrew: () => void;
   onOpenNpcShopModal: (npcId: NpcId, initialTab?: 'order' | 'shop' | 'story') => void;
@@ -263,7 +261,6 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
   onNpcLeaveShop,
   onHarvestSpot,
   onOpenForecast,
-  onOpenNotebook,
   onOpenNpcDirectory,
   onOpenBrew,
   onOpenNpcShopModal,
@@ -816,7 +813,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                       spot.available
                         ? acq.tier === 'rare'
                           ? 'border-[#9333ea] bg-[#faf5ff]/95 group-hover:bg-white shadow-[0_0_14px_rgba(147,51,234,0.38)] animate-gentle-float'
-                          : 'border-[#7c5c3c]/70 bg-[#fbf6ec]/92 group-hover:border-[#2d5a3d] group-hover:bg-white'
+                          : 'border-[#7c5c3c]/70 bg-[#fbf6ec]/92 group-hover:border-[#5d4677] group-hover:bg-white'
                         : 'border-dashed border-[#bfa98a] bg-[#f3ead8]/50'
                     }`}
                   >
@@ -850,7 +847,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsDialogueCollapsed(false)}
-                  className="inline-flex items-center gap-1 rounded-lg bg-[#2d5a3d] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#234730] cursor-pointer whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1 rounded-lg bg-[#5d4677] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#4a3761] cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <ChevronUp className="w-3.5 h-3.5" />
                   Mở hộp thoại
@@ -871,7 +868,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                     <button
                       type="button"
                       onClick={onInviteNextCustomer}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#2d5a3d] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#234730] transition-colors cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#5d4677] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#4a3761] transition-colors cursor-pointer whitespace-nowrap"
                     >
                       <UserPlus className="w-3.5 h-3.5" />
                       Mời Khách Tiếp
@@ -933,7 +930,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                         Đang rời tiệm...
                       </button>
                     ) : activeOrder && !hasAlreadyBoughtToday ? (
-                      <span className="text-[11px] font-semibold text-[#2d5a3d] hidden sm:inline">
+                      <span className="text-[11px] font-semibold text-[#5d4677] hidden sm:inline">
                         {hasMatchingPotion ? 'Cần mua thuốc (Có sẵn)' : 'Cần mua thuốc (Chưa có)'}
                       </span>
                     ) : null}
@@ -994,7 +991,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                         <button
                           type="button"
                           onClick={handleNextStoryLine}
-                          className="inline-flex items-center gap-1 rounded-xl bg-[#2d5a3d] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#234730] transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded-xl bg-[#5d4677] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#4a3761] transition-colors cursor-pointer"
                         >
                           <span>
                             {storyLineIdx + 1 < currentStoryChapter.length
@@ -1033,7 +1030,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                             <button
                               type="button"
                               onClick={() => handleQuickReply('smalltalk_work')}
-                              className="rounded-xl border border-[#dfd1ba] bg-white px-3 py-1.5 text-left text-xs font-medium text-[#2c221a] hover:border-[#2d5a3d] hover:bg-[#f2f9f4] transition-colors cursor-pointer"
+                              className="rounded-xl border border-[#dfd1ba] bg-white px-3 py-1.5 text-left text-xs font-medium text-[#2c221a] hover:border-[#5d4677] hover:bg-[#f2f9f4] transition-colors cursor-pointer"
                             >
                               “Hôm nay công việc của bạn thế nào rồi?”
                             </button>
@@ -1057,7 +1054,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                             <button
                               type="button"
                               onClick={() => handleQuickReply('smalltalk_work')}
-                              className="rounded-xl border border-[#dfd1ba] bg-white px-3 py-1.5 text-left text-xs font-medium text-[#2c221a] hover:border-[#2d5a3d] hover:bg-[#f2f9f4] transition-colors cursor-pointer"
+                              className="rounded-xl border border-[#dfd1ba] bg-white px-3 py-1.5 text-left text-xs font-medium text-[#2c221a] hover:border-[#5d4677] hover:bg-[#f2f9f4] transition-colors cursor-pointer"
                             >
                               “Hôm nay công việc của bạn ở làng thế nào rồi?”
                             </button>
@@ -1085,7 +1082,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                             <button
                               type="button"
                               onClick={() => handleQuickReply('ask_tip')}
-                              className="rounded-xl border border-[#dfd1ba] bg-white px-3 py-1.5 text-left text-xs font-medium text-[#2c221a] hover:border-[#2d5a3d] hover:bg-[#f2f9f4] transition-colors cursor-pointer sm:col-span-2"
+                              className="rounded-xl border border-[#dfd1ba] bg-white px-3 py-1.5 text-left text-xs font-medium text-[#2c221a] hover:border-[#5d4677] hover:bg-[#f2f9f4] transition-colors cursor-pointer sm:col-span-2"
                             >
                               “Bạn biết chỗ nào tìm được nguyên liệu quý quanh vùng không?”
                             </button>
@@ -1110,7 +1107,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                           <button
                             type="button"
                             onClick={() => onOpenNpcShopModal(currentNpcId, 'shop')}
-                            className={`inline-flex items-center gap-1.5 rounded-xl ${activeOrder && !hasAlreadyBoughtToday ? 'border border-[#bfa98a] bg-white px-3 py-1.5 text-xs font-semibold text-[#2c221a] hover:bg-[#f3ead8]' : 'bg-[#2d5a3d] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#234730]'} transition-colors cursor-pointer whitespace-nowrap`}
+                            className={`inline-flex items-center gap-1.5 rounded-xl ${activeOrder && !hasAlreadyBoughtToday ? 'border border-[#bfa98a] bg-white px-3 py-1.5 text-xs font-semibold text-[#2c221a] hover:bg-[#f3ead8]' : 'bg-[#5d4677] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#4a3761]'} transition-colors cursor-pointer whitespace-nowrap`}
                           >
                             <Store className="w-3.5 h-3.5" />
                             {currentNpcId === 'ba_tung'
@@ -1128,7 +1125,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                           <button
                             type="button"
                             onClick={() => onOpenNpcShopModal(currentNpcId, 'order')}
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-[#2d5a3d] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#234730] transition-colors cursor-pointer whitespace-nowrap"
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-[#5d4677] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#4a3761] transition-colors cursor-pointer whitespace-nowrap"
                           >
                             <ShoppingBag className="w-3.5 h-3.5" />
                             Bán Thuốc
@@ -1165,7 +1162,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                       {activeOrder && !hasAlreadyBoughtToday && (
                         <div className="text-[11px] text-[#6d5a47]">
                           Cần:{' '}
-                          <span className="font-semibold text-[#2d5a3d]">
+                          <span className="font-semibold text-[#5d4677]">
                             {activeOrder.acceptedPotions
                               .slice(0, 2)
                               .map((id) => POTIONS[id].name)
@@ -1196,14 +1193,6 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                     </span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={onOpenNotebook}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#bfa98a] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#2c221a] hover:bg-[#f3ead8] transition-colors cursor-pointer whitespace-nowrap"
-                    >
-                      <ClipboardList className="w-3 h-3" />
-                      Sổ Hái Thuốc
-                    </button>
                     <button
                       type="button"
                       onClick={onOpenForecast}
@@ -1239,7 +1228,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                         onClick={() => onSelectScene(mId)}
                         className={`rounded-md px-2 py-0.5 text-[10px] font-semibold transition-all duration-200 cursor-pointer whitespace-nowrap ${
                           active
-                            ? 'bg-[#2d5a3d] text-white shadow-sm'
+                            ? 'bg-[#5d4677] text-white shadow-sm'
                             : 'bg-[#f3ead8] text-[#5c4938] hover:bg-[#e5d8c3]'
                         }`}
                       >

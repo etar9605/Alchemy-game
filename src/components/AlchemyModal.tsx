@@ -394,7 +394,7 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
               <button
                 type="button"
                 onClick={() => onGoToNpcVendor('lao_thao')}
-                className="inline-flex items-center gap-1 rounded-lg bg-[#2d5a3d] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#234730] cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1 rounded-lg bg-[#5d4677] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#4a3761] cursor-pointer whitespace-nowrap"
               >
                 <Store className="w-3 h-3" />
                 Mua Lọ
@@ -404,7 +404,7 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
               <button
                 type="button"
                 onClick={() => onGoToNpcVendor('linh_lan')}
-                className="inline-flex items-center gap-1 rounded-lg bg-[#2d5a3d] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#234730] cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1 rounded-lg bg-[#5d4677] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#4a3761] cursor-pointer whitespace-nowrap"
               >
                 <Store className="w-3 h-3" />
                 Mua Giấy
@@ -474,7 +474,7 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
                         value={recipeSearchQuery}
                         onChange={(e) => setRecipeSearchQuery(e.target.value)}
                         placeholder="Tìm thuốc hoặc nguyên liệu..."
-                        className="w-full rounded-xl border border-[#d6c6ab] bg-white pl-9 pr-8 py-2 text-xs sm:text-sm text-[#2c221a] placeholder:text-[#9c8770] focus:outline-none focus:border-[#2d5a3d]"
+                        className="w-full rounded-xl border border-[#d6c6ab] bg-white pl-9 pr-8 py-2 text-xs sm:text-sm text-[#2c221a] placeholder:text-[#9c8770] focus:outline-none focus:border-[#5d4677]"
                       />
                       {recipeSearchQuery && (
                         <button
@@ -528,7 +528,7 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
                             key={def.id}
                             className={`rounded-xl border p-2.5 sm:p-3 transition-colors ${
                               isLoaded
-                                ? 'border-[#2d5a3d] bg-[#edf7f0] ring-1 ring-[#2d5a3d]'
+                                ? 'border-[#5d4677] bg-[#edf7f0] ring-1 ring-[#5d4677]'
                                 : canMake
                                   ? 'border-[#d6c6ab] bg-white hover:border-[#7c5c3c]'
                                   : 'border-[#e5d8c3] bg-[#faf5eb]/90'
@@ -568,9 +568,9 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
                                 disabled={!canMake || isBrewing}
                                 className={`shrink-0 inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition-colors whitespace-nowrap ${
                                   isLoaded
-                                    ? 'bg-[#2d5a3d] text-white cursor-default'
+                                    ? 'bg-[#5d4677] text-white cursor-default'
                                     : canMake
-                                      ? 'border border-[#b9cdbf] bg-[#e9f1eb] text-[#2d5a3d] hover:bg-[#2d5a3d] hover:border-[#2d5a3d] hover:text-white cursor-pointer'
+                                      ? 'border border-[#cfc2dd] bg-[#f0eaf5] text-[#5d4677] hover:bg-[#5d4677] hover:border-[#5d4677] hover:text-white cursor-pointer'
                                       : 'border border-[#dfd1ba] bg-[#f3ead8] text-[#8c7862] cursor-not-allowed'
                                 } disabled:opacity-70`}
                               >
@@ -626,7 +626,7 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
                         value={herbSearchQuery}
                         onChange={(e) => setHerbSearchQuery(e.target.value)}
                         placeholder={`Tìm trong ${allHerbIds.length} nguyên liệu...`}
-                        className="w-full rounded-xl border border-[#d6c6ab] bg-white pl-9 pr-8 py-1.5 text-xs sm:text-sm text-[#2c221a] placeholder:text-[#9c8770] focus:outline-none focus:border-[#2d5a3d]"
+                        className="w-full rounded-xl border border-[#d6c6ab] bg-white pl-9 pr-8 py-1.5 text-xs sm:text-sm text-[#2c221a] placeholder:text-[#9c8770] focus:outline-none focus:border-[#5d4677]"
                       />
                       {herbSearchQuery && (
                         <button
@@ -647,7 +647,7 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
                       onClick={() => setCategoryFilter('all')}
                       className={`rounded-lg px-2 py-0.5 transition-colors cursor-pointer whitespace-nowrap ${
                         categoryFilter === 'all'
-                          ? 'bg-[#2d5a3d] text-white'
+                          ? 'bg-[#5d4677] text-white'
                           : 'text-[#5c4938] hover:bg-[#e5d8c3]'
                       }`}
                     >
@@ -660,7 +660,7 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
                         onClick={() => setCategoryFilter(f.id)}
                         className={`rounded-lg px-2 py-0.5 transition-colors cursor-pointer whitespace-nowrap ${
                           categoryFilter === f.id
-                            ? 'bg-[#2d5a3d] text-white'
+                            ? 'bg-[#5d4677] text-white'
                             : 'text-[#5c4938] hover:bg-[#e5d8c3]'
                         }`}
                       >
@@ -686,8 +686,8 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
                           }
                           className={`flex items-center gap-2 rounded-xl border p-2 text-left transition-colors cursor-pointer ${
                             inPotCount > 0
-                              ? 'border-[#2d5a3d] bg-[#eef8f1]'
-                              : 'border-[#dfd1ba] bg-white hover:border-[#2d5a3d] hover:bg-[#f2f9f4]'
+                              ? 'border-[#5d4677] bg-[#eef8f1]'
+                              : 'border-[#dfd1ba] bg-white hover:border-[#5d4677] hover:bg-[#f2f9f4]'
                           } disabled:opacity-45 disabled:hover:border-[#dfd1ba] disabled:hover:bg-white`}
                         >
                           <HerbIconSVG herbId={herbId} size={30} />
@@ -696,7 +696,7 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
                             <div className="flex items-center justify-between text-[11px] text-[#6d5a47] tabular-nums">
                               <span>Còn: {rem}</span>
                               {inPotCount > 0 && (
-                                <span className="font-bold text-[#2d5a3d]">+{inPotCount}</span>
+                                <span className="font-bold text-[#5d4677]">+{inPotCount}</span>
                               )}
                             </div>
                           </div>
@@ -733,7 +733,7 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
                       disabled={!unlocked}
                       className={`flex items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left transition-colors cursor-pointer ${
                         active
-                          ? 'border-[#2d5a3d] bg-[#e9f5ee] ring-1 ring-[#2d5a3d]'
+                          ? 'border-[#5d4677] bg-[#e9f5ee] ring-1 ring-[#5d4677]'
                           : 'border-[#dfd1ba] bg-white hover:border-[#a38b6d]'
                       } disabled:opacity-45`}
                     >
@@ -781,7 +781,7 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
                           />
                         </div>
                         <div className="min-w-0 flex-1 text-left">
-                          <div className="text-[10px] font-bold uppercase tracking-wide text-[#2d5a3d]">
+                          <div className="text-[10px] font-bold uppercase tracking-wide text-[#5d4677]">
                             {brewedResult.isNew ? 'Công thức mới · Đã cất vào túi' : 'Đã cất vào túi'}
                           </div>
                           <div className="font-display text-sm font-bold text-[#2c221a] leading-snug truncate">
@@ -973,7 +973,7 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
                       </div>
                       <div className="h-2.5 w-full rounded-full bg-[#dfd1ba] overflow-hidden">
                         <div
-                          className="h-full bg-[#2d5a3d] transition-all duration-75"
+                          className="h-full bg-[#5d4677] transition-all duration-75"
                           style={{ width: `${brewProgress * 100}%` }}
                         />
                       </div>
@@ -994,7 +994,7 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
                     type="button"
                     onClick={startBrewing}
                     disabled={selectedHerbs.length < 2 || isBrewing || !hasEnoughSupplies}
-                    className="w-full rounded-xl bg-[#2d5a3d] py-2.5 px-4 text-sm font-bold text-white hover:bg-[#234730] disabled:bg-[#e5d8c3] disabled:text-[#8c7862] disabled:shadow-none disabled:cursor-not-allowed transition-colors cursor-pointer shadow-sm"
+                    className="w-full rounded-xl bg-[#5d4677] py-2.5 px-4 text-sm font-bold text-white hover:bg-[#4a3761] disabled:bg-[#e5d8c3] disabled:text-[#8c7862] disabled:shadow-none disabled:cursor-not-allowed transition-colors cursor-pointer shadow-sm"
                   >
                     {isBrewing
                       ? 'Đang khuấy vạc...'

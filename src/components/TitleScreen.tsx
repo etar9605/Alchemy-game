@@ -106,7 +106,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             <>
               <button
                 onClick={onStartContinue}
-                className="rounded-xl bg-[#2d5a3d] px-7 py-3 text-sm font-bold text-white shadow-lg hover:bg-[#234730] transition-colors cursor-pointer whitespace-nowrap"
+                className="rounded-xl bg-[#5d4677] px-7 py-3 text-sm font-bold text-white shadow-lg hover:bg-[#4a3761] transition-colors cursor-pointer whitespace-nowrap"
               >
                 Chơi Tiếp (Ngày {savedDay} · {savedGold} Vàng)
               </button>
@@ -120,7 +120,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           ) : (
             <button
               onClick={onStartNew}
-              className="rounded-xl bg-[#2d5a3d] px-8 py-3.5 text-base font-bold text-white shadow-lg hover:bg-[#234730] transition-colors cursor-pointer whitespace-nowrap"
+              className="rounded-xl bg-[#5d4677] px-8 py-3.5 text-base font-bold text-white shadow-lg hover:bg-[#4a3761] transition-colors cursor-pointer whitespace-nowrap"
             >
               Bắt Đầu Chơi
             </button>
