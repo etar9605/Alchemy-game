@@ -28,7 +28,7 @@ import {
   normalizePotionQuality,
 } from '../types/game';
 import { PotionBottleSVG } from './PotionSVG';
-import { PlayerFloorActivity } from './PlayerFloorActivity';
+import { FLOOR_LINE, PlayerFloorActivity, floorDepthZ } from './PlayerFloorActivity';
 import { CAULDRON_FOOTPRINT, DECOR_FOOTPRINT } from '../game/floorFootprints';
 
 // A mirrored piece's opaque area is mirrored too.
@@ -102,6 +102,19 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
   onDoneEditing,
 }) => {
   const stageRef = useRef<HTMLDivElement | null>(null);
+  // Stage height, for drawing what stands lower on the floor in front of what stands behind it.
+  const [stageSize, setStageSize] = useState({ w: 0, h: 0 });
+  const stageW = stageSize.w;
+  const stageH = stageSize.h;
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([entry]) =>
+      setStageSize({ w: entry.contentRect.width, h: entry.contentRect.height }),
+    );
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const [selected, setSelected] = useState<SelectionTarget | null>(null);
   const [inspectedPotionUid, setInspectedPotionUid] = useState<string | null>(null);
   const [trayTab, setTrayTab] = useState<
@@ -420,6 +433,70 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
   const playerHeightPx = Math.round(PLAYER_BASE_HEIGHT_PX * playerPlacement.scale);
   const cauldronSizePx = Math.round(CAULDRON_BASE_SIZE_PX * cauldronPlacement.scale);
 
+  // Depth order. Pieces standing on the floor are drawn by how low their base is, like the
+  // keeper walking among them; things resting on a piece (a mortar on the table, a potion on a
+  // shelf) are drawn just above that piece; things on the wall stay at the back.
+  const pieces = [
+    ...items.flatMap((item) => {
+      const def = DECOR_MAP[item.decorId];
+      if (!def) return [];
+      const size = def.defaultSizePx * DECOR_SIZE_MULT * item.scale;
+      const f = flipFootprint(DECOR_FOOTPRINT[item.decorId], item.flipped) ?? [0.08, 0.08, 0.92, 0.92];
+      return [{ key: item.uid, x: item.xPercent, y: item.yPercent, size, f }];
+    }),
+    {
+      key: '__cauldron',
+      x: cauldronPlacement.xPercent,
+      y: cauldronPlacement.yPercent,
+      size: cauldronSizePx,
+      f: flipFootprint(CAULDRON_FOOTPRINT, cauldronPlacement.flipped)!,
+    },
+  ].map((p) => {
+    // Opaque area in px from the stage's top-left corner.
+    const boxL = (p.x / 100) * stageW - p.size / 2;
+    const boxT = (p.y / 100) * stageH - p.size / 2;
+    return {
+      key: p.key,
+      left: boxL + p.f[0] * p.size,
+      right: boxL + p.f[2] * p.size,
+      top: boxT + p.f[1] * p.size,
+      bottom: boxT + p.f[3] * p.size,
+      cx: (p.x / 100) * stageW,
+    };
+  });
+  // The piece something with this base point rests on: its base lies inside that piece's art,
+  // clear of that piece's own base.
+  const supportOf = (key: string, cx: number, bottom: number) =>
+    pieces.find(
+      (q) =>
+        q.key !== key &&
+        cx >= q.left &&
+        cx <= q.right &&
+        bottom >= q.top - 4 &&
+        bottom <= q.bottom - 0.04 * stageH,
+    );
+  const depthZCache = new Map<string, number>();
+  const pieceZ = (key: string, seen: Set<string> = new Set()): number => {
+    const cached = depthZCache.get(key);
+    if (cached !== undefined) return cached;
+    const p = pieces.find((q) => q.key === key);
+    let z = 1;
+    if (p && stageH > 0 && stageW > 0) {
+      const support = seen.has(key) ? undefined : supportOf(key, p.cx, p.bottom);
+      if (support) z = pieceZ(support.key, new Set(seen).add(key)) + 1;
+      else if (p.bottom >= FLOOR_LINE * stageH) z = floorDepthZ((p.bottom / stageH) * 100);
+    }
+    depthZCache.set(key, z);
+    return z;
+  };
+  const decorZ = (uid: string) => pieceZ(uid);
+  const potionZ = (xPercent: number, yPercent: number, sizePx: number) => {
+    if (stageH <= 0 || stageW <= 0) return 12;
+    const support = supportOf('', (xPercent / 100) * stageW, (yPercent / 100) * stageH + sizePx / 2);
+    return support ? pieceZ(support.key) + 1 : 12;
+  };
+  const DRAG_Z = 5000;
+
   return (
     <div
       ref={stageRef}
@@ -454,6 +531,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
               top: `${item.yPercent}%`,
               width: `${sizePx}px`,
               height: `${sizePx}px`,
+              zIndex: isDragging ? DRAG_Z : decorZ(item.uid),
             }}
             className={`absolute -translate-x-1/2 -translate-y-1/2 select-none ${
               isEditing
@@ -465,7 +543,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                 : isEditing
                   ? 'hover:ring-1 hover:ring-inset hover:ring-[#b45309]/70'
                   : ''
-            } ${isDragging ? 'opacity-92 z-30' : ''}`}
+            } ${isDragging ? 'opacity-92' : ''}`}
             title={isEditing ? `Kéo để di chuyển ${def.name}` : def.name}
           >
             <img
@@ -520,6 +598,11 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
               top: `${pp.yPercent}%`,
               width: `${sizePx}px`,
               height: `${sizePx}px`,
+              zIndex: isDragging
+                ? DRAG_Z
+                : isInspected
+                  ? DRAG_Z + 1
+                  : potionZ(pp.xPercent, pp.yPercent, sizePx),
             }}
             className={`absolute -translate-x-1/2 -translate-y-1/2 select-none pointer-events-auto flex items-center justify-center ${
               isEditing
@@ -531,7 +614,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                 : isEditing
                   ? 'hover:ring-1 hover:ring-inset hover:ring-[#b45309]/70'
                   : ''
-            } ${isDragging ? 'opacity-92 z-30' : 'z-[12]'}`}
+            } ${isDragging ? 'opacity-92' : ''}`}
             title={
               isEditing
                 ? `Kéo bình thuốc ${disp.name}`
@@ -607,6 +690,10 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
           top: `${cauldronPlacement.yPercent}%`,
           width: `${cauldronSizePx}px`,
           height: `${cauldronSizePx}px`,
+          zIndex:
+            isEditing && dragTarget?.target.kind === 'cauldron'
+              ? DRAG_Z
+              : pieceZ('__cauldron'),
         }}
         className={`absolute -translate-x-1/2 -translate-y-1/2 select-none pointer-events-auto group flex items-center justify-center ${
           isEditing
@@ -619,7 +706,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
               ? 'hover:ring-1 hover:ring-inset hover:ring-[#c2410c]/75'
               : ''
         } ${
-          isEditing && dragTarget?.target.kind === 'cauldron' ? 'opacity-92 z-30' : 'z-[14]'
+          isEditing && dragTarget?.target.kind === 'cauldron' ? 'opacity-92' : ''
         }`}
         title={isEditing ? 'Kéo để di chuyển Vạc Giả Kim' : 'Nhấn để mở Vạc Giả Kim (B)'}
       >
@@ -675,6 +762,12 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
             left: `${playerPlacement.xPercent}%`,
             top: `${playerPlacement.yPercent}%`,
             height: `${playerHeightPx}px`,
+            zIndex:
+              isEditing && dragTarget?.target.kind === 'player'
+                ? DRAG_Z
+                : stageH > 0
+                  ? floorDepthZ(playerPlacement.yPercent + (playerHeightPx / 2 / stageH) * 100)
+                  : 15,
           }}
           className={`absolute -translate-x-1/2 -translate-y-1/2 select-none inline-flex items-end justify-center ${
             isEditing
@@ -687,7 +780,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                 ? 'hover:ring-1 hover:ring-inset hover:ring-[#5d4677]/75'
                 : ''
           } ${
-            isEditing && dragTarget?.target.kind === 'player' ? 'opacity-92 z-30' : 'z-[15]'
+            isEditing && dragTarget?.target.kind === 'player' ? 'opacity-92' : ''
           }`}
           title={isEditing ? 'Kéo để đặt vị trí Nhân Vật Chính trong tiệm' : undefined}
         >
@@ -724,7 +817,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
             width: dragNew.kind === 'decor' ? dragNew.def.defaultSizePx * DECOR_SIZE_MULT : POTION_BASE_SIZE_PX,
             height: dragNew.kind === 'decor' ? dragNew.def.defaultSizePx * DECOR_SIZE_MULT : POTION_BASE_SIZE_PX,
           }}
-          className="fixed -translate-x-1/2 -translate-y-1/2 pointer-events-none z-50 opacity-90 flex items-center justify-center"
+          className="fixed -translate-x-1/2 -translate-y-1/2 pointer-events-none z-[9000] opacity-90 flex items-center justify-center"
         >
           {dragNew.kind === 'decor' ? (
             <img
@@ -754,7 +847,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
       {/* 6. Room Arrangement Top Controls & Selected Target Toolbar */}
       {isEditing && (
         <>
-          <div className="absolute top-3 inset-x-0 flex flex-col items-center gap-1.5 px-4 pointer-events-none z-30">
+          <div className="absolute top-3 inset-x-0 flex flex-col items-center gap-1.5 px-4 pointer-events-none z-[9000]">
             <div className="pointer-events-auto inline-flex flex-wrap items-center justify-center gap-2 rounded-xl border border-[#7c5c3c] bg-[#fbf6ec]/96 px-3 py-1.5 shadow-lg text-xs">
               <span className="font-semibold text-[#2c221a]">
                 Kéo thả nội thất, bình thuốc, Vạc &amp; Nhân vật chính
@@ -852,7 +945,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
           </div>
 
           {/* Collapsible Bottom Owned Inventory & Potions Tray */}
-          <div className="absolute inset-x-0 bottom-3 z-30 px-3 sm:px-6 pointer-events-none">
+          <div className="absolute inset-x-0 bottom-3 z-[9000] px-3 sm:px-6 pointer-events-none">
             <div className="mx-auto max-w-4xl pointer-events-auto rounded-2xl border-2 border-[#7c5c3c] bg-[#fbf6ec]/97 px-3 py-2 shadow-2xl">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">

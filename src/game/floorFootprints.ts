@@ -87,23 +87,24 @@ export const DECOR_FOOTPRINT: Record<string, [number, number, number, number]> =
 };
 export const CAULDRON_FOOTPRINT: [number, number, number, number] = [0.061, 0.079, 0.943, 0.921];
 
-// Left and right edge of each keeper pose's body (lower 60% of the sprite, cloak and props
-// included), measured from the sprite's centre line, as fractions of the sprite height.
-export const KEEPER_POSE_EXTENT: Record<string, [number, number]> = {
-  female_broom: [-0.345, 0.359],
-  female_book: [-0.186, 0.272],
-  female_open: [-0.324, 0.324],
-  female_wave: [-0.288, 0.187],
-  female_potion: [-0.219, 0.22],
-  female_spell: [-0.337, 0.352],
-  female_herbs: [-0.29, 0.331],
-  female_read: [-0.246, 0.248],
-  male_broom: [-0.292, 0.229],
-  male_book: [-0.165, 0.274],
-  male_open: [-0.332, 0.251],
-  male_wave: [-0.309, 0.141],
-  male_potion: [-0.198, 0.197],
-  male_spell: [-0.361, 0.278],
-  male_herbs: [-0.294, 0.304],
-  male_read: [-0.241, 0.182],
+// Generated from the keeper sprites: how far the feet (and a broom resting on the floor) reach
+// left and right of the sprite's centre line, as fractions of the sprite height. Taken from the
+// bottom 3% of each sprite, which is what touches the floor.
+export const KEEPER_FEET_EXTENT: Record<string, [number, number]> = {
+  female_broom: [-0.339, 0.208],
+  female_book: [-0.081, 0.099],
+  female_open: [-0.082, 0.148],
+  female_wave: [-0.102, 0.127],
+  female_potion: [-0.052, 0.102],
+  female_spell: [-0.151, 0.184],
+  female_herbs: [-0.052, 0.179],
+  female_read: [-0.097, 0.133],
+  male_broom: [-0.248, 0.148],
+  male_book: [-0.09, 0.167],
+  male_open: [-0.178, 0.117],
+  male_wave: [-0.134, 0.139],
+  male_potion: [-0.105, 0.152],
+  male_spell: [-0.196, 0.154],
+  male_herbs: [-0.064, 0.203],
+  male_read: [-0.14, 0.124],
 };

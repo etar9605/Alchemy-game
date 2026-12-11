@@ -1,11 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { PlayerGender } from '../types/game';
-import { KEEPER_POSE_EXTENT } from '../game/floorFootprints';
+import { KEEPER_FEET_EXTENT } from '../game/floorFootprints';
 
 /**
  * The shop keeper going about their day: one pose at a time, shown at a random spot on the
  * shop floor and swapped every few seconds. Only the chosen gender's poses are used.
+ * The keeper may stand anywhere on the open floor as long as their feet stay off the floor that
+ * furniture stands on. The body may cover furniture behind it, or be covered by furniture in
+ * front of it: whatever stands lower on the floor is drawn on top (see floorDepthZ).
  */
 const POSES = ['broom', 'book', 'open', 'wave', 'potion', 'spell', 'herbs', 'read'] as const;
 type Pose = (typeof POSES)[number];
@@ -23,8 +26,15 @@ const FLOOR_CURVE = [
   { x: 88, y: 91 },
 ];
 
-// Candidate spots every 1.5% along the curve, so there is still somewhere to stand when
-// furniture covers part of the floor.
+// Rows of feet positions (% of the scene height) stepped back and forward from the curve, so
+// the keeper can also stand nearer the wall or nearer the viewer.
+const ROW_OFFSETS = [-1.5, 0, 2.5, 5, 7.5];
+// The idle message box sits at the bottom centre; feet there stay above it.
+const MIDDLE_MAX_Y = 86;
+const SIDE_MAX_Y = 91;
+
+// Candidate spots every 1.5% across the floor, so there is still somewhere to stand when
+// furniture covers part of it.
 const FLOOR_SPOTS = (() => {
   const spots: { x: number; y: number }[] = [];
   for (let x = FLOOR_CURVE[0].x; x <= FLOOR_CURVE[FLOOR_CURVE.length - 1].x; x += 1.5) {
@@ -32,10 +42,24 @@ const FLOOR_SPOTS = (() => {
     const a = FLOOR_CURVE[i];
     const b = FLOOR_CURVE[Math.min(i + 1, FLOOR_CURVE.length - 1)];
     const t = b.x === a.x ? 0 : (x - a.x) / (b.x - a.x);
-    spots.push({ x, y: a.y + (b.y - a.y) * t });
+    const curveY = a.y + (b.y - a.y) * t;
+    const maxY = x > 30 && x < 70 ? MIDDLE_MAX_Y : SIDE_MAX_Y;
+    const seen = new Set<number>();
+    for (const dy of ROW_OFFSETS) {
+      const y = Math.round(Math.min(curveY + dy, maxY) * 10) / 10;
+      if (seen.has(y)) continue;
+      seen.add(y);
+      spots.push({ x, y });
+    }
   }
   return spots;
 })();
+
+/**
+ * Stacking order for things standing on the shop floor: the lower their base (in % of the scene
+ * height), the nearer the viewer, so the higher they are drawn.
+ */
+export const floorDepthZ = (bottomPercent: number) => 100 + Math.round(bottomPercent * 10);
 
 /** Something placed in the shop that the keeper should not stand inside. */
 export interface FloorObstacle {
@@ -46,10 +70,17 @@ export interface FloorObstacle {
   footprint?: [number, number, number, number];
 }
 
-// Only things that reach down into the floor area block a spot; pictures on the wall don't.
-const FLOOR_LINE = 0.55;
-// Clear gap (px) kept between the keeper's body and any piece of furniture.
-const SIDE_MARGIN_PX = 8;
+// Only things that reach down into the floor area block a spot; pictures on the wall and things
+// standing on a table or shelf don't.
+export const FLOOR_LINE = 0.62;
+// How far back from its front edge a piece covers the floor, as a share of its width, and at
+// least this share of the scene height.
+const FLOOR_DEPTH_RATIO = 0.22;
+const FLOOR_DEPTH_MIN = 0.025;
+// The feet cover this much floor front to back, as a share of the keeper's height.
+const FEET_DEPTH_RATIO = 0.03;
+// Clear gap (px) kept between the feet and the floor under any piece of furniture.
+const FEET_MARGIN_PX = 6;
 const DEFAULT_FOOTPRINT: [number, number, number, number] = [0.08, 0.08, 0.92, 0.92];
 
 const FULL_HEIGHT = 'min(522px, 64%)'; // 2.25x the original 232px floor sprite
@@ -72,7 +103,7 @@ interface FloorContext {
 
 const spotDepth = (y: number) => 0.88 + ((y - 77) / 14) * 0.12;
 
-/** Pixels by which the keeper, drawn in this pose at this spot, overlaps furniture (0 = clear). */
+/** Pixels by which the keeper's feet, in this pose at this spot, step onto furniture's floor (0 = clear). */
 const overlapAt = (ctx: FloorContext, spotIdx: number, pose: Pose, flipped: boolean): number => {
   const { obstacles, w, h, gender } = ctx;
   if (w <= 0 || h <= 0) return 0;
@@ -80,10 +111,10 @@ const overlapAt = (ctx: FloorContext, spotIdx: number, pose: Pose, flipped: bool
   const fx = (spot.x / 100) * w;
   const fy = (spot.y / 100) * h;
   const keeperH = Math.min(522, h * 0.64) * spotDepth(spot.y);
-  const [el, er] = KEEPER_POSE_EXTENT[`${gender}_${pose}`] ?? [-0.3, 0.3];
-  const left = fx + (flipped ? -er : el) * keeperH - SIDE_MARGIN_PX;
-  const right = fx + (flipped ? -el : er) * keeperH + SIDE_MARGIN_PX;
-  const top = fy - keeperH;
+  const [el, er] = KEEPER_FEET_EXTENT[`${gender}_${pose}`] ?? [-0.12, 0.12];
+  const left = fx + (flipped ? -er : el) * keeperH - FEET_MARGIN_PX;
+  const right = fx + (flipped ? -el : er) * keeperH + FEET_MARGIN_PX;
+  const feetTop = fy - FEET_DEPTH_RATIO * keeperH;
   let total = 0;
   for (const o of obstacles) {
     const [fl, ft, fr, fb] = o.footprint ?? DEFAULT_FOOTPRINT;
@@ -94,7 +125,9 @@ const overlapAt = (ctx: FloorContext, spotIdx: number, pose: Pose, flipped: bool
     const oT = boxT + ft * o.sizePx;
     const oB = boxT + fb * o.sizePx;
     if (oB < h * FLOOR_LINE) continue; // hangs on the wall above the floor
-    if (oT > fy || oB < top) continue; // no vertical overlap with the keeper
+    // The floor this piece stands on: a band behind its lowest edge.
+    const floorTop = Math.max(oT, oB - Math.max(FLOOR_DEPTH_RATIO * (oR - oL), FLOOR_DEPTH_MIN * h));
+    if (feetTop > oB + FEET_MARGIN_PX || fy < floorTop - FEET_MARGIN_PX) continue;
     const xOverlap = Math.min(right, oR) - Math.max(left, oL);
     if (xOverlap > 0) total += xOverlap;
   }
@@ -111,8 +144,8 @@ const shuffled = <T,>(list: readonly T[]): T[] => {
 };
 
 /**
- * Pick the next pose and spot. Only spots where the whole body clears every piece of
- * furniture are used; if none exists anywhere, the spot with the least overlap is taken.
+ * Pick the next pose and spot. Only spots where the feet stay off every piece of furniture's
+ * floor are used; if none exists anywhere, the spot with the least overlap is taken.
  */
 const nextActivity = (prev: Activity | null, ctx: FloorContext): Activity => {
   const id = (prev?.id ?? 0) + 1;
@@ -202,8 +235,9 @@ export const PlayerFloorActivity: React.FC<{
           left: `${spot.x}%`,
           top: `${spot.y}%`,
           height: `calc(${FULL_HEIGHT} * ${depth.toFixed(3)})`,
+          zIndex: floorDepthZ(spot.y),
         }}
-        className="pointer-events-none absolute z-[15] w-max -translate-x-1/2 -translate-y-full inline-flex items-end justify-center"
+        className="pointer-events-none absolute w-max -translate-x-1/2 -translate-y-full inline-flex items-end justify-center"
       >
         <span
           aria-hidden="true"

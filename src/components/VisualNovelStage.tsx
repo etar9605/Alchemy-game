@@ -510,7 +510,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
 
   // On wide screens the conversation is shown visual-novel style: the player faces us from the
   // space between the left edge and the dialogue box, the NPC from the space between the box
-  // and the right edge. Both are anchored to the bottom. The box narrows or shifts to make room.
+  // and the right edge. Both are anchored to the bottom. The box stays centred and narrows to make room.
   const DIALOGUE_BOX_MAX_W = 768;
   const DIALOGUE_BOX_MIN_W = 480;
   const dialoguePadX = stageSize.w >= 640 ? 24 : 12;
@@ -529,12 +529,18 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
     ),
   );
   const useSidePortrait = isVnDialoguePairActive && stageSize.w >= 900 && speakerH >= 300;
-  const playerSlotW = Math.round(speakerH * PLAYER_SLOT);
-  const npcSlotW = Math.round(speakerH * NPC_SLOT);
   const centeredGap =
     (stageSize.w - Math.min(DIALOGUE_BOX_MAX_W, stageSize.w - 2 * dialoguePadX)) / 2;
-  const dialoguePadLeft = useSidePortrait && centeredGap < playerSlotW ? playerSlotW : dialoguePadX;
-  const dialoguePadRight = useSidePortrait && centeredGap < npcSlotW ? npcSlotW : dialoguePadX;
+  // The box keeps the same centred spot for every NPC: room is kept on both sides for a
+  // full-size player portrait only, never for the width of the NPC's art (a raised scythe or
+  // a wide cloak would otherwise push the box over the player).
+  const sideSlotW = Math.min(
+    Math.round(Math.min(bigCharH, stageSize.h - 16) * PLAYER_SLOT),
+    Math.max(dialoguePadX, (stageSize.w - DIALOGUE_BOX_MIN_W) / 2),
+  );
+  const dialoguePadSide = useSidePortrait && centeredGap < sideSlotW ? sideSlotW : dialoguePadX;
+  const dialoguePadLeft = dialoguePadSide;
+  const dialoguePadRight = dialoguePadSide;
   const shiftDialogue = dialoguePadLeft !== dialoguePadX || dialoguePadRight !== dialoguePadX;
   const dialogueInnerW = stageSize.w - dialoguePadLeft - dialoguePadRight;
   const dialogueBoxW = Math.min(DIALOGUE_BOX_MAX_W, dialogueInnerW);
