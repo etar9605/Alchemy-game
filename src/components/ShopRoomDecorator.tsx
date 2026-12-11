@@ -16,6 +16,7 @@ import {
   Plus,
   RotateCcw,
   RotateCw,
+  Sparkles,
   Trash2,
 } from 'lucide-react';
 import {
@@ -54,6 +55,7 @@ interface ShopRoomDecoratorProps {
   isEditing: boolean;
   isPanoramic: boolean;
   hideFloorPlayer?: boolean;
+  hasLevitationRelic?: boolean;
   onChangeItems: (next: PlacedShopItem[]) => void;
   onChangePlacedPotions: (next: PlacedShopPotion[]) => void;
   onChangePlayerPlacement: (next: ShopEntityPlacement) => void;
@@ -203,6 +205,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
   isEditing,
   isPanoramic,
   hideFloorPlayer = false,
+  hasLevitationRelic = false,
   onChangeItems,
   onChangePlacedPotions,
   onChangePlayerPlacement,
@@ -582,6 +585,8 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
         canFlip: true,
         canReorder: true,
         canRemove: true,
+        canFloat: true,
+        floating: Boolean(it.floating),
       };
     }
     if (selected.kind === 'potion') {
@@ -595,6 +600,8 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
         canFlip: false,
         canReorder: true,
         canRemove: true,
+        canFloat: true,
+        floating: Boolean(pp.floating),
       };
     }
     if (selected.kind === 'player') {
@@ -605,6 +612,8 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
         canFlip: true,
         canReorder: true,
         canRemove: false,
+        canFloat: false,
+        floating: false,
       };
     }
     return {
@@ -614,8 +623,27 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
       canFlip: true,
       canReorder: true,
       canRemove: false,
+      canFloat: false,
+      floating: false,
     };
   })();
+
+  const toggleSelectedFloating = () => {
+    if (!selected || !hasLevitationRelic) return;
+    if (selected.kind === 'decor') {
+      onChangeItems(
+        items.map((it) =>
+          it.uid === selected.uid ? { ...it, floating: !it.floating } : it,
+        ),
+      );
+    } else if (selected.kind === 'potion') {
+      onChangePlacedPotions(
+        placedPotions.map((pp) =>
+          pp.potionUid === selected.potionUid ? { ...pp, floating: !pp.floating } : pp,
+        ),
+      );
+    }
+  };
 
   const setSelectedScale = (nextScale: number) => {
     if (!selected) return;
@@ -993,16 +1021,38 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
             } ${isBusy ? 'opacity-92' : ''}`}
             title={isEditing ? `Kéo để di chuyển ${def.name}` : def.name}
           >
-            <img
-              src={def.img}
-              alt={def.name}
-              referrerPolicy="no-referrer"
-              style={{
-                transform: item.flipped ? 'scaleX(-1)' : undefined,
-              }}
-              className="w-full h-full object-contain drop-shadow-[0_6px_10px_rgba(0,0,0,0.28)]"
-              draggable={false}
-            />
+            <div
+              className={`relative w-full h-full ${
+                item.floating ? 'animate-relic-float' : ''
+              }`}
+            >
+              {(def.relicOnly || item.floating) && (
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-[12%] rounded-full blur-md"
+                  style={{
+                    background:
+                      item.decorId === 'hat_cauldron'
+                        ? 'radial-gradient(circle, rgba(52,211,153,0.34) 0%, rgba(52,211,153,0) 72%)'
+                        : 'radial-gradient(circle, rgba(167,139,250,0.38) 0%, rgba(167,139,250,0) 72%)',
+                  }}
+                />
+              )}
+              <img
+                src={def.img}
+                alt={def.name}
+                referrerPolicy="no-referrer"
+                style={{
+                  transform: item.flipped ? 'scaleX(-1)' : undefined,
+                }}
+                className={`relative w-full h-full object-contain ${
+                  item.floating
+                    ? 'drop-shadow-[0_14px_14px_rgba(91,33,182,0.34)]'
+                    : 'drop-shadow-[0_6px_10px_rgba(0,0,0,0.28)]'
+                }`}
+                draggable={false}
+              />
+            </div>
             {isSelected && (
               <SelectionHandles
                 rotation={rotation}
@@ -1110,13 +1160,21 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                     : ''
               }`}
             >
-              <PotionBottleSVG
-                vial={potion.vial}
-                liquidColor={disp.liquidColor}
-                highlightColor={disp.liquidHighlight}
-                quality={potion.quality}
-                size={sizePx}
-              />
+              <div
+                className={`flex items-center justify-center ${
+                  pp.floating
+                    ? 'animate-relic-float drop-shadow-[0_12px_14px_rgba(91,33,182,0.36)]'
+                    : ''
+                }`}
+              >
+                <PotionBottleSVG
+                  vial={potion.vial}
+                  liquidColor={disp.liquidColor}
+                  highlightColor={disp.liquidHighlight}
+                  quality={potion.quality}
+                  size={sizePx}
+                />
+              </div>
               {isSelected && (
                 <SelectionHandles
                   rotation={rotation}
@@ -1575,6 +1633,33 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                       aria-label="Đưa lên lớp trên cùng"
                     >
                       <ArrowUpToLine className="w-3.5 h-3.5" />
+                    </button>
+                  </>
+                )}
+                {selectedMeta.canFloat && (
+                  <>
+                    <span className="text-white/25 mx-0.5">|</span>
+                    <button
+                      type="button"
+                      disabled={!hasLevitationRelic}
+                      onClick={toggleSelectedFloating}
+                      className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold transition-colors whitespace-nowrap ${
+                        !hasLevitationRelic
+                          ? 'bg-white/5 text-white/45 cursor-not-allowed'
+                          : selectedMeta.floating
+                            ? 'bg-[#7c3aed] text-white hover:bg-[#6d28d9] cursor-pointer shadow-sm'
+                            : 'bg-white/10 text-[#fbf6ec] hover:bg-white/20 cursor-pointer'
+                      }`}
+                      title={
+                        hasLevitationRelic
+                          ? selectedMeta.floating
+                            ? 'Tắt hiệu ứng bay lơ lửng'
+                            : 'Bật chuyển động bay lơ lửng'
+                          : 'Cần mở khóa báu vật Hỗn Thiên Nghi Trọng Lực ở Hội Mạo Hiểm Giả'
+                      }
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>{selectedMeta.floating ? 'Đang bay' : 'Bay lơ lửng'}</span>
                     </button>
                   </>
                 )}

@@ -306,7 +306,7 @@ export interface ScheduledDecorSpot {
 }
 
 const COLLECTIBLE_DECOR_DEFS: ShopDecorDef[] = SHOP_DECOR_CATALOG.filter(
-  (d) => d.collectibleOnly,
+  (d) => d.collectibleOnly && !d.relicOnly,
 );
 
 /**

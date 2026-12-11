@@ -11,6 +11,8 @@ import {
   DEFAULT_PLAYER_PLACEMENT,
   DEFAULT_SHOP_DECOR,
   GATHERING_SCENES_META,
+  GatheringSceneId,
+  GuildQuestState,
   HERBS,
   HerbId,
   INITIAL_SAVE,
@@ -23,6 +25,7 @@ import {
   PotionId,
   PotionItem,
   RECIPE_LIST,
+  RelicId,
   SHOP_DECOR_CATALOG,
   SaveData,
   SceneId,
@@ -36,11 +39,19 @@ import {
 } from './types/game';
 import { soundEngine } from './game/audio';
 import { TIME_PHASE_ORDER, getAllScheduledDecorSpots, getAllScheduledSpots } from './game/forecast';
+import {
+  RELIC_QUEST_DEFS,
+  RELIC_QUEST_ORDER,
+  WILD_ENCOUNTERS,
+  evaluateContractAppeal,
+} from './game/guildQuests';
 import { TitleScreen } from './components/TitleScreen';
 import { GameHUD } from './components/GameHUD';
 import { AlchemyModal } from './components/AlchemyModal';
 import { DialogueShopModal } from './components/DialogueShopModal';
+import { ActiveEncounter, EncounterModal } from './components/EncounterModal';
 import { GrimoireModal, GrimoireTabId } from './components/GrimoireModal';
+import { GuildHouseModal } from './components/GuildHouseModal';
 import { HerbalistNotebookPanel } from './components/HerbalistNotebookPanel';
 import { NpcDirectoryPanel } from './components/NpcDirectoryPanel';
 import { DecorForageSpot, ForageSpot, VisualNovelStage } from './components/VisualNovelStage';
@@ -64,7 +75,8 @@ type ActiveModal =
   | { type: 'alchemy' }
   | { type: 'counter' }
   | { type: 'npc'; npcId: NpcId; initialTab?: 'order' | 'shop' | 'story' }
-  | { type: 'grimoire'; tab: GrimoireTabId };
+  | { type: 'grimoire'; tab: GrimoireTabId }
+  | { type: 'guild'; focusQuestId?: RelicId };
 
 const SCENE_LABELS: Record<SceneId, string> = {
   shop: 'Tiệm Thuốc Rừng Sương (Quầy & Vạc)',
@@ -208,6 +220,15 @@ function parseSave(raw: string | null): SaveData | null {
       pinnedRecipes: Array.isArray(parsed.pinnedRecipes)
         ? parsed.pinnedRecipes.filter((id): id is PotionId => ALL_RECIPE_IDS.includes(id))
         : [],
+      unlockedRelics: Array.isArray(parsed.unlockedRelics)
+        ? parsed.unlockedRelics.filter(
+            (id): id is RelicId => id === 'hat_cauldron' || id === 'levitation_sphere',
+          )
+        : [],
+      guildQuests:
+        parsed.guildQuests && typeof parsed.guildQuests === 'object'
+          ? (parsed.guildQuests as Partial<Record<RelicId, GuildQuestState>>)
+          : {},
     };
   } catch {
     return null;
@@ -295,12 +316,23 @@ export default function App() {
   const [muted, setMuted] = useState<boolean>(false);
   const [musicOn, setMusicOn] = useState<boolean>(() => soundEngine.isMusicEnabled());
   const [toast, setToast] = useState<string | null>(null);
+  const [activeEncounter, setActiveEncounter] = useState<ActiveEncounter | null>(null);
 
   const toastTimerRef = useRef<number | null>(null);
   const dayRef = useRef<number>(save.day);
   dayRef.current = save.day;
+  const outdoorStepRef = useRef<number>(0);
+  const lastWildEncounterStepRef = useRef<number>(-99);
 
   const hasStarChime = save.upgrades.includes('star_chime');
+  const hasHatCauldron =
+    (save.unlockedRelics || []).includes('hat_cauldron') ||
+    (save.ownedDecor.hat_cauldron || 0) > 0 ||
+    save.shopDecor.some((d) => d.decorId === 'hat_cauldron');
+  const hasLevitationRelic =
+    (save.unlockedRelics || []).includes('levitation_sphere') ||
+    (save.ownedDecor.levitation_sphere || 0) > 0 ||
+    save.shopDecor.some((d) => d.decorId === 'levitation_sphere');
 
   // Deterministic scarce map spawns that match the Grimoire Forecast 100%
   const forageSpots: ForageSpot[] = useMemo(() => {
@@ -458,6 +490,7 @@ export default function App() {
   const handleStartResting = useCallback(() => {
     soundEngine.playTalk();
     setModal({ type: 'none' });
+    setActiveEncounter(null);
     setIsDecoratingShop(false);
     setIsNpcDirectoryOpen(false);
     setScene('shop');
@@ -510,7 +543,9 @@ export default function App() {
           }
           return;
         }
-        if (modal.type !== 'none') {
+        if (activeEncounter) {
+          setActiveEncounter(null);
+        } else if (modal.type !== 'none') {
           setModal({ type: 'none' });
         } else if (isNpcDirectoryOpen) {
           setIsNpcDirectoryOpen(false);
@@ -526,7 +561,7 @@ export default function App() {
 
       if (typingInField || e.ctrlKey || e.metaKey || e.altKey) return;
 
-      if (gamePhase === 'PLAYING' && modal.type === 'none' && !isDecoratingShop) {
+      if (gamePhase === 'PLAYING' && modal.type === 'none' && !activeEncounter && !isDecoratingShop) {
         if (e.code === 'KeyB') {
           soundEngine.playBubble();
           setModal({ type: 'alchemy' });
@@ -539,7 +574,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [gamePhase, isDecoratingShop, isNpcDirectoryOpen, isPanoramic, modal.type]);
+  }, [activeEncounter, gamePhase, isDecoratingShop, isNpcDirectoryOpen, isPanoramic, modal.type]);
 
   const handleSelectGender = useCallback((gender: PlayerGender) => {
     setSelectedGender(gender);
@@ -567,6 +602,7 @@ export default function App() {
     setHarvestedSpotIds([]);
     setHarvestedDecorSpotIds([]);
     setDepartedNpcs([]);
+    setActiveEncounter(null);
     setIsDecoratingShop(false);
     setScene('shop');
     setActiveNpcId(schedule.visitors[0] || null);
@@ -575,6 +611,53 @@ export default function App() {
     setGamePhase('PLAYING');
     showToast('Hành trình mới bắt đầu! Hãy quản lý lọ rỗng, giấy nhãn và đồ gỗ tiệm thật khéo.');
   }, [selectedGender, showToast]);
+
+  const maybeTriggerOutdoorEncounter = useCallback(
+    (targetScene: GatheringSceneId, fromHarvest: boolean) => {
+      if (gamePhase !== 'PLAYING' || modal.type !== 'none' || activeEncounter) return;
+      outdoorStepRef.current += 1;
+      const step = outdoorStepRef.current;
+      const quests = saveRef.current.guildQuests || {};
+      const unlocked = saveRef.current.unlockedRelics || [];
+
+      // 1. Prioritize undiscovered relic questlines matching the explored biome
+      const matchingRelic = RELIC_QUEST_ORDER.find((qId) => {
+        if (unlocked.includes(qId)) return false;
+        const st = quests[qId]?.stage || 'undiscovered';
+        if (st !== 'undiscovered') return false;
+        return RELIC_QUEST_DEFS[qId].biomes.includes(targetScene);
+      });
+
+      if (matchingRelic) {
+        const triggerChance = fromHarvest ? 0.65 : 0.4;
+        if (Math.random() < triggerChance || (fromHarvest && step >= 2)) {
+          setSave((prev) => ({
+            ...prev,
+            guildQuests: {
+              ...(prev.guildQuests || {}),
+              [matchingRelic]: {
+                stage: 'encountered',
+                discoveredScene: targetScene,
+                discoveredDay: prev.day,
+              },
+            },
+          }));
+          setActiveEncounter({ kind: 'relic', questId: matchingRelic, scene: targetScene });
+          return;
+        }
+      }
+
+      // 2. Occasional wild monster encounter on gathering trips
+      if (fromHarvest && step - lastWildEncounterStepRef.current >= 4 && Math.random() < 0.36) {
+        const candidates = WILD_ENCOUNTERS.filter((w) => w.biomes.includes(targetScene));
+        const pool = candidates.length > 0 ? candidates : WILD_ENCOUNTERS;
+        const picked = pool[Math.floor(Math.random() * pool.length)];
+        lastWildEncounterStepRef.current = step;
+        setActiveEncounter({ kind: 'wild', event: picked, scene: targetScene });
+      }
+    },
+    [activeEncounter, gamePhase, modal.type],
+  );
 
   const handleHarvestSpot = useCallback(
     (spotId: string) => {
@@ -606,8 +689,9 @@ export default function App() {
       showToast(
         `+${gain} ${HERBS[target.herbId].name}${bonusDouble ? ' (Nhờ giỏ phép thuật!)' : ''}`,
       );
+      maybeTriggerOutdoorEncounter(target.scene, true);
     },
-    [forageSpots, save.upgrades, showToast],
+    [forageSpots, maybeTriggerOutdoorEncounter, save.upgrades, showToast],
   );
 
   const handleHarvestDecorSpot = useCallback(
@@ -627,18 +711,27 @@ export default function App() {
         },
       }));
       showToast(`+1 ${def.name} (Đã cất vào túi đồ trang trí tiệm!)`);
+      maybeTriggerOutdoorEncounter(target.scene, true);
     },
-    [decorForageSpots, showToast],
+    [decorForageSpots, maybeTriggerOutdoorEncounter, showToast],
   );
 
   const handleBrewComplete = (usedHerbs: HerbId[], result: PotionItem) => {
     const disp = getPotionDisplay(result);
     const qMeta = POTION_QUALITY_META[normalizePotionQuality(result.quality)];
+    const sparedHerb =
+      hasHatCauldron && usedHerbs.length > 0 && Math.random() < 0.25
+        ? usedHerbs[Math.floor(Math.random() * usedHerbs.length)]
+        : null;
+
     setSave((prev) => {
       if (prev.emptyVials < 1 || prev.labelPaper < 1) return prev;
       const nextHerbs = { ...prev.herbs };
       for (const h of usedHerbs) {
         nextHerbs[h] = Math.max(0, (nextHerbs[h] || 0) - 1);
+      }
+      if (sparedHerb) {
+        nextHerbs[sparedHerb] = (nextHerbs[sparedHerb] || 0) + 1;
       }
 
       // Automatically place newly brewed bottle onto an open spot in the shop if room allows
@@ -661,7 +754,9 @@ export default function App() {
       };
     });
     showToast(
-      `Đã đóng lọ & dán nhãn ${disp.name} (${qMeta.label} · ${qMeta.colorName})! (-1 lọ rỗng, -1 giấy nhãn)`,
+      `Đã đóng lọ & dán nhãn ${disp.name} (${qMeta.label} · ${qMeta.colorName})! (-1 lọ rỗng, -1 giấy nhãn)${
+        sparedHerb ? ` · Vạc Đội Mũ giữ lại 1 ${HERBS[sparedHerb].name}!` : ''
+      }`,
     );
   };
 
@@ -993,6 +1088,111 @@ export default function App() {
     [departedNpcs, npcOrders],
   );
 
+  const handlePostGuildContract = useCallback(
+    (questId: RelicId, goldBounty: number, potionUid: string) => {
+      const current = saveRef.current;
+      const potion = current.potions.find((p) => p.uid === potionUid);
+      if (!potion || current.gold < goldBounty) return;
+      const appeal = evaluateContractAppeal(questId, goldBounty, potion);
+      if (!appeal.isAttractive) return;
+
+      const qDef = RELIC_QUEST_DEFS[questId];
+      const disp = getPotionDisplay(potion);
+      const npcId = qDef.adventurerNpcId;
+
+      setSave((prev) => {
+        const pItem = prev.potions.find((p) => p.uid === potionUid);
+        if (!pItem || prev.gold < goldBounty) return prev;
+        const existingQ = prev.guildQuests?.[questId];
+        return {
+          ...prev,
+          gold: prev.gold - goldBounty,
+          potions: prev.potions.filter((p) => p.uid !== potionUid),
+          placedPotions: prev.placedPotions.filter((pp) => pp.potionUid !== potionUid),
+          shelfPotionIds: prev.shelfPotionIds.map((id) => (id === potionUid ? null : id)),
+          guildQuests: {
+            ...(prev.guildQuests || {}),
+            [questId]: {
+              ...(existingQ || {}),
+              stage: 'accepted',
+              contract: {
+                goldBounty,
+                potionUid,
+                potionId: pItem.potionId,
+                potionName: disp.name,
+                acceptedNpcId: npcId,
+                postedDay: prev.day,
+              },
+            },
+          },
+        };
+      });
+      showToast(
+        `Đã treo ủy thác (-${goldBounty} Vàng, -1 ${disp.name})! ${NPCS[npcId].name} đã nhận nhiệm vụ và đang tìm gặp bạn!`,
+      );
+    },
+    [showToast],
+  );
+
+  const handleCompleteGuildExpedition = useCallback(
+    (questId: RelicId) => {
+      const qDef = RELIC_QUEST_DEFS[questId];
+      setSave((prev) => {
+        const existingQ = prev.guildQuests?.[questId];
+        const npcId = existingQ?.contract?.acceptedNpcId || qDef.adventurerNpcId;
+        const prevUnlocked = prev.unlockedRelics || [];
+        return {
+          ...prev,
+          reputation: prev.reputation + 5,
+          npcHearts: {
+            ...prev.npcHearts,
+            [npcId]: (prev.npcHearts[npcId] || 0) + 2,
+          },
+          unlockedRelics: prevUnlocked.includes(questId)
+            ? prevUnlocked
+            : [...prevUnlocked, questId],
+          ownedDecor: {
+            ...prev.ownedDecor,
+            [questId]: (prev.ownedDecor[questId] || 0) + 1,
+          },
+          guildQuests: {
+            ...(prev.guildQuests || {}),
+            [questId]: {
+              ...(existingQ || {}),
+              stage: 'completed',
+              completedDay: prev.day,
+            },
+          },
+        };
+      });
+      showToast(
+        `Thu hồi thành công ${qDef.relicName}! Đã cất vào kho đồ trang trí tiệm (+5 Danh tiếng).`,
+      );
+    },
+    [showToast],
+  );
+
+  const navigateScene = useCallback(
+    (nextScene: SceneId) => {
+      soundEngine.playTalk();
+      if (isDecoratingShop && nextScene !== 'shop') {
+        setIsDecoratingShop(false);
+      }
+      if (isResting && nextScene !== 'shop') {
+        setIsResting(false);
+      }
+      if (nextScene === 'shop') {
+        const firstWaiting = dailyShopVisitors.find((id) => !departedNpcs.includes(id)) || null;
+        setActiveNpcId(firstWaiting);
+      }
+      setScene(nextScene);
+      if (nextScene !== 'shop' && nextScene !== 'plaza') {
+        maybeTriggerOutdoorEncounter(nextScene as GatheringSceneId, false);
+      }
+    },
+    [dailyShopVisitors, departedNpcs, isDecoratingShop, isResting, maybeTriggerOutdoorEncounter],
+  );
+
   const handleToggleDecorateShop = useCallback(() => {
     soundEngine.playTalk();
     setIsNpcDirectoryOpen(false);
@@ -1033,6 +1233,8 @@ export default function App() {
       npcOrders={npcOrders}
       isDecoratingShop={isDecoratingShop}
       isPanoramic={isPanoramic || gamePhase === 'TITLE_MENU'}
+      hasLevitationRelic={hasLevitationRelic}
+      guildQuests={save.guildQuests || {}}
       onToggleDecorateShop={(active) => {
         soundEngine.playTalk();
         setIsDecoratingShop(active);
@@ -1048,20 +1250,7 @@ export default function App() {
       onChangeCauldronPlacement={handleChangeCauldronPlacement}
       onQuickSellPotion={handleQuickSellPotion}
       onGoToCarpenterShop={() => handleGoToNpcVendor('ba_tung')}
-      onSelectScene={(nextScene) => {
-        soundEngine.playTalk();
-        if (isDecoratingShop && nextScene !== 'shop') {
-          setIsDecoratingShop(false);
-        }
-        if (isResting && nextScene !== 'shop') {
-          setIsResting(false);
-        }
-        if (nextScene === 'shop') {
-          const firstWaiting = dailyShopVisitors.find((id) => !departedNpcs.includes(id)) || null;
-          setActiveNpcId(firstWaiting);
-        }
-        setScene(nextScene);
-      }}
+      onSelectScene={navigateScene}
       onSelectNpc={(npcId) => {
         soundEngine.playTalk();
         setActiveNpcId(npcId);
@@ -1089,6 +1278,10 @@ export default function App() {
         setModal({ type: 'npc', npcId, initialTab });
       }}
       onAdvanceStory={handleAdvanceStory}
+      onOpenGuildHouse={(focusQuestId) => {
+        soundEngine.playTalk();
+        setModal({ type: 'guild', focusQuestId });
+      }}
     />
   );
 
@@ -1119,18 +1312,7 @@ export default function App() {
           musicOn={musicOn}
           isPanoramic={isPanoramic}
           isDecoratingShop={isDecoratingShop}
-          onSelectScene={(nextScene) => {
-            soundEngine.playTalk();
-            if (isDecoratingShop && nextScene !== 'shop') {
-              setIsDecoratingShop(false);
-            }
-            if (nextScene === 'shop') {
-              const firstWaiting =
-                dailyShopVisitors.find((id) => !departedNpcs.includes(id)) || null;
-              setActiveNpcId(firstWaiting);
-            }
-            setScene(nextScene);
-          }}
+          onSelectScene={navigateScene}
           onTogglePanoramic={() => setIsPanoramic((p) => !p)}
           onToggleNpcDirectory={() => {
             soundEngine.playTalk();
@@ -1232,6 +1414,7 @@ export default function App() {
           labelPaper={save.labelPaper}
           discoveredPotions={ALL_RECIPE_IDS}
           upgrades={save.upgrades}
+          hasHatCauldron={hasHatCauldron}
           onClose={() => setModal({ type: 'none' })}
           onGoToNpcVendor={handleGoToNpcVendor}
           onBrewComplete={handleBrewComplete}
@@ -1337,6 +1520,67 @@ export default function App() {
           onClose={() => setModal({ type: 'none' })}
         />
       )}
+
+      {/* Guild House Modal */}
+      {modal.type === 'guild' && (
+        <GuildHouseModal
+          initialQuestId={modal.focusQuestId}
+          playerGender={save.gender}
+          gold={save.gold}
+          potions={save.potions}
+          guildQuests={save.guildQuests || {}}
+          unlockedRelics={save.unlockedRelics || []}
+          onClose={() => setModal({ type: 'none' })}
+          onGoToScene={(nextScene) => {
+            setModal({ type: 'none' });
+            navigateScene(nextScene);
+          }}
+          onOpenBrew={() => {
+            soundEngine.playBubble();
+            setModal({ type: 'alchemy' });
+          }}
+          onPostContract={handlePostGuildContract}
+          onCompleteExpedition={handleCompleteGuildExpedition}
+          onGoToShopDecorate={() => {
+            setIsNpcDirectoryOpen(false);
+            setIsPanoramic(false);
+            setScene('shop');
+            setIsDecoratingShop(true);
+          }}
+        />
+      )}
+
+      {/* Outdoor Surprise Encounter Modal */}
+      <AnimatePresence>
+        {activeEncounter && gamePhase === 'PLAYING' && modal.type === 'none' && (
+          <EncounterModal
+            encounter={activeEncounter}
+            onDetour={() => {
+              const msg =
+                activeEncounter.kind === 'relic'
+                  ? 'Bạn tạm đi đường vòng an toàn. Manh mối về báu vật đã được ghi nhớ để về Hội treo nhiệm vụ!'
+                  : activeEncounter.event.detourNote;
+              setActiveEncounter(null);
+              showToast(msg);
+            }}
+            onReturnToVillage={(suggestedNpcId) => {
+              setActiveEncounter(null);
+              setIsDecoratingShop(false);
+              setScene('plaza');
+              setActiveNpcId(suggestedNpcId);
+              showToast(
+                `Đã quay về Quảng Trường Làng Sương! Bạn có thể trò chuyện cùng ${NPCS[suggestedNpcId].name} hoặc vào Hội Mạo Hiểm Giả.`,
+              );
+            }}
+            onGoToGuildHouse={(focusQuestId) => {
+              setActiveEncounter(null);
+              setIsDecoratingShop(false);
+              setScene('plaza');
+              setModal({ type: 'guild', focusQuestId });
+            }}
+          />
+        )}
+      </AnimatePresence>
 
       {/* Pause Modal */}
       <AnimatePresence>

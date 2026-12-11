@@ -46,6 +46,7 @@ interface AlchemyModalProps {
   labelPaper: number;
   discoveredPotions: PotionId[];
   upgrades: UpgradeId[];
+  hasHatCauldron?: boolean;
   onClose: () => void;
   onGoToNpcVendor: (npcId: NpcId) => void;
   onBrewComplete: (usedHerbs: HerbId[], result: PotionItem, isNewDiscovery: boolean) => void;
@@ -85,6 +86,7 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
   labelPaper,
   discoveredPotions,
   upgrades,
+  hasHatCauldron = false,
   onClose,
   onGoToNpcVendor,
   onBrewComplete,
@@ -284,7 +286,13 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
     const basePrice = isExact ? def.basePrice : synth?.basePrice || def.basePrice;
 
     const vialDef = VIALS[selectedVial];
-    const quality = rollPotionQuality(selectedHerbs, isExact, hasCopperCauldron, hasScale);
+    const quality = rollPotionQuality(
+      selectedHerbs,
+      isExact,
+      hasCopperCauldron,
+      hasScale,
+      hasHatCauldron,
+    );
     const qualityMeta = POTION_QUALITY_META[quality];
     const mortarMultiplier = hasMortar ? 1.2 : 1.0;
     const sellPrice = Math.round(
@@ -990,6 +998,19 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
                         );
                       })}
                     </div>
+                    {hasHatCauldron && (
+                      <div className="mt-2 flex items-center gap-2 rounded-lg border border-[#a7f3d0] bg-[#ecfdf5] px-2 py-1 text-[11px] font-semibold text-[#065f46]">
+                        <img
+                          src="/assets/sprites/decor_hat_cauldron.webp"
+                          alt="Vạc Đội Mũ Rừng Sương"
+                          referrerPolicy="no-referrer"
+                          className="w-5 h-5 object-contain shrink-0"
+                        />
+                        <span>
+                          Phúc Lành Vạc Đội Mũ: tăng mạnh phẩm chất thuốc &amp; 25% cơ hội giữ lại 1 nguyên liệu!
+                        </span>
+                      </div>
+                    )}
                   </div>
                 </div>
 

@@ -10,6 +10,7 @@ import {
   Heart,
   LogOut,
   MessageCircle,
+  ScrollText,
   ShoppingBag,
   Sparkles,
   Store,
@@ -20,6 +21,7 @@ import {
   GATHERING_SCENES_META,
   GATHERING_SCENE_IDS,
   GatheringSceneId,
+  GuildQuestState,
   HERBS,
   HerbId,
   NPCS,
@@ -29,6 +31,7 @@ import {
   PlacedShopPotion,
   PlayerGender,
   PotionItem,
+  RelicId,
   SHOP_DECOR_CATALOG,
   SceneId,
   ShopEntityPlacement,
@@ -37,6 +40,7 @@ import {
   formatNpcDialogue,
   getIngredientAcquisition,
 } from '../types/game';
+import { RELIC_QUEST_DEFS, RELIC_QUEST_ORDER } from '../game/guildQuests';
 import {
   ConversationTopic,
   getContextualTimeRemark,
@@ -209,6 +213,8 @@ interface VisualNovelStageProps {
   npcOrders: Record<NpcId, number | null>;
   isDecoratingShop: boolean;
   isPanoramic: boolean;
+  hasLevitationRelic?: boolean;
+  guildQuests?: Partial<Record<RelicId, GuildQuestState>>;
   onToggleDecorateShop: (active: boolean) => void;
   onChangeShopDecor: (next: PlacedShopItem[]) => void;
   onChangePlacedPotions: (next: PlacedShopPotion[]) => void;
@@ -229,6 +235,7 @@ interface VisualNovelStageProps {
   onOpenBrew: () => void;
   onOpenNpcShopModal: (npcId: NpcId, initialTab?: 'order' | 'shop' | 'story') => void;
   onAdvanceStory: (npcId: NpcId) => void;
+  onOpenGuildHouse?: (focusQuestId?: RelicId) => void;
 }
 
 export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
@@ -254,6 +261,8 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
   npcOrders,
   isDecoratingShop,
   isPanoramic,
+  hasLevitationRelic = false,
+  guildQuests = {},
   onToggleDecorateShop,
   onChangeShopDecor,
   onChangePlacedPotions,
@@ -274,6 +283,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
   onOpenBrew,
   onOpenNpcShopModal,
   onAdvanceStory,
+  onOpenGuildHouse,
 }) => {
   const [vnMode, setVnMode] = useState<'greeting' | 'story' | 'reply'>('greeting');
   const [storyLineIdx, setStoryLineIdx] = useState(0);
@@ -654,6 +664,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
           isEditing={isDecoratingShop}
           isPanoramic={isPanoramic}
           hideFloorPlayer={isVnDialoguePairActive}
+          hasLevitationRelic={hasLevitationRelic}
           onChangeItems={onChangeShopDecor}
           onChangePlacedPotions={onChangePlacedPotions}
           onChangePlayerPlacement={onChangePlayerPlacement}
@@ -971,6 +982,42 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
           className="absolute inset-x-0 bottom-3 z-20 px-3 sm:px-6 pointer-events-none"
         >
           <div ref={dialogueBoxRef} className="mx-auto max-w-3xl pointer-events-auto">
+            {(scene === 'shop' || scene === 'plaza') &&
+              onOpenGuildHouse &&
+              (() => {
+                const acceptedQuestId = RELIC_QUEST_ORDER.find(
+                  (id) => guildQuests[id]?.stage === 'accepted',
+                );
+                if (!acceptedQuestId) return null;
+                const qDef = RELIC_QUEST_DEFS[acceptedQuestId];
+                const qNpcId =
+                  guildQuests[acceptedQuestId]?.contract?.acceptedNpcId || qDef.adventurerNpcId;
+                const qNpc = NPCS[qNpcId];
+                return (
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-[#cfc2dd] bg-[#fbf6ec]/92 backdrop-blur-[2px] px-3 py-2 text-xs text-[#2c221a] shadow-lg">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <img
+                        src={qNpc.portraitImg}
+                        alt={qNpc.name}
+                        referrerPolicy="no-referrer"
+                        className="w-7 h-7 npc-cameo shrink-0"
+                      />
+                      <span className="truncate">
+                        <strong>{qNpc.name}</strong> vừa nhận ủy thác{' '}
+                        <strong className="text-[#5d4677]">{qDef.relicName}</strong> và đang tìm bạn!
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onOpenGuildHouse(acceptedQuestId)}
+                      className="inline-flex items-center gap-1 rounded-lg bg-[#5d4677] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#4a3761] cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      <ScrollText className="w-3.5 h-3.5" />
+                      Kể manh mối &amp; Xuất phát
+                    </button>
+                  </div>
+                );
+              })()}
             {isDialogueCollapsed ? (
               <div className="flex items-center justify-between gap-3 rounded-xl border border-[#7c5c3c] bg-[#fbf6ec]/80 backdrop-blur-[2px] px-3.5 py-2 text-[#2c221a] shadow-lg">
                 <span className="text-xs font-semibold truncate">{collapsedSummaryTitle}</span>
@@ -1047,6 +1094,21 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                     <Flame className="w-3.5 h-3.5" />
                     Pha Thuốc
                   </button>
+                  {onOpenGuildHouse &&
+                    RELIC_QUEST_ORDER.some(
+                      (id) =>
+                        guildQuests[id]?.stage === 'encountered' ||
+                        guildQuests[id]?.stage === 'accepted',
+                    ) && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenGuildHouse()}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-[#cfc2dd] bg-[#f4effa] px-3 py-1.5 text-xs font-semibold text-[#5d4677] hover:bg-[#e8def5] transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        <ScrollText className="w-3.5 h-3.5" />
+                        Hội Mạo Hiểm Giả
+                      </button>
+                    )}
                   <button
                     type="button"
                     onClick={() => setIsDialogueCollapsed(true)}
@@ -1093,6 +1155,17 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                         {hasMatchingPotion ? 'Cần mua thuốc (Có sẵn)' : 'Cần mua thuốc (Chưa có)'}
                       </span>
                     ) : null}
+                    {scene === 'plaza' && onOpenGuildHouse && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenGuildHouse()}
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#cfc2dd] bg-[#f4effa] px-2 py-1 text-[11px] font-semibold text-[#5d4677] hover:bg-[#e8def5] transition-colors cursor-pointer whitespace-nowrap"
+                        title="Vào Hội Mạo Hiểm Giả Làng Sương treo hoặc thực hiện ủy thác"
+                      >
+                        <ScrollText className="w-3 h-3" />
+                        Hội Mạo Hiểm Giả
+                      </button>
+                    )}
                     {scene === 'plaza' && (
                       <button
                         type="button"

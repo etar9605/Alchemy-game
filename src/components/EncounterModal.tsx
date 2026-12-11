@@ -1,0 +1,268 @@
+import React from 'react';
+import { motion } from 'motion/react';
+import {
+  AlertTriangle,
+  Compass,
+  Footprints,
+  ScrollText,
+  Sparkles,
+  Users,
+  X,
+} from 'lucide-react';
+import {
+  GATHERING_SCENES_META,
+  GatheringSceneId,
+  NPCS,
+  NpcId,
+  RelicId,
+} from '../types/game';
+import { RELIC_QUEST_DEFS, WildEncounterDef } from '../game/guildQuests';
+
+export type ActiveEncounter =
+  | { kind: 'relic'; questId: RelicId; scene: GatheringSceneId }
+  | { kind: 'wild'; event: WildEncounterDef; scene: GatheringSceneId };
+
+interface EncounterModalProps {
+  encounter: ActiveEncounter;
+  onDetour: () => void;
+  onReturnToVillage: (suggestedNpcId: NpcId) => void;
+  onGoToGuildHouse: (focusQuestId?: RelicId) => void;
+}
+
+export const EncounterModal: React.FC<EncounterModalProps> = ({
+  encounter,
+  onDetour,
+  onReturnToVillage,
+  onGoToGuildHouse,
+}) => {
+  const sceneMeta = GATHERING_SCENES_META[encounter.scene];
+
+  if (encounter.kind === 'relic') {
+    const def = RELIC_QUEST_DEFS[encounter.questId];
+    const advNpc = NPCS[def.adventurerNpcId];
+    return (
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.22 }}
+        className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-[2px] p-3 sm:p-4"
+      >
+        <motion.div
+          initial={{ opacity: 0, scale: 0.94, y: 12 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+          className="w-full max-w-xl rounded-2xl border-2 border-[#7c5c3c] bg-[#fbf6ec] text-[#2c221a] shadow-2xl overflow-hidden"
+        >
+          {/* Header */}
+          <div className="flex items-center justify-between gap-3 border-b border-[#dfd1ba] bg-[#f3ead8] px-5 py-3.5">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-9 h-9 rounded-xl border border-[#cbb99b] bg-[#fef3c7] flex items-center justify-center shrink-0">
+                <Sparkles className="w-5 h-5 text-[#b45309]" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-[11px] font-bold uppercase tracking-wide text-[#7c5c3c]">
+                  Sự Kiện Bất Ngờ · {sceneMeta.name}
+                </div>
+                <h2 className="font-display text-base sm:text-lg font-bold text-[#2c221a] truncate">
+                  {def.encounterTitle}
+                </h2>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onDetour}
+              className="rounded-lg p-1.5 text-[#5c4938] hover:bg-[#e5d8c3] cursor-pointer"
+              aria-label="Đi đường vòng"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="p-4 sm:p-5 space-y-4 max-h-[78vh] overflow-y-auto">
+            {/* Relic Mystery Preview & Story */}
+            <div className="flex flex-col sm:flex-row items-center sm:items-start gap-3.5 rounded-xl border border-[#dfd1ba] bg-white p-3.5 shadow-sm">
+              <div className="relative w-24 h-24 rounded-xl border border-[#dfd1ba] bg-[#f7f0e2] flex items-center justify-center shrink-0 overflow-hidden">
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-2 rounded-full blur-md"
+                  style={{
+                    background:
+                      'radial-gradient(circle, rgba(139,92,246,0.28) 0%, rgba(139,92,246,0) 70%)',
+                  }}
+                />
+                <img
+                  src={def.relicImg}
+                  alt={def.relicName}
+                  referrerPolicy="no-referrer"
+                  className="relative w-20 h-20 object-contain drop-shadow-md"
+                  draggable={false}
+                />
+              </div>
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <div className="inline-flex items-center gap-1.5 rounded-md bg-[#fef2f2] border border-[#fecaca] px-2 py-0.5 text-[11px] font-bold text-[#991b1b]">
+                  <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                  Ma vật canh giữ: {def.monsterName}
+                </div>
+                <p className="text-xs sm:text-sm text-[#3d3024] leading-relaxed">
+                  {def.encounterStory}
+                </p>
+              </div>
+            </div>
+
+            {/* Clues witnessed by the player */}
+            <div className="rounded-xl border border-[#d6c6ab] bg-[#f8f1e4] p-3.5">
+              <div className="text-xs font-bold text-[#2c221a] mb-1.5 flex items-center gap-1.5">
+                <Compass className="w-4 h-4 text-[#5d4677]" />
+                Những manh mối bạn vừa quan sát được:
+              </div>
+              <ul className="space-y-1 text-xs text-[#47382b] list-disc pl-4">
+                {def.observedClues.map((clue, idx) => (
+                  <li key={idx}>{clue}</li>
+                ))}
+              </ul>
+              <p className="mt-2 text-[11px] text-[#6d5a47] italic">
+                Một mình bạn khó đối phó trực diện với ma vật này. Hãy ghi nhớ những manh mối trên để về làng nhờ trợ giúp hoặc treo ủy thác tại Hội Mạo Hiểm Giả!
+              </p>
+            </div>
+
+            {/* Action Choices */}
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() => onGoToGuildHouse(def.id)}
+                className="w-full flex items-center justify-between gap-3 rounded-xl bg-[#5d4677] px-4 py-2.5 text-left text-white hover:bg-[#4a3761] transition-colors cursor-pointer shadow-sm"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <ScrollText className="w-4 h-4 shrink-0" />
+                  <div>
+                    <div className="text-xs sm:text-sm font-bold">
+                      Về Hội Mạo Hiểm Giả treo nhiệm vụ
+                    </div>
+                    <div className="text-[11px] text-white/80">
+                      Treo thưởng hậu hĩnh &amp; chuẩn bị thuốc chỉ định để chiêu mộ mạo hiểm giả
+                    </div>
+                  </div>
+                </div>
+                <span className="text-xs font-bold shrink-0">Đi ngay →</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onReturnToVillage(def.adventurerNpcId)}
+                className="w-full flex items-center justify-between gap-3 rounded-xl border border-[#bfa98a] bg-white px-4 py-2.5 text-left text-[#2c221a] hover:bg-[#f3ead8] transition-colors cursor-pointer"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <Users className="w-4 h-4 text-[#5d4677] shrink-0" />
+                  <div>
+                    <div className="text-xs sm:text-sm font-bold">
+                      Trở về Làng Sương tìm người giúp ({advNpc.name})
+                    </div>
+                    <div className="text-[11px] text-[#6d5a47]">
+                      Về Quảng Trường trò chuyện hoặc ghé Hội Mạo Hiểm Giả sau
+                    </div>
+                  </div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={onDetour}
+                className="w-full flex items-center gap-2.5 rounded-xl border border-[#dfd1ba] bg-[#f3ead8] px-4 py-2 text-left text-xs font-semibold text-[#5c4938] hover:bg-[#e5d8c3] transition-colors cursor-pointer"
+              >
+                <Footprints className="w-4 h-4 shrink-0" />
+                <span>
+                  Tạm rút lui, đi đường vòng tiếp tục hái thảo dược (vẫn giữ manh mối để ủy thác sau)
+                </span>
+              </button>
+            </div>
+          </div>
+        </motion.div>
+      </motion.div>
+    );
+  }
+
+  // Wild outdoor monster encounter
+  const { event } = encounter;
+  const suggestedNpc = NPCS[event.suggestedNpcId];
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.22 }}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-[2px] p-3 sm:p-4"
+    >
+      <motion.div
+        initial={{ opacity: 0, scale: 0.94, y: 12 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+        className="w-full max-w-lg rounded-2xl border-2 border-[#7c5c3c] bg-[#fbf6ec] text-[#2c221a] shadow-2xl overflow-hidden"
+      >
+        <div className="flex items-center justify-between gap-3 border-b border-[#dfd1ba] bg-[#f3ead8] px-5 py-3.5">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl border border-[#fca5a5] bg-[#fef2f2] flex items-center justify-center shrink-0">
+              <AlertTriangle className="w-5 h-5 text-[#b91c1c]" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-[11px] font-bold uppercase tracking-wide text-[#991b1b]">
+                Gặp Ma Vật Ngoài Bản Đồ · {sceneMeta.name}
+              </div>
+              <h2 className="font-display text-base sm:text-lg font-bold text-[#2c221a] truncate">
+                {event.title}
+              </h2>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onDetour}
+            className="rounded-lg p-1.5 text-[#5c4938] hover:bg-[#e5d8c3] cursor-pointer"
+            aria-label="Đóng"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="p-4 sm:p-5 space-y-4">
+          <div className="rounded-xl border border-[#dfd1ba] bg-white p-3.5 space-y-1.5">
+            <div className="text-xs font-bold text-[#991b1b]">{event.monsterName}</div>
+            <p className="text-xs sm:text-sm text-[#3d3024] leading-relaxed">{event.story}</p>
+            <p className="text-[11px] text-[#6d5a47] pt-1 border-t border-[#f3ead8]">
+              {event.clueNote}
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <button
+              type="button"
+              onClick={onDetour}
+              className="w-full flex items-center gap-2.5 rounded-xl bg-[#5d4677] px-4 py-2.5 text-left text-xs sm:text-sm font-bold text-white hover:bg-[#4a3761] transition-colors cursor-pointer"
+            >
+              <Footprints className="w-4 h-4 shrink-0" />
+              <span>Từ bỏ lối này, khéo léo đi đường vòng an toàn</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onReturnToVillage(event.suggestedNpcId)}
+              className="w-full flex items-center gap-2.5 rounded-xl border border-[#bfa98a] bg-white px-4 py-2.5 text-left text-xs sm:text-sm font-semibold text-[#2c221a] hover:bg-[#f3ead8] transition-colors cursor-pointer"
+            >
+              <Users className="w-4 h-4 text-[#5d4677] shrink-0" />
+              <span>Về Làng Sương tìm {suggestedNpc.name} giúp sức</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onGoToGuildHouse()}
+              className="w-full flex items-center gap-2.5 rounded-xl border border-[#dfd1ba] bg-[#f3ead8] px-4 py-2.5 text-left text-xs sm:text-sm font-semibold text-[#47382b] hover:bg-[#e5d8c3] transition-colors cursor-pointer"
+            >
+              <ScrollText className="w-4 h-4 text-[#b45309] shrink-0" />
+              <span>Về Hội Mạo Hiểm Giả xem bảng ủy thác</span>
+            </button>
+          </div>
+        </div>
+      </motion.div>
+    </motion.div>
+  );
+};

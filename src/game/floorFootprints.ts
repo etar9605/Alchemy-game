@@ -126,6 +126,8 @@ export const DECOR_FOOTPRINT: Record<string, [number, number, number, number]> =
   vine_ivy_branch: [0.0, 0.217, 1.0, 0.783],
   mushroom_terrarium: [0.217, 0.0, 0.783, 1.0],
   wood_hourglass: [0.192, 0.0, 0.808, 1.0],
+  hat_cauldron: [0.123, 0.0, 0.877, 1.0],
+  levitation_sphere: [0.131, 0.0, 0.869, 1.0],
 };
 export const CAULDRON_FOOTPRINT: [number, number, number, number] = [0.061, 0.079, 0.943, 0.921];
 

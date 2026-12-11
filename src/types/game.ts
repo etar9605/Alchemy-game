@@ -750,6 +750,7 @@ export function rollPotionQuality(
   isExactRecipe: boolean,
   hasCopperCauldron: boolean,
   hasBrassScale: boolean,
+  hasHatCauldron = false,
 ): PotionQuality {
   let score = 0;
   if (isExactRecipe) score += 16;
@@ -763,6 +764,7 @@ export function rollPotionQuality(
   }
   if (hasCopperCauldron) score += 14;
   if (hasBrassScale) score += 12;
+  if (hasHatCauldron) score += 14;
 
   // Add gentle luck variance so every brew has excitement
   const luck = Math.random() * 58 + score;
@@ -828,6 +830,27 @@ export interface UpgradeDef {
   vendorOnlyNpcId?: NpcId;
 }
 
+export type RelicId = 'hat_cauldron' | 'levitation_sphere';
+
+export type QuestStage = 'undiscovered' | 'encountered' | 'posted' | 'accepted' | 'completed';
+
+export interface PostedGuildContract {
+  goldBounty: number;
+  potionUid: string;
+  potionId: PotionId;
+  potionName: string;
+  acceptedNpcId: NpcId;
+  postedDay: number;
+}
+
+export interface GuildQuestState {
+  stage: QuestStage;
+  discoveredScene?: GatheringSceneId;
+  discoveredDay?: number;
+  contract?: PostedGuildContract;
+  completedDay?: number;
+}
+
 export interface ShopDecorDef {
   id: string;
   name: string;
@@ -837,6 +860,8 @@ export interface ShopDecorDef {
   price: number;
   /** True for natural branches/vines/flowers gathered free outdoors instead of bought at the carpenter. */
   collectibleOnly?: boolean;
+  /** True for unique magical artifacts unlocked only through Guild House expeditions. */
+  relicOnly?: boolean;
   /** Biomes where this collectible decor naturally spawns outdoors. */
   forageBiomes?: GatheringSceneId[];
 }
@@ -850,6 +875,7 @@ export interface PlacedShopItem {
   flipped?: boolean;
   rotation?: number;
   zOrder?: number;
+  floating?: boolean;
 }
 
 export interface ShopEntityPlacement {
@@ -868,6 +894,7 @@ export interface PlacedShopPotion {
   scale: number;
   rotation?: number;
   zOrder?: number;
+  floating?: boolean;
 }
 
 export interface SaveData {
@@ -895,6 +922,8 @@ export interface SaveData {
   totalBrewed: number;
   notebookChecks?: Record<string, boolean>;
   pinnedRecipes?: PotionId[];
+  unlockedRelics?: RelicId[];
+  guildQuests?: Partial<Record<RelicId, GuildQuestState>>;
 }
 
 export const HERBS: Record<HerbId, HerbDef> = {
@@ -8257,6 +8286,9 @@ export const SHOP_DECOR_CATALOG: ShopDecorDef[] = [
   { id: 'blossom_sakura_cluster', name: 'Chùm Hoa Anh Đào', img: '/assets/sprites/decor_blossom_sakura_cluster.webp', category: 'decor', defaultSizePx: 84, price: 0, collectibleOnly: true, forageBiomes: ['orchard', 'meadow', 'harbor'] },
   { id: 'blossom_lavender_cluster', name: 'Chùm Hoa Lam Tím', img: '/assets/sprites/decor_blossom_lavender_cluster.webp', category: 'decor', defaultSizePx: 82, price: 0, collectibleOnly: true, forageBiomes: ['meadow', 'frost_peak', 'cavern'] },
   { id: 'blossom_golden_cluster', name: 'Chùm Hoa Mai Vàng', img: '/assets/sprites/decor_blossom_golden_cluster.webp', category: 'decor', defaultSizePx: 84, price: 0, collectibleOnly: true, forageBiomes: ['harbor', 'orchard', 'meadow'] },
+  // Unique magical artifacts unlocked through Guild House expeditions
+  { id: 'hat_cauldron', name: 'Vạc Đội Mũ Rừng Sương', img: '/assets/sprites/decor_hat_cauldron.webp', category: 'tool', defaultSizePx: 112, price: 0, relicOnly: true },
+  { id: 'levitation_sphere', name: 'Hỗn Thiên Nghi Trọng Lực', img: '/assets/sprites/decor_levitation_sphere.webp', category: 'decor', defaultSizePx: 112, price: 0, relicOnly: true },
 ];
 
 export const DEFAULT_PLAYER_PLACEMENT: ShopEntityPlacement = {
@@ -8613,4 +8645,6 @@ export const INITIAL_SAVE: SaveData = {
   totalBrewed: 0,
   notebookChecks: {},
   pinnedRecipes: [],
+  unlockedRelics: [],
+  guildQuests: {},
 };
