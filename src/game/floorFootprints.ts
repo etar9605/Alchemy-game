@@ -128,9 +128,178 @@ export const DECOR_FOOTPRINT: Record<string, [number, number, number, number]> =
   wood_hourglass: [0.192, 0.0, 0.808, 1.0],
   hat_cauldron: [0.123, 0.0, 0.877, 1.0],
   levitation_sphere: [0.131, 0.0, 0.869, 1.0],
-  wood_bed: [0.03, 0.05, 0.97, 0.96],
+  wood_bed: [0.005, 0.085, 0.995, 0.92],
+  wood_bed_front: [0.0, 0.081, 1.0, 0.919],
+  wood_bed_angled: [0.0, 0.147, 1.0, 0.853],
 };
 export const CAULDRON_FOOTPRINT: [number, number, number, number] = [0.061, 0.079, 0.943, 0.921];
+
+// Wall-mounted, ceiling-hanging, or botanical wall-clinging pieces never block floor walking space.
+export const NON_FLOOR_DECOR_IDS = new Set<string>([
+  'arched_door',
+  'wood_window',
+  'wall_clock',
+  'candle_chandelier',
+  'ornate_mirror',
+  'key_rack',
+  'hanging_plant',
+  'notice_board',
+  'wall_tapestry',
+  'leaf_frame',
+  'wall_sconce',
+  'hanging_herbs',
+  'wall_plank',
+  'iron_lantern',
+  'hanging_sign',
+  'peg_rack',
+  'dried_corn_garland',
+  'star_chart_scroll',
+  'moon_windchime',
+  'double_rack',
+  'ivy_wreath',
+  'branch_dry_slender',
+  'branch_birch',
+  'branch_gnarled_oak',
+  'branch_knotty_wood',
+  'twig_single_leaf',
+  'twig_spring_buds',
+  'twig_serrated_leaf',
+  'twig_four_sprouts',
+  'twig_triple_leaf',
+  'twig_lush_buds',
+  'twig_wild_hazelnut',
+  'twig_round_leaves',
+  'vine_ivy_curls',
+  'vine_spiral_tendril',
+  'vine_woody_tendril',
+  'vine_arched_shoot',
+  'vine_lush_ivy',
+  'vine_twin_ivy',
+  'vine_forest_bramble',
+  'vine_sprouting_green',
+  'vine_ivy_branch',
+  'blossom_white_twig',
+  'blossom_pink_twig',
+  'blossom_violet_twig',
+  'blossom_amber_twig',
+  'blossom_white_cluster',
+  'blossom_sakura_cluster',
+  'blossom_lavender_cluster',
+  'blossom_golden_cluster',
+]);
+
+const TALL_WALL_FURNITURE_IDS = new Set<string>([
+  'tall_bookcase',
+  'wood_cabinet',
+  'glass_cabinet',
+  'iron_stove',
+  'coat_rack',
+  'book_lectern',
+  'staff_crock',
+  'tiered_stand',
+  'copper_samovar',
+]);
+
+/**
+ * Fraction [0..1] from top (oT) to bottom (oB) of a floor-standing piece's opaque box
+ * where its solid floor-projected footprint begins. Characters can NEVER stand inside [occTop, oB].
+ */
+export function getFloorOccupyTopFrac(decorId?: string): number {
+  if (!decorId) return 0.24;
+  if (decorId === 'wood_bed' || decorId === 'wood_bed_front' || decorId === 'wood_bed_angled') {
+    return 0.16;
+  }
+  if (TALL_WALL_FURNITURE_IDS.has(decorId)) {
+    return 0.5;
+  }
+  return 0.24;
+}
+
+export interface SeatLayoutSpec {
+  /** Horizontal hip center inside the item's square box [0..1] when unflipped */
+  anchorX: number;
+  /** Vertical seat cushion plane inside the item's square box [0..1] where hips rest */
+  anchorY: number;
+  /** Vertical floor line of the seat's front legs inside the item's square box [0..1] */
+  floorY: number;
+  /** True for beds (sitting on the mattress edge rather than a chair/bench/stool) */
+  isBed?: boolean;
+}
+
+export const SEAT_LAYOUT: Record<string, SeatLayoutSpec> = {
+  wood_chair: { anchorX: 0.49, anchorY: 0.55, floorY: 0.98 },
+  wood_bench: { anchorX: 0.37, anchorY: 0.52, floorY: 0.86 },
+  wood_stool: { anchorX: 0.5, anchorY: 0.17, floorY: 0.96 },
+  step_stool: { anchorX: 0.5, anchorY: 0.34, floorY: 0.96 },
+  wood_bed: { anchorX: 0.5, anchorY: 0.62, floorY: 0.92, isBed: true },
+  wood_bed_front: { anchorX: 0.5, anchorY: 0.57, floorY: 0.91, isBed: true },
+  wood_bed_angled: { anchorX: 0.63, anchorY: 0.49, floorY: 0.84, isBed: true },
+};
+
+export interface BedSleepPoseSpec {
+  topPct: number;
+  leftPct: number;
+  heightPct: number;
+  /** Whether sprite artwork is natively aligned with the unflipped bed angle */
+  flipWithBed?: boolean;
+}
+
+export interface BedSleepLayout {
+  allowStraight: boolean;
+  straight: Record<'female' | 'male', BedSleepPoseSpec>;
+  side: Record<'female' | 'male', BedSleepPoseSpec>;
+  zzzTopPct: number;
+  zzzRightPct: number;
+}
+
+/**
+ * Pixel-verified sleeping placements inside each bed's mattress bounds.
+ * Every heightPct + topPct is strictly ABOVE the wooden footboard so feet NEVER protrude past the bed frame.
+ */
+export const BED_SLEEP_LAYOUT: Record<string, BedSleepLayout> = {
+  // wood_bed: pillow top ~18%, footboard top ~71.5% -> strict safe bottom <= 69%
+  wood_bed: {
+    allowStraight: true,
+    straight: {
+      female: { topPct: 14, leftPct: 50, heightPct: 55 },
+      male: { topPct: 14, leftPct: 50, heightPct: 55 },
+    },
+    side: {
+      female: { topPct: 15, leftPct: 50, heightPct: 53 },
+      male: { topPct: 16, leftPct: 50, heightPct: 51 },
+    },
+    zzzTopPct: 6,
+    zzzRightPct: 16,
+  },
+  // wood_bed_front: pillow top ~16.5%, footboard top ~65.9% -> strict safe bottom <= 64%
+  wood_bed_front: {
+    allowStraight: true,
+    straight: {
+      female: { topPct: 13, leftPct: 50, heightPct: 50.5 },
+      male: { topPct: 13, leftPct: 50, heightPct: 50.5 },
+    },
+    side: {
+      female: { topPct: 14, leftPct: 50, heightPct: 49.5 },
+      male: { topPct: 15, leftPct: 50, heightPct: 48 },
+    },
+    zzzTopPct: 8,
+    zzzRightPct: 16,
+  },
+  // wood_bed_angled: pillow upper-right (~22%), footboard lower-left top ~63.4% -> strict safe bottom <= 62.2%
+  wood_bed_angled: {
+    allowStraight: false,
+    straight: {
+      female: { topPct: 17, leftPct: 54, heightPct: 44.5, flipWithBed: true },
+      male: { topPct: 18, leftPct: 53, heightPct: 43.5, flipWithBed: true },
+    },
+    side: {
+      female: { topPct: 17, leftPct: 54, heightPct: 44.5, flipWithBed: true },
+      male: { topPct: 18, leftPct: 53, heightPct: 43.5, flipWithBed: true },
+    },
+    zzzTopPct: 12,
+    zzzRightPct: 14,
+  },
+};
 
 // Generated from the keeper sprites: how far the feet (and a broom resting on the floor) reach
 // left and right of the sprite's centre line, as fractions of the sprite height. Taken from the
@@ -157,3 +326,4 @@ export const KEEPER_FEET_EXTENT: Record<string, [number, number]> = {
   male_sleepy_home: [-0.12, 0.12],
   male_sleepy_cloak: [-0.12, 0.12],
 };
+

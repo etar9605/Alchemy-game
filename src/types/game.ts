@@ -8452,13 +8452,19 @@ export function getPotionDisplay(item: PotionItem): {
   };
 }
 
+export const BED_DECOR_IDS = ['wood_bed', 'wood_bed_front', 'wood_bed_angled'] as const;
+export const isBedDecorId = (decorId: string): boolean =>
+  (BED_DECOR_IDS as readonly string[]).includes(decorId);
+
 export const SHOP_DECOR_CATALOG: ShopDecorDef[] = [
   { id: 'arched_door', name: 'Cửa Gỗ Vòm Dây Leo', img: '/assets/sprites/decor_arched_door.webp', category: 'furniture', defaultSizePx: 210, price: 85 },
   { id: 'wood_window', name: 'Cửa Sổ Gỗ Dây Leo', img: '/assets/sprites/decor_wood_window.webp', category: 'furniture', defaultSizePx: 145, price: 60 },
   { id: 'wall_clock', name: 'Đồng Hồ Quả Lắc Gỗ', img: '/assets/sprites/decor_wall_clock.webp', category: 'furniture', defaultSizePx: 108, price: 48 },
   { id: 'glass_cabinet', name: 'Tủ Kính Trưng Bày Cổ', img: '/assets/sprites/decor_glass_cabinet.webp', category: 'furniture', defaultSizePx: 178, price: 95 },
   { id: 'linen_chest', name: 'Tủ Gỗ Khăn Trải Thêu', img: '/assets/sprites/decor_linen_chest.webp', category: 'furniture', defaultSizePx: 132, price: 62 },
-  { id: 'wood_bed', name: 'Giường Gỗ Êm Ái', img: '/assets/sprites/decor_wood_bed.webp', category: 'furniture', defaultSizePx: 175, price: 85 },
+  { id: 'wood_bed', name: 'Giường Gỗ Êm Ái', img: '/assets/sprites/decor_wood_bed.webp', category: 'furniture', defaultSizePx: 205, price: 85 },
+  { id: 'wood_bed_front', name: 'Giường Gỗ Chính Diện', img: '/assets/sprites/decor_wood_bed_front.webp', category: 'furniture', defaultSizePx: 215, price: 85 },
+  { id: 'wood_bed_angled', name: 'Giường Gỗ Góc Nghiêng', img: '/assets/sprites/decor_wood_bed_angled.webp', category: 'furniture', defaultSizePx: 230, price: 88 },
   { id: 'wood_bench', name: 'Ghế Băng Gỗ Đắp Chăn', img: '/assets/sprites/decor_wood_bench.webp', category: 'furniture', defaultSizePx: 136, price: 58 },
   { id: 'coat_rack', name: 'Giá Treo Áo Choàng Gỗ', img: '/assets/sprites/decor_coat_rack.webp', category: 'furniture', defaultSizePx: 152, price: 46 },
   { id: 'iron_stove', name: 'Lò Sưởi Gang Đỏ Lửa', img: '/assets/sprites/decor_iron_stove.webp', category: 'furniture', defaultSizePx: 144, price: 90 },
@@ -8941,7 +8947,11 @@ export const INITIAL_SAVE: SaveData = {
   },
   upgrades: [],
   shopDecor: DEFAULT_SHOP_DECOR,
-  ownedDecor: buildOwnedDecorFromPlaced(DEFAULT_SHOP_DECOR),
+  ownedDecor: {
+    ...buildOwnedDecorFromPlaced(DEFAULT_SHOP_DECOR),
+    wood_bed_front: 1,
+    wood_bed_angled: 1,
+  },
   playerPlacement: DEFAULT_PLAYER_PLACEMENT,
   cauldronPlacement: DEFAULT_CAULDRON_PLACEMENT,
   emptyVials: 7,

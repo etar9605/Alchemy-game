@@ -7,9 +7,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react';
 import { findPotionShelfSpot } from './game/potionSlots';
 import {
+  BED_DECOR_IDS,
   DEFAULT_CAULDRON_PLACEMENT,
   DEFAULT_PLAYER_PLACEMENT,
   DEFAULT_SHOP_DECOR,
+  isBedDecorId,
   GATHERING_SCENES_META,
   GatheringSceneId,
   GuildQuestId,
@@ -215,15 +217,17 @@ function parseSave(raw: string | null): SaveData | null {
       }
     }
 
-    // Ensure returning players automatically receive a wooden bed for 00:00–07:00 sleep
-    if (!(mergedOwnedDecor.wood_bed > 0)) {
-      mergedOwnedDecor.wood_bed = 1;
-      if (!finalDecor.some((d) => d.decorId === 'wood_bed')) {
-        finalDecor = [
-          ...finalDecor,
-          { uid: 'd_bed_1', decorId: 'wood_bed', xPercent: 84, yPercent: 72, scale: 1.15 },
-        ];
+    // Ensure returning players automatically receive wooden beds (including angle variants) for sleep
+    for (const bedId of BED_DECOR_IDS) {
+      if (!(mergedOwnedDecor[bedId] > 0)) {
+        mergedOwnedDecor[bedId] = 1;
       }
+    }
+    if (!finalDecor.some((d) => isBedDecorId(d.decorId))) {
+      finalDecor = [
+        ...finalDecor,
+        { uid: 'd_bed_1', decorId: 'wood_bed', xPercent: 84, yPercent: 72, scale: 1.05 },
+      ];
     }
 
     const legacyVialCount =

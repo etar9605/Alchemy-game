@@ -1,50 +1,41 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { PlayerGender } from '../types/game';
-import { KEEPER_FEET_EXTENT } from '../game/floorFootprints';
+import {
+  KEEPER_FEET_EXTENT,
+  getFloorOccupyTopFrac,
+} from '../game/floorFootprints';
 import { PlayerRestState } from '../game/timeSystem';
 
 /**
- * The shop keeper going about their day: one pose at a time, shown at a random spot on the
- * shop floor and swapped every few seconds. Only the chosen gender's poses are used.
- * After 22:00 ('sleepy'), the keeper switches to sleepy/yawning poses.
- * From 00:00 to 07:00 ('sleeping'), if a wooden bed is placed in the shop, the keeper sleeps
- * on the bed (rendered inside ShopRoomDecorator) and this floor walker hides.
+ * The shop keeper going about their day: either standing on a verified obstacle-free patch
+ * of the wooden floor or sitting on a placed chair, bench, stool, or bed edge at physically
+ * accurate proportions.
+ *
+ * Nighttime progression:
+ * - awake (07:00–22:00): standing work poses + sitting poses (reading, sorting herbs, resting)
+ * - sleepy_cloak (22:00 until undressing): sleepy standing pose + sitting dozing pose
+ * - sleepy_undressed (45m before bedtime): standing in home clothes (cloak & hat folded nearby)
+ * - sleeping (bedtime–07:00): hides here while ShopRoomDecorator renders sleeping in bed
  */
-const AWAKE_POSES = ['broom', 'book', 'open', 'wave', 'potion', 'spell', 'herbs', 'read'] as const;
-const SLEEPY_POSES = ['sleepy_home', 'sleepy_cloak'] as const;
-type Pose = (typeof AWAKE_POSES)[number] | (typeof SLEEPY_POSES)[number];
+const AWAKE_STAND_POSES = ['broom', 'book', 'open', 'wave', 'potion', 'spell', 'herbs', 'read'] as const;
+const SIT_POSES = ['sit_read', 'sit_herbs', 'sit_rest'] as const;
+const SLEEPY_STAND_POSES = ['sleepy_home', 'sleepy_cloak'] as const;
 
-const FLOOR_CURVE = [
-  { x: 13, y: 91 },
-  { x: 23, y: 85 },
-  { x: 32, y: 79 },
-  { x: 44, y: 77 },
-  { x: 57, y: 77 },
-  { x: 68, y: 79 },
-  { x: 78, y: 85 },
-  { x: 88, y: 91 },
-];
+type StandPose = (typeof AWAKE_STAND_POSES)[number] | (typeof SLEEPY_STAND_POSES)[number];
+type SitPose = (typeof SIT_POSES)[number];
+type Pose = StandPose | SitPose;
 
-const ROW_OFFSETS = [-1.5, 0, 2.5, 5, 7.5];
-const MIDDLE_MAX_Y = 86;
-const SIDE_MAX_Y = 91;
+const isSitPose = (pose: Pose): pose is SitPose =>
+  (SIT_POSES as readonly string[]).includes(pose);
 
-const FLOOR_SPOTS = (() => {
+// Dense 2D grid spanning the entire walkable wooden floor planks (both back aisle & foreground)
+const FLOOR_SPOTS: { x: number; y: number }[] = (() => {
   const spots: { x: number; y: number }[] = [];
-  for (let x = FLOOR_CURVE[0].x; x <= FLOOR_CURVE[FLOOR_CURVE.length - 1].x; x += 1.5) {
-    const i = Math.max(0, FLOOR_CURVE.findIndex((p) => p.x >= x) - 1);
-    const a = FLOOR_CURVE[i];
-    const b = FLOOR_CURVE[Math.min(i + 1, FLOOR_CURVE.length - 1)];
-    const t = b.x === a.x ? 0 : (x - a.x) / (b.x - a.x);
-    const curveY = a.y + (b.y - a.y) * t;
-    const maxY = x > 30 && x < 70 ? MIDDLE_MAX_Y : SIDE_MAX_Y;
-    const seen = new Set<number>();
-    for (const dy of ROW_OFFSETS) {
-      const y = Math.round(Math.min(curveY + dy, maxY) * 10) / 10;
-      if (seen.has(y)) continue;
-      seen.add(y);
-      spots.push({ x, y });
+  for (let y = 79; y <= 95.1; y += 1.5) {
+    const ry = Math.round(y * 10) / 10;
+    for (let x = 10; x <= 90; x += 2) {
+      spots.push({ x, y: ry });
     }
   }
   return spots;
@@ -53,69 +44,224 @@ const FLOOR_SPOTS = (() => {
 export const floorDepthZ = (bottomPercent: number) => 100 + Math.round(bottomPercent * 10);
 
 export interface FloorObstacle {
+  uid: string;
+  decorId?: string;
   xPercent: number;
   yPercent: number;
   sizePx: number;
   footprint?: [number, number, number, number];
 }
 
+export interface FloorSeat {
+  uid: string;
+  decorId: string;
+  xPercent: number;
+  yPercent: number;
+  sizePx: number;
+  scale: number;
+  flipped?: boolean;
+  zIndex: number;
+  anchorX: number;
+  anchorY: number;
+  floorY: number;
+  isBed?: boolean;
+}
+
 export const FLOOR_LINE = 0.62;
-const FLOOR_DEPTH_RATIO = 0.22;
-const FLOOR_DEPTH_MIN = 0.025;
-const FEET_DEPTH_RATIO = 0.03;
-const FEET_MARGIN_PX = 6;
+const FEET_DEPTH_RATIO = 0.045;
+const FEET_MARGIN_X = 12;
+const FEET_MARGIN_Y = 6;
+const OBSTACLE_PAD_X = 8;
+const OBSTACLE_PAD_Y = 6;
 const DEFAULT_FOOTPRINT: [number, number, number, number] = [0.08, 0.08, 0.92, 0.92];
 
-const FULL_HEIGHT = 'min(522px, 64%)';
-const SWAP_MIN_MS = 9000;
+const FULL_HEIGHT_MAX_PX = 522;
+const FULL_HEIGHT_PCT = 0.64;
+const SWAP_MIN_MS = 9500;
 const SWAP_RANGE_MS = 5000;
 
-interface Activity {
-  id: number;
-  pose: Pose;
-  spot: number;
-  flipped: boolean;
-}
+// Exact measured hip-to-seat contact anchor inside the trimmed sitting sprites
+const SIT_HIP_ANCHOR: Record<'female' | 'male', { x: number; y: number }> = {
+  female: { x: 0.56, y: 0.72 },
+  male: { x: 0.49, y: 0.69 },
+};
+
+// Sitting character is ~80% of standing height (bent thighs shorten vertical height while keeping head/torso 1:1)
+const SIT_HEIGHT_RATIO = 0.8;
 
 type PoseStage = 'awake' | 'sleepy_cloak' | 'sleepy_home';
 
+type Activity =
+  | {
+      id: number;
+      mode: 'stand';
+      pose: StandPose;
+      spot: number;
+      flipped: boolean;
+    }
+  | {
+      id: number;
+      mode: 'sit';
+      pose: SitPose;
+      seatUid: string;
+      flipped: boolean;
+    };
+
 interface FloorContext {
   obstacles: FloorObstacle[];
+  seats: FloorSeat[];
   w: number;
   h: number;
   gender: 'female' | 'male';
   poseStage: PoseStage;
 }
 
-const spotDepth = (y: number) => 0.88 + ((y - 77) / 14) * 0.12;
+const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 
-const overlapAt = (ctx: FloorContext, spotIdx: number, pose: Pose, flipped: boolean): number => {
+const spotDepth = (yPct: number) => 0.86 + clamp((yPct - 79) / 16, 0, 1) * 0.14;
+
+const getObstacleBox = (o: FloorObstacle, w: number, h: number) => {
+  const [fl, ft, fr, fb] = o.footprint ?? DEFAULT_FOOTPRINT;
+  const boxL = (o.xPercent / 100) * w - o.sizePx / 2;
+  const boxT = (o.yPercent / 100) * h - o.sizePx / 2;
+  const oL = boxL + fl * o.sizePx;
+  const oR = boxL + fr * o.sizePx;
+  const oT = boxT + ft * o.sizePx;
+  const oB = boxT + fb * o.sizePx;
+  const occTop = oT + getFloorOccupyTopFrac(o.decorId) * (oB - oT);
+  return { oL, oT, oR, oB, occTop };
+};
+
+/**
+ * Returns 0 if the standing spot is 100% clear of all floor furniture footprints and
+ * foreground visual occlusion; returns a positive penalty otherwise.
+ */
+const standCollisionCost = (
+  ctx: FloorContext,
+  spotIdx: number,
+  pose: StandPose,
+  flipped: boolean,
+): number => {
   const { obstacles, w, h, gender } = ctx;
   if (w <= 0 || h <= 0) return 0;
+
   const spot = FLOOR_SPOTS[spotIdx];
   const fx = (spot.x / 100) * w;
   const fy = (spot.y / 100) * h;
-  const keeperH = Math.min(522, h * 0.64) * spotDepth(spot.y);
-  const [el, er] = KEEPER_FEET_EXTENT[`${gender}_${pose}`] ?? [-0.12, 0.12];
-  const left = fx + (flipped ? -er : el) * keeperH - FEET_MARGIN_PX;
-  const right = fx + (flipped ? -el : er) * keeperH + FEET_MARGIN_PX;
-  const feetTop = fy - FEET_DEPTH_RATIO * keeperH;
-  let total = 0;
-  for (const o of obstacles) {
-    const [fl, ft, fr, fb] = o.footprint ?? DEFAULT_FOOTPRINT;
-    const boxL = (o.xPercent / 100) * w - o.sizePx / 2;
-    const boxT = (o.yPercent / 100) * h - o.sizePx / 2;
-    const oL = boxL + fl * o.sizePx;
-    const oR = boxL + fr * o.sizePx;
-    const oT = boxT + ft * o.sizePx;
-    const oB = boxT + fb * o.sizePx;
-    if (oB < h * FLOOR_LINE) continue;
-    const floorTop = Math.max(oT, oB - Math.max(FLOOR_DEPTH_RATIO * (oR - oL), FLOOR_DEPTH_MIN * h));
-    if (feetTop > oB + FEET_MARGIN_PX || fy < floorTop - FEET_MARGIN_PX) continue;
-    const xOverlap = Math.min(right, oR) - Math.max(left, oL);
-    if (xOverlap > 0) total += xOverlap;
+  const keeperH = Math.min(FULL_HEIGHT_MAX_PX, h * FULL_HEIGHT_PCT) * spotDepth(spot.y);
+
+  // Keep shoulders/boots cleanly inside the left & right room borders
+  if (fx - 0.17 * keeperH < 4 || fx + 0.17 * keeperH > w - 4) {
+    return 100_000;
   }
+
+  const [el, er] = KEEPER_FEET_EXTENT[`${gender}_${pose}`] ?? [-0.12, 0.12];
+  const footL = fx + (flipped ? -er : el) * keeperH - FEET_MARGIN_X;
+  const footR = fx + (flipped ? -el : er) * keeperH + FEET_MARGIN_X;
+  const footT = fy - FEET_DEPTH_RATIO * keeperH - FEET_MARGIN_Y;
+  const footB = fy + FEET_MARGIN_Y;
+
+  const bodyL = fx - 0.14 * keeperH;
+  const bodyR = fx + 0.14 * keeperH;
+
+  let total = 0;
+
+  for (const o of obstacles) {
+    const { oL, oT, oR, oB, occTop } = getObstacleBox(o, w, h);
+    if (oB < h * FLOOR_LINE) continue;
+
+    // 1. Solid occupied floor footprint check — NEVER stand inside any object's floor area
+    const xOv = Math.min(footR, oR + OBSTACLE_PAD_X) - Math.max(footL, oL - OBSTACLE_PAD_X);
+    const yOv = Math.min(footB, oB + OBSTACLE_PAD_Y) - Math.max(footT, occTop - OBSTACLE_PAD_Y);
+    if (xOv > 0 && yOv > 0) {
+      total += 5000 + xOv * yOv;
+      continue;
+    }
+
+    // 2. Foreground occlusion guard — don't hide clipped behind a large foreground bed/cauldron/bench
+    if (oB > fy + 4 && oT < fy - 0.14 * keeperH) {
+      const bodyOv = Math.min(bodyR, oR) - Math.max(bodyL, oL);
+      if (bodyOv > 0) {
+        total += 1200 + bodyOv * 25;
+      }
+    }
+  }
+
   return total;
+};
+
+interface ComputedSeatPlacement {
+  seat: FloorSeat;
+  seatPxX: number;
+  seatPxY: number;
+  sitH: number;
+  bootBottomPxY: number;
+  hipXFrac: number;
+  hipYFrac: number;
+}
+
+const computeSeatPlacement = (
+  seat: FloorSeat,
+  ctx: FloorContext,
+  flipped: boolean,
+): ComputedSeatPlacement | null => {
+  const { w, h, gender, obstacles } = ctx;
+  if (w <= 0 || h <= 0) return null;
+
+  // Reject seats scaled to unrealistic tiny or giant extremes
+  if (seat.scale < 0.55 || seat.scale > 2.2) return null;
+
+  const boxL = (seat.xPercent / 100) * w - seat.sizePx / 2;
+  const boxT = (seat.yPercent / 100) * h - seat.sizePx / 2;
+  const ax = seat.flipped ? 1 - seat.anchorX : seat.anchorX;
+  const seatPxX = boxL + ax * seat.sizePx;
+  const seatPxY = boxT + seat.anchorY * seat.sizePx;
+  const seatFloorPxY = boxT + seat.floorY * seat.sizePx;
+
+  // Must actually sit on the floor area and be clearly inside the viewport
+  if (seatFloorPxY < h * FLOOR_LINE) return null;
+  if (seatPxX < w * 0.08 || seatPxX > w * 0.92) return null;
+  if (seatPxY < h * 0.34 || seatPxY > h * 0.92) return null;
+
+  const seatFloorPct = clamp((seatFloorPxY / h) * 100, 74, 96);
+  const standingH = Math.min(FULL_HEIGHT_MAX_PX, h * FULL_HEIGHT_PCT) * spotDepth(seatFloorPct);
+  const sitH = standingH * SIT_HEIGHT_RATIO;
+
+  const hip = SIT_HIP_ANCHOR[gender];
+  const hipXFrac = flipped ? 1 - hip.x : hip.x;
+  const hipYFrac = hip.y;
+
+  const headTopPxY = seatPxY - hipYFrac * sitH;
+  const bootBottomPxY = seatPxY + (1 - hipYFrac) * sitH;
+
+  if (headTopPxY < 6 || bootBottomPxY > h * 0.995) return null;
+
+  // Ensure no OTHER floor furniture sits right on top of this seat cushion or blocks the seated legs
+  const legL = seatPxX - 0.13 * sitH;
+  const legR = seatPxX + 0.13 * sitH;
+  for (const o of obstacles) {
+    if (o.uid === seat.uid) continue;
+    const { oL, oT, oR, oB, occTop } = getObstacleBox(o, w, h);
+    if (oB < h * FLOOR_LINE) continue;
+
+    // Obstacle covering the cushion itself
+    const cushionHitX = seatPxX >= oL - 6 && seatPxX <= oR + 6;
+    const cushionHitY = seatPxY >= oT && seatPxY <= oB;
+    if (cushionHitX && cushionHitY && oB >= seatFloorPxY - 14) {
+      return null;
+    }
+
+    // Foreground obstacle colliding with the dangling legs/boots in front of the seat
+    if (oB > seatFloorPxY - 6) {
+      const legOvX = Math.min(legR, oR) - Math.max(legL, oL);
+      const legOvY = Math.min(bootBottomPxY, oB) - Math.max(seatPxY + 6, occTop);
+      if (legOvX > 10 && legOvY > 10) {
+        return null;
+      }
+    }
+  }
+
+  return { seat, seatPxX, seatPxY, sitH, bootBottomPxY, hipXFrac, hipYFrac };
 };
 
 const shuffled = <T,>(list: readonly T[]): T[] => {
@@ -127,48 +273,140 @@ const shuffled = <T,>(list: readonly T[]): T[] => {
   return out;
 };
 
+const pickSeatActivity = (
+  id: number,
+  prev: Activity | null,
+  ctx: FloorContext,
+  sitPool: readonly SitPose[],
+): Activity | null => {
+  if (ctx.seats.length === 0 || ctx.w <= 0 || ctx.h <= 0) return null;
+
+  const validOptions: { seat: FloorSeat; flipped: boolean }[] = [];
+  for (const seat of ctx.seats) {
+    const flipOrder =
+      seat.decorId === 'wood_bed_angled'
+        ? [Boolean(seat.flipped)]
+        : shuffled([false, true]);
+    for (const flipped of flipOrder) {
+      if (computeSeatPlacement(seat, ctx, flipped)) {
+        validOptions.push({ seat, flipped });
+        break;
+      }
+    }
+  }
+
+  if (validOptions.length === 0) return null;
+
+  // Prefer dedicated chairs/benches/stools over bed edge when both exist
+  const chairSeats = validOptions.filter((opt) => !opt.seat.isBed);
+  const seatPool =
+    chairSeats.length > 0 && Math.random() < 0.78 ? chairSeats : validOptions;
+  const chosenSeat = seatPool[Math.floor(Math.random() * seatPool.length)];
+
+  const prevSitPose = prev?.mode === 'sit' ? prev.pose : null;
+  const poseChoices = sitPool.filter((p) => p !== prevSitPose);
+  const chosenPose =
+    poseChoices.length > 0
+      ? poseChoices[Math.floor(Math.random() * poseChoices.length)]
+      : sitPool[0];
+
+  return {
+    id,
+    mode: 'sit',
+    pose: chosenPose,
+    seatUid: chosenSeat.seat.uid,
+    flipped: chosenSeat.flipped,
+  };
+};
+
 const nextActivity = (prev: Activity | null, ctx: FloorContext): Activity => {
   const id = (prev?.id ?? 0) + 1;
-  const pool: readonly Pose[] =
+
+  // Determine whether sitting is eligible for this stage
+  const sitPool: readonly SitPose[] =
+    ctx.poseStage === 'awake'
+      ? SIT_POSES
+      : ctx.poseStage === 'sleepy_cloak'
+        ? ['sit_rest']
+        : [];
+
+  const wantSitFirst =
+    sitPool.length > 0 &&
+    ctx.seats.length > 0 &&
+    Math.random() < (ctx.poseStage === 'sleepy_cloak' ? 0.5 : 0.42);
+
+  if (wantSitFirst) {
+    const sat = pickSeatActivity(id, prev, ctx, sitPool);
+    if (sat) return sat;
+  }
+
+  // Search for a 100% obstacle-free standing spot
+  const standPool: readonly StandPose[] =
     ctx.poseStage === 'sleepy_cloak'
       ? ['sleepy_cloak']
       : ctx.poseStage === 'sleepy_home'
         ? ['sleepy_home']
-        : AWAKE_POSES;
-  const candidates = pool.filter((p) => p !== prev?.pose);
-  const poses = shuffled(candidates.length > 0 ? candidates : pool);
-  let best: { pose: Pose; spot: number; flipped: boolean; cost: number } | null = null;
+        : AWAKE_STAND_POSES;
+
+  const prevStandPose = prev?.mode === 'stand' ? prev.pose : null;
+  const candidates = standPool.filter((p) => p !== prevStandPose);
+  const poses = shuffled(candidates.length > 0 ? candidates : standPool);
+
+  let best: { pose: StandPose; spot: number; flipped: boolean; cost: number } | null = null;
   for (const pose of poses) {
     for (const flipped of shuffled([false, true])) {
       const clear: number[] = [];
       FLOOR_SPOTS.forEach((_, i) => {
-        const cost = overlapAt(ctx, i, pose, flipped);
+        const cost = standCollisionCost(ctx, i, pose, flipped);
         if (cost === 0) clear.push(i);
         else if (!best || cost < best.cost) best = { pose, spot: i, flipped, cost };
       });
-      if (clear.length) {
-        const far = prev
-          ? clear.filter((i) => Math.abs(FLOOR_SPOTS[i].x - FLOOR_SPOTS[prev.spot].x) >= 12)
-          : clear;
-        const choices = far.length ? far : clear;
-        return { id, pose, flipped, spot: choices[Math.floor(Math.random() * choices.length)] };
+      if (clear.length > 0) {
+        const far =
+          prev?.mode === 'stand'
+            ? clear.filter((i) => Math.abs(FLOOR_SPOTS[i].x - FLOOR_SPOTS[prev.spot].x) >= 12)
+            : clear;
+        const choices = far.length > 0 ? far : clear;
+        return {
+          id,
+          mode: 'stand',
+          pose,
+          flipped,
+          spot: choices[Math.floor(Math.random() * choices.length)],
+        };
       }
     }
   }
-  const fallback = best as { pose: Pose; spot: number; flipped: boolean } | null;
+
+  // If the entire floor is packed with furniture and no standing spot is completely clear,
+  // prefer sitting on an available unblocked seat before falling back to minimum-cost standing!
+  if (sitPool.length > 0) {
+    const sat = pickSeatActivity(id, prev, ctx, sitPool);
+    if (sat) return sat;
+  }
+
+  const fallback = best as { pose: StandPose; spot: number; flipped: boolean } | null;
   return fallback
-    ? { id, pose: fallback.pose, spot: fallback.spot, flipped: fallback.flipped }
-    : { id, pose: pool[0], spot: 0, flipped: false };
+    ? { id, mode: 'stand', pose: fallback.pose, spot: fallback.spot, flipped: fallback.flipped }
+    : { id, mode: 'stand', pose: standPool[0], spot: FLOOR_SPOTS.length - 1, flipped: false };
 };
 
 export const PlayerFloorActivity: React.FC<{
   playerGender: PlayerGender;
   obstacles?: FloorObstacle[];
+  seats?: FloorSeat[];
   restState?: PlayerRestState;
   hasPlacedBed?: boolean;
-}> = ({ playerGender, obstacles = [], restState = 'awake', hasPlacedBed = false }) => {
+}> = ({
+  playerGender,
+  obstacles = [],
+  seats = [],
+  restState = 'awake',
+  hasPlacedBed = false,
+}) => {
   const boxRef = useRef<HTMLDivElement | null>(null);
   const [box, setBox] = useState({ w: 0, h: 0 });
+
   useEffect(() => {
     const el = boxRef.current;
     if (!el) return;
@@ -180,36 +418,50 @@ export const PlayerFloorActivity: React.FC<{
     return () => ro.disconnect();
   }, []);
 
-  const gender = playerGender === 'male' ? 'male' : 'female';
+  const gender: 'female' | 'male' = playerGender === 'male' ? 'male' : 'female';
   const poseStage: PoseStage =
     restState === 'sleepy_cloak'
       ? 'sleepy_cloak'
       : restState === 'sleepy_undressed' || (restState === 'sleeping' && !hasPlacedBed)
         ? 'sleepy_home'
         : 'awake';
-  const ctx: FloorContext = { obstacles, w: box.w, h: box.h, gender, poseStage };
+
+  const ctx: FloorContext = { obstacles, seats, w: box.w, h: box.h, gender, poseStage };
   const ctxRef = useRef(ctx);
   ctxRef.current = ctx;
-  const obstacleKey = obstacles
-    .map((o) => `${o.xPercent.toFixed(1)},${o.yPercent.toFixed(1)},${Math.round(o.sizePx)}`)
-    .join('|');
+
+  const layoutKey = [
+    obstacles
+      .map((o) => `${o.uid}:${o.xPercent.toFixed(1)},${o.yPercent.toFixed(1)},${Math.round(o.sizePx)}`)
+      .join('|'),
+    seats
+      .map(
+        (s) =>
+          `${s.uid}:${s.xPercent.toFixed(1)},${s.yPercent.toFixed(1)},${Math.round(s.sizePx)},${s.flipped ? 1 : 0}`,
+      )
+      .join('|'),
+  ].join('::');
 
   const [activity, setActivity] = useState<Activity>(() => nextActivity(null, ctx));
 
-  // Immediately transition pose when restStage advances (awake -> sleepy_cloak -> sleepy_home)
+  // Transition immediately whenever rest stage changes (awake -> sleepy_cloak -> sleepy_home)
   useEffect(() => {
     const matchesStage =
       poseStage === 'sleepy_cloak'
-        ? activity.pose === 'sleepy_cloak'
+        ? (activity.mode === 'stand' && activity.pose === 'sleepy_cloak') ||
+          (activity.mode === 'sit' && activity.pose === 'sit_rest')
         : poseStage === 'sleepy_home'
-          ? activity.pose === 'sleepy_home'
-          : (AWAKE_POSES as readonly string[]).includes(activity.pose);
+          ? activity.mode === 'stand' && activity.pose === 'sleepy_home'
+          : (activity.mode === 'stand' &&
+              (AWAKE_STAND_POSES as readonly string[]).includes(activity.pose)) ||
+            (activity.mode === 'sit' && isSitPose(activity.pose));
     if (!matchesStage) {
       setActivity((prev) => nextActivity(prev, ctxRef.current));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [poseStage]);
 
+  // Swap pose & location periodically
   useEffect(() => {
     const timer = window.setTimeout(
       () => setActivity((prev) => nextActivity(prev, ctxRef.current)),
@@ -218,25 +470,90 @@ export const PlayerFloorActivity: React.FC<{
     return () => window.clearTimeout(timer);
   }, [activity.id]);
 
+  // Re-validate current spot/seat whenever furniture layout or viewport size changes
   useEffect(() => {
     if (box.w <= 0 || box.h <= 0) return;
-    if (overlapAt(ctxRef.current, activity.spot, activity.pose, activity.flipped) > 0) {
-      setActivity((prev) => nextActivity(prev, ctxRef.current));
+    if (activity.mode === 'stand') {
+      if (standCollisionCost(ctxRef.current, activity.spot, activity.pose, activity.flipped) > 0) {
+        setActivity((prev) => nextActivity(prev, ctxRef.current));
+      }
+    } else {
+      const targetSeat = seats.find((s) => s.uid === activity.seatUid);
+      if (!targetSeat || !computeSeatPlacement(targetSeat, ctxRef.current, activity.flipped)) {
+        setActivity((prev) => nextActivity(prev, ctxRef.current));
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [obstacleKey, box.w, box.h, gender]);
+  }, [layoutKey, box.w, box.h, gender]);
 
-  // Once bedtime arrives and a wooden bed is placed in the shop, the player sleeps in bed instead of standing.
+  // Once bedtime arrives and any wooden bed is placed, ShopRoomDecorator renders the sleeping character in bed
   if (restState === 'sleeping' && hasPlacedBed) {
     return null;
   }
 
-  const spot = FLOOR_SPOTS[activity.spot];
-  const depth = spotDepth(spot.y);
+  const poseAlt = (() => {
+    const who = gender === 'male' ? 'Nam Phù Thủy' : 'Nữ Phù Thủy';
+    if (activity.mode === 'sit') {
+      if (activity.pose === 'sit_read') return `${who} đang ngồi đọc sách chờ khách`;
+      if (activity.pose === 'sit_herbs') return `${who} đang ngồi nhặt thảo dược`;
+      return `${who} đang ngồi nhắm mắt nghỉ ngơi`;
+    }
+    if (poseStage === 'sleepy_home') return `${who} đã cởi mũ và áo choàng, chuẩn bị đi ngủ`;
+    if (poseStage === 'sleepy_cloak') return `${who} đang ngái ngủ lúc đêm khuya`;
+    return `${who} đang làm việc trong tiệm`;
+  })();
 
-  return (
-    <div ref={boxRef} className="pointer-events-none absolute inset-0">
-      <AnimatePresence mode="wait">
+  let renderContent: React.ReactNode = null;
+
+  if (box.w > 0 && box.h > 0) {
+    if (activity.mode === 'sit') {
+      const targetSeat = seats.find((s) => s.uid === activity.seatUid);
+      const placed = targetSeat ? computeSeatPlacement(targetSeat, ctx, activity.flipped) : null;
+      if (placed) {
+        renderContent = (
+          <motion.div
+            key={activity.id}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.7, ease: 'easeInOut' }}
+            style={{
+              left: `${placed.seatPxX}px`,
+              top: `${placed.seatPxY}px`,
+              height: `${placed.sitH}px`,
+              transform: `translate(${(-placed.hipXFrac * 100).toFixed(2)}%, ${(-placed.hipYFrac * 100).toFixed(2)}%)`,
+              zIndex: placed.seat.zIndex + 2,
+            }}
+            className="pointer-events-none absolute w-max inline-flex items-end justify-center"
+          >
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -bottom-1 left-1/2 -translate-x-1/2 w-[50%] h-3.5 rounded-[50%] blur-[3px]"
+              style={{
+                background:
+                  'radial-gradient(ellipse at center, rgba(40,28,18,0.28) 0%, rgba(40,28,18,0) 70%)',
+              }}
+            />
+            <img
+              src={`/assets/sprites/player_${gender}_${activity.pose}.webp`}
+              alt={poseAlt}
+              draggable={false}
+              className="relative h-full w-auto max-w-none object-contain"
+              style={{
+                transform: activity.flipped ? 'scaleX(-1)' : undefined,
+                filter:
+                  'drop-shadow(0 0 6px rgba(232, 236, 240, 0.4)) drop-shadow(0 3px 5px rgba(40, 28, 18, 0.25))',
+              }}
+            />
+          </motion.div>
+        );
+      }
+    } else {
+      const spot = FLOOR_SPOTS[activity.spot] ?? FLOOR_SPOTS[0];
+      const depth = spotDepth(spot.y);
+      const keeperH = Math.min(FULL_HEIGHT_MAX_PX, box.h * FULL_HEIGHT_PCT) * depth;
+
+      renderContent = (
         <motion.div
           key={activity.id}
           initial={{ opacity: 0 }}
@@ -246,7 +563,7 @@ export const PlayerFloorActivity: React.FC<{
           style={{
             left: `${spot.x}%`,
             top: `${spot.y}%`,
-            height: `calc(${FULL_HEIGHT} * ${depth.toFixed(3)})`,
+            height: `${keeperH}px`,
             zIndex: floorDepthZ(spot.y),
           }}
           className="pointer-events-none absolute w-max -translate-x-1/2 -translate-y-full inline-flex items-end justify-center"
@@ -261,19 +578,7 @@ export const PlayerFloorActivity: React.FC<{
           />
           <img
             src={`/assets/sprites/player_${gender}_${activity.pose}.webp`}
-            alt={
-              poseStage === 'sleepy_home'
-                ? gender === 'male'
-                  ? 'Nam Phù Thủy đã cởi mũ và áo choàng, chuẩn bị đi ngủ'
-                  : 'Nữ Phù Thủy đã cởi mũ và áo choàng, chuẩn bị đi ngủ'
-                : poseStage === 'sleepy_cloak'
-                  ? gender === 'male'
-                    ? 'Nam Phù Thủy đang ngái ngủ lúc đêm khuya'
-                    : 'Nữ Phù Thủy đang ngái ngủ lúc đêm khuya'
-                  : gender === 'male'
-                    ? 'Nam Phù Thủy đang làm việc trong tiệm'
-                    : 'Nữ Phù Thủy đang làm việc trong tiệm'
-            }
+            alt={poseAlt}
             draggable={false}
             className="relative h-full w-auto max-w-none object-contain"
             style={{
@@ -283,7 +588,13 @@ export const PlayerFloorActivity: React.FC<{
             }}
           />
         </motion.div>
-      </AnimatePresence>
+      );
+    }
+  }
+
+  return (
+    <div ref={boxRef} className="pointer-events-none absolute inset-0">
+      <AnimatePresence mode="wait">{renderContent}</AnimatePresence>
     </div>
   );
 };

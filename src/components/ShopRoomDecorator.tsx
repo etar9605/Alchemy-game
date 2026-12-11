@@ -14,12 +14,14 @@ import {
   Layers,
   Minus,
   Plus,
+  RefreshCw,
   RotateCcw,
   RotateCw,
   Sparkles,
   Trash2,
 } from 'lucide-react';
 import {
+  BED_DECOR_IDS,
   DEFAULT_CAULDRON_PLACEMENT,
   DEFAULT_PLAYER_PLACEMENT,
   POTION_QUALITY_META,
@@ -31,11 +33,24 @@ import {
   ShopDecorDef,
   ShopEntityPlacement,
   getPotionDisplay,
+  isBedDecorId,
   normalizePotionQuality,
 } from '../types/game';
 import { PotionBottleSVG } from './PotionSVG';
-import { FLOOR_LINE, PlayerFloorActivity, floorDepthZ } from './PlayerFloorActivity';
-import { CAULDRON_FOOTPRINT, DECOR_FOOTPRINT } from '../game/floorFootprints';
+import {
+  FLOOR_LINE,
+  FloorObstacle,
+  FloorSeat,
+  PlayerFloorActivity,
+  floorDepthZ,
+} from './PlayerFloorActivity';
+import {
+  BED_SLEEP_LAYOUT,
+  CAULDRON_FOOTPRINT,
+  DECOR_FOOTPRINT,
+  NON_FLOOR_DECOR_IDS,
+  SEAT_LAYOUT,
+} from '../game/floorFootprints';
 import { CAULDRON_BASE_SIZE_PX, DECOR_SIZE_MULT, POTION_BASE_SIZE_PX } from '../game/potionSlots';
 import { PlayerRestState } from '../game/timeSystem';
 
@@ -270,6 +285,25 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
     'all' | 'furniture' | 'decor' | 'tool' | 'gear' | 'potions'
   >('all');
   const [isTrayCollapsed, setIsTrayCollapsed] = useState<boolean>(false);
+  const [sleepPoseVariant, setSleepPoseVariant] = useState<{
+    style: 'straight' | 'side';
+    mirrored: boolean;
+  }>(() => ({
+    style: Math.random() < 0.5 ? 'side' : 'straight',
+    mirrored: Math.random() < 0.5,
+  }));
+
+  // Gently turn over in sleep every ~35s while sleeping
+  useEffect(() => {
+    if (playerRestState !== 'sleeping') return;
+    const timer = window.setInterval(() => {
+      setSleepPoseVariant((prev) => ({
+        style: prev.style === 'straight' ? 'side' : Math.random() < 0.55 ? 'straight' : 'side',
+        mirrored: Math.random() < 0.5,
+      }));
+    }, 35_000);
+    return () => window.clearInterval(timer);
+  }, [playerRestState]);
 
   // Translate mouse wheel vertical scroll into smooth horizontal scroll on the arrange catalog strip
   useEffect(() => {
@@ -680,6 +714,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
         canRemove: true,
         canFloat: true,
         floating: Boolean(it.floating),
+        canCycleBedAngle: isBedDecorId(it.decorId),
       };
     }
     if (selected.kind === 'potion') {
@@ -695,6 +730,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
         canRemove: true,
         canFloat: true,
         floating: Boolean(pp.floating),
+        canCycleBedAngle: false,
       };
     }
     if (selected.kind === 'player') {
@@ -707,6 +743,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
         canRemove: false,
         canFloat: false,
         floating: false,
+        canCycleBedAngle: false,
       };
     }
     return {
@@ -718,8 +755,20 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
       canRemove: false,
       canFloat: false,
       floating: false,
+      canCycleBedAngle: false,
     };
   })();
+
+  const cycleSelectedBedAngle = () => {
+    if (!selected || selected.kind !== 'decor') return;
+    const it = items.find((i) => i.uid === selected.uid);
+    if (!it || !isBedDecorId(it.decorId)) return;
+    const curIdx = (BED_DECOR_IDS as readonly string[]).indexOf(it.decorId);
+    const nextBedId = BED_DECOR_IDS[(curIdx + 1) % BED_DECOR_IDS.length];
+    onChangeItems(
+      items.map((item) => (item.uid === selected.uid ? { ...item, decorId: nextBedId } : item)),
+    );
+  };
 
   const toggleSelectedFloating = () => {
     if (!selected || !hasLevitationRelic) return;
@@ -813,7 +862,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
     if (ownedA !== ownedB) return ownedB - ownedA;
     return a.price - b.price;
   });
-  const firstBedUid = items.find((it) => it.decorId === 'wood_bed')?.uid ?? null;
+  const firstBedUid = items.find((it) => isBedDecorId(it.decorId))?.uid ?? null;
   const clothesSurfaceItem = (() => {
     for (const decorId of CLOTHES_SURFACE_PRIORITY) {
       const found = items.find((it) => it.decorId === decorId);
@@ -1212,43 +1261,62 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                   </div>
                 );
               })()}
-              {/* Protagonist sleeping under blanket on the wooden bed from bedtime to 07:00 */}
+              {/* Protagonist sleeping under blanket inside the bed mattress (strictly above footboard) */}
               {!isEditing &&
                 !hideFloorPlayer &&
                 playerRestState === 'sleeping' &&
-                item.uid === firstBedUid && (
-                  <>
-                    <img
-                      src={
-                        playerGender === 'male'
-                          ? '/assets/sprites/player_male_sleeping.webp'
-                          : '/assets/sprites/player_female_sleeping.webp'
-                      }
-                      alt={
-                        playerGender === 'male'
-                          ? 'Nam Phù Thủy đang ngủ say trên giường gỗ'
-                          : 'Nữ Phù Thủy đang ngủ say trên giường gỗ'
-                      }
-                      referrerPolicy="no-referrer"
-                      draggable={false}
-                      style={{
-                        top: '10%',
-                        left: '50%',
-                        height: '74%',
-                        transform: item.flipped
-                          ? 'translateX(-50%) scaleX(-1)'
-                          : 'translateX(-50%)',
-                      }}
-                      className="pointer-events-none absolute w-auto max-w-none object-contain drop-shadow-[0_3px_5px_rgba(24,16,10,0.28)]"
-                    />
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute top-[4%] right-[16%] rounded-full bg-[#1e1b4b]/80 border border-[#c4b5fd]/50 px-2 py-0.5 text-[11px] font-bold tracking-wider text-[#e9d5ff] shadow animate-pulse"
-                    >
-                      Zzz
-                    </span>
-                  </>
-                )}
+                item.uid === firstBedUid &&
+                (() => {
+                  const g: 'female' | 'male' = playerGender === 'male' ? 'male' : 'female';
+                  const bedLayout = BED_SLEEP_LAYOUT[item.decorId] ?? BED_SLEEP_LAYOUT.wood_bed;
+                  const useSide = !bedLayout.allowStraight || sleepPoseVariant.style === 'side';
+                  const spec = useSide ? bedLayout.side[g] : bedLayout.straight[g];
+                  const spriteSrc = useSide
+                    ? `/assets/sprites/player_${g}_sleep_side.webp`
+                    : `/assets/sprites/player_${g}_sleeping.webp`;
+                  const isMirrored = spec.flipWithBed
+                    ? Boolean(item.flipped)
+                    : useSide
+                      ? Boolean(sleepPoseVariant.mirrored)
+                      : Boolean(item.flipped);
+                  const leftPct = spec.flipWithBed && item.flipped ? 100 - spec.leftPct : spec.leftPct;
+                  const zzzOnLeft = Boolean(spec.flipWithBed && item.flipped);
+
+                  return (
+                    <>
+                      <img
+                        src={spriteSrc}
+                        alt={
+                          g === 'male'
+                            ? 'Nam Phù Thủy đang ngủ say trên giường gỗ'
+                            : 'Nữ Phù Thủy đang ngủ say trên giường gỗ'
+                        }
+                        referrerPolicy="no-referrer"
+                        draggable={false}
+                        style={{
+                          top: `${spec.topPct}%`,
+                          left: `${leftPct}%`,
+                          height: `${spec.heightPct}%`,
+                          transform: isMirrored
+                            ? 'translateX(-50%) scaleX(-1)'
+                            : 'translateX(-50%)',
+                        }}
+                        className="pointer-events-none absolute w-auto max-w-none object-contain drop-shadow-[0_3px_5px_rgba(24,16,10,0.28)]"
+                      />
+                      <span
+                        aria-hidden="true"
+                        style={
+                          zzzOnLeft
+                            ? { top: `${bedLayout.zzzTopPct}%`, left: `${bedLayout.zzzRightPct}%` }
+                            : { top: `${bedLayout.zzzTopPct}%`, right: `${bedLayout.zzzRightPct}%` }
+                        }
+                        className="pointer-events-none absolute rounded-full bg-[#1e1b4b]/80 border border-[#c4b5fd]/50 px-2 py-0.5 text-[11px] font-bold tracking-wider text-[#e9d5ff] shadow animate-pulse"
+                      >
+                        Zzz
+                      </span>
+                    </>
+                  );
+                })()}
             </div>
             {isSelected && (
               <SelectionHandles
@@ -1531,35 +1599,71 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
         );
       })()}
 
-      {/* 4a. Player going about the day on the shop floor (hidden while talking to a customer or sleeping in bed) */}
-      {!hideFloorPlayer && !isEditing && (
-        <PlayerFloorActivity
-          playerGender={playerGender}
-          restState={playerRestState}
-          hasPlacedBed={Boolean(firstBedUid)}
-          obstacles={[
-            ...items.flatMap((item) => {
-              const def = DECOR_MAP[item.decorId];
-              return def
-                ? [
-                    {
-                      xPercent: item.xPercent,
-                      yPercent: item.yPercent,
-                      sizePx: def.defaultSizePx * DECOR_SIZE_MULT * item.scale,
-                      footprint: flipFootprint(DECOR_FOOTPRINT[item.decorId], item.flipped),
-                    },
-                  ]
-                : [];
-            }),
+      {/* 4a. Player going about the day on the shop floor or sitting on chairs/benches/stools/beds */}
+      {!hideFloorPlayer && !isEditing && (() => {
+        const pieceMap = new Map(pieces.map((p) => [p.key, p]));
+        const floorObstacles: FloorObstacle[] = [
+          ...items.flatMap((item) => {
+            const def = DECOR_MAP[item.decorId];
+            if (!def || item.floating || NON_FLOOR_DECOR_IDS.has(item.decorId)) return [];
+            const p = pieceMap.get(item.uid);
+            // Ignore small tabletop/shelf props resting on top of another furniture item
+            if (p && stageW > 0 && stageH > 0 && supportOf(item.uid, p.cx, p.bottom)) return [];
+            return [
+              {
+                uid: item.uid,
+                decorId: item.decorId,
+                xPercent: item.xPercent,
+                yPercent: item.yPercent,
+                sizePx: def.defaultSizePx * DECOR_SIZE_MULT * item.scale,
+                footprint: flipFootprint(DECOR_FOOTPRINT[item.decorId], item.flipped),
+              },
+            ];
+          }),
+          {
+            uid: '__cauldron',
+            decorId: 'cauldron',
+            xPercent: cauldronPlacement.xPercent,
+            yPercent: cauldronPlacement.yPercent,
+            sizePx: cauldronSizePx,
+            footprint: flipFootprint(CAULDRON_FOOTPRINT, cauldronPlacement.flipped),
+          },
+        ];
+
+        const floorSeats: FloorSeat[] = items.flatMap((item) => {
+          const def = DECOR_MAP[item.decorId];
+          const seatSpec = SEAT_LAYOUT[item.decorId];
+          if (!def || !seatSpec || item.floating) return [];
+          const p = pieceMap.get(item.uid);
+          if (p && stageW > 0 && stageH > 0 && supportOf(item.uid, p.cx, p.bottom)) return [];
+          return [
             {
-              xPercent: cauldronPlacement.xPercent,
-              yPercent: cauldronPlacement.yPercent,
-              sizePx: cauldronSizePx,
-              footprint: flipFootprint(CAULDRON_FOOTPRINT, cauldronPlacement.flipped),
+              uid: item.uid,
+              decorId: item.decorId,
+              xPercent: item.xPercent,
+              yPercent: item.yPercent,
+              sizePx: def.defaultSizePx * DECOR_SIZE_MULT * item.scale,
+              scale: item.scale,
+              flipped: item.flipped,
+              zIndex: item.zOrder ?? decorZ(item.uid),
+              anchorX: seatSpec.anchorX,
+              anchorY: seatSpec.anchorY,
+              floorY: seatSpec.floorY,
+              isBed: seatSpec.isBed,
             },
-          ]}
-        />
-      )}
+          ];
+        });
+
+        return (
+          <PlayerFloorActivity
+            playerGender={playerGender}
+            restState={playerRestState}
+            hasPlacedBed={Boolean(firstBedUid)}
+            obstacles={floorObstacles}
+            seats={floorSeats}
+          />
+        );
+      })()}
 
       {/* 4b. Player Witch — draggable at the saved position while arranging the shop */}
       {isEditing && (() => {
@@ -1779,6 +1883,17 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                     title="Lật ngang"
                   >
                     <FlipHorizontal2 className="w-3.5 h-3.5" />
+                  </button>
+                )}
+                {selectedMeta.canCycleBedAngle && (
+                  <button
+                    type="button"
+                    onClick={cycleSelectedBedAngle}
+                    className="inline-flex items-center gap-1 rounded-md bg-[#b45309]/85 px-2 py-1 text-[11px] font-semibold text-white hover:bg-[#92400e] cursor-pointer whitespace-nowrap"
+                    title="Đổi góc nhìn của giường (Chính diện / Góc nghiêng)"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>Đổi góc giường</span>
                   </button>
                 )}
                 {selectedMeta.canReorder && (
