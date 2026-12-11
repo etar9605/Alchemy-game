@@ -252,11 +252,17 @@ export default function App() {
   const [isDecoratingShop, setIsDecoratingShop] = useState<boolean>(false);
   const [isPanoramic, setIsPanoramic] = useState<boolean>(false);
   const [isNotebookOpen, setIsNotebookOpen] = useState<boolean>(false);
+  // The notebook opens beside the cauldron every time the brewing window opens.
+  const [brewNotebookOpen, setBrewNotebookOpen] = useState<boolean>(true);
   const [isNpcDirectoryOpen, setIsNpcDirectoryOpen] = useState<boolean>(false);
   const [harvestedSpotIds, setHarvestedSpotIds] = useState<string[]>([]);
   const [modal, setModal] = useState<ActiveModal>({ type: 'none' });
+  useEffect(() => {
+    if (modal.type === 'alchemy') setBrewNotebookOpen(true);
+  }, [modal.type]);
   const [timePhase, setTimePhase] = useState<TimePhase>('MORNING');
   const [muted, setMuted] = useState<boolean>(false);
+  const [musicOn, setMusicOn] = useState<boolean>(() => soundEngine.isMusicEnabled());
   const [toast, setToast] = useState<string | null>(null);
 
   const toastTimerRef = useRef<number | null>(null);
@@ -822,6 +828,10 @@ export default function App() {
     setMuted(next);
   };
 
+  const handleToggleMusic = () => {
+    setMusicOn(soundEngine.toggleMusic());
+  };
+
   const handleToggleNotebookCheck = useCallback((key: string, nextChecked: boolean) => {
     setSave((prev) => ({
       ...prev,
@@ -977,6 +987,7 @@ export default function App() {
           isNotebookOpen={isNotebookOpen}
           isNpcDirectoryOpen={isNpcDirectoryOpen}
           muted={muted}
+          musicOn={musicOn}
           isPanoramic={isPanoramic}
           isDecoratingShop={isDecoratingShop}
           onSelectScene={(nextScene) => {
@@ -1015,6 +1026,7 @@ export default function App() {
           onRestMorning={handleRestMorning}
           onCycleTimePhase={handleCycleTimePhase}
           onToggleMute={handleToggleMute}
+          onToggleMusic={handleToggleMusic}
           onPause={() => setGamePhase((p) => (p === 'PLAYING' ? 'PAUSED' : 'PLAYING'))}
         />
       )}
@@ -1126,6 +1138,42 @@ export default function App() {
           onClose={() => setModal({ type: 'none' })}
           onGoToNpcVendor={handleGoToNpcVendor}
           onBrewComplete={handleBrewComplete}
+          sidePanel={
+            <AnimatePresence>
+              {brewNotebookOpen && (
+                <HerbalistNotebookPanel
+                  docked
+                  herbs={save.herbs}
+                  potions={save.potions}
+                  emptyVials={save.emptyVials}
+                  labelPaper={save.labelPaper}
+                  dailyShopVisitors={dailyShopVisitors}
+                  departedNpcs={departedNpcs}
+                  npcOrders={npcOrders}
+                  notebookChecks={save.notebookChecks || {}}
+                  pinnedRecipes={save.pinnedRecipes || []}
+                  onToggleCheck={handleToggleNotebookCheck}
+                  onTogglePinRecipe={handleTogglePinRecipe}
+                  onGoToScene={(nextScene) => {
+                    setModal({ type: 'none' });
+                    if (isDecoratingShop && nextScene !== 'shop') setIsDecoratingShop(false);
+                    setScene(nextScene);
+                  }}
+                  onGoToNpcVendor={(npcId) => {
+                    setModal({ type: 'none' });
+                    handleGoToNpcVendor(npcId);
+                  }}
+                  onGoToNpcCustomer={(npcId, loc) => {
+                    setModal({ type: 'none' });
+                    if (isDecoratingShop) setIsDecoratingShop(false);
+                    setScene(loc);
+                    setActiveNpcId(npcId);
+                  }}
+                  onClose={() => setBrewNotebookOpen(false)}
+                />
+              )}
+            </AnimatePresence>
+          }
         />
       )}
 

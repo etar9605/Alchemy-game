@@ -45,8 +45,10 @@ interface HerbalistNotebookPanelProps {
   onGoToScene: (scene: SceneId) => void;
   onGoToNpcVendor: (npcId: NpcId) => void;
   onGoToNpcCustomer: (npcId: NpcId, location: 'shop' | 'plaza') => void;
-  onOpenBrew: () => void;
+  onOpenBrew?: () => void;
   onClose: () => void;
+  /** Shown beside the brewing cauldron instead of floating over the scene. */
+  docked?: boolean;
 }
 
 interface GroupedIngredient {
@@ -79,6 +81,7 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
   onGoToNpcCustomer,
   onOpenBrew,
   onClose,
+  docked = false,
 }) => {
   const [viewMode, setViewMode] = useState<'orders' | 'summary'>('orders');
   const [selectedOrderPotion, setSelectedOrderPotion] = useState<Partial<Record<NpcId, PotionId>>>(
@@ -279,13 +282,42 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
 
   return (
     <motion.aside
-      initial={{ opacity: 0, x: 24 }}
-      animate={{ opacity: 1, x: 0 }}
-      exit={{ opacity: 0, x: 24 }}
-      transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+      {...(docked
+        ? {
+            // Unfolds like a sheet of paper opening out from the cauldron's side.
+            initial: { opacity: 0, rotateY: -78, scaleX: 0.55 },
+            animate: { opacity: 1, rotateY: 0, scaleX: 1 },
+            exit: { opacity: 0, rotateY: -60, scaleX: 0.7 },
+            transition: { duration: 0.6, delay: 0.12, ease: [0.22, 1, 0.36, 1] },
+            style: { transformOrigin: 'left center', transformPerspective: 1400 },
+          }
+        : {
+            initial: { opacity: 0, x: 24 },
+            animate: { opacity: 1, x: 0 },
+            exit: { opacity: 0, x: 24 },
+            transition: { duration: 0.22, ease: [0.16, 1, 0.3, 1] },
+          })}
       aria-label="Sổ tay hái thuốc"
-      className="absolute top-2.5 right-2.5 sm:right-3.5 bottom-2.5 w-[calc(100vw-1.25rem)] sm:w-[420px] z-35 flex flex-col rounded-xl border border-[#8a6d4b] bg-[#fbf6ec]/97 text-[#2c221a] shadow-2xl overflow-hidden pointer-events-auto"
+      className={`${
+        docked
+          ? 'relative h-full w-full'
+          : 'absolute top-2.5 right-2.5 sm:right-3.5 bottom-2.5 w-[calc(100vw-1.25rem)] sm:w-[420px] z-35'
+      } flex flex-col rounded-xl border border-[#8a6d4b] bg-[#fbf6ec]/97 text-[#2c221a] shadow-2xl overflow-hidden pointer-events-auto`}
     >
+      {docked && (
+        // A soft crease that fades as the page finishes opening.
+        <motion.span
+          aria-hidden="true"
+          initial={{ opacity: 0.55 }}
+          animate={{ opacity: 0 }}
+          transition={{ duration: 0.9, delay: 0.25 }}
+          className="pointer-events-none absolute inset-0 z-10"
+          style={{
+            background:
+              'linear-gradient(90deg, rgba(92,64,38,0.28) 0%, rgba(92,64,38,0) 18%, rgba(255,250,240,0) 48%, rgba(92,64,38,0.16) 50%, rgba(255,250,240,0) 52%)',
+          }}
+        />
+      )}
       {/* Header */}
       <div className="flex items-center justify-between border-b border-[#e5d8c3] bg-[#f3ead8] px-4 py-3">
         <div className="min-w-0">
@@ -503,7 +535,7 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
                           <span className="font-semibold text-[#47382b]">
                             Nguyên liệu cho {targetDef.name}:
                           </span>
-                          {allIngredientsReady && !hasMatchInBag && (
+                          {allIngredientsReady && !hasMatchInBag && onOpenBrew && (
                             <button
                               type="button"
                               onClick={() => {
@@ -559,7 +591,7 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
                           </div>
                         </div>
                         <div className="flex items-center gap-1.5">
-                          {allReady && (
+                          {allReady && onOpenBrew && (
                             <button
                               type="button"
                               onClick={() => {

@@ -3,6 +3,8 @@
 class CozyAudioEngine {
   private ctx: AudioContext | null = null;
   private muted = false;
+  // Background music starts off; the player can turn it on from the menu.
+  private musicEnabled = false;
   private bgmTimer: number | null = null;
   private step = 0;
   private masterGain: GainNode | null = null;
@@ -53,7 +55,23 @@ class CozyAudioEngine {
     return this.muted;
   }
 
+  public isMusicEnabled(): boolean {
+    return this.musicEnabled;
+  }
+
+  public setMusicEnabled(enabled: boolean) {
+    this.musicEnabled = enabled;
+    if (enabled) this.startMusic();
+    else this.stopMusic();
+  }
+
+  public toggleMusic(): boolean {
+    this.setMusicEnabled(!this.musicEnabled);
+    return this.musicEnabled;
+  }
+
   public startMusic() {
+    if (!this.musicEnabled) return;
     const ctx = this.ensureContext();
     if (!ctx || this.bgmTimer !== null) return;
 

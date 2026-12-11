@@ -59,6 +59,23 @@ export interface ForageSpot {
  * Character wrapper with a compact, subtle pale off-white leaning silver-gray alpha aura
  * to softly separate characters from detailed watercolor backgrounds.
  */
+// Where the witch stands in each gathering map, in the painted background's own coordinates:
+// u/v are the feet as a share of the image's width/height, h is the figure's height as a share
+// of the image's height (smaller where the ground is further away).
+const BACKDROP_W = 1344;
+const BACKDROP_H = 756;
+const GATHER_STAND: Partial<Record<SceneId, { u: number; v: number; h: number }>> = {
+  forest: { u: 0.24, v: 0.84, h: 0.55 }, // dirt path in front of the old oak
+  brook: { u: 0.2, v: 0.86, h: 0.55 }, // path on the near bank
+  meadow: { u: 0.8, v: 0.86, h: 0.46 }, // beside the footpath, right
+  frost_peak: { u: 0.25, v: 0.85, h: 0.5 }, // on the trodden snow by the fence
+  cavern: { u: 0.3, v: 0.86, h: 0.48 }, // on the rock ledge
+  mine: { u: 0.74, v: 0.86, h: 0.5 }, // mine floor by the anvil
+  marsh: { u: 0.22, v: 0.86, h: 0.5 }, // dry ground where the boardwalk starts
+  orchard: { u: 0.24, v: 0.72, h: 0.34 }, // on the grass between the trees
+  harbor: { u: 0.17, v: 0.85, h: 0.5 }, // on the sand
+};
+
 const CharacterAuraPortrait: React.FC<{
   src: string;
   alt: string;
@@ -493,7 +510,6 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
   const npcTallest = Math.max(1, npcFactor, npc?.portraitImgSecondary ? npcSecondFactor : 0);
   // The player shrinks a little when a taller grown-up would not fit otherwise.
   const playerStandH = Math.min(bigCharH, roomAboveDialogue / npcTallest);
-  const gatherPlayerH = Math.min(Math.round((stageSize.w >= 768 ? 240 : 192) * 2.25), roomAboveDialogue);
 
   // On wide screens the conversation is shown visual-novel style: the player faces us from the
   // space between the left edge and the dialogue box, the NPC from the space between the box
@@ -527,6 +543,33 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
   const dialogueBoxW = Math.min(DIALOGUE_BOX_MAX_W, dialogueInnerW);
   const dialogueBoxLeft = dialoguePadLeft + (dialogueInnerW - dialogueBoxW) / 2;
   const dialogueBoxRight = dialogueBoxLeft + dialogueBoxW;
+  // Gathering maps: stand the witch on real ground in the painting, scaled to it.
+  const gatherStand = (() => {
+    const spot = GATHER_STAND[scene] ?? { u: 0.2, v: 0.85, h: 0.5 };
+    const k = Math.max(stageSize.w / BACKDROP_W, stageSize.h / BACKDROP_H);
+    const offX = (stageSize.w - BACKDROP_W * k) / 2;
+    const offY = (stageSize.h - BACKDROP_H * k) / 2;
+    let x = offX + spot.u * BACKDROP_W * k;
+    let y = Math.min(offY + spot.v * BACKDROP_H * k, stageSize.h - 6);
+    let h = spot.h * BACKDROP_H * k;
+    let w = h * PLAYER_SPRITE_ASPECT;
+    // Feet hidden behind the area card: step out to its side, or up onto the ground above it.
+    const cardTop = stageSize.h - dialogueH - 24;
+    const cardL = dialogueBoxLeft - w * 0.3;
+    const cardR = dialogueBoxRight + w * 0.3;
+    if (y > cardTop && x > cardL && x < cardR) {
+      const toLeft = x < stageSize.w / 2;
+      const sideX = toLeft ? cardL : cardR;
+      if (toLeft ? sideX - w / 2 >= 8 : sideX + w / 2 <= stageSize.w - 8) x = sideX;
+      else y = cardTop - 4;
+    }
+    // Head stays below the top bar.
+    h = Math.max(220, Math.min(h, y - 56));
+    w = h * PLAYER_SPRITE_ASPECT;
+    x = Math.min(Math.max(x, w / 2 + 8), stageSize.w - w / 2 - 8);
+    return { x: Math.round(x), y: Math.round(y), h: Math.round(h) };
+  })();
+
   // Keep each portrait fully on screen.
   const playerPortraitW = speakerH * PLAYER_SPRITE_ASPECT;
   const npcPortraitW = speakerH * npcWidthUnit - (npc?.portraitImgSecondary ? 32 : 0);
@@ -710,24 +753,28 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
       )}
 
       {/* Gathering Scenes (All 9 Biomes — Unobstructed Backdrop) */}
-      {isGatheringScene && (
-        <div className="relative z-10 mx-auto max-w-6xl h-full pt-4 pb-24 px-4">
+      {isGatheringScene && stageSize.w > 0 && (
+        <div
+          style={{ left: gatherStand.x, top: gatherStand.y }}
+          className="hidden sm:block absolute z-10 w-max -translate-x-1/2 -translate-y-full pointer-events-none transition-[left,top] duration-300"
+        >
           <motion.div
             key={`gather_player_${scene}`}
-            initial={{ opacity: 0, x: -18 }}
-            animate={{ opacity: 1, x: 0 }}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.48, ease: [0.22, 1, 0.36, 1] }}
-            style={standAboveDialogue}
-            className="hidden sm:block absolute left-4 pointer-events-none transition-[bottom] duration-300"
           >
             <CharacterAuraPortrait
               src={playerPortrait}
               alt="Phù thủy đang hái thuốc"
               heightClass=""
-              heightPx={gatherPlayerH}
+              heightPx={gatherStand.h}
             />
           </motion.div>
-
+        </div>
+      )}
+      {isGatheringScene && (
+        <div className="relative z-10 mx-auto max-w-6xl h-full pt-4 pb-24 px-4">
           <div className="relative w-full h-full">
             {sceneSpots.map((spot, idx) => {
               const def = HERBS[spot.herbId];

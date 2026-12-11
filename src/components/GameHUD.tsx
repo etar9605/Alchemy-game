@@ -11,6 +11,7 @@ import {
   EyeOff,
   FlaskConical,
   Moon,
+  Music,
   MoreHorizontal,
   Move,
   Pause,
@@ -52,6 +53,7 @@ interface GameHUDProps {
   isNotebookOpen: boolean;
   isNpcDirectoryOpen: boolean;
   muted: boolean;
+  musicOn: boolean;
   isPanoramic: boolean;
   isDecoratingShop: boolean;
   onSelectScene: (scene: SceneId) => void;
@@ -65,6 +67,7 @@ interface GameHUDProps {
   onRestMorning: () => void;
   onCycleTimePhase: () => void;
   onToggleMute: () => void;
+  onToggleMusic: () => void;
   onPause: () => void;
 }
 
@@ -90,6 +93,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
   isNotebookOpen,
   isNpcDirectoryOpen,
   muted,
+  musicOn,
   isPanoramic,
   isDecoratingShop,
   onSelectScene,
@@ -103,6 +107,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
   onRestMorning,
   onCycleTimePhase,
   onToggleMute,
+  onToggleMusic,
   onPause,
 }) => {
   const [satchelOpen, setSatchelOpen] = useState(false);
@@ -595,6 +600,16 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                     <Volume2 className="w-4 h-4 text-[#7c5c3c]" />
                   )}
                   <span>{muted ? 'Bật Âm Thanh' : 'Tắt Âm Thanh'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onToggleMusic();
+                  }}
+                  className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-semibold text-[#2c221a] hover:bg-[#efe4d0] transition-colors cursor-pointer"
+                >
+                  <Music className={`w-4 h-4 ${musicOn ? 'text-[#2d5a3d]' : 'text-[#7c5c3c] opacity-60'}`} />
+                  <span>{musicOn ? 'Tắt Nhạc Nền' : 'Bật Nhạc Nền'}</span>
                 </button>
                 <div className="my-1 border-t border-[#e5d8c3]" />
                 <button
