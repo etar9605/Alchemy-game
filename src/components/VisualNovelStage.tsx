@@ -67,12 +67,12 @@ const BACKDROP_H = 756;
 const GATHER_STAND: Partial<Record<SceneId, { u: number; v: number; h: number }>> = {
   forest: { u: 0.24, v: 0.84, h: 0.55 }, // dirt path in front of the old oak
   brook: { u: 0.2, v: 0.86, h: 0.55 }, // path on the near bank
-  meadow: { u: 0.805, v: 0.63, h: 0.2 }, // on the dirt path between the cherry tree and the cart
-  frost_peak: { u: 0.24, v: 0.69, h: 0.2 }, // on the trodden snow path in front of the cabin
+  meadow: { u: 0.805, v: 0.63, h: 0.1 }, // on the dirt path between the cherry tree and the cart
+  frost_peak: { u: 0.24, v: 0.69, h: 0.1 }, // on the trodden snow path in front of the cabin
   cavern: { u: 0.3, v: 0.86, h: 0.48 }, // on the rock ledge
-  mine: { u: 0.865, v: 0.785, h: 0.24 }, // mine floor at the tunnel mouth, between forge and anvil
+  mine: { u: 0.72, v: 0.48, h: 0.12 }, // upper gallery floor behind the rails, between the barrels and the workbench
   marsh: { u: 0.6, v: 0.71, h: 0.22 }, // on the boardwalk planks
-  orchard: { u: 0.24, v: 0.72, h: 0.34 }, // on the grass between the trees
+  orchard: { u: 0.24, v: 0.72, h: 0.17 }, // on the grass between the trees
   harbor: { u: 0.845, v: 0.64, h: 0.18 }, // open sand on the curved beach, clear of the reeds and the hut
 };
 
@@ -564,7 +564,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
       else y = cardTop - 4;
     }
     // Head stays below the top bar.
-    h = Math.max(140, Math.min(h, y - 56));
+    h = Math.max(60, Math.min(h, y - 56));
     w = h * PLAYER_SPRITE_ASPECT;
     x = Math.min(Math.max(x, w / 2 + 8), stageSize.w - w / 2 - 8);
     return { x: Math.round(x), y: Math.round(y), h: Math.round(h) };
