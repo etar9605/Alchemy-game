@@ -70,6 +70,10 @@ export interface WildEncounterDef {
   id: string;
   bountyQuestId: WildBountyId;
   monsterId: string;
+  /** True for human troublemakers/scoundrels in populated areas (never monsters). */
+  isHumanTroublemaker?: boolean;
+  /** Local materials/items directly tied to the map context & story of this event. */
+  relatedHerbIds?: HerbId[];
   difficulty: QuestDifficulty;
   crLabel: string;
   dangerLabel: string;
@@ -88,6 +92,8 @@ export const WILD_BOUNTY_ORDER: WildBountyId[] = [
   'bounty_mist_wisp',
   'bounty_shadow_wolf',
   'bounty_stone_beetle',
+  'bounty_orchard_thieves',
+  'bounty_harbor_ruffians',
 ];
 
 export const GUILD_QUEST_ORDER: GuildQuestId[] = [
@@ -308,10 +314,10 @@ export const GUILD_QUEST_DEFS: Record<GuildQuestId, GuildQuestDef> = {
       { herbId: 'moondust', amount: 2 },
     ],
     rewardReputation: 2,
-    biomes: ['brook', 'orchard', 'harbor'],
+    biomes: ['brook', 'marsh'],
     guardianMonsterId: 'mist_wisp_swarm',
     crLabel: 'CR 1/2',
-    locationLabel: 'Bờ Đá Sương Lam · Ven Suối & Bến Nước',
+    locationLabel: 'Khúc Ngoặt Vắng · Suối Ngọc & Đầm Sương',
     monsterName: 'Bầy Đom Đóm Ma Trơi Tinh Nghịch',
     encounterTitle: 'Bầy Ma Trơi Quấy Nhiễu Lối Đi!',
     encounterStory:
@@ -388,10 +394,10 @@ export const GUILD_QUEST_DEFS: Record<GuildQuestId, GuildQuestDef> = {
       { herbId: 'bird_feather', amount: 2 },
     ],
     rewardReputation: 3,
-    biomes: ['forest', 'meadow'],
+    biomes: ['forest', 'marsh'],
     guardianMonsterId: 'shadow_wolf',
     crLabel: 'CR 1',
-    locationLabel: 'Lối Mòn Rừng Sương & Đồi Cỏ Rậm',
+    locationLabel: 'Lối Mòn Hoang Vắng · Rừng Sương & Đầm Lầy',
     monsterName: 'Sói Bóng Đêm Lảng Vảng',
     encounterTitle: 'Chạm Trán Sói Bóng Đêm Trên Đường Hái Thuốc!',
     encounterStory:
@@ -528,6 +534,166 @@ export const GUILD_QUEST_DEFS: Record<GuildQuestId, GuildQuestDef> = {
     completionDialogue:
       'Hang đá thông thoáng rồi nhé! Lúc nào cần đi kèo nặng ký cứ ghé Hội gọi {ta}!',
   },
+
+  bounty_orchard_thieves: {
+    id: 'bounty_orchard_thieves',
+    kind: 'bounty',
+    difficulty: 'easy',
+    difficultyLabel: 'Dễ · (★☆☆)',
+    recommendedPartySize: 1,
+    minPartySize: 1,
+    maxPartySize: 2,
+    eligibleNpcIds: ['bram', 'thiet_hung', 'to_tam', 'phong_vu'],
+    relicName: 'Dẹp Đám Kẻ Xấu Phá Vườn & Đồi Hoa',
+    relicImg: '/assets/sprites/herb_golden_apple.webp',
+    powerSummary:
+      'Đuổi đám người xấu trộm Táo Vàng, Lựu Đỏ và giẫm phá hoa quý khỏi vườn quả & đồi nắng. Nhà vườn gửi biếu trái chín & tổ ong rừng cảm ơn!',
+    rewardHerbs: [
+      { herbId: 'golden_apple', amount: 3 },
+      { herbId: 'pomegranate', amount: 2 },
+      { herbId: 'honeycomb', amount: 2 },
+    ],
+    rewardReputation: 2,
+    biomes: ['orchard', 'meadow'],
+    guardianMonsterId: 'orchard_thief_band',
+    crLabel: 'CR 1/2',
+    locationLabel: 'Hàng Rào Vườn Quả & Triền Đồi Hoa Nắng',
+    monsterName: 'Đám Kẻ Xấu Trộm Quả & Phá Vườn',
+    encounterTitle: 'Kẻ Xấu Lẻn Vào Vườn Quả Gây Sự!',
+    encounterStory:
+      'Mấy gã lang thang cầm bao tải đang trèo rào vặt trộm Táo Vàng, Lựu Đỏ và lớn tiếng quát tháo xua đuổi người hái thảo mộc gần hàng rào.',
+    observedClues: [
+      'Đám người xấu tụ tập gần góc vườn táo chín và lối mòn đồi hoa lúc vắng người trông coi.',
+      'Chúng chỉ bắt nạt người đi một mình; thấy hộ vệ hoặc tuần tra Hội Mạo Hiểm tới là lập tức bỏ chạy.',
+    ],
+    briefingClues: [
+      {
+        id: 'orchard_clue_1',
+        text: 'Mấy gã trộm quả tụ tập ngay lối sau vườn táo vàng, mang gậy gỗ dọa người qua đường.',
+        isAccurate: true,
+        npcReaction: 'Rõ rồi! Chỉ cần {ta} ra mặt chặn lối rào là chúng hết đường chuồn.',
+      },
+      {
+        id: 'orchard_clue_2',
+        text: 'Mang theo thuốc hồi sức hoặc tăng tốc giúp tuần tra giữ vững nhịp và giữ nguyên vẹn giỏ trái chín.',
+        isAccurate: true,
+        npcReaction: 'Chu đáo quá! Có bình thuốc này đi tuần vòng quanh vườn lẫn đồi hoa khỏe re.',
+      },
+      {
+        id: 'orchard_clue_wrong',
+        text: 'Trong vườn quả có con rồng đá khổng lồ đang phun lửa đốt cây táo.',
+        isAccurate: false,
+        npcReaction: 'Ủa khoan, vườn quả sát làng làm gì có ma vật hay rồng đá đâu! {Ban} nhớ kỹ lại xem nào.',
+      },
+    ],
+    contractTitle: 'Ủy Thác: Dẹp Đám Kẻ Xấu Trộm Quả & Phá Hoa',
+    contractDescription:
+      'Nhiệm vụ Dễ (Đề xuất 1 mạo hiểm giả): Khu vực gần làng không có ma vật, chỉ có vài tên xấu tính lẻn vào vặt trộm Táo Vàng, Lựu Đỏ và gây sự với người đi hái thuốc. Cần 1 người giữ trật tự đuổi chúng đi.',
+    requiredPotions: ['ruby_vitality', 'hunter_feather_wind', 'lionheart_potion', 'amber_warmth_balm'],
+    minGenerousGold: 40,
+    recommendedGold: 60,
+    adventurerNpcId: 'bram',
+    npcAcceptLine:
+      'Vườn quả với đồi hoa sát làng mà để mấy kẻ xấu vào quậy phá sao được! Để {ta} ghé tuần một vòng đuổi sạch chúng đi ngay.',
+    expeditionSteps: [
+      {
+        narration:
+          'Vừa thấy bóng hộ vệ Hội Mạo Hiểm bước tới hàng rào vườn táo, đám kẻ xấu đã giật mình đánh rơi bao tải trái cây.',
+        npcDialogue:
+          'Này, định trộm Táo Vàng với Lựu Đỏ của bà con đi đâu thế? Trả giỏ lại rồi cút khỏi vùng này ngay!',
+        actionLabel: 'Chặn lối & buộc đám kẻ xấu trả lại giỏ quả',
+      },
+      {
+        narration:
+          'Đám gây sự cuống cuồng bỏ chạy khỏi vườn. Các bác nông dân vui mừng ra cảm ơn, biếu tặng những trái Táo Vàng, Lựu Đỏ và tổ ong tươi ngon nhất.',
+        npcDialogue:
+          'Xong xuôi êm đẹp! Bác chủ vườn gửi biếu mấy trái táo, lựu với tổ ong thơm lừng này để cảm ơn tiệm thuốc của {ban} đấy.',
+        actionLabel: 'Nhận quà cảm ơn của nhà vườn & trở về',
+      },
+    ],
+    completionDialogue:
+      'Vườn quả với đồi hoa yên bình lại rồi nhé! Khi nào thấy ai gây sự quanh làng cứ báo Hội ngay.',
+  },
+
+  bounty_harbor_ruffians: {
+    id: 'bounty_harbor_ruffians',
+    kind: 'bounty',
+    difficulty: 'easy',
+    difficultyLabel: 'Dễ · (★☆☆)',
+    recommendedPartySize: 1,
+    minPartySize: 1,
+    maxPartySize: 2,
+    eligibleNpcIds: ['thiet_hung', 'bram', 'to_tam', 'phong_vu'],
+    relicName: 'Giữ Trật Tự Bến Cảng & Bãi Đá Biển',
+    relicImg: '/assets/sprites/crys_red_coral.webp',
+    powerSummary:
+      'Dẹp nhóm côn đồ lấn bến đòi tiền mãi lộ tại Bến Cảng. Ngư dân cảm tạ bằng San Hô Đỏ, Vỏ Ngọc Trai & Muối Biển!',
+    rewardHerbs: [
+      { herbId: 'red_coral', amount: 2 },
+      { herbId: 'pearl_shell', amount: 2 },
+      { herbId: 'sea_salt', amount: 3 },
+    ],
+    rewardReputation: 2,
+    biomes: ['harbor'],
+    guardianMonsterId: 'harbor_ruffian_crew',
+    crLabel: 'CR 1',
+    locationLabel: 'Cầu Gỗ & Ghềnh Đá · Bến Cảng Làng Sương',
+    monsterName: 'Nhóm Côn Đồ Lấn Bến Cảng',
+    encounterTitle: 'Nhóm Côn Đồ Gây Sự Chặn Đường Bến Cảng!',
+    encounterStory:
+      'Mấy tên du thủ du thực từ tàu vãng lai đang đứng chắn lối xuống ghềnh đá Bến Cảng, quát nạt đòi thu phí vô lý với ai muốn nhặt San Hô Đỏ, Vỏ Ngọc Trai và Muối Biển.',
+    observedClues: [
+      'Nhóm gây sự tụ tập ngay đầu cầu gỗ dẫn xuống ghềnh đá nước nông khi thủy triều rút.',
+      'Chúng sợ nhất mấy anh chiến binh lực lưỡng của Hội ra giữ trật tự bến cảng.',
+    ],
+    briefingClues: [
+      {
+        id: 'harbor_clue_1',
+        text: 'Mấy tên côn đồ chắn ngay lối xuống ghềnh đá nước nông để tranh nhặt san hô và đòi tiền người qua lại.',
+        isAccurate: true,
+        npcReaction: 'Khà khà, đúng kiểu bọn bắt nạt người hiền! Để {ta} ra nói chuyện phải quấy với chúng.',
+      },
+      {
+        id: 'harbor_clue_2',
+        text: 'Chuẩn bị sẵn bình thuốc tăng lực hoặc giữ ấm giúp tuần tra ngoài gió biển vững vàng hơn.',
+        isAccurate: true,
+        npcReaction: 'Gió cảng chiều nay khá mạnh, có bình thuốc {ban} chuẩn bị là ấm người ngay!',
+      },
+      {
+        id: 'harbor_clue_wrong',
+        text: 'Ngoài bến cảng có quái vật đá khổng lồ chui từ cầu gỗ lên đánh thuyền.',
+        isAccurate: false,
+        npcReaction: 'Bến cảng đông ngư dân qua lại làm sao có ma vật được! Chỉ có bọn côn đồ gây sự thôi chứ.',
+      },
+    ],
+    contractTitle: 'Ủy Thác: Dẹp Nhóm Côn Đồ Gây Sự Bến Cảng',
+    contractDescription:
+      'Nhiệm vụ Dễ (Đề xuất 1–2 mạo hiểm giả): Bến Cảng là nơi đông người, không có ma vật, nhưng đang có đám du côn vãng lai gây sự chặn lối nhặt San Hô Đỏ và Muối Biển. Cần người của Hội ra lập lại trật tự.',
+    requiredPotions: ['lionheart_potion', 'iron_coal_blacksmith_draught', 'ruby_vitality', 'amber_warmth_balm'],
+    minGenerousGold: 50,
+    recommendedGold: 75,
+    adventurerNpcId: 'thiet_hung',
+    npcAcceptLine:
+      'Bến cảng yên bình mà có bọn côn đồ dám chặn đường đòi tiền bà con hả? Để {ta} ra chỉnh đốn lại trật tự một chuyến!',
+    expeditionSteps: [
+      {
+        narration:
+          'Tiếng bước chân nặng nề vang trên cầu gỗ Bến Cảng. Đám côn đồ đang lớn tiếng quát tháo liền khựng lại khi thấy bóng người của Hội Mạo Hiểm.',
+        npcDialogue:
+          'Nghe nói mấy người định thu phí bãi đá của dân làng hả? Gọn gàng thu đồ lên tàu rời bến trước khi {ta} mất kiên nhẫn!',
+        actionLabel: 'Áp đảo tinh thần & đuổi đám côn đồ rời bến',
+      },
+      {
+        narration:
+          'Nhóm gây sự vội vã cuốn gói rời khỏi cầu cảng. Mấy bác ngư dân vỗ tay cảm ơn, tặng lại San Hô Đỏ, Vỏ Ngọc Trai và Muối Biển tinh sạch vừa thu được khi triều xuống.',
+        npcDialogue:
+          'Cầu cảng thoáng đãng lại rồi! Phần San Hô Đỏ, Vỏ Ngọc Trai với Muối Biển ngư dân gửi biếu này mang về cho tiệm của {ban} pha thuốc nhé.',
+        actionLabel: 'Nhận quà từ ngư dân & quay về Hội',
+      },
+    ],
+    completionDialogue:
+      'Bến cảng yên ổn rồi nhé! Cần ai ra mặt dẹp mấy vụ gây sự cứ ghé Hội nhắn {ta}.',
+  },
 };
 
 export const RELIC_QUEST_DEFS: Record<RelicId, GuildQuestDef> = {
@@ -536,98 +702,172 @@ export const RELIC_QUEST_DEFS: Record<RelicId, GuildQuestDef> = {
 };
 
 export const WILD_ENCOUNTERS: WildEncounterDef[] = [
-  // === EASY (d100: 45–79 · CR 1/2) ===
+  // === POPULATED AREAS (NO MONSTERS — Human troublemakers fitting map & items) ===
+  {
+    id: 'event_orchard_thieves',
+    bountyQuestId: 'bounty_orchard_thieves',
+    monsterId: 'orchard_thief_band',
+    isHumanTroublemaker: true,
+    relatedHerbIds: ['golden_apple', 'pomegranate', 'honeycomb'],
+    difficulty: 'easy',
+    crLabel: 'Gây Rối',
+    dangerLabel: 'Người Xấu Gây Sự',
+    biomes: ['orchard'],
+    monsterName: 'Đám Kẻ Xấu Trộm Quả Trong Vườn',
+    title: 'Kẻ Xấu Lẻn Vào Vườn Quả Trộm Táo & Gây Sự!',
+    story:
+      'Dưới tán cây Táo Vàng và Lựu Đỏ, hai gã lạ mặt đang vơ vét trái chín vào bao tải. Thấy bạn đi tới hái nguyên liệu, chúng cầm gậy gỗ quát tháo lớn tiếng đòi bạn tránh chỗ để chúng hái nốt.',
+    clueNote:
+      'Vườn cây gần làng không có ma vật, nhưng đôi co một mình với đám côn đồ rất phiền phức. Bạn có thể tránh sang luống cây khác hoặc về Hội nhờ người ra giữ trật tự.',
+    suggestedNpcId: 'bram',
+    detourNote:
+      'Bạn lặng lẽ tránh sang hàng cây phía bên kia vườn, để mặc đám trộm quả rồi ghi nhớ báo lại cho Hội sau.',
+  },
+  {
+    id: 'event_meadow_poachers',
+    bountyQuestId: 'bounty_orchard_thieves',
+    monsterId: 'orchard_thief_band',
+    isHumanTroublemaker: true,
+    relatedHerbIds: ['sunflower', 'lavender', 'wild_honey'],
+    difficulty: 'easy',
+    crLabel: 'Gây Rối',
+    dangerLabel: 'Kẻ Phá Hoa Gây Sự',
+    biomes: ['meadow'],
+    monsterName: 'Nhóm Hái Trộm Phá Khóm Hoa Quý',
+    title: 'Kẻ Xấu Giẫm Nát Đồi Hoa Tranh Cướp Mật & Hoa Quý!',
+    story:
+      'Trên triền Đồi Hoa ngập nắng, một nhóm người thô lỗ đang giật trụi cả cụm Oải Hương, Hoa Hướng Dương và chọc tổ mật ong rừng bừa bãi. Khi bạn lên tiếng nhắc nhở, chúng tỏ thái độ hung hăng xua đuổi.',
+    clueNote:
+      'Đồi Hoa sát làng vốn yên bình không có ma vật, chỉ gặp phải kẻ xấu vô ý thức. Bạn có thể tránh sang triền đồi khác hoặc báo Hội Mạo Hiểm ra nhắc nhở chúng.',
+    suggestedNpcId: 'bram',
+    detourNote:
+      'Bạn tránh sang triền cỏ khuất gió bên cạnh để hái hoa tiếp, tránh va chạm vô ích với nhóm người thô lỗ đó.',
+  },
+  {
+    id: 'event_harbor_ruffians',
+    bountyQuestId: 'bounty_harbor_ruffians',
+    monsterId: 'harbor_ruffian_crew',
+    isHumanTroublemaker: true,
+    relatedHerbIds: ['red_coral', 'pearl_shell', 'sea_salt'],
+    difficulty: 'easy',
+    crLabel: 'Gây Sự',
+    dangerLabel: 'Côn Đồ Bến Cảng',
+    biomes: ['harbor'],
+    monsterName: 'Nhóm Côn Đồ Lấn Bến & Tranh Hàng',
+    title: 'Nhóm Du Côn Chặn Lối Xuống Ghềnh Đá Bến Cảng!',
+    story:
+      'Ngay đầu cầu gỗ dẫn xuống ghềnh đá khi triều rút, mấy gã du côn vãng lai đang đứng khoanh tay gây sự, đòi thu tiền vô lý bất cứ ai muốn xuống bãi nhặt San Hô Đỏ, Vỏ Ngọc Trai và Muối Biển.',
+    clueNote:
+      'Bến Cảng đông thuyền bè nên không có ma vật, chỉ có đám người xấu lợi dụng lúc vắng lính tuần để bắt nạt. Hãy đi vòng sang bãi cát khác hoặc về Hội nhờ Thiết Hùng ra mặt.',
+    suggestedNpcId: 'thiet_hung',
+    detourNote:
+      'Bạn không đôi co mà vòng sang dải cát cuối vịnh để tiếp tục nhặt vỏ ốc và muối biển an toàn.',
+  },
+
+  // === DESERTED / WILD AREAS ONLY (Monsters strictly matching biome, situation & items) ===
+  // EASY (CR 1/2) — Secluded misty brook & eerie swamp
   {
     id: 'wild_mist_wisp',
     bountyQuestId: 'bounty_mist_wisp',
     monsterId: 'mist_wisp_swarm',
+    relatedHerbIds: ['moonbloom', 'clover', 'dewmint'],
     difficulty: 'easy',
     crLabel: 'CR 1/2',
-    dangerLabel: 'Nguy Hiểm Thấp',
-    biomes: ['brook', 'orchard', 'harbor', 'meadow'],
-    monsterName: 'Đom Đóm Ma Trơi Tinh Nghịch',
-    title: 'Bầy Ma Trơi Quấy Nhiễu Lối Đi!',
+    dangerLabel: 'Nguy Hiểm Thấp · Tinh Linh Hoang Dã',
+    biomes: ['brook', 'marsh'],
+    monsterName: 'Bầy Đom Đóm Ma Trơi Ven Bờ Vắng',
+    title: 'Bầy Ma Trơi Quấy Nhiễu Khúc Nước Vắng!',
     story:
-      'Một cụm Ma Trơi ánh lam bất ngờ vây quanh lối đi, nhấp nháy ánh sáng lạnh hòng dụ người qua đường đi lạc vào bụi gai.',
+      'Tại khúc nước ẩm vắng bóng người, một cụm Ma Trơi ánh lam bất ngờ lơ lửng quanh khóm Hoa Ánh Trăng và Bạc Hà Sương, lập lòe thứ ánh sáng lạnh lẽo hòng dụ bạn bước hụt xuống vũng bùn sâu.',
     clueNote:
-      'Đi đường vòng sẽ mất thêm chút bước chân, hoặc bạn có thể về Hội Mạo Hiểm Giả treo ủy thác xua đuổi Ma Trơi.',
+      'Bạn có thể vòng qua tảng đá khô để tránh ánh sáng giả, hoặc về Hội Mạo Hiểm Giả treo ủy thác xua tan bầy Ma Trơi để thu Hoa Ánh Trăng.',
     suggestedNpcId: 'nguyet_linh',
     detourNote:
-      'Bạn che đèn bước men theo bờ đá sáng, tránh khỏi vòng vây Ma Trơi an toàn.',
+      'Bạn che ánh đèn bước men theo bờ đá khô, tránh khỏi vòng ánh sáng dụ đường của bầy Ma Trơi an toàn.',
   },
-  // === MEDIUM (d100: 18–44 · CR 1–2) ===
+
+  // MEDIUM (CR 1–2) — Deep deserted forest & foggy swamp
   {
     id: 'wild_shadow_wolf',
     bountyQuestId: 'bounty_shadow_wolf',
     monsterId: 'shadow_wolf',
+    relatedHerbIds: ['mandrake', 'glow_vine', 'ghost_shroom'],
     difficulty: 'medium',
     crLabel: 'CR 1',
-    dangerLabel: 'Nguy Hiểm Trung Bình',
-    biomes: ['forest', 'marsh', 'meadow', 'orchard'],
+    dangerLabel: 'Nguy Hiểm Trung Bình · Dã Thú Hoang',
+    biomes: ['forest', 'marsh'],
     monsterName: 'Sói Bóng Đêm Lảng Vảng',
-    title: 'Chạm Trán Sói Bóng Đêm Trên Đường Hái Thuốc!',
+    title: 'Chạm Trán Sói Bóng Đêm Ở Lối Mòn Vắng!',
     story:
-      'Một con Sói Bóng Đêm mắt phát sáng lục vừa nhảy từ bụi rậm ra chặn ngay lối mòn phía trước. Nó gầm gừ cảnh giác như đang bảo vệ lãnh thổ kiếm ăn quanh đây.',
+      'Sâu trong khu vực vắng người, một con Sói Bóng Đêm mắt sáng lục bất chợt bước ra từ bụi Dây Leo Lam Quang ngay cạnh mấy gốc Nhân Sâm Rừng. Nó gầm gừ giữ lãnh thổ, chặn đứng lối hái thuốc phía trước.',
     clueNote:
-      'Nếu không có vũ khí bên mình, bạn có thể đi đường vòng an toàn hoặc về Hội Mạo Hiểm Giả gặp lễ tân Thảo Chi treo ủy thác đuổi sói.',
+      'Một dược sư không mang vũ khí khó đối đầu với sói hoang. Hãy lùi bước đi đường vòng hoặc về Hội gặp Thảo Chi treo ủy thác đẩy lùi nó.',
     suggestedNpcId: 'to_tam',
     detourNote:
-      'Bạn khéo léo lùi bước men theo triền cỏ rậm đi đường vòng, tránh được Sói Bóng Đêm an toàn.',
+      'Bạn giữ bình tĩnh lùi nhẹ theo chiều gió ngược, vòng qua tán cây rậm để tránh Sói Bóng Đêm an toàn.',
   },
+
+  // MEDIUM (CR 2) — Abandoned deep mine, crystal cavern & remote icy peak
   {
     id: 'wild_stone_beetle',
     bountyQuestId: 'bounty_stone_beetle',
     monsterId: 'giant_stone_beetle',
+    relatedHerbIds: ['pyrite_cluster', 'amethyst_geode', 'emerald_shard'],
     difficulty: 'medium',
     crLabel: 'CR 2',
-    dangerLabel: 'Nguy Hiểm Trung Bình',
-    biomes: ['mine', 'cavern', 'frost_peak', 'harbor', 'brook'],
+    dangerLabel: 'Nguy Hiểm Trung Bình · Ma Vật Hang Sâu',
+    biomes: ['mine', 'cavern', 'frost_peak'],
     monsterName: 'Bọ Giáp Đá Khổng Lồ',
-    title: 'Ma Vật Chắn Lối Hang Đá!',
+    title: 'Bọ Giáp Đá Chắn Ngang Mạch Khoáng Hoang Vắng!',
     story:
-      'Tiếng lạo xạo vang lên từ vách đá — một con Bọ Giáp Đá to bằng chiếc bàn gỗ đang chắn ngang lối hẹp, hai chiếc càng sắc lẹm va vào nhau tóe lửa.',
+      'Trong hành lang đá vắng lặng, tiếng lạo xạo vang dội — một con Bọ Giáp Đá to bằng chiếc bàn gỗ đang cuộn mình ngay trước mạch Thạch Anh Tím và Pyrite Vàng, hai chiếc càng sắt kẹp vào nhau tóe tia lửa.',
     clueNote:
-      'Bạn có thể quay gót đi vòng sang khe suối khác, hoặc về Hội Mạo Hiểm Giả chiêu mộ tổ đội phá vây Bọ Giáp Đá.',
+      'Vách đá chật hẹp rất bất lợi nếu đi một mình. Bạn nên vòng sang lối khác hoặc về Hội chiêu mộ tổ đội phá vây lấy mạch khoáng quý.',
     suggestedNpcId: 'thiet_hung',
     detourNote:
-      'Bạn rẽ sang lối hẹp bên sườn đá, giữ im lặng vòng qua chỗ Bọ Giáp Đá bình yên vô sự.',
+      'Bạn nhẹ bước rẽ sang khe đá hẹp bên cạnh, tránh xa tầm càng của Bọ Giáp Đá bình yên vô sự.',
   },
-  // === HIGH DANGER (d100: 1–17 · CR 3–4) ===
+
+  // HIGH DANGER (CR 3) — Deep deserted forest & foggy swamp
   {
     id: 'wild_alpha_shadow_wolf',
     bountyQuestId: 'bounty_shadow_wolf',
     monsterId: 'alpha_shadow_wolf',
+    relatedHerbIds: ['shadow_whisker', 'midnight_petal', 'mandrake'],
     difficulty: 'hard',
     crLabel: 'CR 3',
-    dangerLabel: 'Nguy Hiểm Cao · Phục Kích',
-    biomes: ['forest', 'marsh', 'meadow', 'orchard'],
+    dangerLabel: 'Nguy Hiểm Cao · Phục Kích Rừng Sâu',
+    biomes: ['forest', 'marsh'],
     monsterName: 'Sói Đầu Đàn Rừng Sâu (Hung Hãn)',
-    title: 'Báo Động! Sói Đầu Đàn Rừng Sâu Phục Kích!',
+    title: 'Báo Động! Sói Đầu Đàn Phục Kích Ở Vùng Hoang Sâu!',
     story:
-      'Gió rừng chợt lặng ngắt. Một con Sói Đầu Đàn khổng lồ với bờm đen phủ sương lạnh bước chậm ra khỏi tán cây, tiếng gầm trầm khiến cành lá xung quanh rung bần bật!',
+      'Không gian vắng lặng bỗng lạnh ngắt. Một con Sói Đầu Đàn khổng lồ với bờm đen phủ sương đêm bước chậm khỏi bóng cây quanh khóm Cánh Hoa Nửa Đêm, tiếng gầm trầm làm cành lá xung quanh rung bần bật!',
     clueNote:
-      'Xúc xắc d100 rơi vào vùng nguy hiểm cao! Tuyệt đối không nên đơn độc lại gần — hãy lùi bước đi đường vòng hoặc về Hội lập tổ đội mạnh.',
+      'Xúc xắc d100 rơi vào vùng nguy hiểm cao ở nơi hoang vắng! Tuyệt đối không nên đơn độc lại gần — hãy lùi bước đi vòng hoặc về Hội lập tổ đội mạnh.',
     suggestedNpcId: 'nguyet_linh',
     detourNote:
       'Bạn nín thở rút êm theo chiều gió ngược, thoát khỏi tầm săn của Sói Đầu Đàn trong gang tấc.',
   },
+
+  // HIGH DANGER (CR 4) — Deep deserted mine, crystal cavern & remote frost peak
   {
     id: 'wild_ancient_crystal_golem',
     bountyQuestId: 'bounty_stone_beetle',
     monsterId: 'ancient_crystal_golem',
+    relatedHerbIds: ['emerald_shard', 'ice_crystal', 'moon_diamond'],
     difficulty: 'hard',
     crLabel: 'CR 4',
     dangerLabel: 'Nguy Hiểm Rất Cao · Cổ Vật Bạo Loạn',
-    biomes: ['mine', 'cavern', 'frost_peak', 'harbor', 'brook'],
+    biomes: ['mine', 'cavern', 'frost_peak'],
     monsterName: 'Cự Giáp Tinh Thể Cổ Đại',
     title: 'Nguy Hiểm Cực Độ! Cự Giáp Tinh Thể Thức Giấc!',
     story:
-      'Mặt đất rung chuyển dữ dội khi những khối đá thạch anh tự lắp ghép thành một Cự Giáp Tinh Thể cao quá đầu người, đôi nắm đấm pha lê phát sáng chói lòa chắn kín lối đi!',
+      'Nơi khe đá hoang vắng sâu tít bên trong, mặt đất rung chuyển dữ dội khi những khối thạch anh và tinh thể băng tự lắp ghép thành một Cự Giáp Tinh Thể cao quá đầu người, đôi nắm đấm pha lê phát sáng chói lòa chắn kín lối đi!',
     clueNote:
-      'Xúc xắc d100 quá thấp nên gặp ma vật cấp cao (CR 4)! Nên khẩn trương rẽ đường vòng an toàn hoặc gọi tổ đội chiến binh & pháp sư ở Hội.',
+      'Xúc xắc d100 quá thấp nên chạm trán ma vật cấp cao (CR 4) ở vùng sâu! Khẩn trương rẽ đường vòng hoặc về Hội lập tổ đội chiến binh & pháp sư.',
     suggestedNpcId: 'thiet_hung',
     detourNote:
-      'Bạn nhanh chân luồn qua khe đá hẹp trước khi Cự Giáp Tinh Thể kịp vung tay, bình an trở lại đường mòn.',
+      'Bạn nhanh chân luồn qua khe đá hẹp trước khi Cự Giáp Tinh Thể kịp vung tay, bình an trở lại lối cũ.',
   },
 ];
 
@@ -637,12 +877,18 @@ export type D100EncounterRollResult =
   | { kind: 'none'; d100Roll: number };
 
 /**
- * D&D d100 Random Outdoor Encounter Table:
- * - 80–100: Relic Discovery ONLY if `targetScene` has an undiscovered fixed relic.
- *           (Fixed guardian & fixed biome: never duplicates or spawns on another map!)
- * - 45–79 : Easy / Low-Danger wild encounter (CR 1/2).
- * - 18–44 : Medium-Danger wild encounter (CR 1–2).
- * - 1–17  : High-Danger / Deadly ambush (CR 3–4).
+ * D&D d100 Contextual Outdoor Encounter Table (rolled AT MOST ONCE per map per day):
+ * - 80–100: Relic Discovery ONLY if `targetScene` has an undiscovered fixed relic (forest / frost_peak).
+ *           On all other maps (or once found) -> 0 events (peaceful!).
+ * - 50–79 : Peaceful exploration -> 0 events on this map today!
+ * - 31–49 : Easy / Low-danger contextual event strictly belonging to `targetScene`.
+ * - 15–30 : Medium-danger contextual event strictly belonging to `targetScene`.
+ * - 1–14  : High-danger contextual event strictly belonging to `targetScene`.
+ *
+ * CRITICAL CONTEXT RULE:
+ * - Monsters NEVER spawn in populated areas (orchard, harbor, meadow).
+ * - Populated areas only ever roll fitting human troublemaker events (or 0 events).
+ * - Never falls back to an event from another biome!
  */
 export function rollD100OutdoorEncounter(params: {
   targetScene: GatheringSceneId;
@@ -670,18 +916,34 @@ export function rollD100OutdoorEncounter(params: {
         d100Roll,
       };
     }
-    // High roll (80–100) on a map with no remaining undiscovered relic = peaceful lucky exploration!
+    // High roll (80–100) on a map without an undiscovered relic -> calm & peaceful (0 events)!
     return { kind: 'none', d100Roll };
   }
 
-  // Lower rolls -> higher difficulty & danger
-  const targetTier: QuestDifficulty =
-    d100Roll <= 17 ? 'hard' : d100Roll <= 44 ? 'medium' : 'easy';
+  // 50–79: Calm exploration -> 0 events on this map today!
+  if (d100Roll >= 50) {
+    return { kind: 'none', d100Roll };
+  }
 
-  const tierMatches = WILD_ENCOUNTERS.filter((w) => w.difficulty === targetTier);
-  const biomeMatches = tierMatches.filter((w) => w.biomes.includes(params.targetScene));
-  const pool = biomeMatches.length > 0 ? biomeMatches : tierMatches;
-  const picked = pool[Math.floor(rng() * pool.length)];
+  // Strictly restrict to contextual events that actually belong to `targetScene`
+  const biomeEvents = WILD_ENCOUNTERS.filter((w) => w.biomes.includes(params.targetScene));
+  if (biomeEvents.length === 0) {
+    return { kind: 'none', d100Roll };
+  }
+
+  // Lower rolls -> higher difficulty & danger (within the events that fit this biome!)
+  const targetTier: QuestDifficulty =
+    d100Roll <= 14 ? 'hard' : d100Roll <= 30 ? 'medium' : 'easy';
+
+  const tierMatches = biomeEvents.filter((w) => w.difficulty === targetTier);
+  const pool =
+    tierMatches.length > 0
+      ? tierMatches
+      : targetTier === 'hard'
+        ? biomeEvents.filter((w) => w.difficulty === 'medium')
+        : [];
+  const finalPool = pool.length > 0 ? pool : biomeEvents;
+  const picked = finalPool[Math.floor(rng() * finalPool.length)];
 
   return {
     kind: 'wild',

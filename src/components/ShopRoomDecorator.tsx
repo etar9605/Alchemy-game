@@ -78,6 +78,37 @@ const PLAYER_BASE_HEIGHT_PX = 522; // 2.25x the original 232px
 const MIN_SCALE = 0.4;
 const MAX_SCALE = 3.5;
 
+const CLOTHES_SURFACE_PRIORITY = [
+  'wood_table',
+  'wood_chair',
+  'wood_bench',
+  'wood_stool',
+  'wood_cabinet',
+  'herb_drawer_chest',
+  'linen_chest',
+  'wall_plank',
+  'glass_cabinet',
+  'tall_bookcase',
+  'wood_crate',
+] as const;
+
+const CLOTHES_SURFACE_ANCHORS: Record<
+  string,
+  { topPct: number; leftPct: number; widthPct: number }
+> = {
+  wood_table: { topPct: 22, leftPct: 54, widthPct: 46 },
+  wood_chair: { topPct: 44, leftPct: 50, widthPct: 46 },
+  wood_bench: { topPct: 35, leftPct: 52, widthPct: 42 },
+  wood_stool: { topPct: 18, leftPct: 50, widthPct: 56 },
+  wood_cabinet: { topPct: 11, leftPct: 50, widthPct: 42 },
+  herb_drawer_chest: { topPct: 15, leftPct: 50, widthPct: 44 },
+  linen_chest: { topPct: 25, leftPct: 50, widthPct: 46 },
+  wall_plank: { topPct: 18, leftPct: 50, widthPct: 42 },
+  glass_cabinet: { topPct: 10, leftPct: 50, widthPct: 40 },
+  tall_bookcase: { topPct: 9, leftPct: 50, widthPct: 38 },
+  wood_crate: { topPct: 20, leftPct: 50, widthPct: 48 },
+};
+
 type SelectionTarget =
   | { kind: 'decor'; uid: string }
   | { kind: 'potion'; potionUid: string }
@@ -389,20 +420,50 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
         );
         applyTargetRotation(rotateTarget.target, nextRot);
       } else if (dragTarget) {
+        const t = dragTarget.target;
+        let itemW = 140;
+        let itemH = 140;
+        if (t.kind === 'decor') {
+          const it = itemsRef.current.find((i) => i.uid === t.uid);
+          const def = it ? DECOR_MAP[it.decorId] : null;
+          if (it && def) {
+            const sz = def.defaultSizePx * DECOR_SIZE_MULT * it.scale;
+            itemW = sz;
+            itemH = sz;
+          }
+        } else if (t.kind === 'potion') {
+          const pp = placedPotionsRef.current.find((p) => p.potionUid === t.potionUid);
+          const sz = POTION_BASE_SIZE_PX * (pp?.scale ?? 1);
+          itemW = sz;
+          itemH = sz;
+        } else if (t.kind === 'cauldron') {
+          const sz = CAULDRON_BASE_SIZE_PX * cauldronRef.current.scale;
+          itemW = sz;
+          itemH = sz;
+        } else if (t.kind === 'player') {
+          itemH = PLAYER_BASE_HEIGHT_PX * playerRef.current.scale;
+          itemW = itemH * 0.47;
+        }
+
+        // Allow pushing up to 2/3 of the object outside any edge, leaving at least 1/3 visible inside the frame.
+        // For a center-anchored box of size S, center at -S/6 leaves S/3 inside on the min side,
+        // and center at stageSize + S/6 leaves S/3 inside on the max side.
+        const overflowXPct = rect.width > 0 ? ((itemW / 6) / rect.width) * 100 : 0;
+        const overflowYPct = rect.height > 0 ? ((itemH / 6) / rect.height) * 100 : 0;
+
         const xPct = clamp(
           ((e.clientX - dragTarget.offsetX - rect.left) / rect.width) * 100,
-          3,
-          97,
+          -overflowXPct,
+          100 + overflowXPct,
         );
         const yPct = clamp(
           ((e.clientY - dragTarget.offsetY - rect.top) / rect.height) * 100,
-          6,
-          maxYPercent,
+          -overflowYPct,
+          100 + overflowYPct,
         );
         const roundedX = Math.round(xPct * 10) / 10;
         const roundedY = Math.round(yPct * 10) / 10;
 
-        const t = dragTarget.target;
         if (t.kind === 'decor') {
           onChangeItems(
             itemsRef.current.map((it) =>
@@ -443,9 +504,21 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
         const rect = stage.getBoundingClientRect();
         const xPct = ((e.clientX - rect.left) / rect.width) * 100;
         const yPct = ((e.clientY - rect.top) / rect.height) * 100;
-        if (yPct >= 5 && yPct <= maxYPercent + 4 && xPct >= 3 && xPct <= 97) {
-          const rx = clamp(Math.round(xPct * 10) / 10, 4, 96);
-          const ry = clamp(Math.round(yPct * 10) / 10, 6, maxYPercent);
+        const itemSz =
+          dragNew.kind === 'decor'
+            ? dragNew.def.defaultSizePx * DECOR_SIZE_MULT
+            : POTION_BASE_SIZE_PX;
+        const overflowXPct = rect.width > 0 ? ((itemSz / 6) / rect.width) * 100 : 0;
+        const overflowYPct = rect.height > 0 ? ((itemSz / 6) / rect.height) * 100 : 0;
+        const dropMaxY = isTrayCollapsed ? 100 + overflowYPct : maxYPercent + 4;
+        if (
+          yPct >= -overflowYPct &&
+          yPct <= dropMaxY &&
+          xPct >= -overflowXPct &&
+          xPct <= 100 + overflowXPct
+        ) {
+          const rx = clamp(Math.round(xPct * 10) / 10, -overflowXPct, 100 + overflowXPct);
+          const ry = clamp(Math.round(yPct * 10) / 10, -overflowYPct, dropMaxY);
           if (dragNew.kind === 'decor') {
             const newUid = `d_${dragNew.def.id}_${Date.now().toString(36)}_${Math.random()
               .toString(36)
@@ -485,6 +558,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
     resizeTarget,
     rotateTarget,
     dragNew,
+    isTrayCollapsed,
     maxYPercent,
     onChangeItems,
     onChangePlacedPotions,
@@ -740,6 +814,16 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
     return a.price - b.price;
   });
   const firstBedUid = items.find((it) => it.decorId === 'wood_bed')?.uid ?? null;
+  const clothesSurfaceItem = (() => {
+    for (const decorId of CLOTHES_SURFACE_PRIORITY) {
+      const found = items.find((it) => it.decorId === decorId);
+      if (found) return found;
+    }
+    return null;
+  })();
+  const clothesSurfaceUid = clothesSurfaceItem?.uid ?? firstBedUid;
+  const showFoldedNightClothes =
+    !isEditing && (playerRestState === 'sleepy_undressed' || playerRestState === 'sleeping');
 
   const playerHeightPx = Math.round(PLAYER_BASE_HEIGHT_PX * playerPlacement.scale);
   const cauldronSizePx = Math.round(CAULDRON_BASE_SIZE_PX * cauldronPlacement.scale);
@@ -1085,7 +1169,50 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                 }`}
                 draggable={false}
               />
-              {/* Protagonist sleeping under blanket on the wooden bed from 00:00 to 07:00 */}
+              {/* Folded cloak & witch hat resting neatly on table/chair/bench/shelf once undressed for bed */}
+              {showFoldedNightClothes && item.uid === clothesSurfaceUid && (() => {
+                const anchor = CLOTHES_SURFACE_ANCHORS[item.decorId] ?? {
+                  topPct: 68,
+                  leftPct: 24,
+                  widthPct: 36,
+                };
+                return (
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      top: `${anchor.topPct}%`,
+                      left: `${anchor.leftPct}%`,
+                      width: `${anchor.widthPct}%`,
+                    }}
+                    className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 flex items-end justify-center"
+                    title="Áo choàng đã gấp gọn & mũ phù thủy cởi ra trước khi ngủ"
+                  >
+                    <img
+                      src="/assets/sprites/cloak.webp"
+                      alt="Áo choàng phù thủy đã gấp gọn"
+                      referrerPolicy="no-referrer"
+                      draggable={false}
+                      style={{
+                        transform: 'scaleY(0.66) rotate(-4deg)',
+                      }}
+                      className="w-[74%] h-auto object-contain drop-shadow-[0_3px_4px_rgba(24,16,10,0.34)]"
+                    />
+                    <img
+                      src="/assets/sprites/witch_hat.webp"
+                      alt="Mũ phù thủy đặt gọn bên cạnh"
+                      referrerPolicy="no-referrer"
+                      draggable={false}
+                      style={{
+                        marginLeft: '-36%',
+                        marginBottom: '6%',
+                        transform: 'rotate(7deg)',
+                      }}
+                      className="w-[54%] h-auto object-contain drop-shadow-[0_4px_5px_rgba(24,16,10,0.36)]"
+                    />
+                  </div>
+                );
+              })()}
+              {/* Protagonist sleeping under blanket on the wooden bed from bedtime to 07:00 */}
               {!isEditing &&
                 !hideFloorPlayer &&
                 playerRestState === 'sleeping' &&

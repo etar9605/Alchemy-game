@@ -14,6 +14,7 @@ import {
   GATHERING_SCENES_META,
   GatheringSceneId,
   GuildQuestId,
+  HERBS,
   NPCS,
   NpcId,
 } from '../types/game';
@@ -192,10 +193,11 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
     );
   }
 
-  // Wild outdoor monster encounter (also unlocks its Guild Bounty!)
+  // Wild outdoor monster encounter or populated-area troublemaker encounter (unlocks matching Guild Bounty)
   const { event } = encounter;
   const bountyDef = GUILD_QUEST_DEFS[event.bountyQuestId];
   const suggestedNpc = NPCS[event.suggestedNpcId];
+  const isHuman = Boolean(event.isHumanTroublemaker);
 
   return (
     <motion.div
@@ -213,12 +215,24 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
       >
         <div className="flex items-center justify-between gap-3 border-b border-[#dfd1ba] bg-[#f3ead8] px-5 py-3.5">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl border border-[#fca5a5] bg-[#fef2f2] flex items-center justify-center shrink-0">
-              <AlertTriangle className="w-5 h-5 text-[#b91c1c]" />
+            <div
+              className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${
+                isHuman
+                  ? 'border-[#fcd34d] bg-[#fef3c7]'
+                  : 'border-[#fca5a5] bg-[#fef2f2]'
+              }`}
+            >
+              <AlertTriangle
+                className={`w-5 h-5 ${isHuman ? 'text-[#b45309]' : 'text-[#b91c1c]'}`}
+              />
             </div>
             <div className="min-w-0">
-              <div className="text-[11px] font-bold uppercase tracking-wide text-[#991b1b]">
-                Gặp Ma Vật Ngoài Bản Đồ · {sceneMeta.name}
+              <div
+                className={`text-[11px] font-bold uppercase tracking-wide ${
+                  isHuman ? 'text-[#92400e]' : 'text-[#991b1b]'
+                }`}
+              >
+                {isHuman ? 'Sự Cố Gây Rối' : 'Gặp Ma Vật Nơi Hoang Vắng'} · {sceneMeta.name}
               </div>
               <h2 className="font-display text-base sm:text-lg font-bold text-[#2c221a] truncate">
                 {event.title}
@@ -240,22 +254,51 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
             <div className="flex flex-wrap items-center gap-1.5">
               <span
                 className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-bold tabular-nums ${
-                  event.difficulty === 'hard'
-                    ? 'border-[#fca5a5] bg-[#fee2e2] text-[#991b1b]'
-                    : event.difficulty === 'medium'
-                      ? 'border-[#fed7aa] bg-[#ffedd5] text-[#9a3412]'
-                      : 'border-[#bbf7d0] bg-[#f0fdf4] text-[#166534]'
+                  isHuman
+                    ? 'border-[#fcd34d] bg-[#fef3c7] text-[#92400e]'
+                    : event.difficulty === 'hard'
+                      ? 'border-[#fca5a5] bg-[#fee2e2] text-[#991b1b]'
+                      : event.difficulty === 'medium'
+                        ? 'border-[#fed7aa] bg-[#ffedd5] text-[#9a3412]'
+                        : 'border-[#bbf7d0] bg-[#f0fdf4] text-[#166534]'
                 }`}
               >
                 <Dices className="w-3 h-3 shrink-0" />
                 d100: {encounter.d100Roll}/100 · {event.dangerLabel} ({event.crLabel})
               </span>
-              <span className="text-xs font-bold text-[#991b1b]">{event.monsterName}</span>
+              <span className={`text-xs font-bold ${isHuman ? 'text-[#92400e]' : 'text-[#991b1b]'}`}>
+                {event.monsterName}
+              </span>
               <span className="rounded-md bg-[#ede9fe] px-2 py-0.5 text-[10px] font-bold text-[#5d4677]">
                 Đề xuất {bountyDef.recommendedPartySize} người
               </span>
             </div>
             <p className="text-xs sm:text-sm text-[#3d3024] leading-relaxed">{event.story}</p>
+            {event.relatedHerbIds && event.relatedHerbIds.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                <span className="text-[11px] font-semibold text-[#6d5a47]">Vật phẩm liên quan:</span>
+                {event.relatedHerbIds.map((hId) => {
+                  const h = HERBS[hId];
+                  if (!h) return null;
+                  return (
+                    <span
+                      key={hId}
+                      className="inline-flex items-center gap-1 rounded-md border border-[#e4d6c0] bg-[#fbf6ec] px-1.5 py-0.5 text-[10px] font-semibold text-[#3d3024]"
+                    >
+                      {h.iconImg && (
+                        <img
+                          src={h.iconImg}
+                          alt={h.name}
+                          className="w-3.5 h-3.5 object-contain"
+                          draggable={false}
+                        />
+                      )}
+                      {h.name}
+                    </span>
+                  );
+                })}
+              </div>
+            )}
             <p className="text-[11px] text-[#6d5a47] pt-1 border-t border-[#f3ead8]">
               {event.clueNote}
             </p>

@@ -266,6 +266,7 @@ interface VisualNovelStageProps {
   clockText: string;
   isNightClosed: boolean;
   playerRestState?: PlayerRestState;
+  bedtimeText?: string;
   activeNightEmergency: ActiveNightEmergency | null;
   onAdvanceEmergencyStory: () => void;
   onSkipToEmergencyDelivery?: () => void;
@@ -325,6 +326,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
   clockText,
   isNightClosed,
   playerRestState = 'awake',
+  bedtimeText = '00:00',
   activeNightEmergency,
   onAdvanceEmergencyStory,
   onSkipToEmergencyDelivery,
@@ -818,7 +820,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
           isPanoramic={isPanoramic}
           hideFloorPlayer={isVnDialoguePairActive}
           hasLevitationRelic={hasLevitationRelic}
-          playerRestState={isEmergencyActiveInShop ? 'sleepy' : playerRestState}
+          playerRestState={isEmergencyActiveInShop ? 'sleepy_undressed' : playerRestState}
           onChangeItems={onChangeShopDecor}
           onChangePlacedPotions={onChangePlacedPotions}
           onChangePlayerPlacement={onChangePlayerPlacement}
@@ -1424,16 +1426,23 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                     {playerRestState === 'sleeping' ? (
                       <>
                         <span className="font-bold text-[#2c221a]">
-                          Đang ngủ say trên giường gỗ ({clockText} · 00:00 – 07:00).
+                          Đang ngủ say trên giường gỗ ({clockText} · {bedtimeText} – 07:00).
                         </span>{' '}
-                        Chủ tiệm đang nghỉ giấc sâu tới sáng — tiệm sẽ mở cửa đón khách lại lúc 07:00, trừ phi có việc khẩn cấp gọi dậy ban đêm.
+                        Mũ phù thủy và áo choàng đã gấp gọn đặt trên bàn ghế — tiệm sẽ mở cửa đón khách lại lúc 07:00, trừ phi có việc khẩn cấp gọi dậy ban đêm.
                       </>
-                    ) : playerRestState === 'sleepy' ? (
+                    ) : playerRestState === 'sleepy_undressed' ? (
+                      <>
+                        <span className="font-bold text-[#2c221a]">
+                          Chuẩn bị đi ngủ ({clockText} · giờ ngủ đêm nay {bedtimeText}).
+                        </span>{' '}
+                        Chủ tiệm đã cởi mũ, gấp gọn áo choàng đặt lên bàn ghế và sắp lên giường nghỉ ngơi.
+                      </>
+                    ) : playerRestState === 'sleepy_cloak' ? (
                       <>
                         <span className="font-bold text-[#2c221a]">
                           Đã khuya rồi ({clockText} · sau 22:00).
                         </span>{' '}
-                        Chủ tiệm bắt đầu buồn ngủ và thu dọn quán — đến 00:00 sẽ lên giường ngủ cho tới 07:00 sáng.
+                        Chủ tiệm bắt đầu buồn ngủ, lát nữa sẽ cởi áo choàng gấp gọn rồi lên giường ngủ lúc {bedtimeText}.
                       </>
                     ) : (
                       <>

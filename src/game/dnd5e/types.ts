@@ -60,6 +60,7 @@ export type MonsterCreatureType =
   | 'fey'
   | 'construct'
   | 'elemental'
+  | 'humanoid'
   | 'monstrosity'
   | 'plant'
   | 'undead';

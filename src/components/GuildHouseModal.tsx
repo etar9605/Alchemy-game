@@ -577,7 +577,7 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
 
             <div className="space-y-1.5">
               <div className="text-[11px] font-bold uppercase tracking-wide text-[#7c6955]">
-                Ủy Thác Dọn Quái Đường Rừng ({WILD_BOUNTY_ORDER.length})
+                Ủy Thác Dọn Quái &amp; Giữ Trật Tự ({WILD_BOUNTY_ORDER.length})
               </div>
               <div className="space-y-2">{WILD_BOUNTY_ORDER.map(renderQuestButton)}</div>
             </div>
@@ -585,7 +585,7 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
             <div className="rounded-xl border border-[#dfd1ba] bg-[#fbf6ec] p-3 text-[11px] text-[#5c4938] leading-relaxed">
               <div className="font-bold text-[#2c221a] mb-1">Quy trình qua lễ tân Thảo Chi:</div>
               <ol className="list-decimal pl-4 space-y-0.5">
-                <li>Gặp sự kiện ngoài bản đồ để ghi lại manh mối ma vật.</li>
+                <li>Gặp sự kiện ngoài bản đồ để ghi lại manh mối về ma vật hoặc kẻ gây rối.</li>
                 <li>Gửi Thảo Chi chọn số mạo hiểm giả theo độ khó, đặt thưởng &amp; bình thuốc.</li>
                 <li>Hỏi thăm Thảo Chi xem đã có đội ký nhận chưa rồi giải thích manh mối &amp; xuất phát!</li>
               </ol>

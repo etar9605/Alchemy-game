@@ -41,8 +41,8 @@ declare global {
 class CozyAudioEngine {
   private ctx: AudioContext | null = null;
   private muted = false;
-  // Background music is enabled by default and unlocks smoothly on first user interaction.
-  private musicEnabled = true;
+  // Background music is OFF by default and only plays when enabled by the player (persisted in save data).
+  private musicEnabled = false;
   private bgmTimer: number | null = null;
   private step = 0;
   private masterGain: GainNode | null = null;

@@ -59,10 +59,12 @@ import {
   SHOP_OPEN_MINUTE,
   advanceClockMinute,
   formatClockTime,
+  formatDayRelativeTime,
   getNextClockMilestone,
   getPlayerRestState,
   getTimePhaseFromMinute,
   isShopOpenHours,
+  pickDailyBedtimeDayMinute,
 } from './game/timeSystem';
 import {
   ActiveNightEmergency,
@@ -134,8 +136,8 @@ function sanitizeEntityPlacement(
       ? Math.max(1, Math.min(4900, Math.round(raw.zOrder)))
       : fallback.zOrder;
   return {
-    xPercent: Math.max(4, Math.min(96, raw.xPercent)),
-    yPercent: Math.max(10, Math.min(96, raw.yPercent)),
+    xPercent: Math.max(-60, Math.min(160, raw.xPercent)),
+    yPercent: Math.max(-60, Math.min(160, raw.yPercent)),
     scale:
       typeof raw.scale === 'number' && Number.isFinite(raw.scale)
         ? Math.max(0.4, Math.min(3.5, raw.scale))
@@ -311,6 +313,7 @@ function parseSave(raw: string | null): SaveData | null {
       completedNightEmergencies: Array.isArray(parsed.completedNightEmergencies)
         ? parsed.completedNightEmergencies.filter((id): id is string => typeof id === 'string')
         : [],
+      musicEnabled: parsed.musicEnabled === true,
     };
   } catch {
     return null;
@@ -397,24 +400,24 @@ export default function App() {
     if (modal.type === 'alchemy') setBrewNotebookOpen(true);
   }, [modal.type]);
   const [clockMinute, setClockMinute] = useState<number>(SHOP_OPEN_MINUTE);
+  const [bedtimeDayMinute, setBedtimeDayMinute] = useState<number>(() =>
+    pickDailyBedtimeDayMinute(),
+  );
   const timePhase: TimePhase = getTimePhaseFromMinute(clockMinute);
   const clockText = formatClockTime(clockMinute);
+  const bedtimeText = formatDayRelativeTime(bedtimeDayMinute);
   const isShopOpenNow = isShopOpenHours(clockMinute);
   const isNightClosed = !isShopOpenNow;
-  const playerRestState = getPlayerRestState(clockMinute);
+  const playerRestState = getPlayerRestState(clockMinute, bedtimeDayMinute);
   const [activeNightEmergency, setActiveNightEmergency] = useState<ActiveNightEmergency | null>(
     null,
   );
   const [isResting, setIsResting] = useState(false);
   const [muted, setMuted] = useState<boolean>(false);
-  const [musicOn, setMusicOn] = useState<boolean>(() => soundEngine.isMusicEnabled());
+  // Background music defaults to OFF on boot and syncs to player save data when entering/toggling.
+  const [musicOn, setMusicOn] = useState<boolean>(false);
   const [toast, setToast] = useState<string | null>(null);
   const [activeEncounter, setActiveEncounter] = useState<ActiveEncounter | null>(null);
-
-  // Initialize YouTube BGM player on mount so music starts smoothly on first user interaction
-  useEffect(() => {
-    soundEngine.startMusic();
-  }, []);
 
   const toastTimerRef = useRef<number | null>(null);
   const dayRef = useRef<number>(save.day);
@@ -422,8 +425,8 @@ export default function App() {
   const emergencyRolledDayRef = useRef<number>(-1);
   const activeNightEmergencyRef = useRef<ActiveNightEmergency | null>(activeNightEmergency);
   activeNightEmergencyRef.current = activeNightEmergency;
-  const outdoorStepRef = useRef<number>(0);
-  const lastWildEncounterStepRef = useRef<number>(-99);
+  // Tracks the single daily outdoor encounter roll per gathering map (max 1 event/map, or 0 if peaceful).
+  const resolvedMapEventsRef = useRef<Partial<Record<GatheringSceneId, 'none' | 'triggered'>>>({});
   const statusCheckCountsRef = useRef<Partial<Record<GuildQuestId, number>>>({});
 
   const hasStarChime = save.upgrades.includes('star_chime');
@@ -536,6 +539,8 @@ export default function App() {
       const nextDayNum = dayRef.current + 1;
       const schedule = generateDailySchedule(false);
       setClockMinute(SHOP_OPEN_MINUTE);
+      setBedtimeDayMinute(pickDailyBedtimeDayMinute());
+      resolvedMapEventsRef.current = {};
       setActiveNightEmergency(null);
       setHarvestedSpotIds([]);
       setHarvestedDecorSpotIds([]);
@@ -723,22 +728,29 @@ export default function App() {
   }, []);
 
   const startContinue = useCallback(() => {
-    // Continue with the save as it is stored right now, gender included. The title
-    // screen's character choice only applies to a new game, and the save is re-read
-    // so a copy loaded earlier (or in another tab) can't overwrite newer progress.
+    // Continue with the save as it is stored right now, gender and music preference included.
     const stored = loadSave();
-    setSave((prev) => ({
-      ...(stored || prev),
+    const resolvedSave = stored || saveRef.current;
+    const savedMusic = resolvedSave.musicEnabled === true;
+    setSave({
+      ...resolvedSave,
       discoveredPotions: ALL_RECIPE_IDS,
-    }));
-    soundEngine.startMusic();
+      musicEnabled: savedMusic,
+    });
+    soundEngine.setMusicEnabled(savedMusic);
+    setMusicOn(savedMusic);
     setGamePhase('PLAYING');
     showToast('Chào mừng trở lại Tiệm Thuốc Rừng Sương!');
   }, [showToast]);
 
   const startNew = useCallback(() => {
     const schedule = generateDailySchedule(true);
-    setSave({ ...INITIAL_SAVE, gender: selectedGender, discoveredPotions: ALL_RECIPE_IDS });
+    setSave({
+      ...INITIAL_SAVE,
+      gender: selectedGender,
+      discoveredPotions: ALL_RECIPE_IDS,
+      musicEnabled: false,
+    });
     setDailyShopVisitors(schedule.visitors);
     setNpcOrders(schedule.orders);
     setHarvestedSpotIds([]);
@@ -748,11 +760,14 @@ export default function App() {
     setActiveEncounter(null);
     setActiveNightEmergency(null);
     emergencyRolledDayRef.current = -1;
+    resolvedMapEventsRef.current = {};
     setIsDecoratingShop(false);
     setScene('shop');
     setActiveNpcId(schedule.visitors[0] || null);
     setClockMinute(SHOP_OPEN_MINUTE);
-    soundEngine.startMusic();
+    setBedtimeDayMinute(pickDailyBedtimeDayMinute());
+    soundEngine.setMusicEnabled(false);
+    setMusicOn(false);
     setGamePhase('PLAYING');
     showToast('Hành trình mới bắt đầu (07:00 sáng)! Giờ mở cửa tiệm là 07:00 – 19:00 mỗi ngày.');
   }, [selectedGender, showToast]);
@@ -760,17 +775,11 @@ export default function App() {
   const maybeTriggerOutdoorEncounter = useCallback(
     (targetScene: GatheringSceneId, fromHarvest: boolean) => {
       if (gamePhase !== 'PLAYING' || modal.type !== 'none' || activeEncounter) return;
-      outdoorStepRef.current += 1;
-      const step = outdoorStepRef.current;
+      // Strict per-map limit: at most 1 event per map per day (and 0 if the map rolled peaceful).
+      if (resolvedMapEventsRef.current[targetScene] !== undefined) return;
 
-      // Pace random encounter checks so players aren't interrupted on every click
-      const stepsSinceLast = step - lastWildEncounterStepRef.current;
-      const shouldRollEncounter = fromHarvest
-        ? stepsSinceLast >= 2 && (Math.random() < 0.55 || stepsSinceLast >= 4)
-        : stepsSinceLast >= 3 && Math.random() < 0.35;
-
-      if (!shouldRollEncounter) return;
-      lastWildEncounterStepRef.current = step;
+      // On first arrival, roll immediately half the time; otherwise wait until the player harvests here.
+      if (!fromHarvest && Math.random() < 0.5) return;
 
       const quests = saveRef.current.guildQuests || {};
       const unlocked = saveRef.current.unlockedRelics || [];
@@ -779,6 +788,8 @@ export default function App() {
         guildQuests: quests,
         unlockedRelics: unlocked,
       });
+
+      resolvedMapEventsRef.current[targetScene] = rolled.kind === 'none' ? 'none' : 'triggered';
 
       if (rolled.kind === 'relic') {
         // Permanently mark this relic as 'encountered' on its single fixed biome & guardian:
@@ -1272,7 +1283,7 @@ export default function App() {
       showToast('Đang có tình huống khẩn cấp đêm khuya ở tiệm — hãy hỗ trợ vị khách trước khi sang sáng nhé!');
       return;
     }
-    const { nextMinute, crossesNewDay } = getNextClockMilestone(clockMinute);
+    const { nextMinute, crossesNewDay } = getNextClockMilestone(clockMinute, bedtimeDayMinute);
     if (crossesNewDay) {
       advanceToNextDay(false);
     } else {
@@ -1398,7 +1409,9 @@ export default function App() {
   };
 
   const handleToggleMusic = () => {
-    setMusicOn(soundEngine.toggleMusic());
+    const next = soundEngine.toggleMusic();
+    setMusicOn(next);
+    setSave((prev) => ({ ...prev, musicEnabled: next }));
   };
 
   const handleToggleNotebookCheck = useCallback((key: string, nextChecked: boolean) => {
@@ -1879,6 +1892,7 @@ export default function App() {
       clockText={clockText}
       isNightClosed={isNightClosed}
       playerRestState={playerRestState}
+      bedtimeText={bedtimeText}
       activeNightEmergency={activeNightEmergency}
       onAdvanceEmergencyStory={handleAdvanceEmergencyStory}
       onSkipToEmergencyDelivery={handleSkipToEmergencyDelivery}

@@ -77,12 +77,14 @@ interface Activity {
   flipped: boolean;
 }
 
+type PoseStage = 'awake' | 'sleepy_cloak' | 'sleepy_home';
+
 interface FloorContext {
   obstacles: FloorObstacle[];
   w: number;
   h: number;
   gender: 'female' | 'male';
-  isSleepy: boolean;
+  poseStage: PoseStage;
 }
 
 const spotDepth = (y: number) => 0.88 + ((y - 77) / 14) * 0.12;
@@ -127,7 +129,12 @@ const shuffled = <T,>(list: readonly T[]): T[] => {
 
 const nextActivity = (prev: Activity | null, ctx: FloorContext): Activity => {
   const id = (prev?.id ?? 0) + 1;
-  const pool: readonly Pose[] = ctx.isSleepy ? SLEEPY_POSES : AWAKE_POSES;
+  const pool: readonly Pose[] =
+    ctx.poseStage === 'sleepy_cloak'
+      ? ['sleepy_cloak']
+      : ctx.poseStage === 'sleepy_home'
+        ? ['sleepy_home']
+        : AWAKE_POSES;
   const candidates = pool.filter((p) => p !== prev?.pose);
   const poses = shuffled(candidates.length > 0 ? candidates : pool);
   let best: { pose: Pose; spot: number; flipped: boolean; cost: number } | null = null;
@@ -174,8 +181,13 @@ export const PlayerFloorActivity: React.FC<{
   }, []);
 
   const gender = playerGender === 'male' ? 'male' : 'female';
-  const isSleepy = restState === 'sleepy' || (restState === 'sleeping' && !hasPlacedBed);
-  const ctx: FloorContext = { obstacles, w: box.w, h: box.h, gender, isSleepy };
+  const poseStage: PoseStage =
+    restState === 'sleepy_cloak'
+      ? 'sleepy_cloak'
+      : restState === 'sleepy_undressed' || (restState === 'sleeping' && !hasPlacedBed)
+        ? 'sleepy_home'
+        : 'awake';
+  const ctx: FloorContext = { obstacles, w: box.w, h: box.h, gender, poseStage };
   const ctxRef = useRef(ctx);
   ctxRef.current = ctx;
   const obstacleKey = obstacles
@@ -184,14 +196,19 @@ export const PlayerFloorActivity: React.FC<{
 
   const [activity, setActivity] = useState<Activity>(() => nextActivity(null, ctx));
 
-  // Immediately swap pose pool when entering/exiting late-night sleepy hours (>= 22:00)
+  // Immediately transition pose when restStage advances (awake -> sleepy_cloak -> sleepy_home)
   useEffect(() => {
-    const poseIsSleepy = (SLEEPY_POSES as readonly string[]).includes(activity.pose);
-    if (poseIsSleepy !== isSleepy) {
+    const matchesStage =
+      poseStage === 'sleepy_cloak'
+        ? activity.pose === 'sleepy_cloak'
+        : poseStage === 'sleepy_home'
+          ? activity.pose === 'sleepy_home'
+          : (AWAKE_POSES as readonly string[]).includes(activity.pose);
+    if (!matchesStage) {
       setActivity((prev) => nextActivity(prev, ctxRef.current));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isSleepy]);
+  }, [poseStage]);
 
   useEffect(() => {
     const timer = window.setTimeout(
@@ -209,7 +226,7 @@ export const PlayerFloorActivity: React.FC<{
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [obstacleKey, box.w, box.h, gender]);
 
-  // From 00:00 to 07:00, when a wooden bed is placed in the shop, the player sleeps in bed instead of standing.
+  // Once bedtime arrives and a wooden bed is placed in the shop, the player sleeps in bed instead of standing.
   if (restState === 'sleeping' && hasPlacedBed) {
     return null;
   }
@@ -245,13 +262,17 @@ export const PlayerFloorActivity: React.FC<{
           <img
             src={`/assets/sprites/player_${gender}_${activity.pose}.webp`}
             alt={
-              isSleepy
+              poseStage === 'sleepy_home'
                 ? gender === 'male'
-                  ? 'Nam Phù Thủy đang ngái ngủ lúc đêm khuya'
-                  : 'Nữ Phù Thủy đang ngái ngủ lúc đêm khuya'
-                : gender === 'male'
-                  ? 'Nam Phù Thủy đang làm việc trong tiệm'
-                  : 'Nữ Phù Thủy đang làm việc trong tiệm'
+                  ? 'Nam Phù Thủy đã cởi mũ và áo choàng, chuẩn bị đi ngủ'
+                  : 'Nữ Phù Thủy đã cởi mũ và áo choàng, chuẩn bị đi ngủ'
+                : poseStage === 'sleepy_cloak'
+                  ? gender === 'male'
+                    ? 'Nam Phù Thủy đang ngái ngủ lúc đêm khuya'
+                    : 'Nữ Phù Thủy đang ngái ngủ lúc đêm khuya'
+                  : gender === 'male'
+                    ? 'Nam Phù Thủy đang làm việc trong tiệm'
+                    : 'Nữ Phù Thủy đang làm việc trong tiệm'
             }
             draggable={false}
             className="relative h-full w-auto max-w-none object-contain"

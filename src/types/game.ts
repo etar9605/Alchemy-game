@@ -844,7 +844,12 @@ export interface UpgradeDef {
 
 export type RelicId = 'hat_cauldron' | 'levitation_sphere';
 
-export type WildBountyId = 'bounty_mist_wisp' | 'bounty_shadow_wolf' | 'bounty_stone_beetle';
+export type WildBountyId =
+  | 'bounty_mist_wisp'
+  | 'bounty_shadow_wolf'
+  | 'bounty_stone_beetle'
+  | 'bounty_orchard_thieves'
+  | 'bounty_harbor_ruffians';
 
 export type GuildQuestId = RelicId | WildBountyId;
 
@@ -946,6 +951,8 @@ export interface SaveData {
   guildQuests?: Partial<Record<GuildQuestId, GuildQuestState>>;
   completedNightEmergencies?: string[];
   completedVillagePostings?: Record<string, number>;
+  /** Background music toggle persisted per player save (defaults to false / OFF). */
+  musicEnabled?: boolean;
 }
 
 export const HERBS: Record<HerbId, HerbDef> = {
@@ -8953,4 +8960,5 @@ export const INITIAL_SAVE: SaveData = {
   guildQuests: {},
   completedNightEmergencies: [],
   completedVillagePostings: {},
+  musicEnabled: false,
 };
