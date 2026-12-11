@@ -433,7 +433,7 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
                             src={npc.portraitImg || '/assets/sprites/npc_lyra.webp'}
                             alt={npc.name}
                             referrerPolicy="no-referrer"
-                            className="w-9 h-9 rounded-lg object-cover object-top bg-white border border-[#dfd1ba] shrink-0"
+                            className="npc-cameo w-10 h-10 shrink-0"
                             draggable={false}
                           />
                           <div className="min-w-0">
@@ -632,7 +632,7 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
                 onClick={() => setOnlyMissing((v) => !v)}
                 className={`rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
                   onlyMissing
-                    ? 'border-[#b45309] bg-[#b45309] text-white'
+                    ? 'border-[#2d5a3d] bg-[#2d5a3d] text-white'
                     : 'border-[#dfd1ba] bg-white text-[#5c4938] hover:bg-[#f3ead8]'
                 }`}
               >

@@ -154,31 +154,31 @@ export const GameHUD: React.FC<GameHUDProps> = ({
   }
 
   return (
-    <header className="shrink-0 relative z-30 w-full border-b-2 border-[#8a6d4b]/65 bg-[#fbf6ec] text-[#2c221a] shadow-sm px-2.5 sm:px-4 py-1.5">
-      <div className="mx-auto w-full max-w-[1440px] flex flex-wrap items-center justify-between gap-2">
+    <header className="shrink-0 relative z-30 w-full border-b border-[#cbb99b] bg-[#fbf6ec] text-[#2c221a] shadow-[0_2px_10px_rgba(60,40,20,0.12)] px-3 sm:px-5 py-2">
+      <div className="mx-auto w-full max-w-[1440px] flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         {/* Cluster 1: Day/Time · Gold · Reputation */}
         <div
-          className="flex items-center gap-2 text-xs font-semibold"
+          className="flex items-center gap-2 text-[13px] font-semibold"
           title={sceneLabel}
         >
           <button
             type="button"
             onClick={onCycleTimePhase}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#dfd1ba] bg-white px-2 py-1 text-[#2d5a3d] hover:bg-[#efe4d0] transition-colors cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 h-9 rounded-lg border border-[#dfd1ba] bg-white px-2.5 text-[#2c221a] hover:bg-[#efe4d0] transition-colors cursor-pointer whitespace-nowrap"
             title="Nhấn để chuyển buổi trong ngày (Sáng · Chiều · Hoàng hôn · Đêm)"
           >
-            <PhaseIcon className="w-3.5 h-3.5 shrink-0" />
+            <PhaseIcon className="w-4 h-4 shrink-0 text-[#7c5c3c]" />
             <span className="tabular-nums">Ngày {day}</span>
-            <span className="text-[#6d5a47] font-medium hidden lg:inline">
+            <span className="text-[#6d5a47] font-medium hidden xl:inline">
               · {PHASE_LABELS[timePhase]}
             </span>
           </button>
-          <span className="inline-flex items-center gap-1 rounded-lg border border-[#dfd1ba] bg-white px-2 py-1 text-[#b45309] tabular-nums whitespace-nowrap">
-            <Coins className="w-3.5 h-3.5 shrink-0" />
+          <span className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#dfd1ba] bg-white px-2.5 text-[#2c221a] tabular-nums whitespace-nowrap">
+            <Coins className="w-4 h-4 shrink-0 text-[#b45309]" />
             {gold}
           </span>
-          <span className="hidden sm:inline-flex items-center gap-1 rounded-lg border border-[#dfd1ba] bg-white px-2 py-1 text-[#6d5a47] tabular-nums whitespace-nowrap">
-            <Star className="w-3.5 h-3.5 text-[#d97706] fill-[#d97706] shrink-0" />
+          <span className="hidden sm:inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#dfd1ba] bg-white px-2.5 text-[#2c221a] tabular-nums whitespace-nowrap">
+            <Star className="w-4 h-4 text-[#b45309] fill-[#b45309] shrink-0" />
             {reputation}
           </span>
         </div>
@@ -186,7 +186,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
         {/* Cluster 2: Location Switcher */}
         <nav
           aria-label="Chọn địa điểm"
-          className="relative flex items-center gap-1 rounded-lg border border-[#dfd1ba] bg-[#f3ead8] p-0.5"
+          className="relative flex items-center gap-0.5 rounded-xl border border-[#dfd1ba] bg-[#f3ead8] p-1"
         >
           <button
             type="button"
@@ -194,10 +194,10 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               closePopovers();
               onSelectScene('shop');
             }}
-            className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+            className={`h-8 rounded-lg px-3 text-[13px] font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               scene === 'shop'
-                ? 'bg-[#2d5a3d] text-white shadow-sm'
-                : 'text-[#47382b] hover:bg-[#e5d8c3]'
+                ? 'bg-white text-[#2c221a] shadow-sm ring-1 ring-[#cbb99b]'
+                : 'text-[#5c4938] hover:bg-[#e5d8c3] hover:text-[#2c221a]'
             }`}
             title="Tiệm Thuốc — Pha chế, bài trí & đón khách"
           >
@@ -210,10 +210,10 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               closePopovers();
               onSelectScene('plaza');
             }}
-            className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+            className={`h-8 rounded-lg px-3 text-[13px] font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               scene === 'plaza'
-                ? 'bg-[#2d5a3d] text-white shadow-sm'
-                : 'text-[#47382b] hover:bg-[#e5d8c3]'
+                ? 'bg-white text-[#2c221a] shadow-sm ring-1 ring-[#cbb99b]'
+                : 'text-[#5c4938] hover:bg-[#e5d8c3] hover:text-[#2c221a]'
             }`}
             title="Quảng Trường Làng — Gặp dân làng & sạp hàng"
           >
@@ -227,10 +227,10 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               setMoreMenuOpen(false);
               setMapMenuOpen((o) => !o);
             }}
-            className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+            className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-[13px] font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               isGathering || mapMenuOpen
-                ? 'bg-[#2d5a3d] text-white shadow-sm'
-                : 'text-[#47382b] hover:bg-[#e5d8c3]'
+                ? 'bg-white text-[#2c221a] shadow-sm ring-1 ring-[#cbb99b]'
+                : 'text-[#5c4938] hover:bg-[#e5d8c3] hover:text-[#2c221a]'
             }`}
             title="Mở bản đồ 9 khu vực hái thuốc"
           >
@@ -302,24 +302,24 @@ export const GameHUD: React.FC<GameHUDProps> = ({
         </nav>
 
         {/* Cluster 3: Unified Tools Bar (NPCs, Sổ Hái Thuốc, Dược Thư, Pha Chế, Sắp Xếp, Túi, Tiện ích) */}
-        <div className="relative flex flex-wrap items-center gap-1 rounded-lg border border-[#dfd1ba] bg-[#f3ead8] p-0.5">
+        <div className="relative flex flex-wrap items-center gap-1">
           <button
             type="button"
             onClick={() => {
               closePopovers();
               onToggleNpcDirectory();
             }}
-            className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-2 text-[13px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               isNpcDirectoryOpen
-                ? 'bg-[#b45309] text-white shadow-sm'
-                : 'text-[#2c221a] hover:bg-[#e5d8c3]'
+                ? 'bg-[#e5d8c3] text-[#2c221a] ring-1 ring-inset ring-[#bfa98a]'
+                : 'text-[#2c221a] hover:bg-[#efe4d0]'
             }`}
             title="Danh sách Dân Làng, Sạp Hàng & Đơn Thuốc"
           >
             <Users
-              className={`w-3.5 h-3.5 shrink-0 ${isNpcDirectoryOpen ? 'text-white' : 'text-[#b45309]'}`}
+              className="w-4 h-4 shrink-0 text-[#7c5c3c]"
             />
-            <span className="hidden md:inline">Dân Làng</span>
+            <span className="hidden lg:inline">Dân Làng</span>
             <span className="tabular-nums opacity-85">({totalNpcCount})</span>
           </button>
 
@@ -329,17 +329,17 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               closePopovers();
               onToggleNotebook();
             }}
-            className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-2 text-[13px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               isNotebookOpen
-                ? 'bg-[#2d5a3d] text-white shadow-sm'
-                : 'text-[#2c221a] hover:bg-[#e5d8c3]'
+                ? 'bg-[#e5d8c3] text-[#2c221a] ring-1 ring-inset ring-[#bfa98a]'
+                : 'text-[#2c221a] hover:bg-[#efe4d0]'
             }`}
             title="Sổ Tay Hái Thuốc — Xem đơn đang có & đánh dấu nguyên liệu (N)"
           >
             <ClipboardList
-              className={`w-3.5 h-3.5 shrink-0 ${isNotebookOpen ? 'text-white' : 'text-[#2d5a3d]'}`}
+              className="w-4 h-4 shrink-0 text-[#7c5c3c]"
             />
-            <span className="hidden md:inline">Sổ Hái Thuốc</span>
+            <span className="hidden lg:inline">Sổ Hái Thuốc</span>
             {activeOrderCount > 0 && (
               <span className="tabular-nums opacity-85">({activeOrderCount})</span>
             )}
@@ -351,11 +351,11 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               closePopovers();
               onOpenGrimoire('recipes');
             }}
-            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-[#2c221a] hover:bg-[#e5d8c3] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2 text-[13px] font-semibold text-[#2c221a] hover:bg-[#efe4d0] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             title="Dược Thư — Công thức, cẩm nang kiếm nguyên liệu & dự báo (G)"
           >
-            <BookOpen className="w-3.5 h-3.5 text-[#7c5c3c] shrink-0" />
-            <span className="hidden md:inline">Dược Thư</span>
+            <BookOpen className="w-4 h-4 text-[#7c5c3c] shrink-0" />
+            <span className="hidden lg:inline">Dược Thư</span>
           </button>
 
           <button
@@ -365,10 +365,10 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               onOpenBrew();
             }}
             disabled={isDecoratingShop}
-            className="inline-flex items-center gap-1 rounded-md bg-[#2d5a3d] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#234730] disabled:opacity-45 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#2d5a3d] px-3.5 text-[13px] font-semibold text-white shadow-sm hover:bg-[#234730] disabled:opacity-45 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             title="Mở Vạc Pha Chế (B)"
           >
-            <FlaskConical className="w-3.5 h-3.5 shrink-0" />
+            <FlaskConical className="w-4 h-4 shrink-0" />
             <span className="hidden sm:inline">Pha Chế</span>
           </button>
 
@@ -378,15 +378,15 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               closePopovers();
               onToggleDecorateShop();
             }}
-            className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-2 text-[13px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               isDecoratingShop
-                ? 'bg-[#b45309] text-white shadow-sm'
-                : 'text-[#2c221a] hover:bg-[#e5d8c3]'
+                ? 'bg-[#e5d8c3] text-[#2c221a] ring-1 ring-inset ring-[#bfa98a]'
+                : 'text-[#2c221a] hover:bg-[#efe4d0]'
             }`}
             title="Sắp xếp & trang trí đồ đạc trong Tiệm Thuốc"
           >
-            <Move className={`w-3.5 h-3.5 shrink-0 ${isDecoratingShop ? 'text-white' : 'text-[#b45309]'}`} />
-            <span className="hidden xl:inline">{isDecoratingShop ? 'Xong Sắp Xếp' : 'Sắp Xếp'}</span>
+            <Move className="w-4 h-4 shrink-0 text-[#7c5c3c]" />
+            <span className="hidden 2xl:inline">{isDecoratingShop ? 'Xong Sắp Xếp' : 'Sắp Xếp'}</span>
           </button>
 
           <button
@@ -396,12 +396,12 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               setMoreMenuOpen(false);
               setSatchelOpen((o) => !o);
             }}
-            className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              satchelOpen ? 'bg-[#8a6d4b] text-white' : 'text-[#2c221a] hover:bg-[#e5d8c3]'
+            className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-2 text-[13px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              satchelOpen ? 'bg-[#e5d8c3] text-[#2c221a] ring-1 ring-inset ring-[#bfa98a]' : 'text-[#2c221a] hover:bg-[#efe4d0]'
             }`}
             title="Xem nhanh túi đồ & nguyên liệu"
           >
-            <Backpack className="w-3.5 h-3.5 shrink-0" />
+            <Backpack className="w-4 h-4 shrink-0 text-[#7c5c3c]" />
             <span className="tabular-nums">{potions.length}</span>
           </button>
 
@@ -412,8 +412,8 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               setSatchelOpen(false);
               setMoreMenuOpen((o) => !o);
             }}
-            className={`rounded-md p-1.5 transition-colors cursor-pointer ${
-              moreMenuOpen ? 'bg-[#8a6d4b] text-white' : 'text-[#5c4938] hover:bg-[#e5d8c3]'
+            className={`h-9 w-9 inline-flex items-center justify-center rounded-lg transition-colors cursor-pointer ${
+              moreMenuOpen ? 'bg-[#e5d8c3] text-[#2c221a] ring-1 ring-inset ring-[#bfa98a]' : 'text-[#5c4938] hover:bg-[#efe4d0]'
             }`}
             title="Tiện ích (Quầy hàng, Nâng cấp tiệm, Ngày mới, Toàn cảnh, Âm thanh, Tạm dừng)"
             aria-label="Tiện ích khác"
@@ -446,11 +446,11 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                 <div className="grid grid-cols-2 gap-1.5 mb-2.5 text-[11px] font-semibold">
                   <div className="rounded-lg border border-[#dfd1ba] bg-white px-2.5 py-1.5 text-[#2c221a] tabular-nums flex items-center justify-between">
                     <span>Lọ rỗng</span>
-                    <span className="text-[#0369a1]">{emptyVials}</span>
+                    <span>{emptyVials}</span>
                   </div>
                   <div className="rounded-lg border border-[#dfd1ba] bg-white px-2.5 py-1.5 text-[#2c221a] tabular-nums flex items-center justify-between">
                     <span>Giấy nhãn</span>
-                    <span className="text-[#b45309]">{labelPaper}</span>
+                    <span>{labelPaper}</span>
                   </div>
                 </div>
                 {topHeldHerbs.length > 0 ? (
@@ -517,9 +517,9 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                     setMoreMenuOpen(false);
                     onOpenCounter();
                   }}
-                  className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#2c221a] hover:bg-[#efe4d0] transition-colors cursor-pointer"
+                  className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-semibold text-[#2c221a] hover:bg-[#efe4d0] transition-colors cursor-pointer"
                 >
-                  <ShoppingBag className="w-4 h-4 text-[#2d5a3d]" />
+                  <ShoppingBag className="w-4 h-4 text-[#7c5c3c]" />
                   <span>Quầy Trưng Bày Thuốc</span>
                 </button>
                 <button
@@ -528,9 +528,9 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                     setMoreMenuOpen(false);
                     onOpenGrimoire('upgrades');
                   }}
-                  className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#2c221a] hover:bg-[#efe4d0] transition-colors cursor-pointer"
+                  className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-semibold text-[#2c221a] hover:bg-[#efe4d0] transition-colors cursor-pointer"
                 >
-                  <Store className="w-4 h-4 text-[#b45309]" />
+                  <Store className="w-4 h-4 text-[#7c5c3c]" />
                   <span>Nâng Cấp Tiệm</span>
                 </button>
                 <button
@@ -539,9 +539,9 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                     setMoreMenuOpen(false);
                     onOpenGrimoire('forecast');
                   }}
-                  className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#2c221a] hover:bg-[#efe4d0] transition-colors cursor-pointer"
+                  className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-semibold text-[#2c221a] hover:bg-[#efe4d0] transition-colors cursor-pointer"
                 >
-                  <Compass className="w-4 h-4 text-[#4338ca]" />
+                  <Compass className="w-4 h-4 text-[#7c5c3c]" />
                   <span>Dự Báo Thảo Mộc</span>
                 </button>
                 <button
@@ -550,9 +550,9 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                     setMoreMenuOpen(false);
                     onRestMorning();
                   }}
-                  className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#2c221a] hover:bg-[#efe4d0] transition-colors cursor-pointer"
+                  className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-semibold text-[#2c221a] hover:bg-[#efe4d0] transition-colors cursor-pointer"
                 >
-                  <Sunrise className="w-4 h-4 text-[#d97706]" />
+                  <Sunrise className="w-4 h-4 text-[#7c5c3c]" />
                   <span>Nghỉ Sang Ngày Mới</span>
                 </button>
                 <button
@@ -561,9 +561,9 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                     setMoreMenuOpen(false);
                     onTogglePanoramic();
                   }}
-                  className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#2c221a] hover:bg-[#efe4d0] transition-colors cursor-pointer"
+                  className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-semibold text-[#2c221a] hover:bg-[#efe4d0] transition-colors cursor-pointer"
                 >
-                  <EyeOff className="w-4 h-4 text-[#5c4938]" />
+                  <EyeOff className="w-4 h-4 text-[#7c5c3c]" />
                   <span>Ẩn Giao Diện (Toàn cảnh)</span>
                 </button>
                 <button
@@ -571,12 +571,12 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                   onClick={() => {
                     onToggleMute();
                   }}
-                  className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#2c221a] hover:bg-[#efe4d0] transition-colors cursor-pointer"
+                  className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-semibold text-[#2c221a] hover:bg-[#efe4d0] transition-colors cursor-pointer"
                 >
                   {muted ? (
-                    <VolumeX className="w-4 h-4 text-[#5c4938]" />
+                    <VolumeX className="w-4 h-4 text-[#7c5c3c]" />
                   ) : (
-                    <Volume2 className="w-4 h-4 text-[#2d5a3d]" />
+                    <Volume2 className="w-4 h-4 text-[#7c5c3c]" />
                   )}
                   <span>{muted ? 'Bật Âm Thanh' : 'Tắt Âm Thanh'}</span>
                 </button>
@@ -587,9 +587,9 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                     setMoreMenuOpen(false);
                     onPause();
                   }}
-                  className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#2c221a] hover:bg-[#efe4d0] transition-colors cursor-pointer"
+                  className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-semibold text-[#2c221a] hover:bg-[#efe4d0] transition-colors cursor-pointer"
                 >
-                  <Pause className="w-4 h-4 text-[#5c4938]" />
+                  <Pause className="w-4 h-4 text-[#7c5c3c]" />
                   <span>Tạm Dừng (Esc)</span>
                 </button>
               </motion.div>

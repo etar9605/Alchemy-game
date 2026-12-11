@@ -146,7 +146,7 @@ export const NpcDirectoryPanel: React.FC<NpcDirectoryPanelProps> = ({
             type="button"
             onClick={() => setFilter('vendors')}
             className={`rounded-md py-1 transition-colors cursor-pointer ${
-              filter === 'vendors' ? 'bg-[#b45309] text-white' : 'text-[#5c4938] hover:bg-[#e5d8c3]'
+              filter === 'vendors' ? 'bg-[#2d5a3d] text-white' : 'text-[#5c4938] hover:bg-[#e5d8c3]'
             }`}
           >
             Bán hàng ({counts.vendors})
@@ -198,7 +198,7 @@ export const NpcDirectoryPanel: React.FC<NpcDirectoryPanelProps> = ({
                     src={v.portraitImg || '/assets/sprites/npc_lyra.webp'}
                     alt={v.name}
                     referrerPolicy="no-referrer"
-                    className="w-12 h-14 rounded-lg object-cover object-top bg-[#f6efe2] border border-[#dfd1ba] shrink-0"
+                    className="npc-cameo w-14 h-14 shrink-0"
                     draggable={false}
                   />
                   <div className="min-w-0 flex-1">
@@ -258,7 +258,7 @@ export const NpcDirectoryPanel: React.FC<NpcDirectoryPanelProps> = ({
                         onOpenNpcShop(v.id, 'shop');
                         onClose();
                       }}
-                      className="inline-flex items-center gap-1 rounded-lg bg-[#b45309] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#92400e] transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-lg bg-[#2d5a3d] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#234730] transition-colors cursor-pointer"
                     >
                       <Store className="w-3 h-3" />
                       Mở Sạp
@@ -273,7 +273,7 @@ export const NpcDirectoryPanel: React.FC<NpcDirectoryPanelProps> = ({
                         onOpenNpcShop(v.id, 'order');
                         onClose();
                       }}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#cde5d5] bg-[#edf7f0] px-2.5 py-1 text-[11px] font-semibold text-[#166534] hover:bg-[#dcfce7] transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#bfa98a] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#2c221a] hover:bg-[#f3ead8] transition-colors cursor-pointer"
                     >
                       <ShoppingBag className="w-3 h-3" />
                       Giao Thuốc

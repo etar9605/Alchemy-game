@@ -834,7 +834,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                       onDoneEditing();
                       onGoToCarpenterShop();
                     }}
-                    className="inline-flex items-center gap-1 rounded-lg bg-[#b45309] px-2.5 py-0.5 text-[11px] font-semibold text-white hover:bg-[#92400e] transition-colors cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-1 rounded-lg bg-[#2d5a3d] px-2.5 py-0.5 text-[11px] font-semibold text-white hover:bg-[#234730] transition-colors cursor-pointer whitespace-nowrap"
                   >
                     <Hammer className="w-3 h-3" />
                     Mua thêm ở Tiệm Mộc

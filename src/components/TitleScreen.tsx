@@ -56,7 +56,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               onClick={() => onSelectGender('female')}
               className={`group flex flex-col items-center rounded-2xl border-2 px-5 py-3 transition-all cursor-pointer ${
                 selectedGender === 'female'
-                  ? 'border-[#6ee7b7] bg-[#1e3a29]/90 shadow-[0_8px_24px_rgba(16,185,129,0.28)] scale-[1.03]'
+                  ? 'border-[#e9d3a6] bg-[#2c221a]/85 shadow-[0_8px_24px_rgba(0,0,0,0.35)] scale-[1.03]'
                   : 'border-[#7c5c3c]/70 bg-[#231b15]/80 opacity-80 hover:opacity-100 hover:border-[#bfa98a]'
               }`}
             >
@@ -80,7 +80,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               onClick={() => onSelectGender('male')}
               className={`group flex flex-col items-center rounded-2xl border-2 px-5 py-3 transition-all cursor-pointer ${
                 selectedGender === 'male'
-                  ? 'border-[#6ee7b7] bg-[#1e3a29]/90 shadow-[0_8px_24px_rgba(16,185,129,0.28)] scale-[1.03]'
+                  ? 'border-[#e9d3a6] bg-[#2c221a]/85 shadow-[0_8px_24px_rgba(0,0,0,0.35)] scale-[1.03]'
                   : 'border-[#7c5c3c]/70 bg-[#231b15]/80 opacity-80 hover:opacity-100 hover:border-[#bfa98a]'
               }`}
             >
@@ -106,7 +106,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             <>
               <button
                 onClick={onStartContinue}
-                className="rounded-xl bg-[#2d5a3d] border border-[#6ee7b7]/40 px-7 py-3 text-sm font-bold text-white shadow-lg hover:bg-[#234730] transition-colors cursor-pointer whitespace-nowrap"
+                className="rounded-xl bg-[#2d5a3d] px-7 py-3 text-sm font-bold text-white shadow-lg hover:bg-[#234730] transition-colors cursor-pointer whitespace-nowrap"
               >
                 Chơi Tiếp (Ngày {savedDay} · {savedGold} Vàng)
               </button>
@@ -120,7 +120,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           ) : (
             <button
               onClick={onStartNew}
-              className="rounded-xl bg-[#2d5a3d] border border-[#6ee7b7]/40 px-8 py-3.5 text-base font-bold text-white shadow-lg hover:bg-[#234730] transition-colors cursor-pointer whitespace-nowrap"
+              className="rounded-xl bg-[#2d5a3d] px-8 py-3.5 text-base font-bold text-white shadow-lg hover:bg-[#234730] transition-colors cursor-pointer whitespace-nowrap"
             >
               Bắt Đầu Chơi
             </button>

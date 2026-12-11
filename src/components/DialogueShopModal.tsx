@@ -215,7 +215,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                   src={portraitUrl}
                   alt={npc.name}
                   referrerPolicy="no-referrer"
-                  className="h-14 w-auto rounded-xl border border-[#dfd1ba] bg-white px-1 py-0.5 object-contain shadow-sm"
+                  className="npc-cameo h-14 w-14"
                   draggable={false}
                 />
                 {npc.portraitImgSecondary && (
@@ -223,7 +223,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                     src={npc.portraitImgSecondary}
                     alt={npc.name}
                     referrerPolicy="no-referrer"
-                    className="h-14 w-auto rounded-xl border border-[#dfd1ba] bg-white px-1 py-0.5 object-contain shadow-sm"
+                    className="npc-cameo h-14 w-14"
                     draggable={false}
                   />
                 )}
@@ -274,7 +274,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                   setTab('shop');
                 }}
                 className={`flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                  tab === 'shop' ? 'bg-[#b45309] text-white' : 'text-[#5c4938] hover:bg-[#e5d8c3]'
+                  tab === 'shop' ? 'bg-[#2d5a3d] text-white' : 'text-[#5c4938] hover:bg-[#e5d8c3]'
                 }`}
               >
                 <Store className="w-3.5 h-3.5" />
@@ -309,7 +309,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                 setTab('story');
               }}
               className={`flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                tab === 'story' ? 'bg-[#4f46e5] text-white' : 'text-[#5c4938] hover:bg-[#e5d8c3]'
+                tab === 'story' ? 'bg-[#2d5a3d] text-white' : 'text-[#5c4938] hover:bg-[#e5d8c3]'
               }`}
             >
               <MessageCircle className="w-3.5 h-3.5" />
@@ -568,7 +568,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                         <button
                           type="button"
                           onClick={() => setTab('shop')}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#b45309] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#92400e] transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#2d5a3d] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#234730] transition-colors cursor-pointer"
                         >
                           <Store className="w-3.5 h-3.5" />
                           Xem sạp nguyên liệu của {npc.name}
@@ -577,7 +577,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                       <button
                         type="button"
                         onClick={() => setTab('story')}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#4f46e5] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#4338ca] transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#bfa98a] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#2c221a] hover:bg-[#f3ead8] transition-colors cursor-pointer"
                       >
                         <MessageCircle className="w-3.5 h-3.5" />
                         Trò chuyện &amp; Nghe kể chuyện
@@ -700,7 +700,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                   <div className="mt-3 flex justify-end">
                     <button
                       onClick={handleNextStory}
-                      className="rounded-xl bg-[#b45309] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#92400e] transition-colors cursor-pointer"
+                      className="rounded-xl bg-[#2d5a3d] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#234730] transition-colors cursor-pointer"
                     >
                       {storyStep + 1 < storyLines.length
                         ? 'Nghe tiếp'
@@ -804,7 +804,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                           }),
                         )
                       }
-                      className="rounded-lg border border-[#cde5d5] bg-[#edf7f0] px-2.5 py-1 text-[11px] font-medium text-[#166534] hover:bg-[#dcfce7] cursor-pointer"
+                      className="rounded-lg border border-[#bfa98a] bg-white px-2.5 py-1 text-[11px] font-medium text-[#2c221a] hover:bg-[#f3ead8] cursor-pointer"
                     >
                       Mời trà &amp; Tán gẫu
                     </button>

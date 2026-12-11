@@ -102,3 +102,12 @@
 .animate-golden-pulse {
   animation: goldenPulse 2.8s ease-in-out infinite;
 }
+
+/* Villager portrait cameo: face-focused crop on soft watercolor paper, matching the painted art */
+.npc-cameo {
+  object-fit: cover;
+  object-position: 50% 4%;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 50% 35%, #fbf6ec 0%, #efe4d0 60%, #e2d3b8 100%);
+  box-shadow: 0 0 0 2px #fbf6ec, 0 0 0 3px #cbb99b, 0 2px 6px rgba(60, 40, 20, 0.18);
+}

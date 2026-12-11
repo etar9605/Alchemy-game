@@ -381,7 +381,7 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
               <button
                 type="button"
                 onClick={() => onGoToNpcVendor('lao_thao')}
-                className="inline-flex items-center gap-1 rounded-lg bg-[#b45309] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#92400e] cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1 rounded-lg bg-[#2d5a3d] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#234730] cursor-pointer whitespace-nowrap"
               >
                 <Store className="w-3 h-3" />
                 Mua Lọ

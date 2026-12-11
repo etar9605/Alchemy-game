@@ -364,7 +364,7 @@ export const GrimoireModal: React.FC<GrimoireModalProps> = ({
               onClick={() => setTierFilter(t.id)}
               className={`rounded-lg border px-2 py-1 text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                 tierFilter === t.id
-                  ? 'border-[#b45309] bg-[#b45309] text-white'
+                  ? 'border-[#2d5a3d] bg-[#2d5a3d] text-white'
                   : 'border-[#dfd1ba] bg-white text-[#5c4938] hover:bg-[#f3ead8]'
               }`}
             >
@@ -427,7 +427,7 @@ export const GrimoireModal: React.FC<GrimoireModalProps> = ({
             </h2>
           </div>
           <div className="flex items-center gap-4">
-            <span className="inline-flex items-center gap-1.5 text-sm font-bold text-[#b45309] tabular-nums">
+            <span className="inline-flex items-center gap-1.5 text-sm font-bold text-[#b45309] tabular-nums whitespace-nowrap">
               <Coins className="w-4 h-4" />
               {gold} Vàng
             </span>
@@ -442,61 +442,61 @@ export const GrimoireModal: React.FC<GrimoireModalProps> = ({
         </div>
 
         {/* Tabs */}
-        <div className="flex flex-wrap gap-2 border-b border-[#e5d8c3] bg-[#f7f0e2] px-5 sm:px-6 py-2.5">
+        <div role="tablist" className="shrink-0 flex gap-1 overflow-x-auto [scrollbar-width:thin] border-b border-[#e5d8c3] bg-[#f7f0e2] px-3 sm:px-5">
           <button
             onClick={() => setTab('recipes')}
-            className={`flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-              tab === 'recipes' ? 'bg-[#2d5a3d] text-white' : 'text-[#5c4938] hover:bg-[#e5d8c3]'
+            className={`flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+              tab === 'recipes' ? 'border-[#2d5a3d] text-[#2c221a]' : 'border-transparent text-[#6d5a47] hover:text-[#2c221a] hover:border-[#cbb99b]'
             }`}
           >
-            <BookOpen className="w-3.5 h-3.5" />
+            <BookOpen className="w-4 h-4" />
             <span>Công Thức ({RECIPE_LIST.length}/{RECIPE_LIST.length})</span>
           </button>
           <button
             onClick={() => setTab('guide')}
-            className={`flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-              tab === 'guide' ? 'bg-[#0f766e] text-white' : 'text-[#5c4938] hover:bg-[#e5d8c3]'
+            className={`flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+              tab === 'guide' ? 'border-[#2d5a3d] text-[#2c221a]' : 'border-transparent text-[#6d5a47] hover:text-[#2c221a] hover:border-[#cbb99b]'
             }`}
           >
-            <Compass className="w-3.5 h-3.5" />
+            <Compass className="w-4 h-4" />
             <span>Cách Kiếm Nguyên Liệu</span>
           </button>
           <button
             onClick={() => setTab('forecast')}
-            className={`flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-              tab === 'forecast' ? 'bg-[#6d28d9] text-white' : 'text-[#5c4938] hover:bg-[#e5d8c3]'
+            className={`flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+              tab === 'forecast' ? 'border-[#2d5a3d] text-[#2c221a]' : 'border-transparent text-[#6d5a47] hover:text-[#2c221a] hover:border-[#cbb99b]'
             }`}
           >
-            {hasCompass ? <Sparkles className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
+            {hasCompass ? <Sparkles className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
             <span>
               Dự Báo Thảo Mộc{hasCompass ? ` (${spawningNowCount} đang mọc)` : ''}
             </span>
           </button>
           <button
             onClick={() => setTab('herbs')}
-            className={`flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-              tab === 'herbs' ? 'bg-[#2d5a3d] text-white' : 'text-[#5c4938] hover:bg-[#e5d8c3]'
+            className={`flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+              tab === 'herbs' ? 'border-[#2d5a3d] text-[#2c221a]' : 'border-transparent text-[#6d5a47] hover:text-[#2c221a] hover:border-[#cbb99b]'
             }`}
           >
-            <Leaf className="w-3.5 h-3.5" />
+            <Leaf className="w-4 h-4" />
             <span>Phân Loại ({allHerbIds.length})</span>
           </button>
           <button
             onClick={() => setTab('upgrades')}
-            className={`flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-              tab === 'upgrades' ? 'bg-[#b45309] text-white' : 'text-[#5c4938] hover:bg-[#e5d8c3]'
+            className={`flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+              tab === 'upgrades' ? 'border-[#2d5a3d] text-[#2c221a]' : 'border-transparent text-[#6d5a47] hover:text-[#2c221a] hover:border-[#cbb99b]'
             }`}
           >
-            <Store className="w-3.5 h-3.5" />
+            <Store className="w-4 h-4" />
             <span>Nâng Cấp ({upgrades.length}/{UPGRADES.length})</span>
           </button>
           <button
             onClick={() => setTab('wardrobe')}
-            className={`flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-              tab === 'wardrobe' ? 'bg-[#4f46e5] text-white' : 'text-[#5c4938] hover:bg-[#e5d8c3]'
+            className={`flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+              tab === 'wardrobe' ? 'border-[#2d5a3d] text-[#2c221a]' : 'border-transparent text-[#6d5a47] hover:text-[#2c221a] hover:border-[#cbb99b]'
             }`}
           >
-            <Sparkles className="w-3.5 h-3.5" />
+            <Sparkles className="w-4 h-4" />
             <span>Hành Trang</span>
           </button>
         </div>
@@ -679,7 +679,7 @@ export const GrimoireModal: React.FC<GrimoireModalProps> = ({
                           <button
                             type="button"
                             onClick={() => onGoToNpcVendor(vendorNpc.id)}
-                            className="inline-flex items-center gap-1 rounded-lg bg-[#b45309] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#92400e] transition-colors cursor-pointer"
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#2d5a3d] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#234730] transition-colors cursor-pointer"
                           >
                             <Store className="w-3.5 h-3.5" />
                             Ghé {vendorNpc.name}
@@ -746,7 +746,7 @@ export const GrimoireModal: React.FC<GrimoireModalProps> = ({
                             <button
                               type="button"
                               onClick={() => onGoToNpcVendor(vendorNpc.id)}
-                              className="inline-flex items-center gap-1 rounded-lg bg-[#b45309] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#92400e] transition-colors cursor-pointer"
+                              className="inline-flex items-center gap-1 rounded-lg bg-[#2d5a3d] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#234730] transition-colors cursor-pointer"
                             >
                               <Store className="w-3 h-3" />
                               Ghé {vendorNpc.name}
@@ -766,7 +766,7 @@ export const GrimoireModal: React.FC<GrimoireModalProps> = ({
             <div className="space-y-4">
               {!hasCompass ? (
                 <div className="rounded-2xl border border-[#d8ccf2] bg-gradient-to-br from-[#f8f5ff] to-[#f3ead8] p-6 text-center space-y-4">
-                  <div className="mx-auto w-14 h-14 rounded-2xl bg-[#ede9fe] border border-[#c4b5fd] flex items-center justify-center text-[#6d28d9]">
+                  <div className="mx-auto w-14 h-14 rounded-2xl bg-[#edf7f0] border border-[#cde5d5] flex items-center justify-center text-[#2d5a3d]">
                     <Lock className="w-7 h-7" />
                   </div>
                   <div className="max-w-lg mx-auto space-y-2">
@@ -784,7 +784,7 @@ export const GrimoireModal: React.FC<GrimoireModalProps> = ({
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-left max-w-2xl mx-auto">
                     <div className="rounded-xl border border-[#e0d4f5] bg-white p-3">
-                      <div className="text-xs font-bold text-[#6d28d9]">
+                      <div className="text-xs font-bold text-[#2d5a3d]">
                         La Bàn Dò Mạch Thảo Mộc
                       </div>
                       <div className="text-[11px] font-semibold text-[#b45309] mt-0.5">75 Vàng</div>
@@ -793,7 +793,7 @@ export const GrimoireModal: React.FC<GrimoireModalProps> = ({
                       </p>
                     </div>
                     <div className="rounded-xl border border-[#e0d4f5] bg-white p-3">
-                      <div className="text-xs font-bold text-[#6d28d9]">
+                      <div className="text-xs font-bold text-[#2d5a3d]">
                         Kính Chiêm Tinh 3 Ngày
                       </div>
                       <div className="text-[11px] font-semibold text-[#b45309] mt-0.5">145 Vàng</div>
@@ -802,7 +802,7 @@ export const GrimoireModal: React.FC<GrimoireModalProps> = ({
                       </p>
                     </div>
                     <div className="rounded-xl border border-[#e0d4f5] bg-white p-3">
-                      <div className="text-xs font-bold text-[#6d28d9]">
+                      <div className="text-xs font-bold text-[#2d5a3d]">
                         Chuông Gió Dẫn Tinh
                       </div>
                       <div className="text-[11px] font-semibold text-[#b45309] mt-0.5">110 Vàng</div>
@@ -816,7 +816,7 @@ export const GrimoireModal: React.FC<GrimoireModalProps> = ({
                     <button
                       type="button"
                       onClick={() => onGoToNpcVendor('lyra')}
-                      className="inline-flex items-center gap-2 rounded-xl bg-[#6d28d9] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#5b21b6] shadow-md transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-2 rounded-xl bg-[#2d5a3d] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#234730] shadow-md transition-colors cursor-pointer"
                     >
                       <Sparkles className="w-4 h-4" />
                       Ghé Quầy Chiêm Tinh Pháp Sư Lyra
@@ -829,7 +829,7 @@ export const GrimoireModal: React.FC<GrimoireModalProps> = ({
                   <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#d8ccf2] bg-[#f5f0ff] px-4 py-3 text-xs text-[#3b1d6b]">
                     <div className="space-y-0.5">
                       <div className="font-bold flex items-center gap-1.5">
-                        <Sparkles className="w-4 h-4 text-[#6d28d9]" />
+                        <Sparkles className="w-4 h-4 text-[#2d5a3d]" />
                         <span>
                           Đang soi mạch: Ngày {day} · {TIME_PHASE_VI[timePhase]} (Tầm nhìn:{' '}
                           {hasAstrology ? '3 ngày tới' : 'Hôm nay'})
@@ -846,7 +846,7 @@ export const GrimoireModal: React.FC<GrimoireModalProps> = ({
                       <button
                         type="button"
                         onClick={() => onGoToNpcVendor('lyra')}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#6d28d9] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#5b21b6] transition-colors cursor-pointer shrink-0"
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#2d5a3d] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#234730] transition-colors cursor-pointer shrink-0"
                       >
                         <Store className="w-3.5 h-3.5" />
                         Nâng cấp ở Pháp Sư Lyra
@@ -864,7 +864,7 @@ export const GrimoireModal: React.FC<GrimoireModalProps> = ({
                           value={forecastSearch}
                           onChange={(e) => setForecastSearch(e.target.value)}
                           placeholder="Tìm tên thảo mộc hoặc bản đồ..."
-                          className="w-full rounded-lg border border-[#dfd1ba] bg-white pl-8 pr-7 py-1.5 text-xs text-[#2c221a] placeholder:text-[#9c8770] focus:outline-none focus:border-[#6d28d9]"
+                          className="w-full rounded-lg border border-[#dfd1ba] bg-white pl-8 pr-7 py-1.5 text-xs text-[#2c221a] placeholder:text-[#9c8770] focus:outline-none focus:border-[#2d5a3d]"
                         />
                         {forecastSearch && (
                           <button
@@ -892,7 +892,7 @@ export const GrimoireModal: React.FC<GrimoireModalProps> = ({
                             onClick={() => setForecastModeFilter(mode.id)}
                             className={`rounded-lg border px-2.5 py-1 transition-colors cursor-pointer whitespace-nowrap ${
                               forecastModeFilter === mode.id
-                                ? 'border-[#6d28d9] bg-[#6d28d9] text-white'
+                                ? 'border-[#2d5a3d] bg-[#2d5a3d] text-white'
                                 : 'border-[#dfd1ba] bg-white text-[#5c4938] hover:bg-[#f3ead8]'
                             }`}
                           >
@@ -969,7 +969,7 @@ export const GrimoireModal: React.FC<GrimoireModalProps> = ({
                                 </div>
 
                                 <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                                  <span className="inline-flex items-center gap-0.5 rounded bg-[#eef2ff] px-1.5 py-0.5 text-[10px] font-semibold text-[#3730a3]">
+                                  <span className="inline-flex items-center gap-0.5 rounded bg-[#f3ead8] px-1.5 py-0.5 text-[10px] font-semibold text-[#47382b]">
                                     <MapPin className="w-2.5 h-2.5" />
                                     {mapMeta.name}
                                   </span>
@@ -985,7 +985,7 @@ export const GrimoireModal: React.FC<GrimoireModalProps> = ({
 
                                 <div className="mt-2 space-y-1 text-[11px]">
                                   <div className="flex items-center gap-1 text-[#5c4938]">
-                                    <Clock className="w-3 h-3 text-[#6d28d9] shrink-0" />
+                                    <Clock className="w-3 h-3 text-[#2d5a3d] shrink-0" />
                                     <span>
                                       Ưa thích:{' '}
                                       <strong>
@@ -1081,7 +1081,7 @@ export const GrimoireModal: React.FC<GrimoireModalProps> = ({
                           {u.description}
                         </p>
                         {vendorNpc && (
-                          <div className="mt-1.5 text-[11px] font-semibold text-[#6d28d9]">
+                          <div className="mt-1.5 text-[11px] font-semibold text-[#2d5a3d]">
                             Bán độc quyền tại quầy {vendorNpc.name} (Quảng Trường)
                           </div>
                         )}
@@ -1099,7 +1099,7 @@ export const GrimoireModal: React.FC<GrimoireModalProps> = ({
                         <button
                           type="button"
                           onClick={() => onGoToNpcVendor(vendorNpc.id)}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-[#6d28d9] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#5b21b6] transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-[#2d5a3d] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#234730] transition-colors cursor-pointer"
                         >
                           <Sparkles className="w-3.5 h-3.5" />
                           Mua tại {vendorNpc.name}
@@ -1111,7 +1111,7 @@ export const GrimoireModal: React.FC<GrimoireModalProps> = ({
                             onBuyUpgrade(u.id);
                           }}
                           disabled={!canAfford}
-                          className="rounded-xl bg-[#b45309] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#92400e] disabled:opacity-45 transition-colors cursor-pointer"
+                          className="rounded-xl bg-[#2d5a3d] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#234730] disabled:opacity-45 transition-colors cursor-pointer"
                         >
                           Mua Nâng Cấp
                         </button>
