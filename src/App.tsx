@@ -441,8 +441,9 @@ export default function App() {
   const handleReopenShop = useCallback(() => {
     soundEngine.playTalk();
     setIsResting(false);
-    const firstWaiting = dailyShopVisitors.find((id) => !departedNpcs.includes(id)) || null;
-    setActiveNpcId(firstWaiting);
+    const waiting = dailyShopVisitors.filter((id) => !departedNpcs.includes(id));
+    // The customer who was at the counter before closing comes back first.
+    setActiveNpcId((prev) => (prev && waiting.includes(prev) ? prev : waiting[0] || null));
     showToast('Tiệm mở cửa trở lại.');
   }, [dailyShopVisitors, departedNpcs, showToast]);
 
