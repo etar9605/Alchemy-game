@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   Check,
@@ -58,6 +58,7 @@ interface DialogueShopModalProps {
   upgrades: UpgradeId[];
   npcHearts: Record<NpcId, number>;
   npcStoryIndex: Record<NpcId, number>;
+  npcStoryDay: Partial<Record<NpcId, number>>;
   npcActiveOrders: Record<NpcId, number | null>;
   onClose: () => void;
   onSellPotionToNpc: (npcId: NpcId, potionUid: string) => void;
@@ -89,6 +90,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
   upgrades,
   npcHearts,
   npcStoryIndex,
+  npcStoryDay,
   npcActiveOrders,
   onClose,
   onSellPotionToNpc,
@@ -123,6 +125,14 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
   const [chatHistory, setChatHistory] = useState<{ role: 'player' | 'npc'; text: string }[]>([]);
   const [topicTurnCount, setTopicTurnCount] = useState(0);
   const [rewardedModalChat, setRewardedModalChat] = useState(false);
+  const [storyGoodbye, setStoryGoodbye] = useState<string | null>(null);
+  const leaveTimerRef = useRef<number | null>(null);
+  useEffect(
+    () => () => {
+      if (leaveTimerRef.current !== null) window.clearTimeout(leaveTimerRef.current);
+    },
+    [],
+  );
 
   if (mode === 'npc' && npcId) {
     const npc = NPCS[npcId];
@@ -131,6 +141,8 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
     const allStories = getNpcAllStories(npc);
     const sIdx = (npcStoryIndex[npcId] || 0) % allStories.length;
     const storyLines = allStories[sIdx];
+    const toldStoryToday = npcStoryDay[npcId] === day;
+    const say = (text: string) => formatNpcDialogue(text, playerGender, npcId);
     const hearts = npcHearts[npcId] || 0;
     const bonusGold =
       (upgrades.includes('forest_lanterns') ? 5 : 0) +
@@ -145,8 +157,28 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
       if (storyStep + 1 < storyLines.length) {
         setStoryStep(storyStep + 1);
       } else {
+        // One story per NPC per day: after it they say goodbye and go.
         setStoryStep(0);
         onAdvanceStory(npcId);
+        // A customer still waiting to buy stays until the purchase is done.
+        if (order && !soldFeedback) {
+          setStoryGoodbye(say('Kể xong rồi, {ta} còn chờ mua thuốc nên chưa về đâu. Mua xong {ta} mới chào {ban} nhé!'));
+          return;
+        }
+        const goodbye = getScriptedTopicReply(npc, 'farewell', {
+          day,
+          playerGender,
+          hasVendorShop: hasVendorGoods,
+          scene,
+          variantOffset: topicTurnCount,
+        });
+        setStoryGoodbye(goodbye);
+        if (leaveTimerRef.current !== null) window.clearTimeout(leaveTimerRef.current);
+        leaveTimerRef.current = window.setTimeout(() => {
+          leaveTimerRef.current = null;
+          if (scene === 'shop') onNpcLeaveShop(npcId, `${npc.name} kể chuyện xong, chào bạn rồi rời tiệm.`);
+          onClose();
+        }, 2400);
       }
     };
 
@@ -154,7 +186,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
       if (!order) return;
       soundEngine.playCoin();
       onSellPotionToNpc(npcId, item.uid);
-      setSoldFeedback(formatNpcDialogue(order.thankYouText, playerGender));
+      setSoldFeedback(say(order.thankYouText));
     };
 
     const handleDeclineOrder = (reason: 'out_of_potion' | 'out_of_ingredients') => {
@@ -169,8 +201,8 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
       } else {
         setSoldFeedback(
           reason === 'out_of_potion'
-            ? 'Không sao đâu, hết hàng rồi thì hôm khác tôi ghé lại mua sau nhé!'
-            : 'Cô cứ thong thả đi hái thêm nguyên liệu, khi nào pha xong tôi sẽ ghé tiệm!',
+            ? say('Không sao đâu, hết hàng rồi thì hôm khác {ta} ghé lại mua sau nhé!')
+            : say('{Ban} cứ thong thả đi hái thêm nguyên liệu, khi nào pha xong {ta} sẽ ghé tiệm!'),
         );
       }
     };
@@ -215,7 +247,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                   src={portraitUrl}
                   alt={npc.name}
                   referrerPolicy="no-referrer"
-                  className="h-14 w-auto rounded-xl border border-[#dfd1ba] bg-white px-1 py-0.5 object-contain shadow-sm"
+                  className="npc-cameo h-14 w-14"
                   draggable={false}
                 />
                 {npc.portraitImgSecondary && (
@@ -223,7 +255,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                     src={npc.portraitImgSecondary}
                     alt={npc.name}
                     referrerPolicy="no-referrer"
-                    className="h-14 w-auto rounded-xl border border-[#dfd1ba] bg-white px-1 py-0.5 object-contain shadow-sm"
+                    className="npc-cameo h-14 w-14"
                     draggable={false}
                   />
                 )}
@@ -274,7 +306,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                   setTab('shop');
                 }}
                 className={`flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                  tab === 'shop' ? 'bg-[#b45309] text-white' : 'text-[#5c4938] hover:bg-[#e5d8c3]'
+                  tab === 'shop' ? 'bg-[#5d4677] text-white' : 'text-[#5c4938] hover:bg-[#e5d8c3]'
                 }`}
               >
                 <Store className="w-3.5 h-3.5" />
@@ -297,7 +329,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                 setTab('order');
               }}
               className={`flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                tab === 'order' ? 'bg-[#2d5a3d] text-white' : 'text-[#5c4938] hover:bg-[#e5d8c3]'
+                tab === 'order' ? 'bg-[#5d4677] text-white' : 'text-[#5c4938] hover:bg-[#e5d8c3]'
               }`}
             >
               <ShoppingBag className="w-3.5 h-3.5" />
@@ -309,7 +341,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                 setTab('story');
               }}
               className={`flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                tab === 'story' ? 'bg-[#4f46e5] text-white' : 'text-[#5c4938] hover:bg-[#e5d8c3]'
+                tab === 'story' ? 'bg-[#5d4677] text-white' : 'text-[#5c4938] hover:bg-[#e5d8c3]'
               }`}
             >
               <MessageCircle className="w-3.5 h-3.5" />
@@ -358,7 +390,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                           value={furnitureSearch}
                           onChange={(e) => setFurnitureSearch(e.target.value)}
                           placeholder="Tìm tủ, cửa, đèn, bàn..."
-                          className="w-full rounded-lg border border-[#dfd1ba] bg-white pl-8 pr-2.5 py-1 text-xs text-[#2c221a] placeholder:text-[#9c8770] focus:outline-none focus:border-[#2d5a3d]"
+                          className="w-full rounded-lg border border-[#dfd1ba] bg-white pl-8 pr-2.5 py-1 text-xs text-[#2c221a] placeholder:text-[#9c8770] focus:outline-none focus:border-[#5d4677]"
                         />
                       </div>
                     </div>
@@ -379,7 +411,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                           onClick={() => setFurnitureCat(c.id)}
                           className={`rounded-md px-2.5 py-0.5 transition-colors cursor-pointer whitespace-nowrap ${
                             furnitureCat === c.id
-                              ? 'bg-[#2d5a3d] text-white'
+                              ? 'bg-[#5d4677] text-white'
                               : 'text-[#5c4938] hover:bg-[#e5d8c3]'
                           }`}
                         >
@@ -425,7 +457,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                               type="button"
                               disabled={!canAfford}
                               onClick={() => onBuyDecor(def.id)}
-                              className="shrink-0 rounded-lg bg-[#2d5a3d] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[#234730] disabled:opacity-45 transition-colors cursor-pointer"
+                              className="shrink-0 rounded-lg bg-[#5d4677] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[#4a3761] disabled:opacity-45 transition-colors cursor-pointer"
                             >
                               Mua
                             </button>
@@ -471,7 +503,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                               {good.rewards.map((rw) => (
                                 <span
                                   key={rw.herbId}
-                                  className="inline-flex items-center gap-1 rounded-md bg-[#edf7f0] border border-[#cde5d5] px-2 py-0.5 text-[11px] font-semibold text-[#2d5a3d]"
+                                  className="inline-flex items-center gap-1 rounded-md bg-[#edf7f0] border border-[#cde5d5] px-2 py-0.5 text-[11px] font-semibold text-[#5d4677]"
                                 >
                                   <HerbIconSVG herbId={rw.herbId} size={15} />
                                   +{rw.amount} {HERBS[rw.herbId].name}
@@ -514,7 +546,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                                   type="button"
                                   disabled={!canAfford}
                                   onClick={() => onBuyNpcGood(npcId, good.id)}
-                                  className="rounded-lg bg-[#2d5a3d] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#234730] disabled:opacity-45 transition-colors cursor-pointer"
+                                  className="rounded-lg bg-[#5d4677] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#4a3761] disabled:opacity-45 transition-colors cursor-pointer"
                                 >
                                   {good.upgradeUnlock
                                     ? 'Mua Bảo Vật'
@@ -541,14 +573,14 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                     {soldFeedback
                       ? soldFeedback
                       : order
-                        ? formatNpcDialogue(order.requestText, playerGender)
+                        ? say(order.requestText)
                         : getContextualTimeRemark(npc, timePhase, scene, day, playerGender)}
                     ”
                   </p>
                   {order && !soldFeedback && (
                     <div className="mt-2.5 text-xs text-[#6d5a47]">
                       Gợi ý phù hợp:{' '}
-                      <span className="font-semibold text-[#2d5a3d]">
+                      <span className="font-semibold text-[#5d4677]">
                         {order.acceptedPotions.map((id) => POTIONS[id].name).join(' · ')}
                       </span>
                       <span className="ml-2 text-[#b45309] font-semibold tabular-nums">
@@ -568,7 +600,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                         <button
                           type="button"
                           onClick={() => setTab('shop')}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#b45309] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#92400e] transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#5d4677] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#4a3761] transition-colors cursor-pointer"
                         >
                           <Store className="w-3.5 h-3.5" />
                           Xem sạp nguyên liệu của {npc.name}
@@ -577,7 +609,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                       <button
                         type="button"
                         onClick={() => setTab('story')}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#4f46e5] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#4338ca] transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#bfa98a] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#2c221a] hover:bg-[#f3ead8] transition-colors cursor-pointer"
                       >
                         <MessageCircle className="w-3.5 h-3.5" />
                         Trò chuyện &amp; Nghe kể chuyện
@@ -608,7 +640,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                                 onClick={() => handleSell(item)}
                                 className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-all duration-200 cursor-pointer ${
                                   isMatch
-                                    ? 'border-[#2d5a3d] bg-[#edf7f0] hover:bg-[#dff1e5]'
+                                    ? 'border-[#5d4677] bg-[#edf7f0] hover:bg-[#dff1e5]'
                                     : 'border-[#dfd1ba] bg-white hover:bg-[#f6efe2]'
                                 }`}
                               >
@@ -670,7 +702,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                             onClose();
                             onOpenBrew();
                           }}
-                          className="inline-flex items-center gap-1 rounded-lg bg-[#2d5a3d] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#234730] cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded-lg bg-[#5d4677] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#4a3761] cursor-pointer"
                         >
                           <Flame className="w-3.5 h-3.5" />
                           Ra Vạc pha ngay
@@ -684,35 +716,41 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
 
             {tab === 'story' && (
               <div className="space-y-4">
-                {/* Scripted Story Chapter */}
+                {/* Scripted Story Chapter: one per NPC per day */}
                 <div className="rounded-xl border border-[#dfd1ba] bg-white p-4">
-                  <div className="flex items-center justify-between mb-1.5">
-                    <span className="text-xs font-semibold text-[#b45309]">
-                      {storyLines[storyStep]?.speaker}
-                    </span>
-                    <span className="text-[11px] text-[#7c6955] tabular-nums">
-                      Chương {sIdx + 1}/{allStories.length} · Đoạn {storyStep + 1}/{storyLines.length}
-                    </span>
-                  </div>
-                  <p className="text-sm leading-relaxed text-[#2c221a]">
-                    “{formatNpcDialogue(storyLines[storyStep]?.text || '', playerGender)}”
-                  </p>
-                  <div className="mt-3 flex justify-end">
-                    <button
-                      onClick={handleNextStory}
-                      className="rounded-xl bg-[#b45309] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#92400e] transition-colors cursor-pointer"
-                    >
-                      {storyStep + 1 < storyLines.length
-                        ? 'Nghe tiếp'
-                        : 'Hoàn thành (+1 Thân thiết)'}
-                    </button>
-                  </div>
+                  {storyGoodbye ? (
+                    <>
+                      <span className="text-xs font-semibold text-[#b45309]">{npc.name}</span>
+                      <p className="mt-1.5 text-sm leading-relaxed text-[#2c221a]">“{storyGoodbye}”</p>
+                    </>
+                  ) : toldStoryToday ? (
+                    <p className="text-sm leading-relaxed text-[#6d5a47]">
+                      {say('Hôm nay {ta} kể chuyện cho {ban} nghe rồi. Mai {ban} ghé lại, {ta} kể tiếp nhé!')}
+                    </p>
+                  ) : (
+                    <>
+                      <span className="text-xs font-semibold text-[#b45309]">
+                        {storyLines[storyStep]?.speaker}
+                      </span>
+                      <p className="mt-1.5 text-sm leading-relaxed text-[#2c221a]">
+                        “{say(storyLines[storyStep]?.text || '')}”
+                      </p>
+                      <div className="mt-3 flex justify-end">
+                        <button
+                          onClick={handleNextStory}
+                          className="rounded-xl bg-[#5d4677] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#4a3761] transition-colors cursor-pointer"
+                        >
+                          {storyStep + 1 < storyLines.length ? 'Nghe tiếp' : 'Nghe xong (+1 Thân thiết)'}
+                        </button>
+                      </div>
+                    </>
+                  )}
                 </div>
 
                 {/* Scripted Daily Conversation Box */}
                 <div className="rounded-xl border border-[#dfd1ba] bg-[#f7f0e2] p-4 space-y-3">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-[#2d5a3d]">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-[#5d4677]">
                       <MessageCircle className="w-4 h-4" />
                       Trò Chuyện Đời Thường cùng {npc.name}
                     </div>
@@ -726,7 +764,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                           key={idx}
                           className={`rounded-xl px-3 py-2 text-xs leading-relaxed ${
                             turn.role === 'player'
-                              ? 'bg-[#2d5a3d] text-white ml-8'
+                              ? 'bg-[#5d4677] text-white ml-8'
                               : 'bg-white border border-[#dfd1ba] text-[#2c221a] mr-8'
                           }`}
                         >
@@ -745,8 +783,8 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                         type="button"
                         onClick={() =>
                           handleTopicTalk(
-                            'Xin lỗi bạn nhé, hôm nay tiệm vừa hết loại thuốc đó rồi.',
-                            'Không sao đâu, tiệm đông khách là đáng mừng mà! Hôm khác có hàng tôi ghé mua sau nhé.',
+                            say('Xin lỗi {goi} nhé, hôm nay tiệm vừa hết loại thuốc đó rồi.'),
+                            say('Không sao đâu, tiệm đông khách là đáng mừng mà! Hôm khác có hàng {ta} ghé mua sau nhé.'),
                           )
                         }
                         className="rounded-lg border border-[#dfd1ba] bg-white px-2.5 py-1 text-[11px] font-medium text-[#47382b] hover:bg-[#f3ead8] cursor-pointer"
@@ -758,7 +796,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                       type="button"
                       onClick={() =>
                         handleTopicTalk(
-                          'Hôm nay công việc của bạn ở làng thế nào rồi?',
+                          say('Hôm nay công việc của {goi} ở làng thế nào rồi{ạ}?'),
                           getScriptedTopicReply(npc, 'smalltalk_work', {
                             day,
                             playerGender,
@@ -776,7 +814,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                       type="button"
                       onClick={() =>
                         handleTopicTalk(
-                          'Ngoài Quảng Trường hôm nay có tin tức gì vui kể mình nghe với!',
+                          say('Ngoài Quảng Trường hôm nay có tin gì vui, {goi} kể {xung} nghe với!'),
                           getScriptedTopicReply(npc, 'smalltalk_village', {
                             day,
                             playerGender,
@@ -794,7 +832,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                       type="button"
                       onClick={() =>
                         handleTopicTalk(
-                          'Mời bạn tách trà thảo mộc ấm, bạn thích hương vị thuốc nào nhất?',
+                          say('Mời {goi} tách trà thảo mộc ấm, {goi} thích hương vị thuốc nào nhất{ạ}?'),
                           getScriptedTopicReply(npc, 'smalltalk_tea', {
                             day,
                             playerGender,
@@ -804,7 +842,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                           }),
                         )
                       }
-                      className="rounded-lg border border-[#cde5d5] bg-[#edf7f0] px-2.5 py-1 text-[11px] font-medium text-[#166534] hover:bg-[#dcfce7] cursor-pointer"
+                      className="rounded-lg border border-[#bfa98a] bg-white px-2.5 py-1 text-[11px] font-medium text-[#2c221a] hover:bg-[#f3ead8] cursor-pointer"
                     >
                       Mời trà &amp; Tán gẫu
                     </button>
@@ -812,25 +850,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                       type="button"
                       onClick={() =>
                         handleTopicTalk(
-                          'Kể mình nghe một kỷ niệm hay chuyện cũ quanh Làng Sương đi!',
-                          getScriptedTopicReply(npc, 'smalltalk_lore', {
-                            day,
-                            playerGender,
-                            hasVendorShop: hasVendorGoods,
-                            scene,
-                            variantOffset: topicTurnCount,
-                          }),
-                        )
-                      }
-                      className="rounded-lg border border-[#dfd1ba] bg-white px-2.5 py-1 text-[11px] font-medium text-[#47382b] hover:bg-[#f3ead8] cursor-pointer"
-                    >
-                      Chuyện cũ &amp; Kỷ niệm
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleTopicTalk(
-                          'Bạn có mẹo nào tìm nguyên liệu quý quanh làng không?',
+                          say('{Goi} có mẹo nào tìm nguyên liệu quý quanh làng không{ạ}?'),
                           getScriptedTopicReply(npc, 'ask_tip', {
                             day,
                             playerGender,
@@ -872,7 +892,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
       >
         <div className="flex items-center justify-between border-b border-[#e5d8c3] bg-[#f3ead8] px-6 py-4">
           <div className="flex items-center gap-2.5">
-            <ShoppingBag className="w-5 h-5 text-[#2d5a3d]" />
+            <ShoppingBag className="w-5 h-5 text-[#5d4677]" />
             <h2 className="font-display text-xl font-bold">Quầy Trưng Bày Cửa Hàng</h2>
           </div>
           <button
@@ -901,7 +921,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                     onClick={() => setSelectedShelfSlot(idx)}
                     className={`rounded-xl border p-3 flex flex-col items-center text-center cursor-pointer transition-colors ${
                       active
-                        ? 'border-[#2d5a3d] bg-[#e9f5ee] ring-1 ring-[#2d5a3d]'
+                        ? 'border-[#5d4677] bg-[#e9f5ee] ring-1 ring-[#5d4677]'
                         : 'border-[#dfd1ba] bg-white hover:border-[#a38b6d]'
                     }`}
                   >
@@ -933,7 +953,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                               soundEngine.playCoin();
                               onQuickSellFromShelf(idx);
                             }}
-                            className="flex-1 rounded-lg bg-[#2d5a3d] py-1 text-[11px] font-semibold text-white hover:bg-[#234730] cursor-pointer"
+                            className="flex-1 rounded-lg bg-[#5d4677] py-1 text-[11px] font-semibold text-white hover:bg-[#4a3761] cursor-pointer"
                           >
                             Bán Nhanh
                           </button>
@@ -981,7 +1001,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                         soundEngine.playBubble();
                         onUpdateShelf(selectedShelfSlot, item.uid);
                       }}
-                      className="flex items-center gap-3 rounded-xl border border-[#dfd1ba] bg-white p-2.5 text-left hover:border-[#2d5a3d] disabled:opacity-45 transition-all duration-200 cursor-pointer"
+                      className="flex items-center gap-3 rounded-xl border border-[#dfd1ba] bg-white p-2.5 text-left hover:border-[#5d4677] disabled:opacity-45 transition-all duration-200 cursor-pointer"
                     >
                       <PotionBottleSVG
                         vial={item.vial}

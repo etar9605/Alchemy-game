@@ -1,11 +1,10 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   BookOpen,
   ChevronDown,
   ChevronRight,
   ChevronUp,
-  ClipboardList,
   Flame,
   Heart,
   LogOut,
@@ -59,14 +58,42 @@ export interface ForageSpot {
  * Character wrapper with a compact, subtle pale off-white leaning silver-gray alpha aura
  * to softly separate characters from detailed watercolor backgrounds.
  */
+// Where the witch stands in each gathering map, in the painted background's own coordinates:
+// u/v are the feet as a share of the image's width/height, h is the figure's height as a share
+// of the image's height (smaller where the ground is further away).
+const BACKDROP_W = 1344;
+const BACKDROP_H = 756;
+const GATHER_STAND: Partial<Record<SceneId, { u: number; v: number; h: number }>> = {
+  forest: { u: 0.24, v: 0.84, h: 0.55 }, // dirt path in front of the old oak
+  brook: { u: 0.2, v: 0.86, h: 0.55 }, // path on the near bank
+  meadow: { u: 0.785, v: 0.67, h: 0.105 }, // middle of the wide bend of the dirt path, left of the cart
+  frost_peak: { u: 0.24, v: 0.69, h: 0.1 }, // on the trodden snow path in front of the cabin
+  cavern: { u: 0.3, v: 0.86, h: 0.48 }, // on the rock ledge
+  mine: { u: 0.72, v: 0.48, h: 0.12 }, // upper gallery floor behind the rails, between the barrels and the workbench
+  marsh: { u: 0.6, v: 0.71, h: 0.22 }, // on the boardwalk planks
+  orchard: { u: 0.24, v: 0.72, h: 0.17 }, // on the grass between the trees
+  harbor: { u: 0.845, v: 0.64, h: 0.18 }, // open sand on the curved beach, clear of the reeds and the hut
+};
+
 const CharacterAuraPortrait: React.FC<{
   src: string;
   alt: string;
   heightClass: string;
   className?: string;
+  heightPx?: number;
+  grounded?: boolean;
   breathing?: boolean;
   dimmed?: boolean;
-}> = ({ src, alt, heightClass, className = '', breathing = true, dimmed = false }) => (
+}> = ({
+  src,
+  alt,
+  heightClass,
+  heightPx,
+  grounded = true,
+  className = '',
+  breathing = true,
+  dimmed = false,
+}) => (
   <div
     className={`relative inline-flex items-end justify-center transition-all duration-300 ${
       dimmed ? 'opacity-70 scale-[0.96]' : 'opacity-100 scale-100'
@@ -80,14 +107,23 @@ const CharacterAuraPortrait: React.FC<{
           'radial-gradient(ellipse 62% 72% at 50% 54%, rgba(235, 238, 242, 0.34) 0%, rgba(220, 224, 230, 0.14) 55%, rgba(220, 224, 230, 0) 80%)',
       }}
     />
+    {/* Soft ground shadow keeps the figure planted when lifted above the dialogue box */}
+    {grounded && (
+    <span
+      aria-hidden="true"
+      className="pointer-events-none absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-[70%] h-4 rounded-[50%] blur-[3px]"
+      style={{ background: 'radial-gradient(ellipse at center, rgba(40,28,18,0.38) 0%, rgba(40,28,18,0) 70%)' }}
+    />
+    )}
     <img
       src={src}
       alt={alt}
       referrerPolicy="no-referrer"
-      className={`relative ${heightClass} w-auto object-contain transition-transform duration-500 ${
+      className={`relative ${heightClass} w-auto max-w-none object-contain transition-transform duration-500 ${
         breathing ? 'animate-soft-breath' : ''
       }`}
       style={{
+        height: heightPx ? `${heightPx}px` : undefined,
         filter:
           'drop-shadow(0 0 6px rgba(232, 236, 240, 0.42)) drop-shadow(0 0 2px rgba(205, 212, 220, 0.32))',
       }}
@@ -95,6 +131,65 @@ const CharacterAuraPortrait: React.FC<{
     />
   </div>
 );
+
+/**
+ * How tall each NPC sprite is drawn next to the teenage player (1 = the player's height),
+ * set by the character's age: children small, grown-ups taller. The numbers also even out
+ * the empty margin some sprite files have above the head.
+ */
+const NPC_SPRITE_HEIGHT: Record<string, number> = {
+  npc_aria: 1.103,
+  npc_ba_may: 0.912,
+  npc_bram: 1.172,
+  npc_carpenter: 1.131,
+  npc_farmer: 1.132,
+  npc_florist: 1.027,
+  npc_gorm: 1.195,
+  npc_guard_captain: 1.164,
+  npc_harvester: 1.145,
+  npc_herbalist_elder: 1.044,
+  npc_hunter: 1.143,
+  npc_lyra: 1.05,
+  npc_na: 0.676,
+  npc_ranger: 1.181,
+  npc_rowan: 1.095,
+  npc_shepherdess: 1.058,
+  npc_swordswoman: 1.074,
+  npc_tailor: 1.037,
+  npc_ti: 0.718,
+  npc_young_knight: 1.077,
+};
+// Width / height of each NPC sprite file, so the portrait gets enough room beside the box.
+const NPC_SPRITE_ASPECT: Record<string, number> = {
+  npc_aria: 0.499,
+  npc_ba_may: 0.488,
+  npc_bram: 0.48,
+  npc_carpenter: 0.64,
+  npc_farmer: 0.663,
+  npc_florist: 0.642,
+  npc_gorm: 0.521,
+  npc_guard_captain: 0.677,
+  npc_harvester: 0.785,
+  npc_herbalist_elder: 0.481,
+  npc_hunter: 0.531,
+  npc_lyra: 0.73,
+  npc_na: 0.459,
+  npc_ranger: 0.508,
+  npc_rowan: 0.576,
+  npc_shepherdess: 0.673,
+  npc_swordswoman: 0.677,
+  npc_tailor: 0.629,
+  npc_ti: 0.496,
+  npc_young_knight: 0.66,
+};
+const spriteKey = (src?: string) => src?.split('/').pop()?.replace(/\.\w+$/, '') ?? '';
+const npcHeightFactor = (src?: string) => (src ? NPC_SPRITE_HEIGHT[spriteKey(src)] ?? 1.08 : 1);
+const npcAspect = (src?: string) => (src ? NPC_SPRITE_ASPECT[spriteKey(src)] ?? 0.65 : 0);
+const PLAYER_SPRITE_ASPECT = 0.47;
+// Walking art used on the gathering maps (one per gender and facing).
+const GATHER_SPRITE_ASPECT = 0.6;
+const gatherSprite = (gender: PlayerGender, faceRight: boolean) =>
+  `/assets/sprites/player_${gender}_gather_${faceRight ? 'right' : 'left'}.webp`;
 
 interface VisualNovelStageProps {
   day: number;
@@ -114,6 +209,7 @@ interface VisualNovelStageProps {
   departedNpcs: NpcId[];
   npcHearts: Record<NpcId, number>;
   npcStoryIndex: Record<NpcId, number>;
+  npcStoryDay: Partial<Record<NpcId, number>>;
   npcOrders: Record<NpcId, number | null>;
   isDecoratingShop: boolean;
   isPanoramic: boolean;
@@ -130,7 +226,6 @@ interface VisualNovelStageProps {
   onNpcLeaveShop: (npcId: NpcId, toastNote?: string) => void;
   onHarvestSpot: (spotId: string) => void;
   onOpenForecast: () => void;
-  onOpenNotebook: () => void;
   onOpenNpcDirectory: () => void;
   onOpenBrew: () => void;
   onOpenNpcShopModal: (npcId: NpcId, initialTab?: 'order' | 'shop' | 'story') => void;
@@ -155,6 +250,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
   departedNpcs,
   npcHearts,
   npcStoryIndex,
+  npcStoryDay,
   npcOrders,
   isDecoratingShop,
   isPanoramic,
@@ -171,7 +267,6 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
   onNpcLeaveShop,
   onHarvestSpot,
   onOpenForecast,
-  onOpenNotebook,
   onOpenNpcDirectory,
   onOpenBrew,
   onOpenNpcShopModal,
@@ -184,6 +279,26 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
   const [pendingLeaveNpcId, setPendingLeaveNpcId] = useState<NpcId | null>(null);
   const [topicTurnOffset, setTopicTurnOffset] = useState(0);
   const leaveTimerRef = useRef<number | null>(null);
+  // Characters stand just above the dialogue box so it never covers their feet.
+  const [dialogueH, setDialogueH] = useState(0);
+  const dialogueObserverRef = useRef<ResizeObserver | null>(null);
+  const dialogueBoxRef = useCallback((el: HTMLDivElement | null) => {
+    dialogueObserverRef.current?.disconnect();
+    if (!el) return setDialogueH(0);
+    const ro = new ResizeObserver(() => setDialogueH(el.offsetHeight));
+    ro.observe(el);
+    dialogueObserverRef.current = ro;
+  }, []);
+  const standAboveDialogue = { bottom: `calc(${dialogueH}px + 1.5rem)` };
+  const [stageSize, setStageSize] = useState({ w: 0, h: 0 });
+  const stageObserverRef = useRef<ResizeObserver | null>(null);
+  const stageRef = useCallback((el: HTMLDivElement | null) => {
+    stageObserverRef.current?.disconnect();
+    if (!el) return;
+    const ro = new ResizeObserver(() => setStageSize({ w: el.clientWidth, h: el.clientHeight }));
+    ro.observe(el);
+    stageObserverRef.current = ro;
+  }, []);
 
   const clearLeaveTimer = () => {
     if (leaveTimerRef.current) {
@@ -241,6 +356,8 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
       : 0;
   const currentStoryChapter =
     allNpcStories.length > 0 ? allNpcStories[activeChapterIdx] : null;
+  const toldStoryToday = currentNpcId ? npcStoryDay[currentNpcId] === day : false;
+  const say = (text: string) => formatNpcDialogue(text, playerGender, currentNpcId ?? undefined);
 
   const remainingShopCustomers = dailyShopVisitors.filter((id) => !departedNpcs.includes(id));
 
@@ -292,19 +409,35 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
     if (storyLineIdx + 1 < currentStoryChapter.length) {
       setStoryLineIdx(storyLineIdx + 1);
     } else {
-      onAdvanceStory(currentNpcId);
+      // One story per NPC per day: after it they say goodbye and go.
+      const tellerId = currentNpcId;
+      onAdvanceStory(tellerId);
       setStoryLineIdx(0);
       setVnMode('greeting');
       setTopicTurnOffset((t) => t + 1);
-      setCustomNpcSpeech(
-        getScriptedTopicReply(npc, 'smalltalk_tea', {
-          day,
-          playerGender,
-          hasVendorShop,
-          scene,
-          variantOffset: topicTurnOffset + 1,
-        }),
-      );
+      // A customer still waiting to buy stays until the purchase is done.
+      if (activeOrder && !hasAlreadyBoughtToday) {
+        clearLeaveTimer();
+        setCustomNpcSpeech(say('Kể xong rồi, {ta} còn chờ mua thuốc nên chưa về đâu. Mua xong {ta} mới chào {ban} nhé!'));
+        return;
+      }
+      const goodbye = getScriptedTopicReply(npc, 'farewell', {
+        day,
+        playerGender,
+        hasVendorShop,
+        scene,
+        variantOffset: topicTurnOffset + 1,
+      });
+      if (scene === 'shop') {
+        scheduleShopDeparture(tellerId, goodbye, `${npc.name} kể chuyện xong, chào bạn rồi rời tiệm.`);
+      } else {
+        clearLeaveTimer();
+        setCustomNpcSpeech(goodbye);
+        leaveTimerRef.current = window.setTimeout(() => {
+          leaveTimerRef.current = null;
+          handleRotateNpc();
+        }, 2400);
+      }
     }
   };
 
@@ -322,9 +455,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
 
     if (kind === 'wait_brew') {
       setCustomNpcSpeech(
-        playerGender === 'male'
-          ? 'Được chứ, cậu chủ tiệm cứ thong thả nhóm lửa pha chế, tôi đứng ngắm kệ thuốc chờ một chút cũng được!'
-          : 'Được chứ, cô chủ tiệm cứ thong thả nhóm lửa pha chế, tôi đứng ngắm kệ thuốc chờ một chút cũng được!',
+        say('Được chứ, {ban} cứ thong thả nhóm lửa pha chế, {ta} đứng ngắm kệ thuốc chờ một chút cũng được!'),
       );
       onOpenBrew();
       return;
@@ -333,7 +464,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
     if (kind === 'out_of_potion') {
       scheduleShopDeparture(
         currentNpcId,
-        'Ồ, hết loại thuốc đó rồi sao? Không sao đâu, tiệm đông khách là đáng mừng mà! Hôm khác có hàng tôi lại ghé nhé.',
+        say('Ồ, hết loại thuốc đó rồi sao? Không sao đâu, tiệm đông khách là đáng mừng mà! Hôm khác có hàng {ta} lại ghé nhé.'),
         `${npc.name} thông cảm vì tiệm hết thuốc và đã rời đi.`,
       );
       return;
@@ -342,9 +473,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
     if (kind === 'out_of_ingredients') {
       scheduleShopDeparture(
         currentNpcId,
-        playerGender === 'male'
-          ? 'Ra là đang thiếu nguyên liệu để nấu à. Cậu cứ thong thả vào rừng hái hoặc ra Quảng Trường mua thêm ở mấy sạp quen nhé, khi nào xong tôi ghé sau!'
-          : 'Ra là đang thiếu nguyên liệu để nấu à. Cô cứ thong thả vào rừng hái hoặc ra Quảng Trường mua thêm ở mấy sạp quen nhé, khi nào xong tôi ghé sau!',
+        say('Ra là đang thiếu nguyên liệu để nấu à. {Ban} cứ thong thả vào rừng hái hoặc ra Quảng Trường mua thêm ở mấy sạp quen nhé, khi nào xong {ta} ghé sau!'),
         `${npc.name} hẹn dịp khác rồi rời tiệm.`,
       );
       return;
@@ -388,27 +517,113 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
       !isDecoratingShop,
   );
 
+  // Characters are drawn 2.25x their original size (192 / 272 / 320 px by screen width),
+  // but never taller than the room they have.
+  const baseCharH = stageSize.w >= 768 ? 320 : stageSize.w >= 640 ? 272 : 192;
+  const bigCharH = Math.round(baseCharH * 2.25);
+  const roomAboveDialogue = Math.max(160, stageSize.h - dialogueH - 24 - 16);
+  const npcFactor = npcHeightFactor(npcPortrait);
+  const npcSecondFactor = npcHeightFactor(npc?.portraitImgSecondary);
+  const npcTallest = Math.max(1, npcFactor, npc?.portraitImgSecondary ? npcSecondFactor : 0);
+  // The player shrinks a little when a taller grown-up would not fit otherwise.
+  const playerStandH = Math.min(bigCharH, roomAboveDialogue / npcTallest);
+
+  // On wide screens the conversation is shown visual-novel style: the player faces us from the
+  // space between the left edge and the dialogue box, the NPC from the space between the box
+  // and the right edge. Both are anchored to the bottom. The box stays centred and narrows to make room.
+  const DIALOGUE_BOX_MAX_W = 768;
+  const DIALOGUE_BOX_MIN_W = 480;
+  const dialoguePadX = stageSize.w >= 640 ? 24 : 12;
+  const PLAYER_SLOT = 0.52;
+  // NPC portrait width per pixel of player height (two sprites overlap by 2rem when paired).
+  const npcWidthUnit =
+    npcFactor * npcAspect(npcPortrait) +
+    (npc?.portraitImgSecondary ? npcSecondFactor * npcAspect(npc.portraitImgSecondary) : 0);
+  const NPC_SLOT = npcWidthUnit + 0.06;
+  const roomForSlots = stageSize.w - 2 * dialoguePadX - DIALOGUE_BOX_MIN_W;
+  const speakerH = Math.round(
+    Math.min(
+      bigCharH,
+      (stageSize.h - 16) / npcTallest,
+      roomForSlots / (PLAYER_SLOT + NPC_SLOT),
+    ),
+  );
+  const useSidePortrait = isVnDialoguePairActive && stageSize.w >= 900 && speakerH >= 300;
+  const centeredGap =
+    (stageSize.w - Math.min(DIALOGUE_BOX_MAX_W, stageSize.w - 2 * dialoguePadX)) / 2;
+  // The box keeps the same centred spot for every NPC: room is kept on both sides for a
+  // full-size player portrait only, never for the width of the NPC's art (a raised scythe or
+  // a wide cloak would otherwise push the box over the player).
+  const sideSlotW = Math.min(
+    Math.round(Math.min(bigCharH, stageSize.h - 16) * PLAYER_SLOT),
+    Math.max(dialoguePadX, (stageSize.w - DIALOGUE_BOX_MIN_W) / 2),
+  );
+  const dialoguePadSide = useSidePortrait && centeredGap < sideSlotW ? sideSlotW : dialoguePadX;
+  const dialoguePadLeft = dialoguePadSide;
+  const dialoguePadRight = dialoguePadSide;
+  const shiftDialogue = dialoguePadLeft !== dialoguePadX || dialoguePadRight !== dialoguePadX;
+  const dialogueInnerW = stageSize.w - dialoguePadLeft - dialoguePadRight;
+  const dialogueBoxW = Math.min(DIALOGUE_BOX_MAX_W, dialogueInnerW);
+  const dialogueBoxLeft = dialoguePadLeft + (dialogueInnerW - dialogueBoxW) / 2;
+  const dialogueBoxRight = dialogueBoxLeft + dialogueBoxW;
+  // Gathering maps: stand the witch on real ground in the painting, scaled to it.
+  const gatherStand = (() => {
+    const spot = GATHER_STAND[scene] ?? { u: 0.2, v: 0.85, h: 0.5 };
+    const k = Math.max(stageSize.w / BACKDROP_W, stageSize.h / BACKDROP_H);
+    const offX = (stageSize.w - BACKDROP_W * k) / 2;
+    const offY = (stageSize.h - BACKDROP_H * k) / 2;
+    let x = offX + spot.u * BACKDROP_W * k;
+    let y = Math.min(offY + spot.v * BACKDROP_H * k, stageSize.h - 6);
+    let h = spot.h * BACKDROP_H * k;
+    let w = h * GATHER_SPRITE_ASPECT;
+    // Feet hidden behind the area card: step out to its side, or up onto the ground above it.
+    const cardTop = stageSize.h - dialogueH - 24;
+    const cardL = dialogueBoxLeft - w * 0.3;
+    const cardR = dialogueBoxRight + w * 0.3;
+    if (y > cardTop && x > cardL && x < cardR) {
+      const toLeft = x < stageSize.w / 2;
+      const sideX = toLeft ? cardL : cardR;
+      if (toLeft ? sideX - w / 2 >= 8 : sideX + w / 2 <= stageSize.w - 8) x = sideX;
+      else y = cardTop - 4;
+    }
+    // Head stays below the top bar.
+    h = Math.max(60, Math.min(h, y - 56));
+    w = h * GATHER_SPRITE_ASPECT;
+    x = Math.min(Math.max(x, w / 2 + 8), stageSize.w - w / 2 - 8);
+    // Face the middle of the map: on the left half look right, on the right half look left.
+    return { x: Math.round(x), y: Math.round(y), h: Math.round(h), faceRight: x < stageSize.w / 2 };
+  })();
+
+  // Keep each portrait fully on screen.
+  const playerPortraitW = speakerH * PLAYER_SPRITE_ASPECT;
+  const npcPortraitW = speakerH * npcWidthUnit - (npc?.portraitImgSecondary ? 32 : 0);
+  const playerCenterX = Math.max(dialogueBoxLeft / 2, playerPortraitW / 2 + 8);
+  const speakerCenterX = Math.min(
+    (dialogueBoxRight + stageSize.w) / 2,
+    stageSize.w - npcPortraitW / 2 - 8,
+  );
+
   const collapsedSummaryTitle =
     scene === 'shop' && (!npc || hasCompletedShopVisit)
       ? 'Tiệm Thuốc Rừng Sương (Yên tĩnh)'
       : (scene === 'shop' || scene === 'plaza') && npc
-        ? `${currentLine ? currentLine.speaker : npc.name} · ${npc.role}`
+        ? (currentLine ? currentLine.speaker : npc.name)
         : activeGatheringMeta
           ? `${activeGatheringMeta.name} (${availableCount}/${sceneSpots.length} nguyên liệu)`
           : 'Rừng Sương';
 
   const displayedSpeech = currentLine
-    ? formatNpcDialogue(currentLine.text, playerGender)
+    ? say(currentLine.text)
     : customNpcSpeech
-      ? formatNpcDialogue(customNpcSpeech, playerGender)
+      ? say(customNpcSpeech)
       : activeOrder && !hasAlreadyBoughtToday
-        ? formatNpcDialogue(activeOrder.requestText, playerGender)
+        ? say(activeOrder.requestText)
         : npc
           ? getContextualTimeRemark(npc, timePhase, scene, day, playerGender)
           : '';
 
   return (
-    <div className="relative w-full h-full overflow-hidden">
+    <div ref={stageRef} className="relative w-full h-full overflow-hidden">
       {/* 2D Watercolor Backdrop */}
       <SceneBackdrop2D scene={scene} timePhase={timePhase} upgrades={upgrades} />
 
@@ -436,9 +651,12 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
         />
       )}
 
-      {/* Visual Novel Large Left-Right Dialogue Stage (Shop Customer & Plaza Villager) */}
-      {isVnDialoguePairActive && npc && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-[14%] sm:bottom-[15%] z-15 mx-auto max-w-6xl px-4 sm:px-10 flex items-end justify-between">
+      {/* Visual Novel Large Left-Right Dialogue Stage (narrow screens: both stand above the box) */}
+      {isVnDialoguePairActive && npc && !useSidePortrait && (
+        <div
+          style={standAboveDialogue}
+          className="pointer-events-none absolute inset-x-0 z-15 mx-auto max-w-6xl px-4 sm:px-10 flex items-end justify-between transition-[bottom] duration-300"
+        >
           {/* Player Large on Left */}
           <motion.div
             key={`vn_player_${scene}_${playerGender}`}
@@ -450,12 +668,14 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
             <CharacterAuraPortrait
               src={playerPortrait}
               alt={playerGender === 'male' ? 'Nam Phù Thủy' : 'Nữ Phù Thủy'}
-              heightClass="h-48 sm:h-68 md:h-80"
+              heightClass=""
+              heightPx={playerStandH}
               dimmed={Boolean(currentLine && !isPlayerSpeakingLine)}
             />
           </motion.div>
 
-          {/* NPC Large on Right */}
+          {/* NPC Large on Right (narrow screens; wide screens use the side portrait below) */}
+          {!useSidePortrait && (
           <AnimatePresence mode="wait">
             <motion.div
               key={`${scene}_${npc.id}`}
@@ -472,14 +692,82 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
               <CharacterAuraPortrait
                 src={npcPortrait}
                 alt={npc.name}
-                heightClass="h-48 sm:h-68 md:h-80"
+                heightClass=""
+                heightPx={Math.round(playerStandH * npcFactor)}
                 dimmed={isPlayerSpeakingLine}
               />
               {npc.portraitImgSecondary && (
                 <CharacterAuraPortrait
                   src={npc.portraitImgSecondary}
                   alt={npc.name}
-                  heightClass="h-44 sm:h-64 md:h-72"
+                  heightClass=""
+                  heightPx={Math.round(playerStandH * npcSecondFactor)}
+                  dimmed={isPlayerSpeakingLine}
+                />
+              )}
+            </motion.div>
+          </AnimatePresence>
+          )}
+        </div>
+      )}
+
+      {/* Player facing us, between the left edge and the dialogue box (wide screens) */}
+      {useSidePortrait && npc && (
+        <div
+          style={{ left: playerCenterX }}
+          className="pointer-events-none absolute bottom-0 z-[16] w-max -translate-x-1/2 transition-[left] duration-300"
+        >
+          <motion.div
+            key={`side_player_${scene}_${playerGender}`}
+            initial={{ opacity: 0, x: -24 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <CharacterAuraPortrait
+              src={playerPortrait}
+              alt={playerGender === 'male' ? 'Nam Phù Thủy' : 'Nữ Phù Thủy'}
+              heightClass=""
+              heightPx={speakerH}
+              grounded={false}
+              dimmed={Boolean(currentLine && !isPlayerSpeakingLine)}
+            />
+          </motion.div>
+        </div>
+      )}
+
+      {/* Speaking NPC as a visual-novel portrait beside the dialogue box (wide screens) */}
+      {useSidePortrait && npc && (
+        <div
+          style={{ left: speakerCenterX }}
+          className="pointer-events-none absolute bottom-0 z-[16] w-max -translate-x-1/2 transition-[left] duration-300"
+        >
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={`side_${scene}_${npc.id}`}
+              initial={{ opacity: 0, x: 24 }}
+              animate={{
+                opacity: pendingLeaveNpcId === currentNpcId ? 0.52 : 1,
+                x: pendingLeaveNpcId === currentNpcId ? 18 : 0,
+              }}
+              exit={{ opacity: 0, x: 24 }}
+              transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+              className="flex items-end -space-x-8"
+            >
+              <CharacterAuraPortrait
+                src={npcPortrait}
+                alt={npc.name}
+                heightClass=""
+                heightPx={Math.round(speakerH * npcFactor)}
+                grounded={false}
+                dimmed={isPlayerSpeakingLine}
+              />
+              {npc.portraitImgSecondary && (
+                <CharacterAuraPortrait
+                  src={npc.portraitImgSecondary}
+                  alt={npc.name}
+                  heightClass=""
+                  heightPx={Math.round(speakerH * npcSecondFactor)}
+                  grounded={false}
                   dimmed={isPlayerSpeakingLine}
                 />
               )}
@@ -489,22 +777,28 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
       )}
 
       {/* Gathering Scenes (All 9 Biomes — Unobstructed Backdrop) */}
-      {isGatheringScene && (
-        <div className="relative z-10 mx-auto max-w-6xl h-full pt-4 pb-24 px-4">
+      {isGatheringScene && stageSize.w > 0 && (
+        <div
+          style={{ left: gatherStand.x, top: gatherStand.y }}
+          className="hidden sm:block absolute z-10 w-max -translate-x-1/2 -translate-y-full pointer-events-none transition-[left,top] duration-300"
+        >
           <motion.div
             key={`gather_player_${scene}`}
-            initial={{ opacity: 0, x: -18 }}
-            animate={{ opacity: 1, x: 0 }}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.48, ease: [0.22, 1, 0.36, 1] }}
-            className="hidden sm:block absolute bottom-20 left-4 pointer-events-none"
           >
             <CharacterAuraPortrait
-              src={playerPortrait}
+              src={gatherSprite(playerGender, gatherStand.faceRight)}
               alt="Phù thủy đang hái thuốc"
-              heightClass="h-48 md:h-60"
+              heightClass=""
+              heightPx={gatherStand.h}
             />
           </motion.div>
-
+        </div>
+      )}
+      {isGatheringScene && (
+        <div className="relative z-10 mx-auto max-w-6xl h-full pt-4 pb-24 px-4">
           <div className="relative w-full h-full">
             {sceneSpots.map((spot, idx) => {
               const def = HERBS[spot.herbId];
@@ -546,7 +840,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                       spot.available
                         ? acq.tier === 'rare'
                           ? 'border-[#9333ea] bg-[#faf5ff]/95 group-hover:bg-white shadow-[0_0_14px_rgba(147,51,234,0.38)] animate-gentle-float'
-                          : 'border-[#7c5c3c]/70 bg-[#fbf6ec]/92 group-hover:border-[#2d5a3d] group-hover:bg-white'
+                          : 'border-[#7c5c3c]/70 bg-[#fbf6ec]/92 group-hover:border-[#5d4677] group-hover:bg-white'
                         : 'border-dashed border-[#bfa98a] bg-[#f3ead8]/50'
                     }`}
                   >
@@ -569,15 +863,18 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
 
       {/* Collapsible Visual Novel Dialogue Box */}
       {!isDecoratingShop && !isPanoramic && (
-        <div className="absolute inset-x-0 bottom-3 z-20 px-3 sm:px-6 pointer-events-none">
-          <div className="mx-auto max-w-3xl pointer-events-auto">
+        <div
+          style={shiftDialogue ? { paddingLeft: dialoguePadLeft, paddingRight: dialoguePadRight } : undefined}
+          className="absolute inset-x-0 bottom-3 z-20 px-3 sm:px-6 pointer-events-none"
+        >
+          <div ref={dialogueBoxRef} className="mx-auto max-w-3xl pointer-events-auto">
             {isDialogueCollapsed ? (
               <div className="flex items-center justify-between gap-3 rounded-xl border border-[#7c5c3c] bg-[#fbf6ec]/95 px-3.5 py-2 text-[#2c221a] shadow-lg">
                 <span className="text-xs font-semibold truncate">{collapsedSummaryTitle}</span>
                 <button
                   type="button"
                   onClick={() => setIsDialogueCollapsed(false)}
-                  className="inline-flex items-center gap-1 rounded-lg bg-[#2d5a3d] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#234730] cursor-pointer whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1 rounded-lg bg-[#5d4677] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#4a3761] cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <ChevronUp className="w-3.5 h-3.5" />
                   Mở hộp thoại
@@ -598,7 +895,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                     <button
                       type="button"
                       onClick={onInviteNextCustomer}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#2d5a3d] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#234730] transition-colors cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#5d4677] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#4a3761] transition-colors cursor-pointer whitespace-nowrap"
                     >
                       <UserPlus className="w-3.5 h-3.5" />
                       Mời Khách Tiếp
@@ -607,7 +904,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                   <button
                     type="button"
                     onClick={() => onSelectScene('plaza')}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#b45309] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#92400e] transition-colors cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#bfa98a] bg-white px-3 py-1.5 text-xs font-semibold text-[#2c221a] hover:bg-[#f3ead8] transition-colors cursor-pointer whitespace-nowrap"
                   >
                     <Store className="w-3.5 h-3.5" />
                     Ra Làng Sương
@@ -617,7 +914,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                     onClick={onOpenBrew}
                     className="inline-flex items-center gap-1.5 rounded-xl border border-[#bfa98a] bg-white px-3 py-1.5 text-xs font-semibold text-[#2c221a] hover:bg-[#f3ead8] transition-colors cursor-pointer whitespace-nowrap"
                   >
-                    <Flame className="w-3.5 h-3.5 text-[#c2410c]" />
+                    <Flame className="w-3.5 h-3.5" />
                     Pha Thuốc
                   </button>
                   <button
@@ -639,7 +936,9 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                     <span className="font-display text-sm sm:text-base font-bold text-[#2c221a]">
                       {currentLine ? currentLine.speaker : npc.name}
                     </span>
-                    <span className="text-xs text-[#6d5a47]">· {npc.role}</span>
+                    {!isPlayerSpeakingLine && (
+                      <span className="text-[11px] text-[#6d5a47]">{npc.role}</span>
+                    )}
                     <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#b91c1c] tabular-nums">
                       <Heart className="w-3.5 h-3.5 fill-current" />
                       {npcHearts[currentNpcId] || 0}
@@ -654,28 +953,24 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                           setPendingLeaveNpcId(null);
                           onNpcLeaveShop(currentNpcId, `${npc.name} đã rời khỏi tiệm.`);
                         }}
-                        className="inline-flex items-center gap-1 rounded-lg bg-[#6d5a47] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#47382b] cursor-pointer whitespace-nowrap"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#dfd1ba] bg-[#f3ead8] px-2.5 py-1 text-[11px] font-semibold text-[#47382b] hover:bg-[#e5d8c3] cursor-pointer whitespace-nowrap"
                       >
                         <LogOut className="w-3 h-3" />
                         Đang rời tiệm...
                       </button>
                     ) : activeOrder && !hasAlreadyBoughtToday ? (
-                      <span className="text-[11px] font-semibold text-[#b45309] hidden sm:inline">
+                      <span className="text-[11px] font-semibold text-[#5d4677] hidden sm:inline">
                         {hasMatchingPotion ? 'Cần mua thuốc (Có sẵn)' : 'Cần mua thuốc (Chưa có)'}
                       </span>
-                    ) : (
-                      <span className="text-[11px] text-[#6d5a47] hidden sm:inline">
-                        Ghé thăm / Trò chuyện
-                      </span>
-                    )}
+                    ) : null}
                     {scene === 'plaza' && (
                       <button
                         type="button"
                         onClick={onOpenNpcDirectory}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#dfd1ba] bg-white px-2 py-1 text-[11px] font-semibold text-[#47382b] hover:bg-[#f3ead8] transition-colors cursor-pointer whitespace-nowrap"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#dfd1ba] bg-[#f3ead8] px-2 py-1 text-[11px] font-semibold text-[#47382b] hover:bg-[#e5d8c3] transition-colors cursor-pointer whitespace-nowrap"
                         title="Mở danh sách 19 dân làng"
                       >
-                        <Users className="w-3 h-3 text-[#b45309]" />
+                        <Users className="w-3 h-3" />
                         Chọn NPC
                       </button>
                     )}
@@ -710,10 +1005,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                 <div className="mt-2.5 pt-2.5 border-t border-[#e5d8c3]">
                   {vnMode === 'story' && currentStoryChapter ? (
                     <div className="flex items-center justify-between w-full gap-3">
-                      <span className="text-xs text-[#6d5a47] tabular-nums">
-                        Chương {activeChapterIdx + 1}/{allNpcStories.length} · Lời thoại{' '}
-                        {storyLineIdx + 1}/{currentStoryChapter.length}
-                      </span>
+                      <span className="text-xs text-[#6d5a47]">{npc.name} đang kể chuyện</span>
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
@@ -725,12 +1017,12 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                         <button
                           type="button"
                           onClick={handleNextStoryLine}
-                          className="inline-flex items-center gap-1 rounded-xl bg-[#b45309] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#92400e] transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded-xl bg-[#5d4677] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#4a3761] transition-colors cursor-pointer"
                         >
                           <span>
                             {storyLineIdx + 1 < currentStoryChapter.length
                               ? 'Đọc tiếp'
-                              : 'Hoàn thành (+1 ♥)'}
+                              : 'Nghe xong (+1 ♥)'}
                           </span>
                           <ChevronRight className="w-4 h-4" />
                         </button>
@@ -759,28 +1051,28 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                               onClick={() => handleQuickReply('wait_brew')}
                               className="rounded-xl border border-[#cde5d5] bg-[#edf7f0] px-3 py-1.5 text-left text-xs font-medium text-[#166534] hover:bg-[#dcfce7] transition-colors cursor-pointer"
                             >
-                              “Chờ mình một lát, mình ra Vạc pha ngay đây!”
+                              “{say('Chờ {xung} một lát, {xung} ra vạc pha ngay đây!')}”
                             </button>
                             <button
                               type="button"
                               onClick={() => handleQuickReply('smalltalk_work')}
-                              className="rounded-xl border border-[#dfd1ba] bg-white px-3 py-1.5 text-left text-xs font-medium text-[#2c221a] hover:border-[#2d5a3d] hover:bg-[#f2f9f4] transition-colors cursor-pointer"
+                              className="rounded-xl border border-[#dfd1ba] bg-white px-3 py-1.5 text-left text-xs font-medium text-[#2c221a] hover:border-[#5d4677] hover:bg-[#f2f9f4] transition-colors cursor-pointer"
                             >
-                              “Hôm nay công việc của bạn thế nào rồi?”
+                              “{say('Hôm nay công việc của {goi} thế nào rồi{ạ}?')}”
                             </button>
                             <button
                               type="button"
                               onClick={() => handleQuickReply('out_of_potion')}
                               className="rounded-xl border border-[#dfd1ba] bg-white px-3 py-1.5 text-left text-xs font-medium text-[#2c221a] hover:border-[#b45309] hover:bg-[#fffbeb] transition-colors cursor-pointer"
                             >
-                              “Xin lỗi, tiệm vừa hết loại thuốc bạn cần rồi...”
+                              “{say('Xin lỗi {goi}, tiệm vừa hết loại thuốc {goi} cần rồi...')}”
                             </button>
                             <button
                               type="button"
                               onClick={() => handleQuickReply('out_of_ingredients')}
                               className="rounded-xl border border-[#dfd1ba] bg-white px-3 py-1.5 text-left text-xs font-medium text-[#2c221a] hover:border-[#b45309] hover:bg-[#fffbeb] transition-colors cursor-pointer"
                             >
-                              “Mình đang thiếu nguyên liệu để pha, hẹn hôm khác nhé!”
+                              “{say('{Xung} đang thiếu nguyên liệu để pha, hẹn {goi} hôm khác nhé!')}”
                             </button>
                           </>
                         ) : (
@@ -788,37 +1080,30 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                             <button
                               type="button"
                               onClick={() => handleQuickReply('smalltalk_work')}
-                              className="rounded-xl border border-[#dfd1ba] bg-white px-3 py-1.5 text-left text-xs font-medium text-[#2c221a] hover:border-[#2d5a3d] hover:bg-[#f2f9f4] transition-colors cursor-pointer"
+                              className="rounded-xl border border-[#dfd1ba] bg-white px-3 py-1.5 text-left text-xs font-medium text-[#2c221a] hover:border-[#5d4677] hover:bg-[#f2f9f4] transition-colors cursor-pointer"
                             >
-                              “Hôm nay công việc của bạn ở làng thế nào rồi?”
+                              “{say('Hôm nay công việc của {goi} ở làng thế nào rồi{ạ}?')}”
                             </button>
                             <button
                               type="button"
                               onClick={() => handleQuickReply('smalltalk_village')}
                               className="rounded-xl border border-[#dfd1ba] bg-white px-3 py-1.5 text-left text-xs font-medium text-[#2c221a] hover:border-[#b45309] hover:bg-[#fffbeb] transition-colors cursor-pointer"
                             >
-                              “Ngoài làng hôm nay có chuyện gì mới kể nghe đi!”
+                              “{say('Ngoài làng hôm nay có chuyện gì mới, {goi} kể {xung} nghe với!')}”
                             </button>
                             <button
                               type="button"
                               onClick={() => handleQuickReply('smalltalk_tea')}
                               className="rounded-xl border border-[#cde5d5] bg-[#edf7f0] px-3 py-1.5 text-left text-xs font-medium text-[#166534] hover:bg-[#dcfce7] transition-colors cursor-pointer"
                             >
-                              “Mời bạn tách trà ấm, bạn thích vị thuốc nào nhất?”
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleQuickReply('smalltalk_lore')}
-                              className="rounded-xl border border-[#dfd1ba] bg-white px-3 py-1.5 text-left text-xs font-medium text-[#2c221a] hover:border-[#b45309] hover:bg-[#fffbeb] transition-colors cursor-pointer"
-                            >
-                              “Kể cho mình nghe một kỷ niệm xưa ở Làng Sương đi!”
+                              “{say('Mời {goi} tách trà ấm, {goi} thích vị thuốc nào nhất{ạ}?')}”
                             </button>
                             <button
                               type="button"
                               onClick={() => handleQuickReply('ask_tip')}
-                              className="rounded-xl border border-[#dfd1ba] bg-white px-3 py-1.5 text-left text-xs font-medium text-[#2c221a] hover:border-[#2d5a3d] hover:bg-[#f2f9f4] transition-colors cursor-pointer sm:col-span-2"
+                              className="rounded-xl border border-[#dfd1ba] bg-white px-3 py-1.5 text-left text-xs font-medium text-[#2c221a] hover:border-[#5d4677] hover:bg-[#f2f9f4] transition-colors cursor-pointer"
                             >
-                              “Bạn biết chỗ nào tìm được nguyên liệu quý quanh vùng không?”
+                              “{say('{Goi} có biết chỗ nào tìm được nguyên liệu quý quanh vùng không{ạ}?')}”
                             </button>
                             {scene === 'shop' && (
                               <button
@@ -826,7 +1111,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                                 onClick={() => handleQuickReply('farewell')}
                                 className="sm:col-span-2 rounded-xl border border-[#dfd1ba] bg-[#f3ead8] px-3 py-1.5 text-left text-xs font-medium text-[#47382b] hover:bg-[#e5d8c3] transition-colors cursor-pointer"
                               >
-                                “Hẹn gặp lại bạn hôm khác nhé!” (Tiễn khách)
+                                “{say('Hẹn gặp lại {goi} hôm khác nhé!')}” (Tiễn khách)
                               </button>
                             )}
                           </>
@@ -841,7 +1126,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                           <button
                             type="button"
                             onClick={() => onOpenNpcShopModal(currentNpcId, 'shop')}
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-[#b45309] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#92400e] transition-colors cursor-pointer whitespace-nowrap"
+                            className={`inline-flex items-center gap-1.5 rounded-xl ${activeOrder && !hasAlreadyBoughtToday ? 'border border-[#bfa98a] bg-white px-3 py-1.5 text-xs font-semibold text-[#2c221a] hover:bg-[#f3ead8]' : 'bg-[#5d4677] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#4a3761]'} transition-colors cursor-pointer whitespace-nowrap`}
                           >
                             <Store className="w-3.5 h-3.5" />
                             {currentNpcId === 'ba_tung'
@@ -859,7 +1144,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                           <button
                             type="button"
                             onClick={() => onOpenNpcShopModal(currentNpcId, 'order')}
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-[#2d5a3d] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#234730] transition-colors cursor-pointer whitespace-nowrap"
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-[#5d4677] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#4a3761] transition-colors cursor-pointer whitespace-nowrap"
                           >
                             <ShoppingBag className="w-3.5 h-3.5" />
                             Bán Thuốc
@@ -868,19 +1153,21 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                         <button
                           type="button"
                           onClick={() => setVnMode('reply')}
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-[#2d5a3d] bg-[#edf7f0] px-3 py-1.5 text-xs font-semibold text-[#166534] hover:bg-[#dcfce7] transition-colors cursor-pointer whitespace-nowrap"
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-[#bfa98a] bg-white px-3 py-1.5 text-xs font-semibold text-[#2c221a] hover:bg-[#f3ead8] transition-colors cursor-pointer whitespace-nowrap"
                         >
                           <MessageCircle className="w-3.5 h-3.5" />
                           Trò Chuyện
                         </button>
+                        {!toldStoryToday && (
                         <button
                           type="button"
                           onClick={handleStartStory}
                           className="inline-flex items-center gap-1.5 rounded-xl border border-[#bfa98a] bg-white px-3 py-1.5 text-xs font-semibold text-[#2c221a] hover:bg-[#f3ead8] transition-colors cursor-pointer whitespace-nowrap"
                         >
-                          <BookOpen className="w-3.5 h-3.5 text-[#b45309]" />
-                          Cốt Truyện ({activeChapterIdx + 1}/{allNpcStories.length})
+                          <BookOpen className="w-3.5 h-3.5" />
+                          Nghe Kể Chuyện
                         </button>
+                        )}
                         {scene === 'shop' && pendingLeaveNpcId !== currentNpcId && (
                           <button
                             type="button"
@@ -896,7 +1183,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                       {activeOrder && !hasAlreadyBoughtToday && (
                         <div className="text-[11px] text-[#6d5a47]">
                           Cần:{' '}
-                          <span className="font-semibold text-[#2d5a3d]">
+                          <span className="font-semibold text-[#5d4677]">
                             {activeOrder.acceptedPotions
                               .slice(0, 2)
                               .map((id) => POTIONS[id].name)
@@ -929,16 +1216,8 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
-                      onClick={onOpenNotebook}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#cde5d5] bg-[#edf7f0] px-2.5 py-1 text-[11px] font-semibold text-[#166534] hover:bg-[#dcfce7] transition-colors cursor-pointer whitespace-nowrap"
-                    >
-                      <ClipboardList className="w-3 h-3" />
-                      Sổ Hái Thuốc
-                    </button>
-                    <button
-                      type="button"
                       onClick={onOpenForecast}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#c7d2fe] bg-[#eef2ff] px-2.5 py-1 text-[11px] font-semibold text-[#4338ca] hover:bg-[#e0e7ff] transition-colors cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#bfa98a] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#2c221a] hover:bg-[#f3ead8] transition-colors cursor-pointer whitespace-nowrap"
                     >
                       <Sparkles className="w-3 h-3" />
                       Dự Báo
@@ -970,7 +1249,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                         onClick={() => onSelectScene(mId)}
                         className={`rounded-md px-2 py-0.5 text-[10px] font-semibold transition-all duration-200 cursor-pointer whitespace-nowrap ${
                           active
-                            ? 'bg-[#2d5a3d] text-white shadow-sm'
+                            ? 'bg-[#5d4677] text-white shadow-sm'
                             : 'bg-[#f3ead8] text-[#5c4938] hover:bg-[#e5d8c3]'
                         }`}
                       >

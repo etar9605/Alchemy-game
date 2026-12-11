@@ -25,7 +25,9 @@ type PaintedSceneId =
   | 'frost_peak'
   | 'cavern'
   | 'mine'
-  | 'marsh';
+  | 'marsh'
+  | 'orchard'
+  | 'harbor';
 type ScenicPlaceholderId = 'orchard' | 'harbor';
 
 const SINGLE_IMAGE_SCENES = new Set<PaintedSceneId>(['cavern', 'marsh']);
@@ -76,6 +78,16 @@ const SCENE_BACKGROUNDS: Record<PaintedSceneId, Record<LightingKey, string>> = {
     dusk: '/assets/backgrounds/marsh.webp',
     night: '/assets/backgrounds/marsh.webp',
   },
+  orchard: {
+    day: '/assets/backgrounds/orchard_day.webp',
+    dusk: '/assets/backgrounds/orchard_dusk.webp',
+    night: '/assets/backgrounds/orchard_night.webp',
+  },
+  harbor: {
+    day: '/assets/backgrounds/harbor_day.webp',
+    dusk: '/assets/backgrounds/harbor_dusk.webp',
+    night: '/assets/backgrounds/harbor_night.webp',
+  },
 };
 
 const SCENE_ALT_NAMES: Record<PaintedSceneId, string> = {
@@ -88,6 +100,8 @@ const SCENE_ALT_NAMES: Record<PaintedSceneId, string> = {
   cavern: 'Hang Tinh Thể',
   mine: 'Hang Quặng Cổ',
   marsh: 'Đầm Lầy Sương Đêm',
+  orchard: 'Nông Trại & Vườn Quả',
+  harbor: 'Bến Cảng & Bãi Biển',
 };
 
 const LIGHTING_ORDER: LightingKey[] = ['day', 'dusk', 'night'];
@@ -138,7 +152,9 @@ function isPaintedScene(scene: SceneId): scene is PaintedSceneId {
     scene === 'frost_peak' ||
     scene === 'cavern' ||
     scene === 'mine' ||
-    scene === 'marsh'
+    scene === 'marsh' ||
+    scene === 'orchard' ||
+    scene === 'harbor'
   );
 }
 
@@ -236,9 +252,10 @@ export const SceneBackdrop2D: React.FC<SceneBackdrop2DProps> = ({
   const lightingKey: LightingKey = isNight ? 'night' : isDusk ? 'dusk' : 'day';
   const painted = isPaintedScene(scene);
 
-  const particleColor = painted
-    ? '#fef08a'
-    : SCENIC_THEMES[scene as ScenicPlaceholderId].particleColor;
+  const particleColor =
+    scene === 'orchard' || scene === 'harbor'
+      ? SCENIC_THEMES[scene].particleColor
+      : '#fef08a';
 
   const isSingleImageScene = painted && SINGLE_IMAGE_SCENES.has(scene);
   const lightingFilterClass = isSingleImageScene

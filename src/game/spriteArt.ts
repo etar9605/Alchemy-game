@@ -238,11 +238,13 @@ function drawNpcSprite(kind: string): HTMLCanvasElement {
 
   const palettes: Record<
     string,
-    { coat: string; trim: string; hair: string; hat?: string; beard?: boolean; twoKids?: boolean }
+    { coat: string; trim: string; hair: string; hat?: string; beard?: boolean; twoKids?: boolean; kid?: 'boy' | 'girl' }
   > = {
     npc_rowan: { coat: '#335c81', trim: '#cbd5e1', hair: '#92400e', hat: 'helm' },
     npc_gorm: { coat: '#7c2d12', trim: '#475569', hair: '#57534e', beard: true },
     npc_kids: { coat: '#d97706', trim: '#fef3c7', hair: '#451a03', twoKids: true },
+    npc_kid_boy: { coat: '#d97706', trim: '#fef3c7', hair: '#451a03', kid: 'boy' },
+    npc_kid_girl: { coat: '#2563eb', trim: '#fef3c7', hair: '#78350f', kid: 'girl' },
     npc_elder: { coat: '#6b4c7b', trim: '#f3e8ff', hair: '#e2e8f0', hat: 'kerchief' },
     npc_lyra: { coat: '#312e81', trim: '#fcd34d', hair: '#1e1b4b', hat: 'beret' },
     npc_bram: { coat: '#3f6212', trim: '#78350f', hair: '#713f12', hat: 'hood' },
@@ -250,7 +252,7 @@ function drawNpcSprite(kind: string): HTMLCanvasElement {
 
   const p = palettes[kind] || palettes.npc_rowan;
 
-  if (p.twoKids) {
+  if (p.twoKids || p.kid) {
     // Draw two adorable smaller village kids side-by-side!
     const drawKid = (ox: number, oy: number, coatCol: string, hairCol: string) => {
       drawRoundedOutline(
@@ -298,6 +300,10 @@ function drawNpcSprite(kind: string): HTMLCanvasElement {
       ctx.strokeStyle = INK;
       ctx.stroke();
     };
+    if (p.kid) {
+      drawKid(128, 198, p.coat, p.hair);
+      return c;
+    }
     drawKid(90, 195, '#d97706', '#451a03');
     drawKid(166, 200, '#e11d48', '#78350f');
     return c;

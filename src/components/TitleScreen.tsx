@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { PlayerGender } from '../types/game';
 
 interface TitleScreenProps {
@@ -9,6 +9,7 @@ interface TitleScreenProps {
   onSelectGender: (gender: PlayerGender) => void;
   onStartContinue: () => void;
   onStartNew: () => void;
+  onImportSave: (file: File) => void;
 }
 
 export const TitleScreen: React.FC<TitleScreenProps> = ({
@@ -19,7 +20,9 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   onSelectGender,
   onStartContinue,
   onStartNew,
+  onImportSave,
 }) => {
+  const importInputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.code === 'Enter' || e.code === 'Space') {
@@ -33,7 +36,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   }, [hasSave, onStartContinue, onStartNew]);
 
   return (
-    <div className="fixed inset-0 z-30 flex flex-col items-center justify-between p-5 md:p-8 bg-gradient-to-b from-[#17211a]/75 via-[#17211a]/25 to-[#17211a]/85 pointer-events-auto overflow-y-auto">
+    <div className="fixed inset-0 z-30 flex flex-col items-center justify-between p-5 md:p-8 bg-gradient-to-b from-[#17211a]/80 via-[#17211a]/55 to-[#17211a]/90 backdrop-blur-[2px] pointer-events-auto overflow-y-auto">
       <div />
 
       {/* Centerpiece Character Selector & Title Lockup */}
@@ -56,7 +59,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               onClick={() => onSelectGender('female')}
               className={`group flex flex-col items-center rounded-2xl border-2 px-5 py-3 transition-all cursor-pointer ${
                 selectedGender === 'female'
-                  ? 'border-[#6ee7b7] bg-[#1e3a29]/90 shadow-[0_8px_24px_rgba(16,185,129,0.28)] scale-[1.03]'
+                  ? 'border-[#e9d3a6] bg-[#2c221a]/85 shadow-[0_8px_24px_rgba(0,0,0,0.35)] scale-[1.03]'
                   : 'border-[#7c5c3c]/70 bg-[#231b15]/80 opacity-80 hover:opacity-100 hover:border-[#bfa98a]'
               }`}
             >
@@ -80,7 +83,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               onClick={() => onSelectGender('male')}
               className={`group flex flex-col items-center rounded-2xl border-2 px-5 py-3 transition-all cursor-pointer ${
                 selectedGender === 'male'
-                  ? 'border-[#6ee7b7] bg-[#1e3a29]/90 shadow-[0_8px_24px_rgba(16,185,129,0.28)] scale-[1.03]'
+                  ? 'border-[#e9d3a6] bg-[#2c221a]/85 shadow-[0_8px_24px_rgba(0,0,0,0.35)] scale-[1.03]'
                   : 'border-[#7c5c3c]/70 bg-[#231b15]/80 opacity-80 hover:opacity-100 hover:border-[#bfa98a]'
               }`}
             >
@@ -106,7 +109,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             <>
               <button
                 onClick={onStartContinue}
-                className="rounded-xl bg-[#2d5a3d] border border-[#6ee7b7]/40 px-7 py-3 text-sm font-bold text-white shadow-lg hover:bg-[#234730] transition-colors cursor-pointer whitespace-nowrap"
+                className="rounded-xl bg-[#5d4677] px-7 py-3 text-sm font-bold text-white shadow-lg hover:bg-[#4a3761] transition-colors cursor-pointer whitespace-nowrap"
               >
                 Chơi Tiếp (Ngày {savedDay} · {savedGold} Vàng)
               </button>
@@ -120,17 +123,35 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           ) : (
             <button
               onClick={onStartNew}
-              className="rounded-xl bg-[#2d5a3d] border border-[#6ee7b7]/40 px-8 py-3.5 text-base font-bold text-white shadow-lg hover:bg-[#234730] transition-colors cursor-pointer whitespace-nowrap"
+              className="rounded-xl bg-[#5d4677] px-8 py-3.5 text-base font-bold text-white shadow-lg hover:bg-[#4a3761] transition-colors cursor-pointer whitespace-nowrap"
             >
               Bắt Đầu Chơi
             </button>
           )}
         </div>
+        <button
+          type="button"
+          onClick={() => importInputRef.current?.click()}
+          className="mt-3 text-xs font-semibold text-[#e7dcc7] underline underline-offset-4 decoration-[#e7dcc7]/50 hover:text-white cursor-pointer"
+        >
+          Nhập bản lưu từ tệp
+        </button>
+        <input
+          ref={importInputRef}
+          type="file"
+          accept="application/json,.json"
+          className="hidden"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            if (file) onImportSave(file);
+          }}
+        />
       </div>
 
       {/* Single Flat Control-Hint Line */}
-      <div className="mt-4 text-xs sm:text-sm text-[#e7dcc7] tracking-wide drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] text-center">
-        Chọn địa điểm · Nhấn hái nguyên liệu · Trò chuyện &amp; Bán thuốc · B Pha chế · G Dược thư · N Sổ hái thuốc · Esc Tạm dừng
+      <div className="mt-4 rounded-full bg-[#17211a]/60 px-4 py-1.5 text-xs text-[#e7dcc7]/90 tracking-wide text-center">
+        Chọn địa điểm · Nhấn hái nguyên liệu · Trò chuyện &amp; Bán thuốc · B Pha chế · G Dược thư · Esc Tạm dừng
       </div>
     </div>
   );
