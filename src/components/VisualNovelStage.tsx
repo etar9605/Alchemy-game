@@ -186,6 +186,10 @@ const spriteKey = (src?: string) => src?.split('/').pop()?.replace(/\.\w+$/, '')
 const npcHeightFactor = (src?: string) => (src ? NPC_SPRITE_HEIGHT[spriteKey(src)] ?? 1.08 : 1);
 const npcAspect = (src?: string) => (src ? NPC_SPRITE_ASPECT[spriteKey(src)] ?? 0.65 : 0);
 const PLAYER_SPRITE_ASPECT = 0.47;
+// Walking art used on the gathering maps (one per gender and facing).
+const GATHER_SPRITE_ASPECT = 0.6;
+const gatherSprite = (gender: PlayerGender, faceRight: boolean) =>
+  `/assets/sprites/player_${gender}_gather_${faceRight ? 'right' : 'left'}.webp`;
 
 interface VisualNovelStageProps {
   day: number;
@@ -205,6 +209,7 @@ interface VisualNovelStageProps {
   departedNpcs: NpcId[];
   npcHearts: Record<NpcId, number>;
   npcStoryIndex: Record<NpcId, number>;
+  npcStoryDay: Partial<Record<NpcId, number>>;
   npcOrders: Record<NpcId, number | null>;
   isDecoratingShop: boolean;
   isPanoramic: boolean;
@@ -245,6 +250,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
   departedNpcs,
   npcHearts,
   npcStoryIndex,
+  npcStoryDay,
   npcOrders,
   isDecoratingShop,
   isPanoramic,
@@ -350,6 +356,8 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
       : 0;
   const currentStoryChapter =
     allNpcStories.length > 0 ? allNpcStories[activeChapterIdx] : null;
+  const toldStoryToday = currentNpcId ? npcStoryDay[currentNpcId] === day : false;
+  const say = (text: string) => formatNpcDialogue(text, playerGender, currentNpcId ?? undefined);
 
   const remainingShopCustomers = dailyShopVisitors.filter((id) => !departedNpcs.includes(id));
 
@@ -401,19 +409,29 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
     if (storyLineIdx + 1 < currentStoryChapter.length) {
       setStoryLineIdx(storyLineIdx + 1);
     } else {
-      onAdvanceStory(currentNpcId);
+      // One story per NPC per day: after it they say goodbye and go.
+      const tellerId = currentNpcId;
+      onAdvanceStory(tellerId);
       setStoryLineIdx(0);
       setVnMode('greeting');
       setTopicTurnOffset((t) => t + 1);
-      setCustomNpcSpeech(
-        getScriptedTopicReply(npc, 'smalltalk_tea', {
-          day,
-          playerGender,
-          hasVendorShop,
-          scene,
-          variantOffset: topicTurnOffset + 1,
-        }),
-      );
+      const goodbye = getScriptedTopicReply(npc, 'farewell', {
+        day,
+        playerGender,
+        hasVendorShop,
+        scene,
+        variantOffset: topicTurnOffset + 1,
+      });
+      if (scene === 'shop') {
+        scheduleShopDeparture(tellerId, goodbye, `${npc.name} kể chuyện xong, chào bạn rồi rời tiệm.`);
+      } else {
+        clearLeaveTimer();
+        setCustomNpcSpeech(goodbye);
+        leaveTimerRef.current = window.setTimeout(() => {
+          leaveTimerRef.current = null;
+          handleRotateNpc();
+        }, 2400);
+      }
     }
   };
 
@@ -431,9 +449,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
 
     if (kind === 'wait_brew') {
       setCustomNpcSpeech(
-        playerGender === 'male'
-          ? 'Được chứ, cậu chủ tiệm cứ thong thả nhóm lửa pha chế, tôi đứng ngắm kệ thuốc chờ một chút cũng được!'
-          : 'Được chứ, cô chủ tiệm cứ thong thả nhóm lửa pha chế, tôi đứng ngắm kệ thuốc chờ một chút cũng được!',
+        say('Được chứ, {ban} cứ thong thả nhóm lửa pha chế, {ta} đứng ngắm kệ thuốc chờ một chút cũng được!'),
       );
       onOpenBrew();
       return;
@@ -442,7 +458,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
     if (kind === 'out_of_potion') {
       scheduleShopDeparture(
         currentNpcId,
-        'Ồ, hết loại thuốc đó rồi sao? Không sao đâu, tiệm đông khách là đáng mừng mà! Hôm khác có hàng tôi lại ghé nhé.',
+        say('Ồ, hết loại thuốc đó rồi sao? Không sao đâu, tiệm đông khách là đáng mừng mà! Hôm khác có hàng {ta} lại ghé nhé.'),
         `${npc.name} thông cảm vì tiệm hết thuốc và đã rời đi.`,
       );
       return;
@@ -451,9 +467,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
     if (kind === 'out_of_ingredients') {
       scheduleShopDeparture(
         currentNpcId,
-        playerGender === 'male'
-          ? 'Ra là đang thiếu nguyên liệu để nấu à. Cậu cứ thong thả vào rừng hái hoặc ra Quảng Trường mua thêm ở mấy sạp quen nhé, khi nào xong tôi ghé sau!'
-          : 'Ra là đang thiếu nguyên liệu để nấu à. Cô cứ thong thả vào rừng hái hoặc ra Quảng Trường mua thêm ở mấy sạp quen nhé, khi nào xong tôi ghé sau!',
+        say('Ra là đang thiếu nguyên liệu để nấu à. {Ban} cứ thong thả vào rừng hái hoặc ra Quảng Trường mua thêm ở mấy sạp quen nhé, khi nào xong {ta} ghé sau!'),
         `${npc.name} hẹn dịp khác rồi rời tiệm.`,
       );
       return;
@@ -555,7 +569,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
     let x = offX + spot.u * BACKDROP_W * k;
     let y = Math.min(offY + spot.v * BACKDROP_H * k, stageSize.h - 6);
     let h = spot.h * BACKDROP_H * k;
-    let w = h * PLAYER_SPRITE_ASPECT;
+    let w = h * GATHER_SPRITE_ASPECT;
     // Feet hidden behind the area card: step out to its side, or up onto the ground above it.
     const cardTop = stageSize.h - dialogueH - 24;
     const cardL = dialogueBoxLeft - w * 0.3;
@@ -568,9 +582,10 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
     }
     // Head stays below the top bar.
     h = Math.max(60, Math.min(h, y - 56));
-    w = h * PLAYER_SPRITE_ASPECT;
+    w = h * GATHER_SPRITE_ASPECT;
     x = Math.min(Math.max(x, w / 2 + 8), stageSize.w - w / 2 - 8);
-    return { x: Math.round(x), y: Math.round(y), h: Math.round(h) };
+    // Face the middle of the map: on the left half look right, on the right half look left.
+    return { x: Math.round(x), y: Math.round(y), h: Math.round(h), faceRight: x < stageSize.w / 2 };
   })();
 
   // Keep each portrait fully on screen.
@@ -586,17 +601,17 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
     scene === 'shop' && (!npc || hasCompletedShopVisit)
       ? 'Tiệm Thuốc Rừng Sương (Yên tĩnh)'
       : (scene === 'shop' || scene === 'plaza') && npc
-        ? `${currentLine ? currentLine.speaker : npc.name} · ${npc.role}`
+        ? (currentLine ? currentLine.speaker : npc.name)
         : activeGatheringMeta
           ? `${activeGatheringMeta.name} (${availableCount}/${sceneSpots.length} nguyên liệu)`
           : 'Rừng Sương';
 
   const displayedSpeech = currentLine
-    ? formatNpcDialogue(currentLine.text, playerGender)
+    ? say(currentLine.text)
     : customNpcSpeech
-      ? formatNpcDialogue(customNpcSpeech, playerGender)
+      ? say(customNpcSpeech)
       : activeOrder && !hasAlreadyBoughtToday
-        ? formatNpcDialogue(activeOrder.requestText, playerGender)
+        ? say(activeOrder.requestText)
         : npc
           ? getContextualTimeRemark(npc, timePhase, scene, day, playerGender)
           : '';
@@ -768,7 +783,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
             transition={{ duration: 0.48, ease: [0.22, 1, 0.36, 1] }}
           >
             <CharacterAuraPortrait
-              src={playerPortrait}
+              src={gatherSprite(playerGender, gatherStand.faceRight)}
               alt="Phù thủy đang hái thuốc"
               heightClass=""
               heightPx={gatherStand.h}
@@ -915,7 +930,9 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                     <span className="font-display text-sm sm:text-base font-bold text-[#2c221a]">
                       {currentLine ? currentLine.speaker : npc.name}
                     </span>
-                    <span className="text-xs text-[#6d5a47]">· {npc.role}</span>
+                    {!isPlayerSpeakingLine && (
+                      <span className="text-[11px] text-[#6d5a47]">{npc.role}</span>
+                    )}
                     <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#b91c1c] tabular-nums">
                       <Heart className="w-3.5 h-3.5 fill-current" />
                       {npcHearts[currentNpcId] || 0}
@@ -982,10 +999,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                 <div className="mt-2.5 pt-2.5 border-t border-[#e5d8c3]">
                   {vnMode === 'story' && currentStoryChapter ? (
                     <div className="flex items-center justify-between w-full gap-3">
-                      <span className="text-xs text-[#6d5a47] tabular-nums">
-                        Chương {activeChapterIdx + 1}/{allNpcStories.length} · Lời thoại{' '}
-                        {storyLineIdx + 1}/{currentStoryChapter.length}
-                      </span>
+                      <span className="text-xs text-[#6d5a47]">{npc.name} đang kể chuyện</span>
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
@@ -1002,7 +1016,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                           <span>
                             {storyLineIdx + 1 < currentStoryChapter.length
                               ? 'Đọc tiếp'
-                              : 'Hoàn thành (+1 ♥)'}
+                              : 'Nghe xong (+1 ♥)'}
                           </span>
                           <ChevronRight className="w-4 h-4" />
                         </button>
@@ -1031,28 +1045,28 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                               onClick={() => handleQuickReply('wait_brew')}
                               className="rounded-xl border border-[#cde5d5] bg-[#edf7f0] px-3 py-1.5 text-left text-xs font-medium text-[#166534] hover:bg-[#dcfce7] transition-colors cursor-pointer"
                             >
-                              “Chờ mình một lát, mình ra Vạc pha ngay đây!”
+                              “{say('Chờ {xung} một lát, {xung} ra vạc pha ngay đây!')}”
                             </button>
                             <button
                               type="button"
                               onClick={() => handleQuickReply('smalltalk_work')}
                               className="rounded-xl border border-[#dfd1ba] bg-white px-3 py-1.5 text-left text-xs font-medium text-[#2c221a] hover:border-[#5d4677] hover:bg-[#f2f9f4] transition-colors cursor-pointer"
                             >
-                              “Hôm nay công việc của bạn thế nào rồi?”
+                              “{say('Hôm nay công việc của {goi} thế nào rồi{ạ}?')}”
                             </button>
                             <button
                               type="button"
                               onClick={() => handleQuickReply('out_of_potion')}
                               className="rounded-xl border border-[#dfd1ba] bg-white px-3 py-1.5 text-left text-xs font-medium text-[#2c221a] hover:border-[#b45309] hover:bg-[#fffbeb] transition-colors cursor-pointer"
                             >
-                              “Xin lỗi, tiệm vừa hết loại thuốc bạn cần rồi...”
+                              “{say('Xin lỗi {goi}, tiệm vừa hết loại thuốc {goi} cần rồi...')}”
                             </button>
                             <button
                               type="button"
                               onClick={() => handleQuickReply('out_of_ingredients')}
                               className="rounded-xl border border-[#dfd1ba] bg-white px-3 py-1.5 text-left text-xs font-medium text-[#2c221a] hover:border-[#b45309] hover:bg-[#fffbeb] transition-colors cursor-pointer"
                             >
-                              “Mình đang thiếu nguyên liệu để pha, hẹn hôm khác nhé!”
+                              “{say('{Xung} đang thiếu nguyên liệu để pha, hẹn {goi} hôm khác nhé!')}”
                             </button>
                           </>
                         ) : (
@@ -1062,35 +1076,28 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                               onClick={() => handleQuickReply('smalltalk_work')}
                               className="rounded-xl border border-[#dfd1ba] bg-white px-3 py-1.5 text-left text-xs font-medium text-[#2c221a] hover:border-[#5d4677] hover:bg-[#f2f9f4] transition-colors cursor-pointer"
                             >
-                              “Hôm nay công việc của bạn ở làng thế nào rồi?”
+                              “{say('Hôm nay công việc của {goi} ở làng thế nào rồi{ạ}?')}”
                             </button>
                             <button
                               type="button"
                               onClick={() => handleQuickReply('smalltalk_village')}
                               className="rounded-xl border border-[#dfd1ba] bg-white px-3 py-1.5 text-left text-xs font-medium text-[#2c221a] hover:border-[#b45309] hover:bg-[#fffbeb] transition-colors cursor-pointer"
                             >
-                              “Ngoài làng hôm nay có chuyện gì mới kể nghe đi!”
+                              “{say('Ngoài làng hôm nay có chuyện gì mới, {goi} kể {xung} nghe với!')}”
                             </button>
                             <button
                               type="button"
                               onClick={() => handleQuickReply('smalltalk_tea')}
                               className="rounded-xl border border-[#cde5d5] bg-[#edf7f0] px-3 py-1.5 text-left text-xs font-medium text-[#166534] hover:bg-[#dcfce7] transition-colors cursor-pointer"
                             >
-                              “Mời bạn tách trà ấm, bạn thích vị thuốc nào nhất?”
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleQuickReply('smalltalk_lore')}
-                              className="rounded-xl border border-[#dfd1ba] bg-white px-3 py-1.5 text-left text-xs font-medium text-[#2c221a] hover:border-[#b45309] hover:bg-[#fffbeb] transition-colors cursor-pointer"
-                            >
-                              “Kể cho mình nghe một kỷ niệm xưa ở Làng Sương đi!”
+                              “{say('Mời {goi} tách trà ấm, {goi} thích vị thuốc nào nhất{ạ}?')}”
                             </button>
                             <button
                               type="button"
                               onClick={() => handleQuickReply('ask_tip')}
-                              className="rounded-xl border border-[#dfd1ba] bg-white px-3 py-1.5 text-left text-xs font-medium text-[#2c221a] hover:border-[#5d4677] hover:bg-[#f2f9f4] transition-colors cursor-pointer sm:col-span-2"
+                              className="rounded-xl border border-[#dfd1ba] bg-white px-3 py-1.5 text-left text-xs font-medium text-[#2c221a] hover:border-[#5d4677] hover:bg-[#f2f9f4] transition-colors cursor-pointer"
                             >
-                              “Bạn biết chỗ nào tìm được nguyên liệu quý quanh vùng không?”
+                              “{say('{Goi} có biết chỗ nào tìm được nguyên liệu quý quanh vùng không{ạ}?')}”
                             </button>
                             {scene === 'shop' && (
                               <button
@@ -1098,7 +1105,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                                 onClick={() => handleQuickReply('farewell')}
                                 className="sm:col-span-2 rounded-xl border border-[#dfd1ba] bg-[#f3ead8] px-3 py-1.5 text-left text-xs font-medium text-[#47382b] hover:bg-[#e5d8c3] transition-colors cursor-pointer"
                               >
-                                “Hẹn gặp lại bạn hôm khác nhé!” (Tiễn khách)
+                                “{say('Hẹn gặp lại {goi} hôm khác nhé!')}” (Tiễn khách)
                               </button>
                             )}
                           </>
@@ -1145,14 +1152,16 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                           <MessageCircle className="w-3.5 h-3.5" />
                           Trò Chuyện
                         </button>
+                        {!toldStoryToday && (
                         <button
                           type="button"
                           onClick={handleStartStory}
                           className="inline-flex items-center gap-1.5 rounded-xl border border-[#bfa98a] bg-white px-3 py-1.5 text-xs font-semibold text-[#2c221a] hover:bg-[#f3ead8] transition-colors cursor-pointer whitespace-nowrap"
                         >
                           <BookOpen className="w-3.5 h-3.5" />
-                          Cốt Truyện ({activeChapterIdx + 1}/{allNpcStories.length})
+                          Nghe Kể Chuyện
                         </button>
+                        )}
                         {scene === 'shop' && pendingLeaveNpcId !== currentNpcId && (
                           <button
                             type="button"

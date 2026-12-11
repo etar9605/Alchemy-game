@@ -169,7 +169,6 @@ export const NpcDirectoryPanel: React.FC<NpcDirectoryPanelProps> = ({
             const activeOrder = !boughtToday && orderIdx !== null ? v.orders[orderIdx % v.orders.length] : null;
             const isVendor = Boolean((v.shopGoods && v.shopGoods.length > 0) || v.sellsFurniture);
             const hearts = npcHearts[v.id] || 0;
-            const storySeen = npcStoryIndex[v.id] || 0;
 
             const vendorLabel =
               v.id === 'ba_tung'
@@ -291,7 +290,7 @@ export const NpcDirectoryPanel: React.FC<NpcDirectoryPanelProps> = ({
                     title="Đọc cốt truyện & trò chuyện"
                   >
                     <BookOpen className="w-3 h-3" />
-                    Cốt truyện ({storySeen + 1})
+                    Trò chuyện
                   </button>
                 </div>
               </div>

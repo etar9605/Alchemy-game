@@ -30,6 +30,7 @@ import {
 import { PotionBottleSVG } from './PotionSVG';
 import { FLOOR_LINE, PlayerFloorActivity, floorDepthZ } from './PlayerFloorActivity';
 import { CAULDRON_FOOTPRINT, DECOR_FOOTPRINT } from '../game/floorFootprints';
+import { CAULDRON_BASE_SIZE_PX, DECOR_SIZE_MULT, POTION_BASE_SIZE_PX } from '../game/potionSlots';
 
 // A mirrored piece's opaque area is mirrored too.
 const flipFootprint = (
@@ -64,9 +65,6 @@ const DECOR_MAP: Record<string, ShopDecorDef> = Object.fromEntries(
 
 const PLAYER_BASE_HEIGHT_PX = 522; // 2.25x the original 232px
 // Furniture is drawn 2x its catalog size so it matches the larger characters.
-const DECOR_SIZE_MULT = 2;
-const CAULDRON_BASE_SIZE_PX = 122 * DECOR_SIZE_MULT;
-const POTION_BASE_SIZE_PX = 52;
 
 const MIN_SCALE = 0.4;
 const MAX_SCALE = 3.5;
@@ -500,6 +498,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
   return (
     <div
       ref={stageRef}
+      data-shop-stage
       onPointerDown={(e) => {
         if (e.target === e.currentTarget) {
           if (isEditing) setSelected(null);

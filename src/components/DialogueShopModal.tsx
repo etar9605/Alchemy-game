@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   Check,
@@ -58,6 +58,7 @@ interface DialogueShopModalProps {
   upgrades: UpgradeId[];
   npcHearts: Record<NpcId, number>;
   npcStoryIndex: Record<NpcId, number>;
+  npcStoryDay: Partial<Record<NpcId, number>>;
   npcActiveOrders: Record<NpcId, number | null>;
   onClose: () => void;
   onSellPotionToNpc: (npcId: NpcId, potionUid: string) => void;
@@ -89,6 +90,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
   upgrades,
   npcHearts,
   npcStoryIndex,
+  npcStoryDay,
   npcActiveOrders,
   onClose,
   onSellPotionToNpc,
@@ -123,6 +125,14 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
   const [chatHistory, setChatHistory] = useState<{ role: 'player' | 'npc'; text: string }[]>([]);
   const [topicTurnCount, setTopicTurnCount] = useState(0);
   const [rewardedModalChat, setRewardedModalChat] = useState(false);
+  const [storyGoodbye, setStoryGoodbye] = useState<string | null>(null);
+  const leaveTimerRef = useRef<number | null>(null);
+  useEffect(
+    () => () => {
+      if (leaveTimerRef.current !== null) window.clearTimeout(leaveTimerRef.current);
+    },
+    [],
+  );
 
   if (mode === 'npc' && npcId) {
     const npc = NPCS[npcId];
@@ -131,6 +141,8 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
     const allStories = getNpcAllStories(npc);
     const sIdx = (npcStoryIndex[npcId] || 0) % allStories.length;
     const storyLines = allStories[sIdx];
+    const toldStoryToday = npcStoryDay[npcId] === day;
+    const say = (text: string) => formatNpcDialogue(text, playerGender, npcId);
     const hearts = npcHearts[npcId] || 0;
     const bonusGold =
       (upgrades.includes('forest_lanterns') ? 5 : 0) +
@@ -145,8 +157,23 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
       if (storyStep + 1 < storyLines.length) {
         setStoryStep(storyStep + 1);
       } else {
+        // One story per NPC per day: after it they say goodbye and go.
         setStoryStep(0);
         onAdvanceStory(npcId);
+        const goodbye = getScriptedTopicReply(npc, 'farewell', {
+          day,
+          playerGender,
+          hasVendorShop: hasVendorGoods,
+          scene,
+          variantOffset: topicTurnCount,
+        });
+        setStoryGoodbye(goodbye);
+        if (leaveTimerRef.current !== null) window.clearTimeout(leaveTimerRef.current);
+        leaveTimerRef.current = window.setTimeout(() => {
+          leaveTimerRef.current = null;
+          if (scene === 'shop') onNpcLeaveShop(npcId, `${npc.name} kể chuyện xong, chào bạn rồi rời tiệm.`);
+          onClose();
+        }, 2400);
       }
     };
 
@@ -154,7 +181,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
       if (!order) return;
       soundEngine.playCoin();
       onSellPotionToNpc(npcId, item.uid);
-      setSoldFeedback(formatNpcDialogue(order.thankYouText, playerGender));
+      setSoldFeedback(say(order.thankYouText));
     };
 
     const handleDeclineOrder = (reason: 'out_of_potion' | 'out_of_ingredients') => {
@@ -169,8 +196,8 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
       } else {
         setSoldFeedback(
           reason === 'out_of_potion'
-            ? 'Không sao đâu, hết hàng rồi thì hôm khác tôi ghé lại mua sau nhé!'
-            : 'Cô cứ thong thả đi hái thêm nguyên liệu, khi nào pha xong tôi sẽ ghé tiệm!',
+            ? say('Không sao đâu, hết hàng rồi thì hôm khác {ta} ghé lại mua sau nhé!')
+            : say('{Ban} cứ thong thả đi hái thêm nguyên liệu, khi nào pha xong {ta} sẽ ghé tiệm!'),
         );
       }
     };
@@ -541,7 +568,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                     {soldFeedback
                       ? soldFeedback
                       : order
-                        ? formatNpcDialogue(order.requestText, playerGender)
+                        ? say(order.requestText)
                         : getContextualTimeRemark(npc, timePhase, scene, day, playerGender)}
                     ”
                   </p>
@@ -684,29 +711,35 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
 
             {tab === 'story' && (
               <div className="space-y-4">
-                {/* Scripted Story Chapter */}
+                {/* Scripted Story Chapter: one per NPC per day */}
                 <div className="rounded-xl border border-[#dfd1ba] bg-white p-4">
-                  <div className="flex items-center justify-between mb-1.5">
-                    <span className="text-xs font-semibold text-[#b45309]">
-                      {storyLines[storyStep]?.speaker}
-                    </span>
-                    <span className="text-[11px] text-[#7c6955] tabular-nums">
-                      Chương {sIdx + 1}/{allStories.length} · Đoạn {storyStep + 1}/{storyLines.length}
-                    </span>
-                  </div>
-                  <p className="text-sm leading-relaxed text-[#2c221a]">
-                    “{formatNpcDialogue(storyLines[storyStep]?.text || '', playerGender)}”
-                  </p>
-                  <div className="mt-3 flex justify-end">
-                    <button
-                      onClick={handleNextStory}
-                      className="rounded-xl bg-[#5d4677] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#4a3761] transition-colors cursor-pointer"
-                    >
-                      {storyStep + 1 < storyLines.length
-                        ? 'Nghe tiếp'
-                        : 'Hoàn thành (+1 Thân thiết)'}
-                    </button>
-                  </div>
+                  {storyGoodbye ? (
+                    <>
+                      <span className="text-xs font-semibold text-[#b45309]">{npc.name}</span>
+                      <p className="mt-1.5 text-sm leading-relaxed text-[#2c221a]">“{storyGoodbye}”</p>
+                    </>
+                  ) : toldStoryToday ? (
+                    <p className="text-sm leading-relaxed text-[#6d5a47]">
+                      {say('Hôm nay {ta} kể chuyện cho {ban} nghe rồi. Mai {ban} ghé lại, {ta} kể tiếp nhé!')}
+                    </p>
+                  ) : (
+                    <>
+                      <span className="text-xs font-semibold text-[#b45309]">
+                        {storyLines[storyStep]?.speaker}
+                      </span>
+                      <p className="mt-1.5 text-sm leading-relaxed text-[#2c221a]">
+                        “{say(storyLines[storyStep]?.text || '')}”
+                      </p>
+                      <div className="mt-3 flex justify-end">
+                        <button
+                          onClick={handleNextStory}
+                          className="rounded-xl bg-[#5d4677] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#4a3761] transition-colors cursor-pointer"
+                        >
+                          {storyStep + 1 < storyLines.length ? 'Nghe tiếp' : 'Nghe xong (+1 Thân thiết)'}
+                        </button>
+                      </div>
+                    </>
+                  )}
                 </div>
 
                 {/* Scripted Daily Conversation Box */}
@@ -745,8 +778,8 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                         type="button"
                         onClick={() =>
                           handleTopicTalk(
-                            'Xin lỗi bạn nhé, hôm nay tiệm vừa hết loại thuốc đó rồi.',
-                            'Không sao đâu, tiệm đông khách là đáng mừng mà! Hôm khác có hàng tôi ghé mua sau nhé.',
+                            say('Xin lỗi {goi} nhé, hôm nay tiệm vừa hết loại thuốc đó rồi.'),
+                            say('Không sao đâu, tiệm đông khách là đáng mừng mà! Hôm khác có hàng {ta} ghé mua sau nhé.'),
                           )
                         }
                         className="rounded-lg border border-[#dfd1ba] bg-white px-2.5 py-1 text-[11px] font-medium text-[#47382b] hover:bg-[#f3ead8] cursor-pointer"
@@ -758,7 +791,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                       type="button"
                       onClick={() =>
                         handleTopicTalk(
-                          'Hôm nay công việc của bạn ở làng thế nào rồi?',
+                          say('Hôm nay công việc của {goi} ở làng thế nào rồi{ạ}?'),
                           getScriptedTopicReply(npc, 'smalltalk_work', {
                             day,
                             playerGender,
@@ -776,7 +809,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                       type="button"
                       onClick={() =>
                         handleTopicTalk(
-                          'Ngoài Quảng Trường hôm nay có tin tức gì vui kể mình nghe với!',
+                          say('Ngoài Quảng Trường hôm nay có tin gì vui, {goi} kể {xung} nghe với!'),
                           getScriptedTopicReply(npc, 'smalltalk_village', {
                             day,
                             playerGender,
@@ -794,7 +827,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                       type="button"
                       onClick={() =>
                         handleTopicTalk(
-                          'Mời bạn tách trà thảo mộc ấm, bạn thích hương vị thuốc nào nhất?',
+                          say('Mời {goi} tách trà thảo mộc ấm, {goi} thích hương vị thuốc nào nhất{ạ}?'),
                           getScriptedTopicReply(npc, 'smalltalk_tea', {
                             day,
                             playerGender,
@@ -812,25 +845,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                       type="button"
                       onClick={() =>
                         handleTopicTalk(
-                          'Kể mình nghe một kỷ niệm hay chuyện cũ quanh Làng Sương đi!',
-                          getScriptedTopicReply(npc, 'smalltalk_lore', {
-                            day,
-                            playerGender,
-                            hasVendorShop: hasVendorGoods,
-                            scene,
-                            variantOffset: topicTurnCount,
-                          }),
-                        )
-                      }
-                      className="rounded-lg border border-[#dfd1ba] bg-white px-2.5 py-1 text-[11px] font-medium text-[#47382b] hover:bg-[#f3ead8] cursor-pointer"
-                    >
-                      Chuyện cũ &amp; Kỷ niệm
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleTopicTalk(
-                          'Bạn có mẹo nào tìm nguyên liệu quý quanh làng không?',
+                          say('{Goi} có mẹo nào tìm nguyên liệu quý quanh làng không{ạ}?'),
                           getScriptedTopicReply(npc, 'ask_tip', {
                             day,
                             playerGender,

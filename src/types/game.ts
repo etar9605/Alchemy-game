@@ -872,6 +872,8 @@ export interface SaveData {
   discoveredPotions: PotionId[];
   npcHearts: Record<NpcId, number>;
   npcStoryIndex: Record<NpcId, number>;
+  /** Day on which each NPC last told a story (one story per NPC per day). */
+  npcStoryDay: Partial<Record<NpcId, number>>;
   upgrades: UpgradeId[];
   shopDecor: PlacedShopItem[];
   ownedDecor: Record<string, number>;
@@ -6195,94 +6197,136 @@ export const UPGRADES: UpgradeDef[] = [
 export const NPCS: Record<NpcId, NpcDef> = {
   rowan: {
     id: 'rowan',
-    name: 'Hiệp Sĩ Rowan',
-    role: 'Mạo hiểm giả tuần tra',
+    name: 'Rowan',
+    role: 'Hiệp sĩ tuần tra cổng Bắc',
     spriteKey: 'npc_rowan',
     portraitImg: '/assets/sprites/npc_rowan.webp',
     emblemImg: '/assets/sprites/sword.webp',
     emblemName: 'Thanh Kiếm Bạc Tuần Tra',
     favoritePotions: ['ruby_vitality', 'lionheart_potion', 'sacred_panacea', 'scarlet_vital_wine'],
-    greeting: 'Chào cô chủ tiệm! Sáng nay sương trên cầu lành lạnh dễ chịu thật.',
+    greeting: 'Chào {ban}! Sáng nay sương trên cầu lành lạnh dễ chịu thật.',
     homePos: { x: 10.5, z: 3.5 },
     stories: [
       [
-        {
-          speaker: 'Hiệp Sĩ Rowan',
-          text: 'Hôm qua tôi vừa đi tuần qua bìa Rừng Sương. Nghe đồn có một vị tiên thảo dược sống sâu trong tán cây cổ thụ, cứ đêm xuống lại thấy ánh sáng xanh dịu.',
-        },
-        {
-          speaker: 'Bạn (Phù thủy ẩn danh)',
-          text: 'Ồ... chắc là ánh đom đóm thôi anh Rowan ạ! Ở đó cỏ cây tốt tươi lắm.',
-        },
-        {
-          speaker: 'Hiệp Sĩ Rowan',
-          text: 'Haha, dù sao thì những lọ thuốc của cô luôn có mùi rừng rất giống truyền thuyết ấy. Nhờ nó mà lũ sói xám chưa từng làm khó được tôi.',
-        },
+        { speaker: 'Rowan', text: 'Hôm qua anh đi tuần qua bìa Rừng Sương. Nghe đồn có một vị tiên thảo dược sống sâu trong tán cây cổ thụ, cứ đêm xuống lại thấy ánh sáng xanh dịu.' },
+        { speaker: 'Bạn', text: 'Ồ... chắc là ánh đom đóm thôi {goi} Rowan ạ! Ở đó cỏ cây tốt tươi lắm.' },
+        { speaker: 'Rowan', text: 'Haha, dù sao thì thuốc của {ban} lúc nào cũng có mùi rừng y như truyền thuyết ấy. Nhờ nó mà lũ sói xám chưa từng làm khó được anh.' },
       ],
       [
-        {
-          speaker: 'Hiệp Sĩ Rowan',
-          text: 'Phía bắc thị trấn có Tàn Tích Tháp Cổ. Đêm qua tôi nghe tiếng chuông gió ngân vang từ tầng cao nhất, dù tháp đã bỏ hoang cả trăm năm nay.',
-        },
-        {
-          speaker: 'Hiệp Sĩ Rowan',
-          text: 'Nếu có ngày tôi leo lên đỉnh tháp ấy, nhất định phải mang theo Thuốc Dũng Khí hoặc Tầm Nhìn Đêm của tiệm cô.',
-        },
+        { speaker: 'Rowan', text: 'Phía bắc làng có Tàn Tích Tháp Cổ. Đêm qua anh nghe tiếng chuông gió ngân vang từ tầng cao nhất, dù tháp đã bỏ hoang cả trăm năm nay.' },
+        { speaker: 'Rowan', text: 'Nếu có ngày anh leo lên đỉnh tháp ấy, nhất định phải mang theo Thuốc Dũng Khí hoặc Thuốc Tầm Nhìn Đêm của tiệm {ban}.' },
+      ],
+      [
+        { speaker: 'Rowan', text: 'Hồi mới nhận nhiệm vụ giữ cổng Bắc, có một đêm tuyết rơi dày đến mức anh không thấy nổi đường mòn về làng.' },
+        { speaker: 'Bạn', text: 'Rồi {goi} làm sao tìm được đường quay lại Quảng Trường?' },
+        { speaker: 'Rowan', text: 'Anh nhìn thấy ánh đèn lồng vàng hắt ra từ khung cửa sổ tiệm thuốc cũ, rồi cứ thế men theo mùi quế ấm mà bước về. Từ dạo đó anh luôn coi tiệm thuốc như ngọn hải đăng của Làng Sương.' },
+      ],
+      [
+        { speaker: 'Rowan', text: 'Mấy hôm trước lúc đi tuần qua Hang Đá Ngủ Quên, anh gặp một đàn đom đóm xanh bay thành vòng tròn quanh tảng thạch anh lớn.' },
+        { speaker: 'Rowan', text: 'Người già trong làng bảo nơi nào tinh thể tụ linh thì đất đá cũng dịu lại. Nếu {ban} cần khoáng thạch hiếm, nhớ mang đèn sáng khi vào sâu nhé!' },
+      ],
+      [
+        { speaker: 'Rowan', text: 'Sáng nay anh với Lancel thử leo lên tầng hai Tháp Cổ. Cầu thang đá mục mất một nửa, may mà Lancel nhẹ người nên trèo trước buộc dây cho anh.' },
+        { speaker: 'Bạn', text: 'Thế hai người có tìm ra cái chuông gió không {goi}?' },
+        { speaker: 'Rowan', text: 'Có! Nó treo ở khung cửa sổ vỡ, làm bằng mấy chiếc lọ thủy tinh nhỏ xâu thành chuỗi. Nhìn kỹ thì giống hệt kiểu lọ đựng thuốc trên kệ tiệm {ban} đấy.' },
+        { speaker: 'Rowan', text: 'Anh không dám gỡ xuống. Cứ có cảm giác ai đó cố ý treo ở đấy để gió kể chuyện cho người đi qua nghe.' },
+      ],
+      [
+        { speaker: 'Rowan', text: 'Anh mang chuyện chuông gió kể cho bà Mây. Bà im lặng một lúc lâu rồi bảo ngày bà còn trẻ, tiệm thuốc này có một bà chủ rất mê treo chuông gió.' },
+        { speaker: 'Bạn', text: 'Vậy có khi những chiếc lọ trên tháp là của người giữ tiệm ngày xưa hả {goi}?' },
+        { speaker: 'Rowan', text: 'Anh cũng nghĩ vậy. Bà Mây dặn chuyện ấy nên để {ban} tự tìm hiểu, vì "người giữ tiệm sẽ hiểu tiếng chuông". Nghe bí ẩn ghê!' },
+      ],
+      [
+        { speaker: 'Rowan', text: 'Bố anh ngày trước cũng giữ cổng Bắc. Mỗi lần về nhà, ông hay giắt túi vài nhánh bạc hà dại hái dọc đường cho mẹ anh pha trà.' },
+        { speaker: 'Rowan', text: 'Ông bảo người gác cổng không chỉ chặn sói, mà còn phải nhớ đường về cho cả làng. Giờ anh vẫn đi tuần đúng lối mòn ông từng đi.' },
+        { speaker: 'Bạn', text: '{Xung} nghĩ bác ấy sẽ tự hào lắm khi thấy {goi} bây giờ.' },
+        { speaker: 'Rowan', text: 'Mong là vậy. Hôm nào trời quang, anh dẫn {ban} ra gốc thông già cạnh cổng Bắc xem nhé. Chỗ đó bố anh khắc dấu từng mùa tuần tra.' },
+      ],
+      [
+        { speaker: 'Rowan', text: 'Đêm qua có một cậu bé nhà buôn đi lạc ra bìa rừng. Anh với Phong Vũ chia nhau tìm đến tận nửa đêm.' },
+        { speaker: 'Rowan', text: 'Cuối cùng thằng bé ngồi khóc dưới một gốc cây có bụi Hoa Ánh Trăng mọc quanh, cả vùng sáng dịu như ngọn đèn ngủ.' },
+        { speaker: 'Bạn', text: 'May quá! Hoa ấy chỉ nở ở chỗ đất lành thôi.' },
+        { speaker: 'Rowan', text: 'Thằng bé bảo nó cứ đi theo chỗ hoa sáng. Anh thấy như rừng cũng biết che chở người lạc vậy. Hay là có ai đó cố ý trồng hoa ở đấy nhỉ?' },
       ],
     ],
     orders: [
       {
-        requestText: 'Tôi vừa trượt chân khi đuổi bọn yêu tinh nhỏ ở bìa rừng, cần một lọ Thuốc Hồi Máu, Cao Nhựa Ngọc Lục hay Thuốc Dũng Khí!',
+        requestText: 'Anh vừa trượt chân khi đuổi bọn yêu tinh nhỏ ở bìa rừng. {Ban} có lọ Thuốc Hồi Máu, Cao Nhựa Ngọc Lục hay Thuốc Dũng Khí không?',
         acceptedPotions: ['ruby_vitality', 'lionheart_potion', 'sacred_panacea', 'scarlet_vital_wine', 'emerald_droplet_balm'],
         rewardBonus: 12,
-        thankYouText: 'Tuyệt vời! Vết thương dịu hẳn rồi. Cảm ơn cô chủ nhé!',
+        thankYouText: 'Tuyệt quá! Vết thương dịu hẳn rồi. Cảm ơn {ban} nhé!',
       },
       {
-        requestText: 'Tối nay tôi trực gác cổng Bắc, trời tối mịt lắm. Cô có thuốc gì giúp nhìn rõ ban đêm, soi sáng hay tăng sức bền không?',
+        requestText: 'Tối nay anh trực gác cổng Bắc, trời tối mịt lắm. {Ban} có thuốc gì giúp nhìn rõ ban đêm, soi sáng hay tăng sức bền không?',
         acceptedPotions: ['owleye_philter', 'lionheart_potion', 'hearthfire_tonic', 'mandrake_vigor', 'lantern_berry_glow', 'honey_cane_vigor'],
         rewardBonus: 15,
-        thankYouText: 'Ánh thuốc này sáng trong thật! Đêm nay tôi yên tâm canh gác rồi.',
+        thankYouText: 'Ánh thuốc này sáng trong thật! Đêm nay anh yên tâm canh gác rồi.',
       },
     ],
   },
   gorm: {
     id: 'gorm',
-    name: 'Bác Thợ Rèn Gorm',
-    role: 'Thợ rèn làng Làng Sương',
+    name: 'Gorm',
+    role: 'Thợ rèn Làng Sương',
     spriteKey: 'npc_gorm',
     portraitImg: '/assets/sprites/npc_gorm.webp',
     emblemImg: '/assets/sprites/dagger.webp',
     emblemName: 'Dao Găm Rèn Thủ Công',
     favoritePotions: ['hearthfire_tonic', 'ruby_vitality', 'sunburst_nectar', 'mandrake_vigor', 'honey_cane_vigor'],
-    greeting: 'Khà khà, mới sáng sớm mà mùi thảo mộc từ tiệm cháu thơm sang tận lò rèn của bác!',
+    greeting: 'Khà khà, mới sáng sớm mà mùi thảo mộc từ tiệm cháu đã thơm sang tận lò rèn của bác!',
     homePos: { x: 16.5, z: -2.0 },
     stories: [
       [
-        {
-          speaker: 'Bác Thợ Rèn Gorm',
-          text: 'Bác rèn kiếm bạc cho đám mạo hiểm giả suốt ba mươi năm rồi. Thứ thép tốt nhất không phải thép cứng nhất, mà là thứ được tôi luyện chậm rãi với lửa ấm.',
-        },
-        {
-          speaker: 'Bác Thợ Rèn Gorm',
-          text: 'Cháu chế thuốc cũng giống vậy đấy — kiên nhẫn khuấy đều tay, lọ thủy tinh nào ra lò cũng lấp lánh như ngọc.',
-        },
+        { speaker: 'Gorm', text: 'Bác rèn kiếm bạc cho đám mạo hiểm giả suốt ba mươi năm rồi. Thứ thép tốt nhất không phải thép cứng nhất, mà là thứ được tôi luyện chậm rãi với lửa ấm.' },
+        { speaker: 'Gorm', text: 'Cháu chế thuốc cũng giống vậy đấy. Kiên nhẫn khuấy đều tay thì lọ thủy tinh nào ra lò cũng lấp lánh như ngọc.' },
       ],
       [
-        {
-          speaker: 'Bác Thợ Rèn Gorm',
-          text: 'Tuần trước có gã lữ khách mang tới mảnh quặng phát sáng từ Hang Rồng Ngủ Quên. Lạ là khi đặt cạnh bình Rêu Tinh Thể của cháu, mảnh quặng lại ngân lên khe khẽ!',
-        },
+        { speaker: 'Gorm', text: 'Tuần trước có gã lữ khách mang tới mảnh quặng phát sáng từ Hang Rồng Ngủ Quên. Lạ là khi đặt cạnh bình Rêu Tinh Thể của cháu, mảnh quặng lại ngân lên khe khẽ!' },
+        { speaker: 'Bạn', text: 'Lạ thật! {Goi} có giữ lại mảnh quặng ấy không ạ?' },
+        { speaker: 'Gorm', text: 'Gã lữ khách mang đi mất rồi. Nhưng bác nhớ tiếng ngân ấy mãi, nghe như tiếng chuông gió từ xa vọng lại.' },
+      ],
+      [
+        { speaker: 'Gorm', text: 'Cái búa rèn nặng nhất trong xưởng đã theo bác từ năm hai mươi tuổi, đầu búa mòn vẹt đi gần nửa tấc rồi đấy.' },
+        { speaker: 'Bạn', text: 'Chắc nó đã rèn ra hàng trăm món đồ cho dân Làng Sương rồi {goi} nhỉ!' },
+        { speaker: 'Gorm', text: 'Từ lưỡi liềm hái thảo mộc cho bà Mây, cái vạc đồng đầu tiên của tiệm cháu, đến thanh kiếm của cậu Rowan đều qua tay chiếc búa ấy cả. Già rồi nhưng nghe tiếng đe keng keng vẫn vui như thuở nào!' },
+      ],
+      [
+        { speaker: 'Gorm', text: 'Có dạo bác thử nung một mảnh đá hổ phách nhặt từ Đỉnh Tuyết xem có tách được kim loại không. Ai dè nó tỏa mùi nhựa thông thơm ngào ngạt cả buổi chiều!' },
+        { speaker: 'Gorm', text: 'Từ đó bác hiểu, có những thứ sinh ra không phải để rèn, mà để người ta giữ lại ngắm. Bác đặt nó trên bậu cửa lò rèn đến giờ.' },
+      ],
+      [
+        { speaker: 'Gorm', text: 'Hồi bằng tuổi cháu, bác học việc ở một lò rèn lớn dưới kinh đô. Ngày nào cũng rèn giáo mác cho quân đội, búa gõ suốt đêm không nghỉ.' },
+        { speaker: 'Bạn', text: 'Sao sau đó {goi} lại về Làng Sương ạ?' },
+        { speaker: 'Gorm', text: 'Một mùa đông bác về thăm nhà, thấy bà con cầm cái liềm gãy mà vẫn cười hiền. Bác nghĩ thép tốt nên nằm trong tay người làm ruộng hơn là trong tay người đi đánh nhau.' },
+        { speaker: 'Gorm', text: 'Thế là bác ở lại luôn. Ba mươi năm rồi, chưa ngày nào bác tiếc cả.' },
+      ],
+      [
+        { speaker: 'Gorm', text: 'Bác đang rèn thử một cái muôi khuấy bằng đồng pha bạc. Kim loại ấy không ăn mùi, khuấy thuốc nào cũng giữ nguyên vị.' },
+        { speaker: 'Bạn', text: 'Nghe hay quá! {Goi} rèn cho ai vậy ạ?' },
+        { speaker: 'Gorm', text: 'Khà khà, cho ai thì cháu tự đoán xem. Có điều tay bác dạo này run hơn trước, phải làm chậm thôi. Xong bác sẽ mang sang tận tiệm.' },
+      ],
+      [
+        { speaker: 'Gorm', text: 'Hồi bác còn bé tí, bà Mây hay dắt bác ra Suối Ngọc vớt cánh hoa trôi. Có lần bác trượt chân ngã toác đầu gối.' },
+        { speaker: 'Gorm', text: 'Bà ấy giã lá ngải đắp cho bác, vừa đắp vừa mắng, mà ba hôm sau đã lành hẳn. Từ đó bác biết làng mình có người giỏi thuốc.' },
+        { speaker: 'Bạn', text: 'Vậy là {goi} quen vị thảo mộc từ hồi bé rồi!' },
+        { speaker: 'Gorm', text: 'Đúng thế. Nên giờ thấy tiệm thuốc sáng đèn trở lại, bác mừng như được trả lại một góc tuổi thơ.' },
+      ],
+      [
+        { speaker: 'Gorm', text: 'Thằng bé Lancel cứ năn nỉ bác rèn cho nó một thanh kiếm thật. Bác bảo khi nào nó chạy đủ năm mươi vòng Quảng Trường không nghỉ thì bác rèn.' },
+        { speaker: 'Gorm', text: 'Ai ngờ sáng nay nó chạy đủ thật, mặt đỏ như gấc mà vẫn cười toe. Bác đành giữ lời thôi.' },
+        { speaker: 'Bạn', text: 'Chắc {goi} cũng vui lắm khi thấy em ấy cố gắng như vậy.' },
+        { speaker: 'Gorm', text: 'Vui chứ! Lưỡi kiếm đầu tiên rèn cho người trẻ bao giờ cũng là thanh bác làm kỹ nhất.' },
       ],
     ],
     orders: [
       {
-        requestText: 'Đêm qua trở gió, vai bác nhức mỏi quá cháu ạ. Có lọ nào uống vào ấm người, Mật Mía Quế hay bồi bổ gân cốt không?',
+        requestText: 'Đêm qua trở gió, vai bác nhức mỏi quá cháu ạ. Cháu có lọ nào uống vào ấm người, Mật Mía Quế hay thứ gì bồi bổ gân cốt không?',
         acceptedPotions: ['hearthfire_tonic', 'ruby_vitality', 'sacred_panacea', 'mandrake_vigor', 'sunburst_nectar', 'honey_cane_vigor'],
         rewardBonus: 12,
         thankYouText: 'Ấm rân cả người! Khà khà, lát nữa bác gõ búa lại khỏe như voi.',
       },
       {
-        requestText: 'Bác lỡ hít phải khói quặng lạ trong lò, cổ họng hơi rát. Cháu có thuốc giải độc, Lọ Rong Lam hay thanh nhiệt mát lành không?',
+        requestText: 'Bác lỡ hít phải khói quặng lạ trong lò, cổ họng hơi rát. Cháu có thuốc giải độc, Lọ Rong Lam hay thứ gì thanh nhiệt mát lành không?',
         acceptedPotions: ['forest_antidote', 'azure_frost_draught', 'ruby_vitality', 'teal_kelp_breath', 'garlic_thorn_ward'],
         rewardBonus: 12,
         thankYouText: 'Mát rượi cổ họng! Tay nghề pha chế của cháu ngày càng đáng nể.',
@@ -6292,135 +6336,190 @@ export const NPCS: Record<NpcId, NpcDef> = {
   // Id kept as 'ti_na' so older saves keep this boy's hearts and story progress.
   ti_na: {
     id: 'ti_na',
-    name: 'Bé Leif',
+    name: 'Leif',
     role: 'Cậu bé thích phiêu lưu',
     spriteKey: 'npc_kid_boy',
     portraitImg: '/assets/sprites/npc_ti.webp',
     emblemImg: '/assets/sprites/herb_bowl.webp',
     emblemName: 'Bát Quả Mọng Ngọt',
     favoritePotions: ['sunburst_nectar', 'hearthfire_tonic', 'lionheart_potion', 'clover_fortune_brew'],
-    greeting: 'Chị ơi! Em vừa đi tuần quanh làng về nè! Hôm nay chị có lọ thuốc nào lấp lánh như kho báu không ạ?',
+    greeting: '{Ban} ơi! Em vừa đi tuần quanh làng về nè! Hôm nay {ban} có lọ thuốc nào lấp lánh như kho báu không ạ?',
     homePos: { x: 9.0, z: -5.5 },
     stories: [
       [
-        {
-          speaker: 'Bé Leif',
-          text: 'Ông nội em hồi trẻ là thủy thủ ở Vịnh Băng Phương Bắc đó chị. Tên em với tên em Linnea là ông đặt theo tiếng quê ông, ông bảo nghe như gió biển vậy!',
-        },
-        {
-          speaker: 'Bạn (Phù thủy ẩn danh)',
-          text: 'Leif nghe mạnh mẽ như một người đi biển thật đấy.',
-        },
-        {
-          speaker: 'Bé Leif',
-          text: 'Dạ! Nên em tập làm thám hiểm mỗi ngày. Cây gậy này là kiếm của em, em đi tuần để không ai giẫm lên nấm đỏ trong rừng của chị!',
-        },
+        { speaker: 'Leif', text: 'Ông nội em hồi trẻ là thủy thủ ở Vịnh Băng Phương Bắc đó {ban}. Tên em với tên em Linnea là ông đặt theo tiếng quê ông, ông bảo nghe như gió biển vậy!' },
+        { speaker: 'Bạn', text: 'Leif nghe mạnh mẽ như một người đi biển thật đấy.' },
+        { speaker: 'Leif', text: 'Dạ! Nên em tập làm thám hiểm mỗi ngày. Cây gậy này là kiếm của em, em đi tuần để không ai giẫm lên nấm đỏ trong rừng của {ban}!' },
       ],
       [
-        {
-          speaker: 'Bé Leif',
-          text: 'Ông nội kể ngày xưa thị trấn mình từng bị sương mù phủ kín, chính một phù thủy đã trồng Hoa Ánh Trăng và Hoa Chuông Xanh để dẫn đường cho dân làng về nhà.',
-        },
-        {
-          speaker: 'Bé Leif',
-          text: 'Lớn lên em sẽ làm hiệp sĩ giống anh Rowan, rồi em sẽ hộ tống chị đi hái thuốc ở những chỗ xa nhất!',
-        },
+        { speaker: 'Leif', text: 'Ông nội kể ngày xưa làng mình từng bị sương mù phủ kín, chính một phù thủy đã trồng Hoa Ánh Trăng và Hoa Chuông Xanh để dẫn đường cho dân làng về nhà.' },
+        { speaker: 'Leif', text: 'Lớn lên em sẽ làm hiệp sĩ giống anh Rowan, rồi em sẽ hộ tống {ban} đi hái thuốc ở những chỗ xa nhất!' },
+      ],
+      [
+        { speaker: 'Leif', text: '{Ban} ơi, hôm qua em với em Linnea theo chị Mộc Lan ra đồng cỏ, em canh cho em ấy làm vương miện hoa để không con ong nào lại gần!' },
+        { speaker: 'Leif', text: 'Tụi em để dành một chiếc đẹp nhất mang tặng {ban} treo trước quầy thuốc cho may mắn. Em là người cầm về đó nha!' },
+        { speaker: 'Bạn', text: 'Cảm ơn hai anh em nhiều lắm, {xung} nhất định sẽ đặt chiếc vòng hoa ở chỗ sáng nhất trong tiệm!' },
+      ],
+      [
+        { speaker: 'Leif', text: '{Ban} ơi, em vẽ được một tấm bản đồ kho báu nè! Dấu X đỏ này là gốc sồi rỗng sau Vườn Quả.' },
+        { speaker: 'Bạn', text: 'Ồ, thế trong gốc sồi có gì vậy Leif?' },
+        { speaker: 'Leif', text: 'Em chưa dám mở! Em nghe tiếng gì sột soạt bên trong. Anh Rowan bảo phải có người lớn đi cùng mới được thám hiểm chỗ lạ.' },
+        { speaker: 'Leif', text: 'Hay hôm nào {ban} đi hái thuốc ngang đó thì cho em theo với nha? Em hứa đi sau {ban}, không chạy lung tung đâu!' },
+      ],
+      [
+        { speaker: 'Leif', text: '{Ban} ơi, em mở gốc sồi rỗng rồi! Có chị Aria đi cùng đó, em giữ đúng lời hứa nha.' },
+        { speaker: 'Bạn', text: 'Thế kho báu là gì vậy?' },
+        { speaker: 'Leif', text: 'Là một ổ sóc con! Ba con bé xíu, lông xám mềm như len chị Mộc Lan chải. Chị Aria bảo không được chạm vào kẻo sóc mẹ bỏ ổ.' },
+        { speaker: 'Leif', text: 'Nên em quyết định làm người canh ổ sóc. Hiệp sĩ thì phải bảo vệ kẻ yếu mà, đúng không {ban}?' },
+      ],
+      [
+        { speaker: 'Leif', text: 'Hôm qua em cãi nhau với em Linnea. Em lỡ giẫm lên luống hoa em ấy trồng, em ấy khóc suốt buổi chiều.' },
+        { speaker: 'Bạn', text: 'Thế Leif đã xin lỗi em ấy chưa?' },
+        { speaker: 'Leif', text: 'Em xin lỗi rồi, mà em ấy vẫn giận. {Ban} chỉ em cách nào làm em ấy vui lại với!' },
+        { speaker: 'Bạn', text: 'Hay Leif thử trồng lại cho em ấy một luống mới. {Xung} cho Leif ít hạt cúc nhé.' },
+        { speaker: 'Leif', text: 'Dạ! Em sẽ tự tay trồng, sáng nào cũng tưới. Hiệp sĩ làm sai thì phải sửa sai!' },
+      ],
+      [
+        { speaker: 'Leif', text: 'Ông nội em kể ở Vịnh Băng có loài cá bạc biết hát khi trăng tròn. Cả đời ông mới nghe được đúng một lần thôi.' },
+        { speaker: 'Leif', text: 'Em muốn lớn lên đi biển như ông để nghe cá hát. Nhưng em cũng muốn làm hiệp sĩ giữ làng nữa...' },
+        { speaker: 'Bạn', text: 'Leif còn nhỏ mà, cứ từ từ lớn lên rồi chọn cũng được.' },
+        { speaker: 'Leif', text: 'Dạ. Mà {ban} có thuốc nào cho người đi biển khỏi say sóng không? Em hỏi trước để dành đó!' },
       ],
     ],
     orders: [
       {
-        requestText: 'Em chạy nắng cả buổi đi tuần, mệt quá chị ơi. Chị có Mật Nắng Ban Mai hay thuốc xanh mát nào không ạ?',
+        requestText: 'Em chạy nắng cả buổi đi tuần, mệt quá {ban} ơi. {Ban} có Mật Nắng Ban Mai hay thuốc xanh mát nào không ạ?',
         acceptedPotions: ['forest_antidote', 'sunburst_nectar', 'azure_frost_draught', 'teal_kelp_breath'],
         rewardBonus: 11,
         thankYouText: 'Mát lạnh ngọt dịu luôn! Giờ em đi tuần thêm ba vòng nữa cũng được!',
       },
       {
-        requestText: 'Em trèo cây hái táo bị trầy đầu gối, mà em không khóc đâu nha! Chị có lọ nào bôi cho mau lành không ạ?',
+        requestText: 'Em trèo cây hái táo bị trầy đầu gối, mà em không khóc đâu nha! {Ban} có lọ nào bôi cho mau lành không ạ?',
         acceptedPotions: ['ruby_vitality', 'emerald_droplet_balm', 'sacred_panacea', 'starvine_healing_draught'],
         rewardBonus: 10,
-        thankYouText: 'Hết rát rồi nè! Chị đúng là phù thủy giỏi nhất làng!',
+        thankYouText: 'Hết rát rồi nè! {Ban} đúng là người pha thuốc giỏi nhất làng!',
       },
     ],
   },
   linnea: {
     id: 'linnea',
-    name: 'Bé Linnea',
+    name: 'Linnea',
     role: 'Cô bé yêu hoa',
     spriteKey: 'npc_kid_girl',
     portraitImg: '/assets/sprites/npc_na.webp',
     emblemImg: '/assets/sprites/herb_bowl.webp',
     emblemName: 'Giỏ Hoa Đồng Nội',
     favoritePotions: ['slumbermist_tea', 'chamomile_marigold_tea', 'lavender_calm_mist', 'forget_me_not_wisteria_mist'],
-    greeting: 'Chị ơi, em hái được hoa đẹp lắm nè! Hôm nay chị có lọ trà nào thơm như hoa không ạ?',
+    greeting: '{Ban} ơi, em hái được hoa đẹp lắm nè! Hôm nay {ban} có lọ trà nào thơm như hoa không ạ?',
     homePos: { x: 9.5, z: -6.0 },
     stories: [
       [
-        {
-          speaker: 'Bé Linnea',
-          text: 'Chị biết không, linnea là tên một loài hoa chuông nhỏ xíu mọc trong rừng thông ở quê ông nội em. Hoa nở từng cặp, cúi đầu như đang chào nhau đó!',
-        },
-        {
-          speaker: 'Bạn (Phù thủy ẩn danh)',
-          text: 'Một cái tên dễ thương hợp với một cô bé mê hoa như em.',
-        },
-        {
-          speaker: 'Bé Linnea',
-          text: 'Em tìm khắp Đồi Hoa mà chưa thấy bông linnea nào. Nếu đi hái thuốc chị thấy thì chỉ em với nha!',
-        },
+        { speaker: 'Linnea', text: '{Ban} biết không, linnea là tên một loài hoa chuông nhỏ xíu mọc trong rừng thông ở quê ông nội em. Hoa nở từng cặp, cúi đầu như đang chào nhau đó!' },
+        { speaker: 'Bạn', text: 'Một cái tên dễ thương hợp với một cô bé mê hoa như em.' },
+        { speaker: 'Linnea', text: 'Em tìm khắp Đồi Hoa mà chưa thấy bông linnea nào. Nếu đi hái thuốc mà {ban} thấy thì chỉ em với nha!' },
       ],
       [
-        {
-          speaker: 'Bé Linnea',
-          text: 'Hôm qua em thấy một chú đom đóm to bằng nắm tay bay từ bên kia cầu gỗ sang đấy! Anh Leif đòi đuổi theo, em phải kéo anh ấy lại.',
-        },
-        {
-          speaker: 'Bé Linnea',
-          text: 'Em ép hoa trong một cuốn sổ nhỏ, ghi tên từng loài. Sau này em muốn học pha trà thảo mộc giống chị!',
-        },
+        { speaker: 'Linnea', text: 'Hôm qua em thấy một chú đom đóm to bằng nắm tay bay từ bên kia cầu gỗ sang đấy! Anh Leif đòi đuổi theo, em phải kéo anh ấy lại.' },
+        { speaker: 'Linnea', text: 'Em ép hoa trong một cuốn sổ nhỏ, ghi tên từng loài. Sau này em muốn học pha trà thảo mộc giống {ban}!' },
+      ],
+      [
+        { speaker: 'Linnea', text: '{Ban} ơi, ông nội em kể ở quê ông mùa đông dài lắm, người ta ép hoa mùa hè vào sổ để ngắm cho đỡ nhớ nắng.' },
+        { speaker: 'Linnea', text: 'Nên em cũng làm một cuốn. Trang đầu tiên em để trống, dành cho bông linnea khi nào em tìm được!' },
+        { speaker: 'Bạn', text: 'Lần tới đi hái thuốc, {xung} sẽ để ý tìm giúp em một bông nhé.' },
+      ],
+      [
+        { speaker: 'Linnea', text: '{Ban} ơi, chị Dạ Hương bảo hoa linnea thích chỗ đất mát dưới tán thông, giống rừng quê ông nội em.' },
+        { speaker: 'Linnea', text: 'Chị ấy hứa mùa sương tới sẽ dẫn em lên sườn thông phía Tây tìm thử. Em hồi hộp quá, đêm nào cũng mơ thấy hoa chuông nhỏ xíu!' },
+        { speaker: 'Bạn', text: 'Nhớ đi theo sát chị Dạ Hương nhé, sườn thông buổi sáng trơn lắm.' },
+        { speaker: 'Linnea', text: 'Dạ, em sẽ mang đôi giày cao cổ của anh Leif. Hơi rộng nhưng chắc chân lắm!' },
+      ],
+      [
+        { speaker: 'Linnea', text: '{Ban} ơi! Em tìm thấy rồi! Một cặp hoa linnea hồng nhạt mọc dưới gốc thông già, cúi đầu chào nhau y như ông nội kể!' },
+        { speaker: 'Bạn', text: 'Thật sao? Em có hái nó về không?' },
+        { speaker: 'Linnea', text: 'Không ạ. Chị Dạ Hương bảo hoa hiếm thì để nó sống, mình chỉ vẽ lại thôi. Em vẽ vào trang đầu cuốn sổ rồi nè.' },
+        { speaker: 'Linnea', text: 'Trang đầu không còn trống nữa. Em vui đến mức chạy một mạch về khoe ông nội luôn!' },
+      ],
+      [
+        { speaker: 'Linnea', text: 'Mẹ em ngủ ngon hơn từ khi uống trà của {ban} đó. Sáng nay mẹ còn hát khe khẽ lúc chải tóc cho em.' },
+        { speaker: 'Linnea', text: 'Em muốn cảm ơn {ban} nên tự tay làm một túi thơm nhỏ, bên trong có oải hương với cánh cúc em phơi.' },
+        { speaker: 'Bạn', text: 'Ôi, {xung} cảm ơn em nhé. {Xung} sẽ treo nó cạnh chỗ pha thuốc.' },
+        { speaker: 'Linnea', text: 'Hì hì, vậy mỗi lần pha thuốc là {ban} nhớ tới em nha!' },
+      ],
+      [
+        { speaker: 'Linnea', text: 'Anh Leif trồng lại cho em một luống cúc mới đó {ban}. Sáng nào anh ấy cũng dậy sớm tưới nước, còn cắm cả tấm biển gỗ ghi "Vườn của Linnea".' },
+        { speaker: 'Linnea', text: 'Chữ anh ấy viết xiêu vẹo lắm, nhưng em thích nhất trên đời luôn. Em hết giận anh ấy rồi.' },
+        { speaker: 'Bạn', text: 'Hai anh em thương nhau thật đấy.' },
+        { speaker: 'Linnea', text: 'Dạ! Nhưng {ban} đừng kể với anh Leif là em khen nha, anh ấy sẽ vênh mặt cả tuần mất!' },
       ],
     ],
     orders: [
       {
-        requestText: 'Mẹ em dạo này khó ngủ lắm. Chị có Trà Cúc Vạn Thọ hay loại trà giúp ngủ ngon, bình an không ạ?',
+        requestText: 'Mẹ em dạo này khó ngủ lắm. {Ban} có Trà Cúc Vạn Thọ hay loại trà giúp ngủ ngon, bình an không ạ?',
         acceptedPotions: ['slumbermist_tea', 'hearthfire_tonic', 'clover_fortune_brew', 'chamomile_marigold_tea'],
         rewardBonus: 10,
-        thankYouText: 'Oa! Lọ trà thơm mùi mật ong với hoa cúc quá! Em cảm ơn chị ạ!',
+        thankYouText: 'Oa! Lọ trà thơm mùi mật ong với hoa cúc quá! Em cảm ơn {ban} ạ!',
       },
       {
-        requestText: 'Em hái hoa cả sáng nên bị phấn hoa làm hắt xì mãi. Chị có lọ nào dịu mũi, thơm mát không ạ?',
+        requestText: 'Em hái hoa cả sáng nên bị phấn hoa làm hắt xì mãi. {Ban} có lọ nào dịu mũi, thơm mát không ạ?',
         acceptedPotions: ['lavender_calm_mist', 'forest_antidote', 'dandelion_primrose_breeze', 'skyfeather_breeze'],
         rewardBonus: 10,
-        thankYouText: 'Hết hắt xì rồi! Em tặng chị bông hoa đẹp nhất trong giỏ nè!',
+        thankYouText: 'Hết hắt xì rồi! Em tặng {ban} bông hoa đẹp nhất trong giỏ nè!',
       },
     ],
   },
   ba_may: {
     id: 'ba_may',
-    name: 'Bà Mây',
+    name: 'Mây',
     role: 'Cụ bà giữ vườn thảo mộc',
     spriteKey: 'npc_elder',
     portraitImg: '/assets/sprites/npc_ba_may.webp',
     emblemImg: '/assets/sprites/key.webp',
     emblemName: 'Chìa Khóa Vườn Cổ',
     favoritePotions: ['slumbermist_tea', 'sacred_panacea', 'forest_antidote', 'clover_fortune_brew', 'chamomile_marigold_tea', 'opal_lotus_elixir'],
-    greeting: 'Chào cháu gái. Bà nhìn đôi tay cháu dính phấn Hoa Ánh Trăng là biết sáng nay cháu lại vào rừng sớm rồi.',
+    greeting: 'Chào cháu {gái|trai}. Nhìn đôi tay cháu dính phấn Hoa Ánh Trăng là bà biết sáng nay cháu lại vào rừng sớm rồi.',
     homePos: { x: 14.5, z: 6.0 },
     stories: [
       [
-        {
-          speaker: 'Bà Mây',
-          text: 'Đừng lo, bí mật của cháu bà giữ kín hơn cả hũ trà khô. Thị trấn này cần phép thuật dịu dàng của cháu, chỉ là dân làng chưa quen gọi tên nó thôi.',
-        },
-        {
-          speaker: 'Bà Mây',
-          text: 'Mách nhỏ nhé: nếu đem Nấm Đỏ Đốm, Hoa Ánh Trăng và Mật Ong Rừng nấu chung, cháu sẽ tạo ra Thần Dược Rừng Thiêng quý giá lắm đấy.',
-        },
+        { speaker: 'Mây', text: 'Đừng lo, bí mật của cháu bà giữ kín hơn cả hũ trà khô. Làng này cần phép thuật dịu dàng của cháu, chỉ là dân làng chưa quen gọi tên nó thôi.' },
+        { speaker: 'Mây', text: 'Mách nhỏ nhé: nếu đem Nấm Đỏ Đốm, Hoa Ánh Trăng và Mật Ong Rừng nấu chung, cháu sẽ tạo ra Thần Dược Rừng Thiêng quý giá lắm đấy.' },
       ],
       [
-        {
-          speaker: 'Bà Mây',
-          text: 'Còn khi kết hợp Lan Đêm Tinh Tú, Dương Xỉ Phát Sáng và Lá Bạc Sương, cháu sẽ pha ra Tinh Chất Lan Đêm vô cùng quý hiếm.',
-        },
+        { speaker: 'Mây', text: 'Còn khi kết hợp Lan Đêm Tinh Tú, Dương Xỉ Phát Sáng và Lá Bạc Sương, cháu sẽ pha ra Tinh Chất Lan Đêm vô cùng quý hiếm.' },
+        { speaker: 'Bạn', text: 'Sao bà biết nhiều công thức quý vậy ạ?' },
+        { speaker: 'Mây', text: 'Người già thì nhớ lâu, cháu ạ. Có những công thức bà nghe từ hồi còn trẻ hơn cháu bây giờ.' },
+      ],
+      [
+        { speaker: 'Mây', text: 'Hồi Làng Sương chưa có đường đá như bây giờ, bà còn là cô thiếu nữ, hay dắt thằng bé Gorm nhà bên ra Suối Ngọc vớt cánh hoa trôi.' },
+        { speaker: 'Mây', text: 'Giờ nhìn lớp trẻ như cháu mở lại tiệm thuốc sáng đèn giữa làng, bà thấy bao nhiêu kỷ niệm ấm áp cứ như vừa mới hôm qua.' },
+      ],
+      [
+        { speaker: 'Mây', text: 'Cháu biết không, cây bạc hà sương sau vườn bà hễ gặp đêm trăng tròn là đầu lá lại ánh lên lớp phấn trắng mỏng. Hãm trà thơm gấp đôi ngày thường đấy!' },
+        { speaker: 'Bạn', text: 'Lần tới trăng tròn cháu xin bà vài nhánh được không ạ?' },
+        { speaker: 'Mây', text: 'Được chứ. Nhớ hái lúc sương chưa tan, và chỉ ngắt phần ngọn thôi nhé.' },
+      ],
+      [
+        { speaker: 'Mây', text: 'Thằng Rowan kể với bà chuyện chuông gió trên Tháp Cổ rồi. Bà nghĩ đã đến lúc kể cháu nghe về người giữ tiệm trước cháu.' },
+        { speaker: 'Mây', text: 'Bà ấy tên là Sương. Làng mình mang tên Làng Sương một phần cũng vì bà ấy, người đã trồng Hoa Ánh Trăng dẫn dân làng về nhà năm sương mù phủ kín.' },
+        { speaker: 'Bạn', text: 'Vậy chuyện ông nội của Leif kể là có thật sao bà?' },
+        { speaker: 'Mây', text: 'Thật đấy cháu ạ. Chỉ là người ta quên tên bà ấy, chỉ nhớ những bông hoa. Phép thuật dịu dàng vốn hay bị lãng quên như vậy.' },
+      ],
+      [
+        { speaker: 'Mây', text: 'Bà Sương có để lại cho bà một chiếc chìa khóa đồng nhỏ, dặn khi nào tiệm có người mới thì trao lại.' },
+        { speaker: 'Mây', text: 'Bà chưa biết nó mở cái gì. Có thể là một ngăn kéo trong tiệm, cũng có thể là cánh cửa trên tầng cao Tháp Cổ.' },
+        { speaker: 'Bạn', text: 'Bà định trao nó cho cháu sao ạ?' },
+        { speaker: 'Mây', text: 'Khi nào cháu sẵn sàng. Bà muốn nhìn cháu đi qua trọn một mùa thảo mộc đã. Chìa khóa không chạy đi đâu mà sợ.' },
+      ],
+      [
+        { speaker: 'Mây', text: 'Mắt bà dạo này kém rồi, nhặt hạt giống cứ lẫn hạt cúc với hạt bạc hà. Hôm qua thằng bé Leif sang ngồi nhặt giúp bà cả buổi.' },
+        { speaker: 'Mây', text: 'Nó bảo hiệp sĩ thì phải giúp người già. Bà cười đến chảy cả nước mắt.' },
+        { speaker: 'Bạn', text: 'Leif ngoan thật. Bà cần gì thì cháu cũng sang giúp bà nhé.' },
+        { speaker: 'Mây', text: 'Cháu cứ lo tiệm đi. Có điều, nếu cháu pha được thứ thuốc sáng mắt thì để dành cho bà một lọ nhỏ nhé.' },
+      ],
+      [
+        { speaker: 'Mây', text: 'Cháu biết vì sao bà không bao giờ hái hết một khóm thảo mộc không? Hồi trẻ bà học điều ấy từ bà Sương.' },
+        { speaker: 'Mây', text: 'Bà ấy bảo: hái ba phần, để lại bảy phần cho rừng, cho ong, cho người đến sau. Rừng nhớ ai tham, cũng nhớ ai biết đủ.' },
+        { speaker: 'Bạn', text: 'Cháu sẽ nhớ lời dặn ấy mỗi lần vào rừng ạ.' },
+        { speaker: 'Mây', text: 'Bà thấy cháu vẫn làm vậy mà, nên Rừng Sương mới hào phóng với cháu thế.' },
       ],
     ],
     orders: [
@@ -6428,20 +6527,20 @@ export const NPCS: Record<NpcId, NpcDef> = {
         requestText: 'Mùa mưa tới khiến khớp gối bà hơi ê ẩm. Cháu pha cho bà một lọ Trà Sương Ngủ Ngon, Trà Cúc Vạn Thọ hay Thạch Anh Đài Sen nhé?',
         acceptedPotions: ['slumbermist_tea', 'sacred_panacea', 'hearthfire_tonic', 'mandrake_vigor', 'amber_warmth_balm', 'cardamom_peace_tea', 'chamomile_marigold_tea', 'opal_lotus_elixir'],
         rewardBonus: 14,
-        thankYouText: 'Cảm ơn cháu hiền. Uống ngụm trà của cháu mà lòng nhẹ bẫng.',
+        thankYouText: 'Cảm ơn cháu hiền. Uống ngụm trà của cháu mà lòng bà nhẹ bẫng.',
       },
     ],
   },
   lyra: {
     id: 'lyra',
-    name: 'Pháp Sư Lyra',
-    role: 'Hiền Giả & Nhà Chiêm Tinh',
+    name: 'Lyra',
+    role: 'Pháp sư chiêm tinh',
     spriteKey: 'npc_lyra',
     portraitImg: '/assets/sprites/npc_lyra.webp',
     emblemImg: '/assets/sprites/staff.webp',
     emblemName: 'Trượng Đá Hổ Phách',
     favoritePotions: ['moonlight_mana', 'owleye_philter', 'sacred_panacea', 'starlight_elixir', 'moondust_serenity', 'astral_nebula_philter', 'astral_mandrake_essence', 'midnight_prism_elixir', 'violet_stardust_draught', 'magenta_grub_luminescence'],
-    greeting: 'Xin chào! Tôi mang theo các bảo vật chiêm tinh dự báo thời điểm thảo mộc nở hoa quanh 9 vùng đất — ghé xem thử nhé.',
+    greeting: 'Chào em! Chị mang theo các bảo vật chiêm tinh dự báo thời điểm thảo mộc nở hoa quanh 9 vùng đất, em ghé xem thử nhé.',
     homePos: { x: 7.0, z: 5.5 },
     shopTitle: 'Thư Quán Chiêm Tinh & Phép Thuật của Pháp Sư Lyra',
     shopIntro: 'Sở hữu các bảo vật chiêm tinh để khai mở tính năng Dự Báo Thảo Mộc trong Dược Thư — biết chính xác khi nào và ở đâu nguyên liệu quý xuất hiện!',
@@ -6491,127 +6590,188 @@ export const NPCS: Record<NpcId, NpcDef> = {
     ],
     stories: [
       [
-        {
-          speaker: 'Pháp Sư Lyra',
-          text: 'Ở học viện hoàng gia, người ta dùng lò luyện kim khổng lồ để ép ma lực. Nhưng thuốc ở đây lại có hương vị tự nhiên thanh khiết đến lạ.',
-        },
-        {
-          speaker: 'Pháp Sư Lyra',
-          text: 'Tôi đang vẽ lại bản đồ các mạch ma lực quanh Làng Sương. Hình như trung tâm mạch ngầm nằm ngay dưới cây cầu gỗ dẫn vào rừng!',
-        },
+        { speaker: 'Lyra', text: 'Ở học viện hoàng gia, người ta dùng lò luyện kim khổng lồ để ép ma lực. Nhưng thuốc ở đây lại có hương vị tự nhiên thanh khiết đến lạ.' },
+        { speaker: 'Lyra', text: 'Chị đang vẽ lại bản đồ các mạch ma lực quanh Làng Sương. Hình như trung tâm mạch ngầm nằm ngay dưới cây cầu gỗ dẫn vào rừng!' },
       ],
       [
-        {
-          speaker: 'Pháp Sư Lyra',
-          text: 'Lần tới tôi định thám hiểm Đầm Lầy Sương Mù phía Nam. Nghe nói sương ở đó có độc nhẹ nhưng ẩn chứa nhiều loài hoa cổ đại như Lan Đêm Tinh Tú hay Lan Tiên Hồng.',
-        },
+        { speaker: 'Lyra', text: 'Lần tới chị định thám hiểm Đầm Lầy Sương Mù phía Nam. Nghe nói sương ở đó có độc nhẹ nhưng ẩn chứa nhiều loài hoa cổ như Lan Đêm Tinh Tú hay Lan Tiên Hồng.' },
+        { speaker: 'Bạn', text: '{Goi} nhớ mang theo thuốc giải độc nhé, sương đầm lầy khó lường lắm.' },
+        { speaker: 'Lyra', text: 'Chị biết mà. Có tiệm của em ở đây, chị thấy mình liều lĩnh hơn hẳn.' },
+      ],
+      [
+        { speaker: 'Lyra', text: 'Ở Tháp Chiêm Tinh Hoàng Gia, người ta dùng kính thiên văn bằng đồng thau khổng lồ để đo vị trí tinh tú.' },
+        { speaker: 'Bạn', text: 'Vậy sao {goi} lại chọn về Làng Sương bình dị này?' },
+        { speaker: 'Lyra', text: 'Vì ở đây bầu trời đêm không bị khói lò luyện kim che khuất, lại có những người làm thuốc bằng cả tấm lòng như em. Dưới ánh trăng trong này, từng giọt sương trên lá cũng kể một câu chuyện về các vì sao.' },
+      ],
+      [
+        { speaker: 'Lyra', text: 'Chị đo lại mạch ma lực dưới cây cầu gỗ rồi. Nó không phải mạch tự nhiên đâu em, mà giống một vòng phép được ai đó vẽ rất khéo, chìm dưới lòng suối.' },
+        { speaker: 'Bạn', text: 'Ai lại vẽ vòng phép dưới suối hả {goi}?' },
+        { speaker: 'Lyra', text: 'Chị đoán là người từng giữ tiệm thuốc này. Vòng phép ấy giữ cho sương mù quanh làng luôn dịu, không bao giờ đặc lại thành sương độc.' },
+        { speaker: 'Lyra', text: 'Lạ nhất là mấy năm gần đây nó yếu dần, rồi từ khi tiệm em mở cửa lại sáng lên. Em có nghĩ hai chuyện đó liên quan không?' },
+      ],
+      [
+        { speaker: 'Lyra', text: 'Hồi ở học viện, chị có một người thầy nghiêm khắc nhất đời. Ông bắt chị chép tay ba trăm bản tinh đồ trước khi được nhìn qua kính thiên văn.' },
+        { speaker: 'Lyra', text: 'Chị từng giận ông lắm. Đến khi tự đi đo sao, chị mới hiểu chép tay nhiều thì mắt nhận ra sai lệch nhanh hơn ai hết.' },
+        { speaker: 'Bạn', text: 'Giống {xung} học pha thuốc, cân sai một chút là vị khác ngay.' },
+        { speaker: 'Lyra', text: 'Đúng vậy. Người giỏi không phải người không bao giờ sai, mà là người nhận ra mình sai sớm nhất.' },
+      ],
+      [
+        { speaker: 'Lyra', text: 'Theo tính toán của chị, cuối mùa này sẽ có một sao chổi xanh bay qua bầu trời Làng Sương. Lần cuối nó xuất hiện là bảy mươi năm trước.' },
+        { speaker: 'Lyra', text: 'Sách cổ ghi rằng đêm sao chổi qua, Lan Đêm Tinh Tú nở đồng loạt khắp Đầm Lầy Sương. Chị muốn được tận mắt thấy cảnh ấy một lần.' },
+        { speaker: 'Bạn', text: 'Nếu {goi} đi, cho {xung} theo hái vài nhánh được không?' },
+        { speaker: 'Lyra', text: 'Tất nhiên rồi! Em mang thuốc giải độc, chị mang bản đồ sao. Mình hẹn nhau như vậy nhé.' },
+      ],
+      [
+        { speaker: 'Lyra', text: 'Hôm qua bé Linnea hỏi chị tại sao sao trên trời lại nhấp nháy. Chị giảng nửa canh giờ về tầng khí mà con bé chỉ gật gù.' },
+        { speaker: 'Lyra', text: 'Cuối cùng con bé bảo: "Vậy là sao cũng biết thở như hoa hả chị?". Chị ngẩn người, thấy câu ấy đẹp hơn mọi trang sách chị từng viết.' },
+        { speaker: 'Bạn', text: 'Trẻ con nhìn mọi thứ dịu dàng thật.' },
+        { speaker: 'Lyra', text: 'Ừ. Chị chép câu ấy vào trang đầu sổ chiêm tinh rồi, ghi rõ tác giả là Linnea, bảy tuổi.' },
       ],
     ],
     orders: [
       {
-        requestText: 'Tôi vừa dịch xong cuộn giấy cổ nên cạn sạch ma lực. Tiệm còn Thuốc Ma Lực Ánh Trăng, Mộng Tím Bụi Sao hay Hào Quang Tím không?',
+        requestText: 'Chị vừa dịch xong cuộn giấy cổ nên cạn sạch ma lực. Tiệm em còn Thuốc Ma Lực Ánh Trăng, Mộng Tím Bụi Sao hay Hào Quang Tím không?',
         acceptedPotions: ['moonlight_mana', 'owleye_philter', 'starlight_elixir', 'sacred_panacea', 'moondust_serenity', 'astral_nebula_philter', 'astral_mandrake_essence', 'midnight_prism_elixir', 'violet_stardust_draught', 'magenta_grub_luminescence'],
         rewardBonus: 16,
-        thankYouText: 'Đúng chuẩn tinh chất ánh trăng! Dòng chảy phép thuật hồi phục ngay lập tức.',
+        thankYouText: 'Đúng chuẩn tinh chất ánh trăng! Dòng ma lực của chị hồi phục ngay lập tức.',
       },
       {
-        requestText: 'Chuẩn bị xuống Đầm Lầy Sương Mù khảo sát rồi, cô bán cho tôi một lọ Thuốc Giải Độc, Thạch Anh Đài Sen hoặc Liên Hoa Băng Giá nhé!',
+        requestText: 'Chị chuẩn bị xuống Đầm Lầy Sương Mù khảo sát, em bán cho chị một lọ Thuốc Giải Độc, Thạch Anh Đài Sen hoặc Liên Hoa Băng Giá nhé!',
         acceptedPotions: ['forest_antidote', 'azure_frost_draught', 'sacred_panacea', 'nacre_purifier', 'glacier_clarity_draft', 'glacial_lotus_serum', 'opal_lotus_elixir', 'garlic_thorn_ward'],
         rewardBonus: 14,
-        thankYouText: 'Màu trong veo thế này thì tôi an tâm lên đường rồi!',
+        thankYouText: 'Màu trong veo thế này thì chị an tâm lên đường rồi!',
       },
     ],
   },
   bram: {
     id: 'bram',
-    name: 'Mạo Hiểm Giả Bram',
-    role: 'Thợ săn hang cổ',
+    name: 'Bram',
+    role: 'Mạo hiểm giả săn hang cổ',
     spriteKey: 'npc_bram',
     portraitImg: '/assets/sprites/npc_bram.webp',
     emblemImg: '/assets/sprites/bow.webp',
     emblemName: 'Cung & Móc Neo Leo Núi',
     favoritePotions: ['owleye_philter', 'forest_antidote', 'lionheart_potion', 'mandrake_vigor', 'emberheart_forge_tonic', 'silverfin_mist_elixir', 'amber_fossil_vigor', 'garlic_thorn_ward'],
-    greeting: 'Chào cô chủ! Tôi vừa từ vách đá Hang Rồng xuống, gió sương ở đây dễ chịu hơn nhiều.',
+    greeting: 'Chào em! Anh vừa từ vách đá Hang Rồng xuống, gió sương ở đây dễ chịu hơn nhiều.',
     homePos: { x: 6.0, z: -2.0 },
     stories: [
       [
-        {
-          speaker: 'Mạo Hiểm Giả Bram',
-          text: 'Tôi đeo đại kiếm và móc neo đi khắp các vách đá quanh Rừng Sương. Lạ là gần đây lũ hươu trắng hay tụ tập bên một bụi hoa phát sáng, chẳng hề sợ người.',
-        },
-        {
-          speaker: 'Mạo Hiểm Giả Bram',
-          text: 'Nếu trong rừng quả thật có người bảo hộ thầm lặng, tôi chỉ muốn cảm ơn họ vì đã giữ cho khu rừng luôn bình yên.',
-        },
+        { speaker: 'Bram', text: 'Anh đeo đại kiếm và móc neo đi khắp các vách đá quanh Rừng Sương. Lạ là gần đây lũ hươu trắng hay tụ tập bên một bụi hoa phát sáng, chẳng hề sợ người.' },
+        { speaker: 'Bram', text: 'Nếu trong rừng thật sự có người bảo hộ thầm lặng, anh chỉ muốn cảm ơn họ vì đã giữ cho khu rừng luôn bình yên.' },
+      ],
+      [
+        { speaker: 'Bram', text: 'Lần sâu nhất anh từng leo vào Hang Tinh Thể là mùa đông ba năm trước. Vách hang đóng băng lấp lánh như gương phản chiếu cả trăm ngọn đuốc.' },
+        { speaker: 'Bram', text: 'Hôm đó may nhờ mang theo bình thuốc giữ nhiệt của Làng Sương mà anh không bị cóng tay lúc quay ra. Lọ thuốc nhỏ xíu mà cứu nguy giữa rừng sâu thật sự!' },
+      ],
+      [
+        { speaker: 'Bram', text: 'Có lần anh trượt chân rơi xuống một khe đá cạn ở phía Tây, cổ chân sưng vù không đứng dậy nổi.' },
+        { speaker: 'Bram', text: 'Lúc trời sắp tối, một con hươu trắng đứng trên miệng khe nhìn anh rất lâu, rồi cứ đi vài bước lại ngoảnh đầu lại.' },
+        { speaker: 'Bạn', text: 'Nó muốn dẫn đường cho {goi} sao?' },
+        { speaker: 'Bram', text: 'Anh lết theo nó, tới một lối dốc thoai thoải lên được mặt đất. Từ đó anh không bao giờ săn hươu trắng nữa, gặp là cúi đầu chào.' },
+      ],
+      [
+        { speaker: 'Bram', text: 'Sâu trong Hang Rồng Ngủ Quên có một khoang đá rộng như hội trường. Trên trần in những vết cào dài hơn cả sải tay anh.' },
+        { speaker: 'Bạn', text: 'Vậy trong hang từng có rồng thật ạ?' },
+        { speaker: 'Bram', text: 'Anh không biết. Nhưng dưới đất có một lớp vảy đá óng ánh, gõ vào kêu như chuông. Bác Gorm bảo đó là quặng kết tinh lâu năm, còn anh thì thích tin là vảy rồng hơn.' },
+        { speaker: 'Bram', text: 'Hôm nào anh mang ra cho em một mảnh nhỏ. Biết đâu nghiền ra pha thuốc lại thành thứ gì hay ho.' },
+      ],
+      [
+        { speaker: 'Bram', text: 'Hồi mới đến làng, anh với Rowan suýt cãi nhau to vì một con đường mòn. Anh bảo đường ấy ngắn hơn, cậu ta bảo đường kia an toàn hơn.' },
+        { speaker: 'Bram', text: 'Cuối cùng đi đường của anh thì gặp sạt lở, phải nhờ Rowan kéo lên. Từ đó tụi anh thành bạn, nhưng anh vẫn chưa chịu nhận thua đâu.' },
+        { speaker: 'Bạn', text: '{Xung} thấy hai {goi} hợp nhau lắm đấy.' },
+        { speaker: 'Bram', text: 'Ha ha, đừng nói với Rowan nhé, cậu ta lại được đà.' },
+      ],
+      [
+        { speaker: 'Bram', text: 'Mẹ anh ngày trước nấu một nồi canh rễ cây đắng ngắt mỗi khi anh ốm. Anh ghét nó đến mức trốn ra bìa rừng ngủ.' },
+        { speaker: 'Bram', text: 'Giờ mẹ không còn nữa, anh lại nhớ đúng cái vị đắng ấy. Em có biết loại rễ nào đắng mà ấm bụng không?' },
+        { speaker: 'Bạn', text: 'Có lẽ là rễ cam thảo rừng phơi khô. Lần tới {xung} pha thử cho {goi} một ấm nhé.' },
+        { speaker: 'Bram', text: 'Ừ, cảm ơn em. Đắng một chút cũng được, miễn là ấm.' },
       ],
     ],
     orders: [
       {
-        requestText: 'Đêm nay tôi phải leo vách đá theo dấu đàn sói bạc trong rừng sâu, cần Thuốc Tầm Nhìn Đêm, Đèn Lồng Rừng Sáng hay Thuốc Tỏi Tím Trừ Chướng Khí!',
+        requestText: 'Đêm nay anh phải leo vách đá theo dấu đàn sói bạc trong rừng sâu. Em có Thuốc Tầm Nhìn Đêm, Đèn Lồng Rừng Sáng hay Thuốc Tỏi Tím Trừ Chướng Khí không?',
         acceptedPotions: ['owleye_philter', 'lionheart_potion', 'mandrake_vigor', 'ruby_vitality', 'emberheart_forge_tonic', 'silverfin_mist_elixir', 'ancient_root_infusion', 'glow_grub_beacon', 'amber_fossil_vigor', 'lantern_berry_glow', 'garlic_thorn_ward'],
         rewardBonus: 15,
-        thankYouText: 'Đa tạ cô chủ! Có lọ thuốc này thì đường xa mấy cũng nhẹ tênh.',
+        thankYouText: 'Cảm ơn em nhiều! Có lọ thuốc này thì đường xa mấy anh cũng thấy nhẹ tênh.',
       },
     ],
   },
   aria: {
     id: 'aria',
-    name: 'Cung Thủ Aria',
-    role: 'Người gác rừng Sương Mù',
+    name: 'Aria',
+    role: 'Cung thủ gác rừng Sương Mù',
     spriteKey: 'npc_aria',
     portraitImg: '/assets/sprites/npc_aria.webp',
     emblemImg: '/assets/sprites/bow.webp',
     emblemName: 'Cung Gỗ Sồi Sương Mai',
     favoritePotions: ['skyfeather_breeze', 'ghost_shroom_veil', 'silverfin_mist_elixir', 'ruby_elixir_dust', 'emerald_warden_draught', 'serpent_kelp_vitality', 'azure_weevil_swiftness', 'emerald_droplet_balm'],
-    greeting: 'Chào cô chủ tiệm! Sáng nay gió trên tán thông êm lắm, tiện đường tuần tra tôi ghé thăm tiệm một chút.',
+    greeting: 'Chào em! Sáng nay gió trên tán thông êm lắm, tiện đường tuần tra chị ghé thăm tiệm một chút.',
     homePos: { x: 8.5, z: 2.0 },
     stories: [
       [
-        {
-          speaker: 'Cung Thủ Aria',
-          text: 'Mỗi sớm mai tôi đều leo lên chòi gỗ phía Đông để canh chừng bầy hươu trắng và những lùm hoa hiếm. Đôi khi tôi thấy một bóng áo choàng sao lướt nhẹ qua cầu Suối Ngọc.',
-        },
-        {
-          speaker: 'Bạn (Phù thủy ẩn danh)',
-          text: 'À... chắc là sương sớm bay qua cầu khiến mắt chị nhìn nhầm đấy thôi!',
-        },
-        {
-          speaker: 'Cung Thủ Aria',
-          text: 'Cười khẽ, thế cũng tốt. Chỉ cần khu rừng còn bình yên và tiệm thuốc nhỏ này vẫn sáng đèn mỗi tối là dân làng vui rồi.',
-        },
+        { speaker: 'Aria', text: 'Mỗi sớm mai chị đều leo lên chòi gỗ phía Đông để canh chừng bầy hươu trắng và những lùm hoa hiếm. Đôi khi chị thấy một bóng áo choàng sao lướt nhẹ qua cầu Suối Ngọc.' },
+        { speaker: 'Bạn', text: 'À... chắc là sương sớm bay qua cầu khiến {goi} nhìn nhầm đấy thôi!' },
+        { speaker: 'Aria', text: 'Ừ, thế cũng tốt. Chỉ cần khu rừng còn bình yên và tiệm thuốc nhỏ này vẫn sáng đèn mỗi tối là dân làng vui rồi.' },
       ],
       [
-        {
-          speaker: 'Cung Thủ Aria',
-          text: 'Mũi tên của tôi bay chuẩn nhất khi uống một ngụm Tinh Chất Lông Vũ Khinh Công. Đôi tay giữ cung nhẹ bẫng mà chẳng hề run khi trời trở gió.',
-        },
+        { speaker: 'Aria', text: 'Mũi tên của chị bay chuẩn nhất khi uống một ngụm Tinh Chất Lông Vũ Khinh Công. Đôi tay giữ cung nhẹ bẫng mà chẳng hề run khi trời trở gió.' },
+        { speaker: 'Aria', text: 'Nên mỗi lần đi tuần xa, trong túi chị bao giờ cũng có một lọ của tiệm em.' },
+      ],
+      [
+        { speaker: 'Aria', text: 'Từ đỉnh chòi canh phía Đông nhìn xuống lúc bình minh, cả Làng Sương giống như một con thuyền gỗ nhỏ trôi giữa biển mây trắng.' },
+        { speaker: 'Aria', text: 'Mỗi lần thấy cột khói mỏng bay lên từ ống khói tiệm em, tụi chị trên chòi canh đều biết ngày mới của làng đã bắt đầu bình yên rồi.' },
+      ],
+      [
+        { speaker: 'Aria', text: 'Hôm qua bé Leif kéo chị đi mở "kho báu" trong gốc sồi rỗng. Thằng bé nghiêm túc lắm, còn bắt chị đi sau để nó mở đường.' },
+        { speaker: 'Aria', text: 'Hóa ra là ổ sóc con. Lúc nó tự nhận làm người canh gác, chị suýt bật cười, nhưng nhìn mắt nó sáng rỡ thì chị lại thấy cảm động.' },
+        { speaker: 'Bạn', text: 'Leif muốn làm hiệp sĩ lắm mà {goi}.' },
+        { speaker: 'Aria', text: 'Ừ. Chị đã dạy nó cách đọc dấu chân sóc mẹ. Biết đâu sau này nó thành người gác rừng giỏi hơn cả chị.' },
+      ],
+      [
+        { speaker: 'Aria', text: 'Năm mười hai tuổi, chị bắn mũi tên đầu tiên trúng một con nai non. Chị đứng nhìn nó ngã xuống mà khóc nấc.' },
+        { speaker: 'Aria', text: 'Bố chị bảo người gác rừng cầm cung để giữ cân bằng cho rừng, không phải để thắng nó. Từ đó chị chỉ bắn khi thật cần.' },
+        { speaker: 'Bạn', text: 'Vậy nên {goi} chọn làm người gác rừng chứ không làm thợ săn ạ?' },
+        { speaker: 'Aria', text: 'Đúng vậy. Kael săn để nuôi làng, chị canh để rừng còn sống mãi. Hai việc khác nhau nhưng cần nhau lắm.' },
+      ],
+      [
+        { speaker: 'Aria', text: 'Đàn sói xám phía Bắc dạo này gầy trơ xương. Chị theo dõi mấy hôm thì thấy chúng uống nước ở một vũng đọng gần Đầm Lầy Sương.' },
+        { speaker: 'Aria', text: 'Nước ở đó đục màu lạ lắm. Chị đã rào tạm lại, nhưng sợ còn những vũng khác chị chưa tìm ra.' },
+        { speaker: 'Bạn', text: 'Nếu {goi} lấy được ít nước mẫu, {xung} thử pha thuốc giải xem có làm trong lại được không.' },
+        { speaker: 'Aria', text: 'Chị sẽ mang về. Cứu được đàn sói thì lũ hươu cũng không bị dồn khỏi rừng nữa. Mọi thứ trong rừng nối với nhau cả, em ạ.' },
+      ],
+      [
+        { speaker: 'Aria', text: 'Thuốc giải em pha hôm trước chị đổ vào vũng nước đục rồi. Ba ngày sau nước trong hẳn, rêu xanh mọc lại quanh mép.' },
+        { speaker: 'Aria', text: 'Sáng nay đàn sói đã ra uống nước, con đầu đàn nhìn về phía chòi canh của chị rất lâu.' },
+        { speaker: 'Bạn', text: 'Mừng quá! May là kịp thời.' },
+        { speaker: 'Aria', text: 'Cảm ơn em. Chị không nói với ai thuốc ấy từ đâu ra đâu, cứ để dân làng nghĩ là rừng tự lành. Như vậy cũng hay.' },
       ],
     ],
     orders: [
       {
-        requestText: 'Chiều nay tôi phải theo dấu đàn hươu lạc vào vùng sương dày, cô có Tinh Chất Lông Vũ, Thuốc Lam Ngọc Lướt Gió hay Thuốc Vảy Bạc không?',
+        requestText: 'Chiều nay chị phải theo dấu đàn hươu lạc vào vùng sương dày. Em có Tinh Chất Lông Vũ, Thuốc Lam Ngọc Lướt Gió hay Thuốc Vảy Bạc không?',
         acceptedPotions: ['skyfeather_breeze', 'ghost_shroom_veil', 'silverfin_mist_elixir', 'owleye_philter', 'emerald_warden_draught', 'azure_weevil_swiftness'],
         rewardBonus: 15,
-        thankYouText: 'Nhẹ bẫng như làn gió rừng! Cảm ơn cô chủ nhiều lắm nhé!',
+        thankYouText: 'Nhẹ bẫng như làn gió rừng! Cảm ơn em nhiều lắm nhé!',
       },
       {
-        requestText: 'Mấy nhánh gai tầm xuân làm xước cánh tay tôi lúc kéo cung, cho tôi xin một lọ Hồng Ngọc Phấn Dược hoặc Cao Nhựa Ngọc Lục nhé!',
+        requestText: 'Mấy nhánh gai tầm xuân làm xước cánh tay chị lúc kéo cung. Cho chị xin một lọ Hồng Ngọc Phấn Dược hoặc Cao Nhựa Ngọc Lục nhé!',
         acceptedPotions: ['ruby_elixir_dust', 'ruby_vitality', 'serpent_kelp_vitality', 'golden_cocoon_blessing', 'emerald_droplet_balm'],
         rewardBonus: 14,
-        thankYouText: 'Hương hoa hồng dịu nhẹ thật, vết trầy dịu hẳn ngay!',
+        thankYouText: 'Hương hoa hồng dịu nhẹ thật, vết trầy đỡ rát ngay!',
       },
     ],
   },
   kael: {
     id: 'kael',
-    name: 'Thợ Săn Kael',
-    role: 'Chủ Tiệm Săn Bắn Rừng Sương',
+    name: 'Kael',
+    role: 'Thợ săn Rừng Sương',
     spriteKey: 'npc_hunter',
     portraitImg: '/assets/sprites/npc_hunter.webp',
     emblemImg: '/assets/sprites/bow.webp',
     emblemName: 'Cung & Giáo Săn Rừng Sâu',
     favoritePotions: ['hunter_feather_wind', 'owleye_philter', 'ruby_vitality', 'lionheart_potion'],
-    greeting: 'Chào chủ tiệm! Sáng nay tôi vừa mang về ít chim rừng và tổ kén trên cành cao. Cần lông vũ hay trứng chim thì cứ xem hàng nhé!',
+    greeting: 'Chào em! Sáng nay anh vừa mang về ít chim rừng và tổ kén trên cành cao. Cần lông vũ hay trứng chim thì cứ xem hàng nhé!',
     homePos: { x: 4.5, z: 3.0 },
     shopTitle: 'Tiệm Săn Bắn của Thợ Săn Kael',
     shopIntro: 'Mua chim săn & sản vật rừng sâu để thu ngay Lông Chim Rừng, Trứng Chim Đốm và Kén Tằm Rừng.',
@@ -6658,19 +6818,41 @@ export const NPCS: Record<NpcId, NpcDef> = {
     ],
     stories: [
       [
-        {
-          speaker: 'Thợ Săn Kael',
-          text: 'Nghề săn ở Rừng Sương không chỉ cần mũi tên chuẩn mà còn phải biết tôn trọng quy luật của rừng. Tôi chỉ bẫy vừa đủ dùng và bán lại lông chim, kén tằm cho tiệm thuốc trong làng.',
-        },
-        {
-          speaker: 'Thợ Săn Kael',
-          text: 'Muốn có Lông Chim Rừng tốt để pha thuốc khinh công thì cứ ghé tiệm tôi chọn chim tương ứng, chứ đi nhặt ngoài đất khó mà kiếm được lông nguyên vẹn đâu!',
-        },
+        { speaker: 'Kael', text: 'Nghề săn ở Rừng Sương không chỉ cần mũi tên chuẩn mà còn phải biết tôn trọng quy luật của rừng. Anh chỉ bẫy vừa đủ dùng, lông chim với kén tằm thì để dành cho tiệm thuốc trong làng.' },
+        { speaker: 'Kael', text: 'Muốn có Lông Chim Rừng tốt để pha thuốc khinh công thì em cứ ghé sạp anh chọn, chứ đi nhặt ngoài đất khó mà được lông nguyên vẹn đâu!' },
+      ],
+      [
+        { speaker: 'Kael', text: 'Trên ngọn thông cao nhất phía Tây Rừng Sương có một gia đình chim ưng lông xanh đã làm tổ suốt năm mùa thu rồi.' },
+        { speaker: 'Kael', text: 'Anh chỉ nhặt những chiếc lông rơi quanh gốc cây lúc chúng thay cánh, chẳng bao giờ quấy rầy tổ. Giữ chữ tín với rừng thì rừng mới hào phóng với mình.' },
+      ],
+      [
+        { speaker: 'Kael', text: 'Tuần trước anh nhặt được một con chim ưng non rơi khỏi tổ sau trận gió lớn. Cánh nó gãy một bên.' },
+        { speaker: 'Kael', text: 'Anh nẹp cánh bằng que tre, ngày nào cũng băm thịt cho nó ăn. Nó cắn anh chảy máu mấy lần rồi đấy.' },
+        { speaker: 'Bạn', text: '{Goi} đặt tên cho nó chưa?' },
+        { speaker: 'Kael', text: 'Anh gọi nó là Gió. Mong là đến cuối mùa nó bay lại được, về đúng ngọn thông nhà nó.' },
+      ],
+      [
+        { speaker: 'Kael', text: 'Em còn nhớ con chim ưng Gió không? Sáng nay anh tháo nẹp, nó vỗ cánh thử ba lần rồi bay thẳng lên ngọn thông phía Tây.' },
+        { speaker: 'Kael', text: 'Anh đứng dưới gốc gọi mãi, nó chỉ kêu lại một tiếng rồi biến vào mây. Thế là đúng rồi, chim rừng thì phải về rừng.' },
+        { speaker: 'Bạn', text: 'Chắc {goi} buồn một chút nhỉ.' },
+        { speaker: 'Kael', text: 'Một chút thôi. Mà chiều nay anh thấy dưới gốc thông có một chiếc lông cánh xanh rất đẹp, như nó để lại lời chào vậy.' },
+      ],
+      [
+        { speaker: 'Kael', text: 'Anh với Phong Vũ có một luật riêng: không bao giờ đặt bẫy trong vòng trăm bước quanh suối nước, để thú nào khát cũng được uống yên.' },
+        { speaker: 'Kael', text: 'Có gã thợ săn lạ từ thị trấn khác tới, đặt bẫy sát bờ suối. Hai anh em gỡ hết rồi để lại một mẩu giấy giải thích.' },
+        { speaker: 'Bạn', text: 'Người ấy có nghe không ạ?' },
+        { speaker: 'Kael', text: 'Hôm sau gã tìm tới sạp anh, xin lỗi rồi hỏi cách đặt bẫy cho đúng. Rừng dạy người ta nhanh lắm, miễn là có ai chịu nói cho họ nghe.' },
+      ],
+      [
+        { speaker: 'Kael', text: 'Hồi nhỏ nhà anh nghèo lắm, mùa đông có khi cả nhà chỉ có nồi cháo loãng. Bố anh vào rừng săn từ lúc trời còn tối.' },
+        { speaker: 'Kael', text: 'Ông dạy anh: mỗi con thú mang về là một bữa no cho người khác, nên phải biết ơn nó. Giờ anh vẫn giữ thói quen cúi đầu trước khi gỡ bẫy.' },
+        { speaker: 'Bạn', text: '{Xung} hiểu vì sao người trong làng tin {goi} rồi.' },
+        { speaker: 'Kael', text: 'Ha, em quá khen. Anh chỉ làm đúng điều bố dạy thôi.' },
       ],
     ],
     orders: [
       {
-        requestText: 'Chiều nay tôi lên dốc đá săn bầy chim ưng, có lọ Tinh Chất Lông Chim Lướt Gió hay Thuốc Tầm Nhìn Đêm nào không?',
+        requestText: 'Chiều nay anh lên dốc đá săn bầy chim ưng. Em có lọ Tinh Chất Lông Chim Lướt Gió hay Thuốc Tầm Nhìn Đêm nào không?',
         acceptedPotions: ['hunter_feather_wind', 'owleye_philter', 'ruby_vitality', 'lionheart_potion'],
         rewardBonus: 16,
         thankYouText: 'Chuẩn vị! Uống vào mắt sáng hẳn, bước chân cũng nhẹ như gió.',
@@ -6679,14 +6861,14 @@ export const NPCS: Record<NpcId, NpcDef> = {
   },
   moc_lan: {
     id: 'moc_lan',
-    name: 'Thôn Nữ Mộc Lan',
-    role: 'Cô Gái Chăn Cừu Đồng Cỏ',
+    name: 'Mộc Lan',
+    role: 'Cô bé chăn cừu Đồng Cỏ',
     spriteKey: 'npc_shepherdess',
     portraitImg: '/assets/sprites/npc_shepherdess.webp',
     emblemImg: '/assets/sprites/mat_sheep_wool.webp',
     emblemName: 'Búi Lông Cừu Đồng Cỏ',
     favoritePotions: ['wool_hearth_salve', 'slumbermist_tea', 'chamomile_marigold_tea', 'sunburst_nectar'],
-    greeting: 'Chào cô chủ tiệm! Đàn cừu nhà em mới xén lông sáng nay, em còn mang theo cam khô và hạt hạnh nhân trong giỏ nữa nè!',
+    greeting: 'Chào {ban}! Đàn cừu nhà em mới xén lông sáng nay, em còn mang theo cam khô và hạt hạnh nhân trong giỏ nữa nè!',
     homePos: { x: 11.5, z: -4.0 },
     shopTitle: 'Sạp Chăn Nuôi & Vườn Đồi Mộc Lan',
     shopIntro: 'Đổi trực tiếp Búi Lông Cừu, Trứng Chim Đốm, Hạnh Nhân và Cam Khô Thái Lát tươi mới.',
@@ -6724,25 +6906,51 @@ export const NPCS: Record<NpcId, NpcDef> = {
     ],
     stories: [
       [
-        {
-          speaker: 'Thôn Nữ Mộc Lan',
-          text: 'Đàn cừu thích nhất là gặm cỏ gần Suối Ngọc. Mỗi lần gió thổi từ tiệm thuốc sang thơm mùi bạc hà, mấy chú cừu con lại nhảy cẫng lên vui lắm!',
-        },
+        { speaker: 'Mộc Lan', text: 'Đàn cừu thích nhất là gặm cỏ gần Suối Ngọc. Mỗi lần gió thổi từ tiệm {ban} sang thơm mùi bạc hà, mấy chú cừu con lại nhảy cẫng lên vui lắm!' },
+        { speaker: 'Mộc Lan', text: 'Có hôm em ngồi bên suối ngửi theo, tự nhiên thấy hết mệt luôn.' },
+      ],
+      [
+        { speaker: 'Mộc Lan', text: '{Ban} biết không, con cừu đầu đàn nhà em hễ nghe tiếng chuông gió gỗ trong tiệm {ban} là tự đứng yên gặm cỏ, không chạy lung tung nữa luôn!' },
+        { speaker: 'Bạn', text: 'Chắc nó cũng thích mùi thảo mộc thoảng ra ngoài sân đấy!' },
+      ],
+      [
+        { speaker: 'Mộc Lan', text: 'Đêm qua cừu mẹ Bông sinh được hai con cừu non. Em thức trắng cả đêm ngoài chuồng, tay cầm đèn dầu run run.' },
+        { speaker: 'Mộc Lan', text: 'Con thứ hai yếu lắm, mãi không chịu đứng lên. Em phải ủ nó trong áo len, xoa lưng nó đến tận lúc gà gáy.' },
+        { speaker: 'Bạn', text: 'Thế bây giờ nó ổn chưa em?' },
+        { speaker: 'Mộc Lan', text: 'Ổn rồi ạ! Sáng nay nó đã chạy lon ton theo mẹ. Em đặt tên nó là Sương, vì nó ra đời đúng lúc sương dày nhất.' },
+      ],
+      [
+        { speaker: 'Mộc Lan', text: 'Em đang tập dệt len với chị Linh Lan. Mấy tấm đầu tiên của em lỗ chỗ như lưới đánh cá, chị ấy cười nắc nẻ.' },
+        { speaker: 'Mộc Lan', text: 'Nhưng chị ấy bảo tấm vụng nhất là tấm đáng giữ nhất, vì nó cho mình thấy mình đã đi xa tới đâu.' },
+        { speaker: 'Bạn', text: 'Khi nào em dệt xong một tấm đẹp, nhớ cho {xung} xem với nhé.' },
+        { speaker: 'Mộc Lan', text: 'Dạ! Em định dệt một chiếc khăn quàng màu cam khô tặng {ban}, để mùa đông {ban} đi hái thuốc đỡ lạnh.' },
+      ],
+      [
+        { speaker: 'Mộc Lan', text: 'Chiều qua con cừu đầu đàn của em chạy mất về phía rìa rừng Bắc. Em sợ phát khóc vì nghe nói ở đó có sói.' },
+        { speaker: 'Mộc Lan', text: 'Chị Aria tìm thấy nó đang đứng ăn cỏ ngon lành cạnh một vũng nước trong, chẳng con sói nào động tới.' },
+        { speaker: 'Bạn', text: 'May quá! Chắc đàn sói giờ đã khỏe, không còn đói mà đi kiếm mồi gần làng nữa.' },
+        { speaker: 'Mộc Lan', text: 'Chị Aria cũng bảo vậy. Em cột thêm cái chuông nhỏ vào cổ nó rồi, lần sau nó đi đâu em cũng nghe thấy!' },
+      ],
+      [
+        { speaker: 'Mộc Lan', text: 'Bố mẹ em đi buôn len xuống tận miền xuôi, mỗi năm chỉ về hai lần. Em ở nhà trông đàn cừu với bà ngoại.' },
+        { speaker: 'Mộc Lan', text: 'Có hôm nhớ nhà quá em lại ra đồi ngồi đếm cừu, đếm đến con cuối cùng là thấy đỡ buồn.' },
+        { speaker: 'Bạn', text: 'Em giỏi lắm. Lúc nào buồn cứ ghé tiệm, {xung} pha trà cho em uống.' },
+        { speaker: 'Mộc Lan', text: 'Dạ, em cảm ơn {ban}. Có {ban} với mọi người ở làng, em thấy nhà mình rộng ra nhiều lắm.' },
       ],
     ],
     orders: [
       {
-        requestText: 'Gió đồng cỏ tối nay hơi lạnh, tiệm có Cao Lông Cừu Ấm Cốt hay Trà Sương Ngủ Ngon không ạ?',
+        requestText: 'Gió đồng cỏ tối nay hơi lạnh, {ban} có Cao Lông Cừu Ấm Cốt hay Trà Sương Ngủ Ngon không ạ?',
         acceptedPotions: ['wool_hearth_salve', 'slumbermist_tea', 'chamomile_marigold_tea', 'hearthfire_tonic'],
         rewardBonus: 14,
-        thankYouText: 'Thơm ấm dễ chịu quá! Em cảm ơn cô chủ nhiều lắm!',
+        thankYouText: 'Thơm ấm dễ chịu quá! Em cảm ơn {ban} nhiều lắm!',
       },
     ],
   },
   luc_dien: {
     id: 'luc_dien',
-    name: 'Bác Nông Dân Lục Điền',
-    role: 'Chủ Nông Trại Làng Sương',
+    name: 'Lục Điền',
+    role: 'Nông dân trồng gia vị',
     spriteKey: 'npc_farmer',
     portraitImg: '/assets/sprites/npc_farmer.webp',
     emblemImg: '/assets/sprites/spice_ginger.webp',
@@ -6792,15 +7000,41 @@ export const NPCS: Record<NpcId, NpcDef> = {
     ],
     stories: [
       [
-        {
-          speaker: 'Bác Nông Dân Lục Điền',
-          text: 'Đất quanh Làng Sương màu mỡ nhờ phù sa từ Suối Ngọc. Gừng và tiêu trồng ở đây cay ấm hơn hẳn vùng khác, đem nấu thuốc thì hết sẩy!',
-        },
+        { speaker: 'Lục Điền', text: 'Đất quanh Làng Sương màu mỡ nhờ phù sa từ Suối Ngọc. Gừng và tiêu trồng ở đây cay ấm hơn hẳn vùng khác, đem nấu thuốc thì hết sẩy!' },
+        { speaker: 'Lục Điền', text: 'Có người buôn từ kinh đô trả giá gấp đôi để mua cả vụ, bác không bán. Gia vị làng mình thì để người làng mình dùng trước đã.' },
+      ],
+      [
+        { speaker: 'Lục Điền', text: 'Hồi xưa bác thử trồng quế ở góc ruộng nhiều sương mà cây cứ còi cọc mãi. Sau dời sang triền đồi đón nắng sớm thì lớn nhanh như thổi.' },
+        { speaker: 'Lục Điền', text: 'Làm nông cũng giống cháu phối thuốc vậy. Đặt đúng vị, đúng chỗ thì mọi thứ đều phát huy hết tinh túy!' },
+      ],
+      [
+        { speaker: 'Lục Điền', text: 'Năm nào bác với lão Hữu Điền cũng thi xem ai trồng được củ gừng to nhất. Năm ngoái lão thắng bác đúng một đốt ngón tay.' },
+        { speaker: 'Lục Điền', text: 'Năm nay bác bí mật tưới gừng bằng nước vo gạo pha chút tro bếp. Đừng nói với lão ấy nhé cháu!' },
+        { speaker: 'Bạn', text: 'Cháu giữ bí mật mà. Bác nhớ cho cháu xem củ gừng vô địch nhé!' },
+        { speaker: 'Lục Điền', text: 'Khà khà, nhất định rồi. Thắng xong bác mang cả củ sang cho cháu pha thuốc!' },
+      ],
+      [
+        { speaker: 'Lục Điền', text: 'Cuộc thi gừng năm nay hòa cháu ạ! Hai củ nặng bằng nhau như đúc, bà Mây cân đi cân lại ba lần.' },
+        { speaker: 'Lục Điền', text: 'Lão Hữu Điền cười to quá, bảo hay là năm sau hai lão già góp chung một luống cho đỡ mệt.' },
+        { speaker: 'Bạn', text: 'Nghe hay đấy chứ bác!' },
+        { speaker: 'Lục Điền', text: 'Ừ, già rồi mới thấy có người cùng thi với mình mấy chục năm cũng là một cái phúc.' },
+      ],
+      [
+        { speaker: 'Lục Điền', text: 'Có một năm hạn nặng lắm, ruộng nứt nẻ như mai rùa. Bác ngồi bờ ruộng mà muốn khóc.' },
+        { speaker: 'Lục Điền', text: 'Đêm ấy có một bà cụ lạ mặt đi ngang, chỉ bác đào giếng ở chỗ có khóm cỏ bạc mọc. Đào xuống ba sải tay là gặp mạch nước.' },
+        { speaker: 'Bạn', text: 'Bà cụ ấy là ai vậy bác?' },
+        { speaker: 'Lục Điền', text: 'Bác không biết. Sáng ra hỏi khắp làng không ai thấy. Bà Mây nghe kể chỉ mỉm cười, bảo cái giếng ấy là quà của rừng.' },
+      ],
+      [
+        { speaker: 'Lục Điền', text: 'Hạt cà phê bác trồng là giống một thương nhân phương Nam đổi cho bác lấy ba bao gừng, từ hồi bác còn trẻ măng.' },
+        { speaker: 'Lục Điền', text: 'Hồi đầu cây chết gần hết vì sương lạnh. Bác giữ lại được đúng hai gốc, giờ thành cả một triền đồi.' },
+        { speaker: 'Bạn', text: 'Vậy mỗi hạt cà phê bác rang đều là con cháu của hai gốc ấy ạ?' },
+        { speaker: 'Lục Điền', text: 'Đúng đấy! Nên bác rang kỹ lắm, không dám để cháy hạt nào.' },
       ],
     ],
     orders: [
       {
-        requestText: 'Sáng nay bác gặt đồng dính mưa phùn hơi lạnh bụng, cháu có Trà Gừng Cam Tiêu Đen hay Thuốc Ấm Lòng không?',
+        requestText: 'Sáng nay bác gặt đồng dính mưa phùn hơi lạnh bụng. Cháu có Trà Gừng Cam Tiêu Đen hay Thuốc Ấm Lòng không?',
         acceptedPotions: ['spiced_ginger_elixir', 'hearthfire_tonic', 'honey_cane_vigor', 'ruby_vitality'],
         rewardBonus: 14,
         thankYouText: 'Khà! Cay ấm xuống tận bụng, khỏe ngay tức khắc!',
@@ -6809,14 +7043,14 @@ export const NPCS: Record<NpcId, NpcDef> = {
   },
   lao_thao: {
     id: 'lao_thao',
-    name: 'Lão Thảo Nguyên',
-    role: 'Thương Nhân Lữ Hành & Dược Liệu',
+    name: 'Thảo Nguyên',
+    role: 'Thương nhân lữ hành bán dược liệu',
     spriteKey: 'npc_herbalist_elder',
     portraitImg: '/assets/sprites/npc_herbalist_elder.webp',
     emblemImg: '/assets/sprites/crys_moon_diamond.webp',
     emblemName: 'Tinh Thể Nguyệt Quang',
     favoritePotions: ['lunar_sulfur_tincture', 'sacred_panacea', 'moonlight_mana', 'astral_nebula_philter'],
-    greeting: 'Khụ khụ... Chào hậu bối! Xe hàng lữ hành của lão có đủ Lọ Thủy Tinh Rỗng, Giấy Dán Nhãn và dược liệu quý từ núi xa đây!',
+    greeting: 'Khụ khụ... Chào cháu! Xe hàng của lão có đủ Lọ Thủy Tinh Rỗng, Giấy Dán Nhãn và dược liệu quý từ núi xa đây!',
     homePos: { x: 12.5, z: 5.5 },
     shopTitle: 'Xe Hàng Thương Nhân Lữ Hành Thảo Nguyên',
     shopIntro: 'Chuyên cung cấp Lọ Thủy Tinh Rỗng để đóng thuốc, Giấy Dán Nhãn và các dược liệu cổ phương từ phương xa.',
@@ -6884,15 +7118,41 @@ export const NPCS: Record<NpcId, NpcDef> = {
     ],
     stories: [
       [
-        {
-          speaker: 'Lão Dược Sư Thảo Nguyên',
-          text: 'Muốn làm bậc thầy giả kim thì phải hiểu nguồn gốc từng vị thuốc: cỏ dại dễ hái ngoài rừng, nhưng lưu huỳnh, lông chim hay tinh thể quý thì phải biết giao du với dân làng và thợ săn.',
-        },
+        { speaker: 'Thảo Nguyên', text: 'Muốn làm bậc thầy giả kim thì phải hiểu nguồn gốc từng vị thuốc. Cỏ dại thì dễ hái ngoài rừng, nhưng lưu huỳnh, lông chim hay tinh thể quý thì phải biết giao du với dân làng và thợ săn.' },
+        { speaker: 'Thảo Nguyên', text: 'Một mình không làm nên lọ thuốc nào cả, cháu ạ. Mỗi lọ thuốc là công của cả một vùng đất.' },
+      ],
+      [
+        { speaker: 'Thảo Nguyên', text: 'Suốt bốn mươi năm đánh xe ngựa qua hàng chục thung lũng, thứ quý nhất lão từng mang về không phải vàng bạc, mà là cuốn sổ tay ghi công thức cổ của người vùng biển.' },
+        { speaker: 'Thảo Nguyên', text: 'Thấy cháu biết trân trọng từng lọ thủy tinh, từng tờ giấy nhãn thủ công thế này, lão tin Làng Sương sắp thành điểm hẹn của giới giả kim rồi.' },
+      ],
+      [
+        { speaker: 'Thảo Nguyên', text: 'Cuốn sổ công thức của người vùng biển lão kể hôm trước, lão mang theo đây. Trang giấy ngả màu trà nhưng chữ vẫn rõ.' },
+        { speaker: 'Thảo Nguyên', text: 'Họ pha thuốc bằng rong biển và muối hồng, thứ ở Làng Sương chẳng ai biết tới. Lão giữ mấy chục năm mà chưa gặp ai đáng truyền lại.' },
+        { speaker: 'Bạn', text: 'Ông cho cháu xem thử một trang được không ạ?' },
+        { speaker: 'Thảo Nguyên', text: 'Khụ khụ, xem một trang thì được. Còn cả cuốn thì đợi khi nào cháu pha thành Thuốc Rong Lam mà không cần nhìn công thức đã.' },
+      ],
+      [
+        { speaker: 'Thảo Nguyên', text: 'Cháu có biết vì sao xe hàng của lão lúc nào cũng treo một chùm chuông nhỏ không?' },
+        { speaker: 'Thảo Nguyên', text: 'Bà nhà lão ngày trước đi theo xe hàng suốt hai mươi năm. Bà bảo tiếng chuông giúp người ở làng xa biết xe đến mà ra đón.' },
+        { speaker: 'Bạn', text: 'Bà ấy giờ ở đâu ạ?' },
+        { speaker: 'Thảo Nguyên', text: 'Bà đi trước lão mười mấy năm rồi. Lão vẫn treo chuông như cũ, đi tới đâu cũng như có bà ngồi bên cạnh.' },
+      ],
+      [
+        { speaker: 'Thảo Nguyên', text: 'Hồi trẻ lão buôn bán ranh lắm, mua rẻ bán đắt, ai hỏi gì cũng nói tránh. Cho đến một lần lão bán nhầm thứ rễ cây độc cho một người mẹ.' },
+        { speaker: 'Thảo Nguyên', text: 'Lão phi ngựa suốt đêm đuổi theo đổi lại. May mà kịp. Từ đó lão thề không bán thứ gì mà lão không hiểu rõ.' },
+        { speaker: 'Bạn', text: 'Nên ông mới hiểu sâu về dược liệu như vậy.' },
+        { speaker: 'Thảo Nguyên', text: 'Ừ. Biết mình sai thì học cho đến nơi, cháu ạ. Cái nghề này nặng lắm, một lọ thuốc là một mạng người.' },
+      ],
+      [
+        { speaker: 'Thảo Nguyên', text: 'Lão già rồi, chân không còn vững để đánh xe qua đèo nữa. Có khi vài năm nữa lão sẽ dừng hẳn ở Làng Sương.' },
+        { speaker: 'Thảo Nguyên', text: 'Lão tính mở một sạp nhỏ ngoài Quảng Trường, ngày ngày ngồi uống trà, kể chuyện đường xa cho lũ trẻ nghe.' },
+        { speaker: 'Bạn', text: 'Vậy cháu sắp có thêm một người hàng xóm hay chuyện rồi!' },
+        { speaker: 'Thảo Nguyên', text: 'Khụ khụ, hay chuyện thì có đấy. Nhưng lão sẽ mua trà ở tiệm cháu, tính rẻ cho lão nhé!' },
       ],
     ],
     orders: [
       {
-        requestText: 'Lão đang thử nghiệm cổ phương mới, cháu có Tinh Dược Nguyệt Quang Lưu Huỳnh hay Thần Dược Rừng Thiêng không?',
+        requestText: 'Lão đang thử nghiệm cổ phương mới. Cháu có Tinh Dược Nguyệt Quang Lưu Huỳnh hay Thần Dược Rừng Thiêng không?',
         acceptedPotions: ['lunar_sulfur_tincture', 'sacred_panacea', 'moonlight_mana', 'starlight_elixir'],
         rewardBonus: 22,
         thankYouText: 'Hảo dược! Tay nghề của cháu quả thật có thiên phú!',
@@ -6901,26 +7161,52 @@ export const NPCS: Record<NpcId, NpcDef> = {
   },
   lancel: {
     id: 'lancel',
-    name: 'Kỵ Sĩ Trẻ Lancel',
-    role: 'Kỵ Sĩ Tập Sự Cổng Nam',
+    name: 'Lancel',
+    role: 'Kỵ sĩ tập sự cổng Nam',
     spriteKey: 'npc_young_knight',
     portraitImg: '/assets/sprites/npc_young_knight.webp',
     emblemImg: '/assets/sprites/sword.webp',
     emblemName: 'Khiên Điểu Sư Tập Sự',
     favoritePotions: ['ruby_vitality', 'lionheart_potion', 'hunter_feather_wind', 'sunburst_nectar'],
-    greeting: 'Xin chào cô chủ tiệm! Em vừa tập kiếm ngoài quảng trường xong, tiện đường ghé qua chào hỏi một chút thôi ạ!',
+    greeting: 'Xin chào {ban}! Em vừa tập kiếm ngoài Quảng Trường xong, tiện đường ghé qua chào {ban} một chút thôi ạ!',
     homePos: { x: 9.5, z: 4.5 },
     stories: [
       [
-        {
-          speaker: 'Kỵ Sĩ Trẻ Lancel',
-          text: 'Đội trưởng Garen nghiêm khắc lắm nhưng rất thương lính mới. Hôm nay em chỉ đi tuần quanh làng chứ chưa phải vào rừng sâu nên chưa cần mua thuốc đâu!',
-        },
+        { speaker: 'Lancel', text: 'Đội trưởng Garen nghiêm khắc lắm nhưng rất thương lính mới. Hôm nay em chỉ đi tuần quanh làng chứ chưa vào rừng sâu nên chưa cần mua thuốc đâu ạ!' },
+        { speaker: 'Lancel', text: 'Nhưng em cứ ghé chào {ban} trước, sau này đi xa em biết tìm ai rồi.' },
+      ],
+      [
+        { speaker: 'Lancel', text: 'Hôm đầu tiên đeo kiếm gỗ đi tuần thử, em hồi hộp đến mức đi nhầm luôn vào đường mòn ra Đầm Lầy Sương!' },
+        { speaker: 'Lancel', text: 'May mà gặp anh Phong Vũ đang đi trinh sát dẫn em quay lại Quảng Trường, lại còn chỉ cho em cách phân biệt rêu phát sáng với nấm độc nữa chứ!' },
+      ],
+      [
+        { speaker: 'Lancel', text: 'Hôm trước em được theo anh Rowan leo Tháp Cổ đó {ban}! Em trèo trước buộc dây, tim đập thình thịch như trống hội.' },
+        { speaker: 'Lancel', text: 'Lên tới tầng hai em thấy chuỗi chuông gió bằng lọ thủy tinh, gió thổi qua nghe như ai đang hát ru.' },
+        { speaker: 'Bạn', text: 'Em có sợ không?' },
+        { speaker: 'Lancel', text: 'Có ạ, nhưng em không dám nói với anh Rowan. Kỵ sĩ thì phải giữ bình tĩnh mà! Giờ nghĩ lại chân em vẫn còn run.' },
+      ],
+      [
+        { speaker: 'Lancel', text: '{Ban} ơi, em chạy đủ năm mươi vòng Quảng Trường rồi! Bác Gorm giữ lời, đang rèn cho em một thanh kiếm thật.' },
+        { speaker: 'Lancel', text: 'Bác bảo kiếm thật nặng gấp ba kiếm gỗ, nên từ mai em phải tập nâng đá mỗi sáng.' },
+        { speaker: 'Bạn', text: 'Chúc mừng em! Nhớ đừng tập quá sức đấy nhé.' },
+        { speaker: 'Lancel', text: 'Dạ! Nếu bị đau cơ thì em sẽ ghé mua thuốc của {ban}. Em để dành tiền rồi!' },
+      ],
+      [
+        { speaker: 'Lancel', text: 'Mẹ em ở thị trấn bên kia sông vừa gửi thư. Mẹ dặn em ăn uống đầy đủ, đừng có thức khuya đánh bóng giáp.' },
+        { speaker: 'Lancel', text: 'Em đọc mà sống mũi cay cay. Em chưa kể với mẹ là hôm đầu tiên em suýt lạc vào Đầm Lầy Sương đâu.' },
+        { speaker: 'Bạn', text: 'Em nhớ viết thư cho mẹ thường xuyên nhé. Chắc mẹ em tự hào lắm.' },
+        { speaker: 'Lancel', text: 'Dạ. Em sẽ kể với mẹ là ở làng có một tiệm thuốc rất ấm áp, để mẹ yên tâm.' },
+      ],
+      [
+        { speaker: 'Lancel', text: 'Đêm qua là ca gác đêm đầu tiên của em ở cổng Nam. Em cứ tưởng sẽ có quái thú, ai dè chỉ có một con nhím lạc đường.' },
+        { speaker: 'Lancel', text: 'Em ngồi canh nó tới sáng cho nó khỏi lăn xuống mương. Đội trưởng Garen bảo đó cũng là nhiệm vụ của vệ binh.' },
+        { speaker: 'Bạn', text: 'Một ca gác bình yên mà vẫn ý nghĩa ghê.' },
+        { speaker: 'Lancel', text: 'Dạ! Em còn ghi vào sổ trực là "đã hộ tống một công dân nhím về rừng an toàn". Đội trưởng đọc xong cười mãi.' },
       ],
     ],
     orders: [
       {
-        requestText: 'Chiều nay em có buổi kiểm tra chạy bền với Đội trưởng Garen, chị có Thuốc Hồi Máu hay Tinh Chất Lông Chim Lướt Gió không ạ?',
+        requestText: 'Chiều nay em có buổi kiểm tra chạy bền với Đội trưởng Garen. {Ban} có Thuốc Hồi Máu hay Tinh Chất Lông Chim Lướt Gió không ạ?',
         acceptedPotions: ['ruby_vitality', 'lionheart_potion', 'hunter_feather_wind', 'sunburst_nectar'],
         rewardBonus: 13,
         thankYouText: 'Tuyệt quá! Em chắc chắn vượt qua bài kiểm tra chiều nay!',
@@ -6929,14 +7215,14 @@ export const NPCS: Record<NpcId, NpcDef> = {
   },
   garen: {
     id: 'garen',
-    name: 'Đội Trưởng Vệ Binh Garen',
-    role: 'Đội Trưởng Tuần Tra Làng Sương',
+    name: 'Garen',
+    role: 'Đội trưởng vệ binh Làng Sương',
     spriteKey: 'npc_guard_captain',
     portraitImg: '/assets/sprites/npc_guard_captain.webp',
     emblemImg: '/assets/sprites/mat_iron_ore.webp',
     emblemName: 'Quặng Sắt & Kích Tuần Tra',
     favoritePotions: ['lionheart_potion', 'ruby_vitality', 'spiced_ginger_elixir', 'iron_carapace_fortifier'],
-    greeting: 'Chào chủ tiệm. Đội tuần tra vừa dọn xong bãi đá phía Bắc, nhặt được ít quặng sắt, than đá và khối pyrite nếu tiệm cần.',
+    greeting: 'Chào cháu. Đội tuần tra vừa dọn xong bãi đá phía Bắc, nhặt được ít quặng sắt, than đá và khối pyrite nếu tiệm cần.',
     homePos: { x: 13.5, z: -1.5 },
     shopTitle: 'Kho Khoáng Thạch của Đội Trưởng Garen',
     shopIntro: 'Đổi các loại quặng sắt, than đá và khối pyrite vàng thu được khi tuần tra hang đá.',
@@ -6965,15 +7251,41 @@ export const NPCS: Record<NpcId, NpcDef> = {
     ],
     stories: [
       [
-        {
-          speaker: 'Đội Trưởng Vệ Binh Garen',
-          text: 'Dạo này Làng Sương yên bình lắm. Không phải hôm nào đội tuần tra cũng cần mua thuốc, nhưng biết tiệm thuốc luôn sáng đèn là anh em vệ binh yên tâm rồi.',
-        },
+        { speaker: 'Garen', text: 'Dạo này Làng Sương yên bình lắm. Không phải hôm nào đội tuần tra cũng cần mua thuốc, nhưng biết tiệm thuốc luôn sáng đèn là anh em vệ binh yên tâm rồi.' },
+        { speaker: 'Garen', text: 'Cháu cứ giữ ngọn đèn ấy, phần giữ cổng làng để chú lo.' },
+      ],
+      [
+        { speaker: 'Garen', text: 'Mười lăm năm trước khi chú mới nhận chức đội trưởng, tiệm thuốc này là nơi đầu tiên mở cửa suốt đêm nấu thuốc giải cảm cho cả đội gác sau trận bão tuyết.' },
+        { speaker: 'Garen', text: 'Bà chủ tiệm hồi ấy đã già lắm rồi, vậy mà vẫn thức trắng khuấy thuốc cho tụi chú. Nên với đội vệ binh, giữ bình yên cho tiệm thuốc nhỏ này luôn là trách nhiệm hàng đầu.' },
+      ],
+      [
+        { speaker: 'Garen', text: 'Cháu có thấy vết sẹo dài trên tay chú không? Đó là năm chú bị sói dữ cắn khi đuổi nó khỏi chuồng cừu ngoài Đồng Cỏ.' },
+        { speaker: 'Garen', text: 'Bà Sương giữ tiệm hồi ấy đắp cho chú một thứ cao màu xanh ngọc, ba ngày là liền da. Đến giờ chú vẫn chưa gặp lại loại thuốc nào như thế.' },
+        { speaker: 'Bạn', text: 'Cao màu xanh ngọc... có phải Cao Nhựa Ngọc Lục không chú?' },
+        { speaker: 'Garen', text: 'Có thể lắm. Nếu cháu pha được, chú muốn đặt một ít cho đội. Lính trẻ bây giờ hay bị trầy xước lắm.' },
+      ],
+      [
+        { speaker: 'Garen', text: 'Hôm qua thằng Lancel ngủ gật trong ca gác chiều. Theo luật thì chú phải phạt nó chạy hai mươi vòng.' },
+        { speaker: 'Garen', text: 'Nhưng chú biết nó thức cả đêm trước để trông con nhím lạc. Chú vẫn phạt, có điều chú chạy cùng nó.' },
+        { speaker: 'Bạn', text: 'Chắc em ấy sẽ nhớ mãi bài học ấy.' },
+        { speaker: 'Garen', text: 'Ừ. Luật là để giữ người, không phải để bẻ gãy người. Chú cũng học điều ấy từ đội trưởng cũ của chú.' },
+      ],
+      [
+        { speaker: 'Garen', text: 'Sắp tới lễ hội đèn lồng mùa thu, đội vệ binh phải treo năm trăm chiếc đèn dọc các ngõ. Năm nào cũng có chiếc rơi trúng đầu lính trẻ.' },
+        { speaker: 'Garen', text: 'Năm nay chú nhờ lão Bá Tùng đóng thêm móc gỗ chắc hơn, còn cô Linh Lan may chụp đèn bằng giấy ép hoa.' },
+        { speaker: 'Bạn', text: 'Lễ hội năm nay chắc đẹp lắm chú nhỉ!' },
+        { speaker: 'Garen', text: 'Chắc chắn rồi. Cháu nhớ treo một chiếc trước tiệm nhé, đèn sáng tới đâu thì vệ binh yên tâm tới đó.' },
+      ],
+      [
+        { speaker: 'Garen', text: 'Chú có một đứa con gái đang học nghề y ở kinh đô. Năm nay nó tròn hai mươi, chắc cũng tầm tuổi cháu.' },
+        { speaker: 'Garen', text: 'Nó viết thư bảo muốn về làng mở trạm xá nhỏ. Chú vừa mừng vừa lo, sợ làng mình nghèo quá nó vất vả.' },
+        { speaker: 'Bạn', text: 'Nếu chị ấy về, cháu sẵn lòng gửi thuốc cho trạm xá ạ.' },
+        { speaker: 'Garen', text: 'Thế thì chú yên tâm rồi. Có tiệm của cháu với trạm xá của nó, Làng Sương sẽ ít người phải chịu đau hơn.' },
       ],
     ],
     orders: [
       {
-        requestText: 'Ca trực đêm nay sương dày và lạnh, cô có Thuốc Dũng Khí, Trà Gừng Cam Tiêu Đen hay Thuốc Thiết Giáp không?',
+        requestText: 'Ca trực đêm nay sương dày và lạnh. Cháu có Thuốc Dũng Khí, Trà Gừng Cam Tiêu Đen hay Thuốc Thiết Giáp không?',
         acceptedPotions: ['lionheart_potion', 'spiced_ginger_elixir', 'iron_carapace_fortifier', 'ruby_vitality'],
         rewardBonus: 17,
         thankYouText: 'Tốt lắm! Uống vào người cứng cáp hẳn lên.',
@@ -6982,14 +7294,14 @@ export const NPCS: Record<NpcId, NpcDef> = {
   },
   linh_lan: {
     id: 'linh_lan',
-    name: 'Thợ Thủ Công Linh Lan',
-    role: 'Tiệm Đồ Thủ Công, Giấy & May Mặc',
+    name: 'Linh Lan',
+    role: 'Thợ thủ công giấy và may mặc',
     spriteKey: 'npc_tailor',
     emblemImg: '/assets/sprites/flower_saffron_crocus.webp',
     emblemName: 'Chỉ Tơ & Giấy Thủ Công',
     portraitImg: '/assets/sprites/npc_tailor.webp',
     favoritePotions: ['sakura_mist_tonic', 'lavender_calm_mist', 'owleye_philter'],
-    greeting: 'Chào cô chủ tiệm! Xưởng thủ công của mình có giấy ép hoa làm nhãn thuốc rất đẹp, kèm tơ lụa và nghệ tây nhuộm nhé.',
+    greeting: 'Chào em! Xưởng thủ công của chị có giấy ép hoa làm nhãn thuốc rất đẹp, kèm tơ lụa và nghệ tây nhuộm nhé.',
     homePos: { x: 10.5, z: -2.0 },
     shopTitle: 'Tiệm Đồ Thủ Công & Giấy Nhãn của Linh Lan',
     shopIntro: 'Chuyên làm Giấy Dán Nhãn thủ công cho lọ thuốc (giá rẻ hơn thương nhân!), kèm kén tằm, len mềm và hoa nhuộm.',
@@ -7041,35 +7353,57 @@ export const NPCS: Record<NpcId, NpcDef> = {
     ],
     stories: [
       [
-        {
-          speaker: 'Thợ Thủ Công Linh Lan',
-          text: 'Thức khuya thêu áo choàng hay ép giấy thủ công làm nhãn thuốc hay bị mỏi mắt lắm, may mà có hương thảo mộc từ tiệm của cô thoang thoảng sang tận đầu phố.',
-        },
-        {
-          speaker: 'Thợ Thủ Công Linh Lan',
-          text: 'Hôm nào rảnh mình sẽ may tặng tiệm một tấm rèm cửa thêu hoa lưu ly nhé!',
-        },
+        { speaker: 'Linh Lan', text: 'Thức khuya thêu áo choàng hay ép giấy làm nhãn thuốc hay bị mỏi mắt lắm, may mà có hương thảo mộc từ tiệm em thoang thoảng sang tận đầu phố.' },
+        { speaker: 'Linh Lan', text: 'Hôm nào rảnh chị sẽ may tặng tiệm một tấm rèm cửa thêu hoa lưu ly nhé!' },
+      ],
+      [
+        { speaker: 'Linh Lan', text: 'Mỗi tờ giấy nhãn chị giao cho tiệm em đều được ép thêm một chút xơ lanh và cánh hoa cúc dại nghiền mịn cho bền mùi hương.' },
+        { speaker: 'Linh Lan', text: 'Nhìn mấy lọ thuốc dán nhãn chỉn chu xếp trên kệ gỗ trong tiệm em, chị thấy tự hào thay cho cả xưởng giấy nhỏ của mình luôn!' },
+      ],
+      [
+        { speaker: 'Linh Lan', text: 'Mộc Lan đang học dệt với chị đó em. Con bé vụng lắm nhưng chăm, ngồi bên khung cửi từ sáng tới chiều không than một câu.' },
+        { speaker: 'Linh Lan', text: 'Chị kể với nó hồi mới học, tấm vải đầu tiên của chị rách đến mức bà chị đem lót ổ cho mèo.' },
+        { speaker: 'Bạn', text: 'Thế mà giờ {goi} thành thợ giỏi nhất làng rồi.' },
+        { speaker: 'Linh Lan', text: 'Ha ha, giỏi đâu mà giỏi. Chỉ là chị chưa bỏ cuộc lần nào thôi em ạ.' },
+      ],
+      [
+        { speaker: 'Linh Lan', text: 'Tấm rèm thêu hoa lưu ly chị hứa tặng tiệm em xong rồi đây! Chị thêu mất mười bảy đêm đấy.' },
+        { speaker: 'Linh Lan', text: 'Mỗi bông hoa chị thêu một sợi chỉ bạc ở nhụy, để buổi tối có ánh đèn thì cả tấm rèm lấp lánh như sương đọng.' },
+        { speaker: 'Bạn', text: 'Đẹp quá {goi} ơi! {Xung} biết lấy gì cảm ơn {goi} đây.' },
+        { speaker: 'Linh Lan', text: 'Cứ pha cho chị một lọ thuốc mắt nữa là được rồi. Mười bảy đêm thêu chứ ít gì!' },
+      ],
+      [
+        { speaker: 'Linh Lan', text: 'Bà chị ngày trước là thợ dệt giỏi nhất vùng. Bà có một quyển mẫu hoa văn, trong đó có hình một chiếc chuông gió kết bằng lọ thủy tinh.' },
+        { speaker: 'Linh Lan', text: 'Bên cạnh hình vẽ, bà ghi: "Mẫu theo yêu cầu của bà Sương ở tiệm thuốc". Chị đọc mà nổi da gà, vì Rowan vừa kể chuyện chuông gió trên Tháp Cổ.' },
+        { speaker: 'Bạn', text: 'Vậy chuông gió trên tháp có khi là do bà của {goi} kết giúp bà Sương?' },
+        { speaker: 'Linh Lan', text: 'Chị cũng nghĩ thế. Hai bà ngày ấy chắc từng là bạn thân. Chị sẽ tìm thêm trong quyển mẫu, có gì chị báo em ngay.' },
+      ],
+      [
+        { speaker: 'Linh Lan', text: 'Năm nay chị nhận may áo lễ hội cho gần nửa làng. Ai cũng muốn thêu một hình riêng: cừu, kiếm, hoa, có người còn đòi thêu cả cái vạc.' },
+        { speaker: 'Linh Lan', text: 'Người đòi thêu cái vạc là bé Linnea đấy. Con bé bảo vạc thuốc là thứ đẹp nhất nó từng thấy.' },
+        { speaker: 'Bạn', text: 'Dễ thương quá! {Xung} muốn xem chiếc áo ấy khi xong.' },
+        { speaker: 'Linh Lan', text: 'Chị sẽ bảo Linnea mặc sang khoe em đầu tiên. Con bé chắc chắn đồng ý ngay.' },
       ],
     ],
     orders: [
       {
-        requestText: 'Dạo này mình may áo lễ hội tới khuya nên hơi mỏi mắt, cô có Hương Xuân Anh Đào Sương hay Thuốc Mắt Cú không?',
+        requestText: 'Dạo này chị may áo lễ hội tới khuya nên hơi mỏi mắt. Em có Hương Xuân Anh Đào Sương hay Thuốc Mắt Cú không?',
         acceptedPotions: ['sakura_mist_tonic', 'owleye_philter', 'lavender_calm_mist', 'chamomile_marigold_tea'],
         rewardBonus: 16,
-        thankYouText: 'Ôi mùi thơm dễ chịu quá! Cảm ơn cô chủ tiệm nhiều nhé.',
+        thankYouText: 'Ôi mùi thơm dễ chịu quá! Cảm ơn em nhiều nhé.',
       },
     ],
   },
   ba_tung: {
     id: 'ba_tung',
-    name: 'Thợ Mộc Bá Tùng',
-    role: 'Chủ Tiệm Mộc & Chạm Khắc Gỗ',
+    name: 'Bá Tùng',
+    role: 'Thợ mộc chạm khắc gỗ',
     spriteKey: 'npc_carpenter',
     emblemImg: '/assets/sprites/bark_rolled_oak.webp',
     emblemName: 'Đục Gỗ Cổ Thụ',
     portraitImg: '/assets/sprites/npc_carpenter.webp',
     favoritePotions: ['wool_hearth_salve', 'ancient_root_infusion', 'chestnut_cedar_balm'],
-    greeting: 'Chào cháu! Bác vừa đóng xong nhiều mẫu tủ kệ, bàn ghế và đồ trang trí tiệm mới tinh — cháu muốn sắm thêm nội thất hay mua gỗ nhựa đều có nhé!',
+    greeting: 'Chào cháu! Bác vừa đóng xong nhiều mẫu tủ kệ, bàn ghế và đồ trang trí tiệm mới tinh. Cháu muốn sắm thêm nội thất hay mua gỗ nhựa đều có nhé!',
     homePos: { x: 11.5, z: -2.5 },
     sellsFurniture: true,
     shopTitle: 'Tiệm Mộc Nội Thất & Gỗ Quý của Bác Bá Tùng',
@@ -7102,35 +7436,57 @@ export const NPCS: Record<NpcId, NpcDef> = {
     ],
     stories: [
       [
-        {
-          speaker: 'Thợ Mộc Bá Tùng',
-          text: 'Mấy chiếc kệ thuốc trong tiệm của cháu đều là gỗ sồi rừng Sương cả đấy. Gỗ tốt càng dùng lâu càng thấm mùi thảo dược.',
-        },
-        {
-          speaker: 'Thợ Mộc Bá Tùng',
-          text: 'Bác đang tạc một chú chim sẻ gỗ nhỏ cho bé Ti Na, tay già rồi nên làm chậm rãi cho đẹp.',
-        },
+        { speaker: 'Bá Tùng', text: 'Mấy chiếc kệ thuốc trong tiệm của cháu đều là gỗ sồi Rừng Sương cả đấy. Gỗ tốt càng dùng lâu càng thấm mùi thảo dược.' },
+        { speaker: 'Bá Tùng', text: 'Bác đang tạc một chú chim sẻ gỗ nhỏ cho bé Linnea, tay già rồi nên làm chậm rãi cho đẹp.' },
+      ],
+      [
+        { speaker: 'Bá Tùng', text: 'Cây gỗ sồi dùng đóng chiếc quầy pha chế trong tiệm cháu là từ thân cây đổ tự nhiên sau cơn giông năm xưa ngoài Rừng Sương đấy.' },
+        { speaker: 'Bá Tùng', text: 'Gỗ già thớ mịn lắm, càng lau chùi bằng tinh dầu thảo mộc thì mặt bàn lại càng lên màu nâu mật ong óng ả.' },
+      ],
+      [
+        { speaker: 'Bá Tùng', text: 'Chú chim sẻ gỗ bác tạc cho bé Linnea xong rồi, mỏ nhọn, cánh xòe như sắp bay. Con bé ôm khư khư cả buổi.' },
+        { speaker: 'Bá Tùng', text: 'Thằng Leif đứng cạnh nhìn mà mắt cứ dán vào. Bác đành hứa đẽo cho nó thanh kiếm gỗ tuyết tùng, thế là tay bác lại có việc.' },
+        { speaker: 'Bạn', text: 'Bác chiều tụi nhỏ quá!' },
+        { speaker: 'Bá Tùng', text: 'Ha ha, già rồi còn ai cho mà chiều nữa đâu. Lũ trẻ cười là bác thấy đáng công rồi.' },
+      ],
+      [
+        { speaker: 'Bá Tùng', text: 'Hôm qua bác sang tiệm cháu sửa cái chân bàn lung lay, tình cờ thấy dưới đáy quầy cũ có một ngăn kéo bị đóng kín bằng đinh đồng.' },
+        { speaker: 'Bá Tùng', text: 'Gỗ ngăn kéo là gỗ hồ đào, kiểu đóng mộng của thợ đời trước. Trên mặt có một lỗ khóa nhỏ xíu, nhỏ hơn mọi chìa bác từng thấy.' },
+        { speaker: 'Bạn', text: 'Có khi bà Mây biết chiếc chìa ấy đấy ạ.' },
+        { speaker: 'Bá Tùng', text: 'Thế thì cháu hỏi bà xem. Bác không dám cạy, đồ của người xưa thì nên mở bằng đúng chìa của nó.' },
+      ],
+      [
+        { speaker: 'Bá Tùng', text: 'Sư phụ dạy nghề mộc cho bác ngày xưa bảo: gỗ cũng có tính khí, cưa ngược thớ là nó cong vênh cả đời.' },
+        { speaker: 'Bá Tùng', text: 'Bác mất mười năm mới hiểu câu ấy. Giờ cầm thanh gỗ lên là bác biết nó muốn thành cái gì.' },
+        { speaker: 'Bạn', text: 'Giống {xung} nhìn thảo mộc là đoán được nó hợp với vị thuốc nào.' },
+        { speaker: 'Bá Tùng', text: 'Đúng vậy. Người làm nghề lâu thì tay biết nghĩ trước cả đầu, cháu ạ.' },
+      ],
+      [
+        { speaker: 'Bá Tùng', text: 'Trận gió đêm qua làm bay mất mấy tấm ván mái nhà bà Mây. Bác với cậu Rowan trèo lên vá từ sáng sớm.' },
+        { speaker: 'Bá Tùng', text: 'Bà Mây đứng dưới cứ bắt bác uống hết ấm trà gừng mới cho trèo tiếp. Bác bảo bà cứ như mẹ bác ngày xưa.' },
+        { speaker: 'Bạn', text: 'Bà Mây thương mọi người trong làng thật đấy.' },
+        { speaker: 'Bá Tùng', text: 'Ừ. Làng nhỏ thì nhà ai dột, cả làng cùng lợp. Thế mới là Làng Sương.' },
       ],
     ],
     orders: [
       {
-        requestText: 'Trời trở ẩm làm khớp tay bác hơi nhức khi cầm đục, cháu có Cao Lông Cừu Ấm Cốt hay Cao Hạt Dẻ Tuyết Tùng không?',
+        requestText: 'Trời trở ẩm làm khớp tay bác hơi nhức khi cầm đục. Cháu có Cao Lông Cừu Ấm Cốt hay Cao Hạt Dẻ Tuyết Tùng không?',
         acceptedPotions: ['wool_hearth_salve', 'chestnut_cedar_balm', 'ancient_root_infusion', 'hearthfire_tonic'],
         rewardBonus: 16,
-        thankYouText: 'Thoa vào thấy ấm tay hẳn lên! Đa tạ cháu nhé.',
+        thankYouText: 'Thoa vào thấy ấm tay hẳn lên! Cảm ơn cháu nhé.',
       },
     ],
   },
   da_huong: {
     id: 'da_huong',
     name: 'Dạ Hương',
-    role: 'Cô Gái Hái Hoa Rừng',
+    role: 'Cô gái hái hoa rừng',
     spriteKey: 'npc_florist',
     emblemImg: '/assets/sprites/flower_pink_peony.webp',
     emblemName: 'Giỏ Hoa Bốn Mùa',
     portraitImg: '/assets/sprites/npc_florist.webp',
     favoritePotions: ['sakura_mist_tonic', 'saffron_royal_elixir', 'sixfold_blossom_perfume'],
-    greeting: 'Chào cô chủ tiệm! Sáng nay sương đẹp lắm, mình hái đầy một giỏ hoa rừng hiếm như Hắc Mẫu Đơn, Hoa Bỉ Ngạn và Liên Hoa Phỉ Thúy này!',
+    greeting: 'Chào em! Sáng nay sương đẹp lắm, chị hái đầy một giỏ hoa rừng hiếm như Hắc Mẫu Đơn, Hoa Bỉ Ngạn và Liên Hoa Phỉ Thúy này!',
     homePos: { x: 9.0, z: 2.0 },
     shopTitle: 'Giỏ Hoa Quý của Cô Gái Dạ Hương',
     shopIntro: 'Chuyên các loài hoa hiếm nở theo sương đêm và nhụy hoa quý khó tự hái ngoài bìa rừng.',
@@ -7175,35 +7531,57 @@ export const NPCS: Record<NpcId, NpcDef> = {
     ],
     stories: [
       [
-        {
-          speaker: 'Dạ Hương',
-          text: 'Mỗi loài hoa đều có giờ nở riêng đấy! Hoa nhài thơm nhất lúc chập tối, còn liên hoa phỉ thúy chỉ hé cánh khi sương sớm chưa tan.',
-        },
-        {
-          speaker: 'Dạ Hương',
-          text: 'Khi nào tiệm cần hoa hiếm mà chưa kịp vào rừng sâu, cứ ra Quảng Trường tìm mình nhé!',
-        },
+        { speaker: 'Dạ Hương', text: 'Mỗi loài hoa đều có giờ nở riêng đấy! Hoa nhài thơm nhất lúc chập tối, còn liên hoa phỉ thúy chỉ hé cánh khi sương sớm chưa tan.' },
+        { speaker: 'Dạ Hương', text: 'Khi nào tiệm cần hoa hiếm mà em chưa kịp vào rừng sâu, cứ ra Quảng Trường tìm chị nhé!' },
+      ],
+      [
+        { speaker: 'Dạ Hương', text: 'Hồi nhỏ chị cứ thắc mắc tại sao hoa dại ngoài Đồi Hoa Nắng Sớm lại nở rực rỡ nhất sau những đêm nhiều sương.' },
+        { speaker: 'Dạ Hương', text: 'Sau này trồng hoa mới hiểu, chính màn sương mát giữ ẩm cho rễ cây suốt đêm để sáng ra cánh hoa bung nở căng tràn hương sắc.' },
+      ],
+      [
+        { speaker: 'Dạ Hương', text: 'Chị hứa với bé Linnea sẽ dẫn con bé đi tìm hoa linnea trên sườn thông phía Tây. Chị cũng chưa thấy loài ấy bao giờ.' },
+        { speaker: 'Dạ Hương', text: 'Chị đã hỏi ông Thảo Nguyên. Ông bảo ở phương Bắc người ta gọi nó là "hoa đôi chuông", chỉ mọc ở nơi đất thông chưa ai đào xới.' },
+        { speaker: 'Bạn', text: 'Mong là hai chị em tìm được. Linnea mong lắm đấy.' },
+        { speaker: 'Dạ Hương', text: 'Chị biết. Nên dù không thấy, chị cũng sẽ dẫn con bé đi hết sườn đồi. Đôi khi chuyến đi quan trọng hơn bông hoa.' },
+      ],
+      [
+        { speaker: 'Dạ Hương', text: 'Em nghe tin chưa? Bé Linnea tìm thấy hoa linnea rồi! Con bé ngồi thụp xuống, chẳng nói gì, chỉ nhìn hoa rồi khóc.' },
+        { speaker: 'Dạ Hương', text: 'Chị cũng suýt khóc theo. Ba năm hái hoa, chưa bao giờ chị thấy ai yêu một bông hoa thuần khiết như thế.' },
+        { speaker: 'Bạn', text: 'Chắc cả đời Linnea sẽ nhớ buổi sáng ấy.' },
+        { speaker: 'Dạ Hương', text: 'Ừ. Còn chị thì học được một điều: có những bông hoa không phải để hái, mà để giữ lại chỗ của nó trên đời.' },
+      ],
+      [
+        { speaker: 'Dạ Hương', text: 'Mẹ chị ngày trước bán hoa ở chợ kinh đô. Hoa ở đó toàn trồng trong nhà kính, đẹp nhưng chẳng có mùi.' },
+        { speaker: 'Dạ Hương', text: 'Lần đầu theo mẹ về Làng Sương, chị ngửi thấy hương hoa dại ngoài đồi mà đứng ngẩn ra cả buổi. Từ đó chị xin ở lại luôn.' },
+        { speaker: 'Bạn', text: 'Vậy là {goi} chọn làng vì mùi hoa ạ?' },
+        { speaker: 'Dạ Hương', text: 'Vì mùi hoa, vì sương sớm, và vì ở đây người ta không vội. Hoa cần người không vội, em ạ.' },
+      ],
+      [
+        { speaker: 'Dạ Hương', text: 'Hắc Mẫu Đơn đẹp nhưng nhựa có độc nhẹ. Hồi mới hái, chị không đeo găng nên tay sưng đỏ mất mấy ngày.' },
+        { speaker: 'Dạ Hương', text: 'Bà Mây đắp cho chị lá bạc hà nghiền với mật ong, vừa đắp vừa mắng chị ẩu. Giờ chị luôn mang đôi găng da Kael làm cho.' },
+        { speaker: 'Bạn', text: '{Goi} nhớ cẩn thận nhé. Cần thì {xung} pha sẵn một lọ cao giải độc cho {goi}.' },
+        { speaker: 'Dạ Hương', text: 'Em chu đáo quá. Vậy chị đặt trước một lọ, mùa hoa đen năm nay chị yên tâm hơn hẳn.' },
       ],
     ],
     orders: [
       {
-        requestText: 'Sáng nay leo đồi hoa hơi mệt, cô có Hương Xuân Anh Đào Sương hay Hoàng Kim Nghệ Tây không?',
+        requestText: 'Sáng nay leo đồi hoa chị hơi mệt. Em có Hương Xuân Anh Đào Sương hay Hoàng Kim Nghệ Tây không?',
         acceptedPotions: ['sakura_mist_tonic', 'saffron_royal_elixir', 'crimson_petal_cordial', 'slumbermist_tea'],
         rewardBonus: 18,
-        thankYouText: 'Hương hoa trong lọ thuốc giữ nguyên như mới hái vậy! Thích quá!',
+        thankYouText: 'Hương hoa trong lọ thuốc giữ nguyên như mới hái vậy! Chị thích quá!',
       },
     ],
   },
   huu_dien: {
     id: 'huu_dien',
-    name: 'Bác Nông Dân Hữu Điền',
-    role: 'Chủ Vườn Nho & Nông Trại',
+    name: 'Hữu Điền',
+    role: 'Chủ vườn nho và nông trại',
     spriteKey: 'npc_harvester',
     emblemImg: '/assets/sprites/fruit_golden_grapes.webp',
     emblemName: 'Giỏ Mùa Vụ Vàng',
     portraitImg: '/assets/sprites/npc_harvester.webp',
     favoritePotions: ['hearthfire_tonic', 'honey_cane_vigor', 'spiced_ginger_elixir'],
-    greeting: 'Haha, chào chủ tiệm! Vụ mùa năm nay được nắng, nho ánh dương chín ngọt lịm, hồ lô khô và đậu xanh đầy ắp giỏ đây!',
+    greeting: 'Ha ha, chào cháu! Vụ mùa năm nay được nắng, nho ánh dương chín ngọt lịm, hồ lô khô và đậu xanh đầy ắp giỏ đây!',
     homePos: { x: 8.5, z: -3.0 },
     shopTitle: 'Sạp Nông Sản Mùa Vụ của Bác Hữu Điền',
     shopIntro: 'Cung cấp quả hồ lô khô, chùm nho ánh dương chín mọng và đậu rừng xanh mới thu hoạch.',
@@ -7232,31 +7610,57 @@ export const NPCS: Record<NpcId, NpcDef> = {
     ],
     stories: [
       [
-        {
-          speaker: 'Bác Nông Dân Hữu Điền',
-          text: 'Làm ruộng trông trời trông đất, nhưng có tiệm thuốc của cháu ở đây thì bà con khỏi lo cảm nắng cảm sương nữa.',
-        },
+        { speaker: 'Hữu Điền', text: 'Làm ruộng trông trời trông đất, nhưng có tiệm thuốc của cháu ở đây thì bà con khỏi lo cảm nắng cảm sương nữa.' },
+        { speaker: 'Hữu Điền', text: 'Mùa gặt này bác dặn tá điền ai mệt thì cứ ghé tiệm cháu, tiền thuốc bác trả.' },
+      ],
+      [
+        { speaker: 'Hữu Điền', text: 'Chùm nho ánh dương đầu mùa bao giờ bác cũng treo thử một buồng trước mái hiên. Hễ lũ chim sẻ ghé rỉa mà không chê là biết năm đó nho ngọt xuất sắc!' },
+        { speaker: 'Hữu Điền', text: 'Năm nay chúng rỉa sạch buồng nho trong một buổi sáng. Bác vừa tiếc vừa mừng, cháu ạ.' },
+      ],
+      [
+        { speaker: 'Hữu Điền', text: 'Lão Lục Điền tưởng bác không biết lão tưới gừng bằng nước vo gạo đâu. Cả làng ngửi thấy mùi tro bếp từ ruộng lão!' },
+        { speaker: 'Hữu Điền', text: 'Bác thì bí mật vùi vỏ nho ủ dưới gốc. Thế là hai lão già cùng ăn gian như nhau, hòa là phải rồi.' },
+        { speaker: 'Bạn', text: 'Ha ha, hóa ra hai bác đều có bí kíp riêng!' },
+        { speaker: 'Hữu Điền', text: 'Cháu đừng kể với lão nhé. Để năm sau bác còn có cái mà trêu lão.' },
+      ],
+      [
+        { speaker: 'Hữu Điền', text: 'Năm nay bác ủ một vò rượu nho ánh dương thật lớn để dành cho lễ hội đèn lồng. Cả làng ai cũng được một chén.' },
+        { speaker: 'Hữu Điền', text: 'Bác muốn nhờ cháu pha thêm chút hương thảo mộc cho rượu dịu đi, để cả các cụ già cũng uống được.' },
+        { speaker: 'Bạn', text: 'Cháu thử với lá bạc hà sương và chút mật ong rừng nhé bác.' },
+        { speaker: 'Hữu Điền', text: 'Hay đấy! Lễ hội năm nay chắc chắn rượu của bác sẽ thơm nhất từ trước đến giờ.' },
+      ],
+      [
+        { speaker: 'Hữu Điền', text: 'Thằng con trai bác lên kinh đô làm thợ in sách mấy năm rồi. Nó bảo đồng ruộng vất vả quá, nó không theo nổi.' },
+        { speaker: 'Hữu Điền', text: 'Bác không trách nó đâu. Nhưng mỗi mùa nho chín, bác vẫn để phần nó một buồng đẹp nhất, treo trước hiên.' },
+        { speaker: 'Bạn', text: 'Chắc anh ấy cũng nhớ quê lắm bác ạ.' },
+        { speaker: 'Hữu Điền', text: 'Ừ. Năm ngoái nó gửi về một cuốn sách in hình cây nho, ghi "tặng bố". Bác chẳng biết chữ mấy, nhưng đêm nào cũng lật ra xem.' },
+      ],
+      [
+        { speaker: 'Hữu Điền', text: 'Mấy hôm trước mưa đá rơi xuống vườn nho, bác tưởng mất trắng vụ này rồi.' },
+        { speaker: 'Hữu Điền', text: 'May mà bác vẫn lấy bã thảo mộc ở tiệm cháu về ủ gốc từ tháng trước. Lá rách hết mà rễ vẫn khỏe, cành mới đã nhú lên.' },
+        { speaker: 'Bạn', text: 'Mừng quá bác ơi! Bã thảo mộc ở tiệm còn nhiều, bác cứ lấy thêm nhé.' },
+        { speaker: 'Hữu Điền', text: 'Cảm ơn cháu. Nông dân sợ nhất là trời, mà có cháu ở đây bác thấy trời cũng hiền đi một chút.' },
       ],
     ],
     orders: [
       {
-        requestText: 'Gặt lúa ngoài đồng cả buổi trưa hơi đuối sức, cháu có Thuốc Mía Mật Lực hay Trà Gừng Cam Tiêu Đen không?',
+        requestText: 'Gặt lúa ngoài đồng cả buổi trưa bác hơi đuối sức. Cháu có Thuốc Mía Mật Lực hay Trà Gừng Cam Tiêu Đen không?',
         acceptedPotions: ['honey_cane_vigor', 'spiced_ginger_elixir', 'ruby_vitality', 'sunburst_nectar'],
         rewardBonus: 15,
-        thankYouText: 'Khỏe khoắn hẳn ra! Cảm ơn chủ tiệm nhiều nhé!',
+        thankYouText: 'Khỏe khoắn hẳn ra! Cảm ơn cháu nhiều nhé!',
       },
     ],
   },
   phong_vu: {
     id: 'phong_vu',
-    name: 'Cung Thủ Phong Vũ',
-    role: 'Trinh Sát Rừng Sâu',
+    name: 'Phong Vũ',
+    role: 'Trinh sát rừng sâu',
     spriteKey: 'npc_ranger',
     emblemImg: '/assets/sprites/plant_glow_vine.webp',
     emblemName: 'Cung Tên Trinh Sát',
     portraitImg: '/assets/sprites/npc_ranger.webp',
     favoritePotions: ['hunter_feather_wind', 'starvine_healing_draught', 'forest_antidote'],
-    greeting: 'Chào chủ tiệm. Mình vừa trinh sát phía sâu Rừng Sương về, mang theo dây gai rừng, dây leo lam quang và việt quất dại nếu tiệm cần.',
+    greeting: 'Chào em. Anh vừa trinh sát phía sâu Rừng Sương về, mang theo dây gai rừng, dây leo lam quang và việt quất dại nếu tiệm cần.',
     homePos: { x: 14.0, z: 1.5 },
     shopTitle: 'Túi Rừng Sâu của Cung Thủ Phong Vũ',
     shopIntro: 'Đổi các loại dây leo rừng sâu, quả việt quất dại và lông chim trinh sát nhặt dọc đường mòn.',
@@ -7288,31 +7692,57 @@ export const NPCS: Record<NpcId, NpcDef> = {
     ],
     stories: [
       [
-        {
-          speaker: 'Cung Thủ Phong Vũ',
-          text: 'Phía sau Suối Ngọc còn có hang tinh thể và đầm sương mù, nhiều loại cây quý lắm. Khi nào đường quang mình sẽ chỉ lối cho tiệm!',
-        },
+        { speaker: 'Phong Vũ', text: 'Phía sau Suối Ngọc còn có hang tinh thể và đầm sương mù, nhiều loại cây quý lắm.' },
+        { speaker: 'Phong Vũ', text: 'Khi nào đường quang anh sẽ chỉ lối cho em. Đi rừng sâu một mình thì phải có người biết đường đi cùng.' },
+      ],
+      [
+        { speaker: 'Phong Vũ', text: 'Có lần anh đi lạc vào một khu trũng toàn đom đóm xanh giữa Đầm Lầy Sương. Cả mặt nước phản chiếu ánh sáng dịu chẳng khác nào bầu trời sao lộn ngược.' },
+        { speaker: 'Phong Vũ', text: 'Chính nơi đó mọc rất nhiều dây leo lam quang và rêu phát sáng. Chỉ ai bước đi nhẹ nhàng không làm đục mặt nước mới hái được nguyên vẹn.' },
+      ],
+      [
+        { speaker: 'Phong Vũ', text: 'Em còn nhớ hôm Lancel suýt lạc vào Đầm Lầy Sương không? Lúc anh gặp, thằng bé đang cầm kiếm gỗ chĩa vào một cây nấm phát sáng.' },
+        { speaker: 'Phong Vũ', text: 'Nó tưởng đó là mắt quái thú. Anh phải nhịn cười mãi mới nói được là nấm ấy chỉ để làm đèn thôi.' },
+        { speaker: 'Bạn', text: 'Ha ha, Lancel dũng cảm ghê.' },
+        { speaker: 'Phong Vũ', text: 'Ừ, dũng cảm thật. Sợ mà vẫn đứng chắn trước làng, đó mới là điều anh quý nhất ở một người lính.' },
+      ],
+      [
+        { speaker: 'Phong Vũ', text: 'Anh vừa tìm ra một lối mòn cũ chạy vòng ra phía sau Tháp Cổ. Hai bên lối trồng toàn Hoa Chuông Xanh, thẳng hàng như ai đó cố ý trồng.' },
+        { speaker: 'Phong Vũ', text: 'Lối ấy dẫn tới một khoảng đất trống có nền đá tròn, giữa nền khắc hình một chiếc lá và một giọt sương.' },
+        { speaker: 'Bạn', text: 'Hình chiếc lá và giọt sương... nghe quen lắm.' },
+        { speaker: 'Phong Vũ', text: 'Anh cũng thấy quen. Hình như trên cửa tiệm em có khắc dấu y hệt đấy. Lần tới anh dẫn em đi xem tận mắt.' },
+      ],
+      [
+        { speaker: 'Phong Vũ', text: 'Anh có một đứa em gái nhỏ ở làng bên kia núi. Hồi bé nó bị sốt cao suốt ba ngày, cả nhà tưởng không qua khỏi.' },
+        { speaker: 'Phong Vũ', text: 'Một người hái thuốc đi ngang để lại một lọ nước màu xanh lá, uống xong là hạ sốt. Từ đó anh luôn quý những người làm thuốc.' },
+        { speaker: 'Bạn', text: 'Em ấy giờ khỏe chứ {goi}?' },
+        { speaker: 'Phong Vũ', text: 'Khỏe re, còn đòi lên làng mình học nghề nữa. Nếu nó tới, anh gửi nó qua tiệm em học vài ngày nhé.' },
+      ],
+      [
+        { speaker: 'Phong Vũ', text: 'Mùa việt quất dại năm nay sai lắm. Anh hái một giỏ đầy mà mới được nửa bụi.' },
+        { speaker: 'Phong Vũ', text: 'Anh định chia cho lũ trẻ trong làng, còn để dành một ít cho em. Việt quất ngâm mật ong pha vào trà là ngon nhất.' },
+        { speaker: 'Bạn', text: 'Cảm ơn {goi} nhé! Lần tới {xung} pha một ấm mời {goi}.' },
+        { speaker: 'Phong Vũ', text: 'Hẹn vậy nhé. Đi trinh sát về anh sẽ ghé uống trà việt quất của em.' },
       ],
     ],
     orders: [
       {
-        requestText: 'Sắp tới mình phải đi tuần đường mòn phía Bắc, cô có Phong Linh Vũ Dược hay Thuốc Giải Độc Rừng không?',
+        requestText: 'Sắp tới anh phải đi tuần đường mòn phía Bắc. Em có Phong Linh Vũ Dược hay Thuốc Giải Độc Rừng không?',
         acceptedPotions: ['hunter_feather_wind', 'forest_antidote', 'starvine_healing_draught', 'owleye_philter'],
         rewardBonus: 18,
-        thankYouText: 'Chuẩn thứ mình cần! Đi rừng yên tâm hơn hẳn.',
+        thankYouText: 'Đúng thứ anh cần! Đi rừng yên tâm hơn hẳn.',
       },
     ],
   },
   tuyet_lan: {
     id: 'tuyet_lan',
-    name: 'Nữ Kiếm Sĩ Tuyết Lan',
-    role: 'Mạo Hiểm Giả Phương Bắc',
+    name: 'Tuyết Lan',
+    role: 'Nữ kiếm sĩ phương Bắc',
     spriteKey: 'npc_swordswoman',
     emblemImg: '/assets/sprites/plant_silver_starvine.webp',
     emblemName: 'Thanh Kiếm Bạc',
     portraitImg: '/assets/sprites/npc_swordswoman.webp',
     favoritePotions: ['starvine_healing_draught', 'saffron_royal_elixir', 'sacred_panacea'],
-    greeting: 'Xin chào chủ tiệm. Ta mới trở về từ rặng núi băng phương Bắc, trong hành trang có vài kỳ thảo lạ như Hoa Hỏa Diệm, Liên Hoa Băng Tuyết và Dây Leo Ngân Tinh.',
+    greeting: 'Chào em. Chị mới trở về từ rặng núi băng phương Bắc, trong hành trang có vài kỳ thảo lạ như Hoa Hỏa Diệm, Liên Hoa Băng Tuyết và Dây Leo Ngân Tinh.',
     homePos: { x: 14.5, z: -2.5 },
     shopTitle: 'Kỳ Trân Viễn Chinh của Tuyết Lan',
     shopIntro: 'Chia sẻ những kỳ hoa và dây leo quý hiếm thu thập được từ vùng núi tuyết và hẻm núi lửa.',
@@ -7341,42 +7771,101 @@ export const NPCS: Record<NpcId, NpcDef> = {
     ],
     stories: [
       [
-        {
-          speaker: 'Nữ Kiếm Sĩ Tuyết Lan',
-          text: 'Ta đã đi qua nhiều thị trấn lớn, nhưng hiếm có tiệm thuốc nào ấm cúng và giữ trọn hương thảo mộc tự nhiên như Tiệm Rừng Sương.',
-        },
-        {
-          speaker: 'Nữ Kiếm Sĩ Tuyết Lan',
-          text: 'Mỗi khi đi xa trở về, ta sẽ ghé mang thêm kỳ thảo lạ để tiệm thử pha chế công thức mới.',
-        },
+        { speaker: 'Tuyết Lan', text: 'Chị đã đi qua nhiều thị trấn lớn, nhưng hiếm có tiệm thuốc nào ấm cúng và giữ trọn hương thảo mộc tự nhiên như tiệm của em.' },
+        { speaker: 'Tuyết Lan', text: 'Mỗi khi đi xa trở về, chị sẽ ghé mang thêm kỳ thảo lạ để em thử pha công thức mới.' },
+      ],
+      [
+        { speaker: 'Tuyết Lan', text: 'Trên sườn Đỉnh Tuyết, ở độ cao mây phủ quanh năm, gió thổi sắc như dao nhưng lại nuôi dưỡng loài Liên Hoa Băng Giá kiên cường bậc nhất.' },
+        { speaker: 'Tuyết Lan', text: 'Chị từng gặp một vị hiền triết kể rằng chỉ người giữ được trái tim ấm áp mới nấu được trọn vẹn tinh chất của đóa sen băng ấy.' },
+      ],
+      [
+        { speaker: 'Tuyết Lan', text: 'Vị hiền triết chị gặp trên Đỉnh Tuyết sống một mình trong hang băng, nuôi một con cáo trắng.' },
+        { speaker: 'Tuyết Lan', text: 'Ông nấu sen băng bằng lửa rất nhỏ suốt bảy ngày, vừa nấu vừa hát. Ông bảo thuốc nghe được tâm trạng của người nấu.' },
+        { speaker: 'Bạn', text: '{Xung} cũng từng nghe bà Mây nói người làm thuốc phải giữ tâm tĩnh.' },
+        { speaker: 'Tuyết Lan', text: 'Vậy là hai người già ở hai đầu núi lại nói cùng một điều. Chị nghĩ đó là sự thật rồi.' },
+      ],
+      [
+        { speaker: 'Tuyết Lan', text: 'Lần đầu chị thua một trận là năm mười bảy tuổi, trước một nữ kiếm sĩ già ở biên ải. Bà ấy chỉ dùng một cành cây khô.' },
+        { speaker: 'Tuyết Lan', text: 'Bà bảo chị đánh như người đang giận cả thế giới. Muốn mạnh thì phải biết mình cầm kiếm để bảo vệ ai.' },
+        { speaker: 'Bạn', text: 'Vậy giờ {goi} cầm kiếm để bảo vệ ai ạ?' },
+        { speaker: 'Tuyết Lan', text: 'Những người như em, những ngôi làng như Làng Sương. Những nơi mà chị muốn quay về.' },
+      ],
+      [
+        { speaker: 'Tuyết Lan', text: 'Chị nghe tin ở hẻm núi lửa phía Đông vừa mở ra một khe nứt mới, hơi nóng phả lên làm tuyết hai bên tan thành suối.' },
+        { speaker: 'Tuyết Lan', text: 'Nơi băng gặp lửa thường mọc ra những loài hoa kỳ lạ nhất. Chị định đi một chuyến trước mùa đông.' },
+        { speaker: 'Bạn', text: '{Goi} nhớ cẩn thận nhé. {Xung} sẽ pha sẵn thuốc chống bỏng và giữ nhiệt cho {goi}.' },
+        { speaker: 'Tuyết Lan', text: 'Cảm ơn em. Nếu tìm được loài hoa nào lạ, chị sẽ mang về cho em đầu tiên.' },
+      ],
+      [
+        { speaker: 'Tuyết Lan', text: 'Chị đi viễn chinh đã mười năm, chưa nơi nào chị ở quá một mùa. Vậy mà lần này chị lại muốn thuê hẳn một căn phòng ở Làng Sương.' },
+        { speaker: 'Tuyết Lan', text: 'Đội trưởng Garen còn ngỏ ý mời chị dạy kiếm cho lính trẻ. Chị đang nghĩ xem có nên nhận không.' },
+        { speaker: 'Bạn', text: 'Lancel chắc sẽ mừng lắm nếu có {goi} dạy.' },
+        { speaker: 'Tuyết Lan', text: 'Thằng bé hăng hái quá, chị sợ nó tập đến sái tay. Nhưng có tiệm thuốc của em ở đây thì chị cũng yên tâm phần nào.' },
       ],
     ],
     orders: [
       {
-        requestText: 'Chuyến viễn chinh sắp tới rất dài, cô có Tinh Dược Ngân Tinh Hồi Nguyên hay Hoàng Kim Nghệ Tây không?',
+        requestText: 'Chuyến viễn chinh sắp tới rất dài. Em có Tinh Dược Ngân Tinh Hồi Nguyên hay Hoàng Kim Nghệ Tây không?',
         acceptedPotions: ['starvine_healing_draught', 'saffron_royal_elixir', 'sacred_panacea', 'lionheart_potion'],
         rewardBonus: 22,
-        thankYouText: 'Phẩm chất tuyệt vời! Tiệm của cô quả thật danh bất hư truyền.',
+        thankYouText: 'Phẩm chất tuyệt vời! Tiệm của em quả thật danh bất hư truyền.',
       },
     ],
   },
 };
 
-export function formatNpcDialogue(text: string, gender: PlayerGender): string {
-  if (gender === 'female') return text;
+type AddressWord = string | [string, string];
+
+/** How each NPC addresses the player and is addressed back.
+ *  ta = NPC tự xưng, ban = NPC gọi người chơi,
+ *  xung = người chơi tự xưng, goi = người chơi gọi NPC.
+ *  A pair is [người chơi nữ, người chơi nam]. */
+export const NPC_ADDRESS: Record<NpcId, { ta: AddressWord; ban: AddressWord; xung: AddressWord; goi: AddressWord }> = {
+  rowan: { ta: 'anh', ban: 'em', xung: 'em', goi: 'anh' },
+  gorm: { ta: 'bác', ban: 'cháu', xung: 'cháu', goi: 'bác' },
+  ti_na: { ta: 'em', ban: ['chị', 'anh'], xung: ['chị', 'anh'], goi: 'em' },
+  linnea: { ta: 'em', ban: ['chị', 'anh'], xung: ['chị', 'anh'], goi: 'em' },
+  ba_may: { ta: 'bà', ban: 'cháu', xung: 'cháu', goi: 'bà' },
+  lyra: { ta: 'chị', ban: 'em', xung: 'em', goi: 'chị' },
+  bram: { ta: 'anh', ban: 'em', xung: 'em', goi: 'anh' },
+  aria: { ta: 'chị', ban: 'em', xung: 'em', goi: 'chị' },
+  kael: { ta: 'anh', ban: 'em', xung: 'em', goi: 'anh' },
+  moc_lan: { ta: 'em', ban: ['chị', 'anh'], xung: ['chị', 'anh'], goi: 'em' },
+  luc_dien: { ta: 'bác', ban: 'cháu', xung: 'cháu', goi: 'bác' },
+  lao_thao: { ta: 'lão', ban: 'cháu', xung: 'cháu', goi: 'ông' },
+  lancel: { ta: 'em', ban: ['chị', 'anh'], xung: ['chị', 'anh'], goi: 'em' },
+  garen: { ta: 'chú', ban: 'cháu', xung: 'cháu', goi: 'chú' },
+  linh_lan: { ta: 'chị', ban: 'em', xung: 'em', goi: 'chị' },
+  ba_tung: { ta: 'bác', ban: 'cháu', xung: 'cháu', goi: 'bác' },
+  da_huong: { ta: 'chị', ban: 'em', xung: 'em', goi: 'chị' },
+  huu_dien: { ta: 'bác', ban: 'cháu', xung: 'cháu', goi: 'bác' },
+  phong_vu: { ta: 'anh', ban: 'em', xung: 'em', goi: 'anh' },
+  tuyet_lan: { ta: 'chị', ban: 'em', xung: 'em', goi: 'chị' },
+};
+
+const DEFAULT_ADDRESS = { ta: 'tôi', ban: 'bạn', xung: 'mình', goi: 'bạn' } as const;
+
+/** Fills address tokens in a line of dialogue:
+ *  {nữ|nam} picks by the player's gender, and {ta} {ban} {xung} {goi}
+ *  (capitalised form gives a capitalised word) use NPC_ADDRESS for that NPC.
+ *  {ạ} adds a polite "ạ" when the NPC is older than the player. */
+export function formatNpcDialogue(text: string, gender: PlayerGender, npcId?: NpcId): string {
+  if (!text) return text;
+  const pick = (w: AddressWord) => (Array.isArray(w) ? (gender === 'female' ? w[0] : w[1]) : w);
+  const table = npcId ? NPC_ADDRESS[npcId] : undefined;
   return text
-    .replace(/Chào cháu gái/g, 'Chào cháu trai')
-    .replace(/cô chủ tiệm/g, 'cậu chủ tiệm')
-    .replace(/cô chủ/g, 'cậu chủ')
-    .replace(/của cô/g, 'của cậu')
-    .replace(/tiệm cô/g, 'tiệm cậu')
-    .replace(/cô bán/g, 'cậu bán')
-    .replace(/Chị ơi/g, 'Anh ơi')
-    .replace(/chị có/g, 'anh có')
-    .replace(/chị nghe/g, 'anh nghe')
-    .replace(/cho chị/g, 'cho anh')
-    .replace(/cảm ơn chị/g, 'cảm ơn anh')
-    .replace(/chị ơi/g, 'anh ơi');
+    .replace(/\{([^{}|]*)\|([^{}|]*)\}/g, (_m, f: string, m: string) => (gender === 'female' ? f : m))
+    .replace(/\{(ta|Ta|ban|Ban|xung|Xung|goi|Goi)\}/g, (_m, key: string) => {
+      const k = key.toLowerCase() as keyof typeof DEFAULT_ADDRESS;
+      const word = table ? pick(table[k]) : DEFAULT_ADDRESS[k];
+      return key[0] === key[0].toUpperCase() ? word.charAt(0).toUpperCase() + word.slice(1) : word;
+    })
+    // {ạ}: a polite "ạ" when the player speaks to someone older.
+    .replace(/\{ạ\}/g, () => {
+      if (!table) return '';
+      const goi = pick(table.goi);
+      return goi === 'em' || goi === 'bạn' ? '' : ' ạ';
+    });
 }
 
 export const RECIPE_LIST: PotionDef[] = [
@@ -8037,6 +8526,7 @@ export const INITIAL_SAVE: SaveData = {
     phong_vu: 0,
     tuyet_lan: 0,
   },
+  npcStoryDay: {},
   npcStoryIndex: {
     rowan: 0,
     gorm: 0,

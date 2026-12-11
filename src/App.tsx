@@ -5,6 +5,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
+import { findPotionShelfSpot } from './game/potionSlots';
 import {
   DEFAULT_CAULDRON_PLACEMENT,
   DEFAULT_PLAYER_PLACEMENT,
@@ -76,16 +77,6 @@ const SCENE_LABELS: Record<SceneId, string> = {
   harbor: `${GATHERING_SCENES_META.harbor.name} (${GATHERING_SCENES_META.harbor.specialty})`,
 };
 
-const AUTO_POTION_SLOTS: { xPercent: number; yPercent: number }[] = [
-  { xPercent: 46, yPercent: 60 },
-  { xPercent: 51, yPercent: 60 },
-  { xPercent: 56, yPercent: 60 },
-  { xPercent: 61, yPercent: 60 },
-  { xPercent: 48, yPercent: 49 },
-  { xPercent: 54, yPercent: 49 },
-  { xPercent: 60, yPercent: 49 },
-  { xPercent: 43, yPercent: 60 },
-];
 
 function sanitizeEntityPlacement(
   raw: Partial<ShopEntityPlacement> | undefined,
@@ -179,6 +170,7 @@ function loadSave(): SaveData | null {
         ...INITIAL_SAVE.npcStoryIndex,
         ...(parsed.npcStoryIndex || {}),
       },
+      npcStoryDay: { ...(parsed.npcStoryDay || {}) },
       shopDecor: finalDecor,
       ownedDecor: mergedOwnedDecor,
       playerPlacement: sanitizeEntityPlacement(parsed.playerPlacement, DEFAULT_PLAYER_PLACEMENT),
@@ -511,25 +503,10 @@ export default function App() {
 
       // Automatically place newly brewed bottle onto an open spot in the shop if room allows
       let nextPlacedPotions = prev.placedPotions;
-      if (prev.placedPotions.length < AUTO_POTION_SLOTS.length) {
-        const occupiedSlot = (slot: { xPercent: number; yPercent: number }) =>
-          prev.placedPotions.some(
-            (pp) =>
-              Math.abs(pp.xPercent - slot.xPercent) < 3.5 &&
-              Math.abs(pp.yPercent - slot.yPercent) < 5,
-          );
-        const openSlot =
-          AUTO_POTION_SLOTS.find((s) => !occupiedSlot(s)) ||
-          AUTO_POTION_SLOTS[prev.placedPotions.length % AUTO_POTION_SLOTS.length];
-        nextPlacedPotions = [
-          ...prev.placedPotions,
-          {
-            potionUid: result.uid,
-            xPercent: openSlot.xPercent,
-            yPercent: openSlot.yPercent,
-            scale: 1,
-          },
-        ];
+      // Stand the new bottle on a free table or wooden shelf; with none free it stays in the bag.
+      const spot = findPotionShelfSpot(prev.shopDecor, prev.placedPotions, prev.cauldronPlacement);
+      if (spot) {
+        nextPlacedPotions = [...prev.placedPotions, { potionUid: result.uid, ...spot }];
       }
 
       return {
@@ -750,6 +727,7 @@ export default function App() {
         ...prev.npcStoryIndex,
         [npcId]: (prev.npcStoryIndex[npcId] || 0) + 1,
       },
+      npcStoryDay: { ...(prev.npcStoryDay || {}), [npcId]: prev.day },
       npcHearts: {
         ...prev.npcHearts,
         [npcId]: (prev.npcHearts[npcId] || 0) + 1,
@@ -910,6 +888,7 @@ export default function App() {
       departedNpcs={departedNpcs}
       npcHearts={save.npcHearts}
       npcStoryIndex={save.npcStoryIndex}
+      npcStoryDay={save.npcStoryDay || {}}
       npcOrders={npcOrders}
       isDecoratingShop={isDecoratingShop}
       isPanoramic={isPanoramic || gamePhase === 'TITLE_MENU'}
@@ -1162,6 +1141,7 @@ export default function App() {
           upgrades={save.upgrades}
           npcHearts={save.npcHearts}
           npcStoryIndex={save.npcStoryIndex}
+          npcStoryDay={save.npcStoryDay || {}}
           npcActiveOrders={npcOrders}
           onClose={() => setModal({ type: 'none' })}
           onSellPotionToNpc={handleSellPotionToNpc}
