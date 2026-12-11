@@ -40,7 +40,7 @@ import {
   normalizePotionQuality,
 } from './types/game';
 import { soundEngine } from './game/audio';
-import { TIME_PHASE_ORDER, getAllScheduledDecorSpots, getAllScheduledSpots } from './game/forecast';
+import { getAllScheduledDecorSpots, getAllScheduledSpots } from './game/forecast';
 import {
   GUILD_QUEST_DEFS,
   GUILD_QUEST_ORDER,
@@ -50,6 +50,21 @@ import {
   getQuestRewardSummaryText,
   rollD100OutdoorEncounter,
 } from './game/guildQuests';
+import {
+  SHOP_CLOSE_MINUTE,
+  SHOP_OPEN_MINUTE,
+  advanceClockMinute,
+  formatClockTime,
+  getNextClockMilestone,
+  getTimePhaseFromMinute,
+  isShopOpenHours,
+} from './game/timeSystem';
+import {
+  ActiveNightEmergency,
+  NIGHT_EMERGENCY_DEFS,
+  NIGHT_EMERGENCY_ORDER,
+  NightEmergencyId,
+} from './game/nightEmergencies';
 import { TitleScreen } from './components/TitleScreen';
 import { GameHUD } from './components/GameHUD';
 import { AlchemyModal } from './components/AlchemyModal';
@@ -62,8 +77,7 @@ import { NpcDirectoryPanel } from './components/NpcDirectoryPanel';
 import { DecorForageSpot, ForageSpot, VisualNovelStage } from './components/VisualNovelStage';
 
 const STORAGE_KEY = 'mistwood_witch_apothecary_v1';
-const PHASE_SECONDS = 45;
-// While the shop is closed to rest, the day clock runs this many times slower.
+// While the shop is closed to rest manually, the day clock runs this many times slower.
 const REST_SLOWDOWN = 8;
 const REMOVED_DECOR_IDS = new Set(['treasure_chest', 'shelf']);
 // The old counter was replaced by the wooden table; its drawn size was 148px against the table's 130px.
@@ -235,6 +249,9 @@ function parseSave(raw: string | null): SaveData | null {
         parsed.guildQuests && typeof parsed.guildQuests === 'object'
           ? (parsed.guildQuests as Partial<Record<GuildQuestId, GuildQuestState>>)
           : {},
+      completedNightEmergencies: Array.isArray(parsed.completedNightEmergencies)
+        ? parsed.completedNightEmergencies.filter((id): id is string => typeof id === 'string')
+        : [],
     };
   } catch {
     return null;
@@ -318,7 +335,14 @@ export default function App() {
   useEffect(() => {
     if (modal.type === 'alchemy') setBrewNotebookOpen(true);
   }, [modal.type]);
-  const [timePhase, setTimePhase] = useState<TimePhase>('MORNING');
+  const [clockMinute, setClockMinute] = useState<number>(SHOP_OPEN_MINUTE);
+  const timePhase: TimePhase = getTimePhaseFromMinute(clockMinute);
+  const clockText = formatClockTime(clockMinute);
+  const isShopOpenNow = isShopOpenHours(clockMinute);
+  const isNightClosed = !isShopOpenNow;
+  const [activeNightEmergency, setActiveNightEmergency] = useState<ActiveNightEmergency | null>(
+    null,
+  );
   const [isResting, setIsResting] = useState(false);
   const [muted, setMuted] = useState<boolean>(false);
   const [musicOn, setMusicOn] = useState<boolean>(() => soundEngine.isMusicEnabled());
@@ -328,6 +352,9 @@ export default function App() {
   const toastTimerRef = useRef<number | null>(null);
   const dayRef = useRef<number>(save.day);
   dayRef.current = save.day;
+  const emergencyRolledDayRef = useRef<number>(-1);
+  const activeNightEmergencyRef = useRef<ActiveNightEmergency | null>(activeNightEmergency);
+  activeNightEmergencyRef.current = activeNightEmergency;
   const outdoorStepRef = useRef<number>(0);
   const lastWildEncounterStepRef = useRef<number>(-99);
   const statusCheckCountsRef = useRef<Partial<Record<GuildQuestId, number>>>({});
@@ -441,7 +468,8 @@ export default function App() {
     (isAuto: boolean) => {
       const nextDayNum = dayRef.current + 1;
       const schedule = generateDailySchedule(false);
-      setTimePhase('MORNING');
+      setClockMinute(SHOP_OPEN_MINUTE);
+      setActiveNightEmergency(null);
       setHarvestedSpotIds([]);
       setHarvestedDecorSpotIds([]);
       setDailyShopVisitors(schedule.visitors);
@@ -454,47 +482,84 @@ export default function App() {
       const buyerCount = schedule.visitors.filter((id) => schedule.orders[id] !== null).length;
       if (schedule.visitors.length === 0) {
         showToast(
-          `${isAuto ? 'Trời đã sang' : 'Bình minh'} Ngày ${nextDayNum}! Hôm nay tiệm yên tĩnh, chưa có khách ghé mua thuốc.`,
+          `${isAuto ? 'Trời đã sang' : 'Bình minh'} Ngày ${nextDayNum} (07:00)! Tiệm mở cửa — hôm nay tiệm yên tĩnh, chưa có khách ghé mua thuốc.`,
         );
       } else if (buyerCount === 0) {
         showToast(
-          `${isAuto ? 'Trời đã sang' : 'Bình minh'} Ngày ${nextDayNum}! Có ${schedule.visitors.length} dân làng ghé tiệm trò chuyện.`,
+          `${isAuto ? 'Trời đã sang' : 'Bình minh'} Ngày ${nextDayNum} (07:00)! Tiệm mở cửa — có ${schedule.visitors.length} dân làng ghé tiệm trò chuyện.`,
         );
       } else {
         showToast(
-          `${isAuto ? 'Trời đã sang' : 'Bình minh'} Ngày ${nextDayNum}! Có ${schedule.visitors.length} khách ghé tiệm (${buyerCount} khách cần mua thuốc).`,
+          `${isAuto ? 'Trời đã sang' : 'Bình minh'} Ngày ${nextDayNum} (07:00)! Tiệm mở cửa — có ${schedule.visitors.length} khách ghé tiệm (${buyerCount} khách cần mua thuốc).`,
         );
       }
     },
     [showToast],
   );
 
-  // Automatic time-of-day cycle: NIGHT automatically transitions into the next day's MORNING.
-  // Each phase lasts PHASE_SECONDS of play; while the shop is closed to rest it runs
-  // REST_SLOWDOWN times slower. The keeper's idle poses keep their own real-time pace.
-  const phaseElapsedRef = useRef(0);
+  // Automatic 24-hour clock:
+  // - 07:00–19:00: Shop open for regular village customers (+6 game min/sec)
+  // - 19:00–07:00: Automatic Night Rest Hours (+10 game min/sec); pauses during an active emergency
   const isRestingRef = useRef(isResting);
   isRestingRef.current = isResting;
   useEffect(() => {
-    phaseElapsedRef.current = 0;
-  }, [timePhase, save.day]);
-  useEffect(() => {
     if (gamePhase !== 'PLAYING') return;
     const id = window.setInterval(() => {
-      phaseElapsedRef.current += isRestingRef.current ? 1 / REST_SLOWDOWN : 1;
-      if (phaseElapsedRef.current < PHASE_SECONDS) return;
-      phaseElapsedRef.current = 0;
-      setTimePhase((prev) => {
-        const idx = TIME_PHASE_ORDER.indexOf(prev);
-        if (idx === TIME_PHASE_ORDER.length - 1) {
-          window.setTimeout(() => advanceToNextDay(true), 0);
-          return 'MORNING';
+      if (activeNightEmergencyRef.current) return;
+      setClockMinute((prev) => {
+        const baseStep = isShopOpenHours(prev) ? 6 : 10;
+        const delta = isRestingRef.current ? baseStep / REST_SLOWDOWN : baseStep;
+        const res = advanceClockMinute(prev, delta);
+        if (res.crossedClosingTime) {
+          window.setTimeout(() => {
+            showToast(
+              'Đã 19:00 tối — Tiệm bước vào giờ nghỉ đêm (19:00 – 07:00). Khách thường sẽ ghé lại từ 07:00 sáng mai!',
+            );
+          }, 0);
         }
-        return TIME_PHASE_ORDER[idx + 1];
+        if (res.crossedNewMorning) {
+          window.setTimeout(() => advanceToNextDay(true), 0);
+          return SHOP_OPEN_MINUTE;
+        }
+        return res.nextMinute;
       });
     }, 1000);
     return () => window.clearInterval(id);
-  }, [gamePhase, advanceToNextDay]);
+  }, [gamePhase, advanceToNextDay, showToast]);
+
+  // Late-Night Emergency Story Event trigger (after-hours exception during 19:00 – 07:00)
+  useEffect(() => {
+    if (gamePhase !== 'PLAYING') return;
+    if (!isNightClosed) return;
+    if (activeNightEmergency) return;
+    if (emergencyRolledDayRef.current === save.day) return;
+
+    // Wait briefly after 19:00 (from 19:20 onward, or pre-dawn) so the player first sees the 19:00 closing notice
+    const pastClosingBuffer = clockMinute >= SHOP_CLOSE_MINUTE + 20 || clockMinute < SHOP_OPEN_MINUTE;
+    if (!pastClosingBuffer) return;
+
+    emergencyRolledDayRef.current = save.day;
+    const completed = saveRef.current.completedNightEmergencies || [];
+    // Guarantee the first late-night emergency so players experience the new storyline right away; 45% on subsequent nights
+    const triggerChance = completed.length === 0 ? 1 : 0.45;
+    if (Math.random() > triggerChance) return;
+
+    const unseenId = NIGHT_EMERGENCY_ORDER.find((id) => !completed.includes(id));
+    const chosenId: NightEmergencyId =
+      unseenId || NIGHT_EMERGENCY_ORDER[completed.length % NIGHT_EMERGENCY_ORDER.length];
+    const def = NIGHT_EMERGENCY_DEFS[chosenId];
+
+    soundEngine.playTalk();
+    setIsResting(false);
+    setActiveNightEmergency({
+      id: chosenId,
+      triggeredDay: save.day,
+      triggeredTimeText: formatClockTime(clockMinute),
+      storyStep: 0,
+      storyCompleted: false,
+    });
+    showToast(def.knockToast);
+  }, [activeNightEmergency, clockMinute, gamePhase, isNightClosed, save.day, showToast]);
 
   const handleStartResting = useCallback(() => {
     soundEngine.playTalk();
@@ -613,13 +678,15 @@ export default function App() {
     setDepartedNpcs([]);
     setDepartedOutdoorNpcs([]);
     setActiveEncounter(null);
+    setActiveNightEmergency(null);
+    emergencyRolledDayRef.current = -1;
     setIsDecoratingShop(false);
     setScene('shop');
     setActiveNpcId(schedule.visitors[0] || null);
-    setTimePhase('MORNING');
+    setClockMinute(SHOP_OPEN_MINUTE);
     soundEngine.startMusic();
     setGamePhase('PLAYING');
-    showToast('Hành trình mới bắt đầu! Hãy quản lý lọ rỗng, giấy nhãn và đồ gỗ tiệm thật khéo.');
+    showToast('Hành trình mới bắt đầu (07:00 sáng)! Giờ mở cửa tiệm là 07:00 – 19:00 mỗi ngày.');
   }, [selectedGender, showToast]);
 
   const maybeTriggerOutdoorEncounter = useCallback(
@@ -957,7 +1024,8 @@ export default function App() {
     (npcId: NpcId) => {
       soundEngine.playTalk();
       setIsDecoratingShop(false);
-      const isWaitingInShop = dailyShopVisitors.includes(npcId) && !departedNpcs.includes(npcId);
+      const isWaitingInShop =
+        isShopOpenNow && dailyShopVisitors.includes(npcId) && !departedNpcs.includes(npcId);
       const targetLoc: SceneId = isWaitingInShop
         ? 'shop'
         : NPCS[npcId]?.homeScene === 'guild'
@@ -970,15 +1038,19 @@ export default function App() {
       setActiveNpcId(npcId);
       setModal({ type: 'npc', npcId, initialTab: 'shop' });
     },
-    [dailyShopVisitors, departedNpcs],
+    [dailyShopVisitors, departedNpcs, isShopOpenNow],
   );
 
   const handleInviteNextCustomer = useCallback(() => {
+    if (!isShopOpenNow) {
+      showToast('Đang trong giờ nghỉ đêm (19:00 – 07:00), khách thường sẽ ghé lại vào 07:00 sáng mai!');
+      return;
+    }
     const waiting = dailyShopVisitors.filter((id) => !departedNpcs.includes(id));
     if (waiting.length === 0) return;
     soundEngine.playTalk();
     setActiveNpcId(waiting[0]);
-  }, [dailyShopVisitors, departedNpcs]);
+  }, [dailyShopVisitors, departedNpcs, isShopOpenNow, showToast]);
 
   const handleNpcLeaveScene = useCallback(
     (npcId: NpcId, leaveScene: SceneId, toastNote?: string) => {
@@ -1099,13 +1171,114 @@ export default function App() {
 
   const handleCycleTimePhase = () => {
     soundEngine.playTalk();
-    const idx = TIME_PHASE_ORDER.indexOf(timePhase);
-    if (idx === TIME_PHASE_ORDER.length - 1) {
+    if (activeNightEmergency) {
+      showToast('Đang có tình huống khẩn cấp đêm khuya ở tiệm — hãy hỗ trợ vị khách trước khi sang sáng nhé!');
+      return;
+    }
+    const { nextMinute, crossesNewDay } = getNextClockMilestone(clockMinute);
+    if (crossesNewDay) {
       advanceToNextDay(false);
     } else {
-      setTimePhase(TIME_PHASE_ORDER[idx + 1]);
+      setClockMinute(nextMinute);
+      if (nextMinute === SHOP_CLOSE_MINUTE) {
+        showToast(
+          'Đã 19:00 tối — Tiệm bước vào giờ nghỉ đêm (19:00 – 07:00). Khách thường sẽ ghé lại lúc 07:00 sáng mai!',
+        );
+      }
     }
   };
+
+  const handleAdvanceEmergencyStory = useCallback(() => {
+    soundEngine.playTalk();
+    setActiveNightEmergency((prev) => {
+      if (!prev) return null;
+      const def = NIGHT_EMERGENCY_DEFS[prev.id];
+      if (prev.storyStep + 1 < def.storyLines.length) {
+        return { ...prev, storyStep: prev.storyStep + 1 };
+      }
+      return { ...prev, storyCompleted: true };
+    });
+  }, []);
+
+  const handleResolveEmergencyWithPotion = useCallback(
+    (potionUid: string) => {
+      if (!activeNightEmergency) return;
+      const def = NIGHT_EMERGENCY_DEFS[activeNightEmergency.id];
+      const item = save.potions.find((p) => p.uid === potionUid);
+      if (!item) return;
+
+      soundEngine.playCoin();
+      const earnedGold = item.sellPrice + def.rewardGoldBonus;
+      const herbRewardParts: string[] = [];
+
+      setSave((prev) => {
+        const nextHerbs = { ...prev.herbs };
+        for (const r of def.rewardHerbs) {
+          nextHerbs[r.herbId] = (nextHerbs[r.herbId] || 0) + r.amount;
+        }
+        const nextHearts = {
+          ...prev.npcHearts,
+          [def.npcId]: (prev.npcHearts[def.npcId] || 0) + def.rewardHearts,
+        };
+        if (def.secondaryHeartNpcId) {
+          nextHearts[def.secondaryHeartNpcId] =
+            (nextHearts[def.secondaryHeartNpcId] || 0) + 2;
+        }
+        const prevDone = prev.completedNightEmergencies || [];
+        return {
+          ...prev,
+          gold: prev.gold + earnedGold,
+          reputation: prev.reputation + def.rewardReputation,
+          herbs: nextHerbs,
+          potions: prev.potions.filter((p) => p.uid !== potionUid),
+          placedPotions: prev.placedPotions.filter((pp) => pp.potionUid !== potionUid),
+          shelfPotionIds: prev.shelfPotionIds.map((id) => (id === potionUid ? null : id)),
+          npcHearts: nextHearts,
+          totalSold: prev.totalSold + 1,
+          completedNightEmergencies: prevDone.includes(def.id)
+            ? prevDone
+            : [...prevDone, def.id],
+        };
+      });
+
+      for (const r of def.rewardHerbs) {
+        herbRewardParts.push(`+${r.amount} ${HERBS[r.herbId].name}`);
+      }
+      setActiveNightEmergency(null);
+      const closingSpeech = formatNpcDialogue(def.resolvedDialogue, save.gender, def.npcId);
+      showToast(
+        `Đã cứu nguy đêm khuya (+${earnedGold} Vàng, +${def.rewardReputation} Uy tín, ${herbRewardParts.join(', ')})! ${NPCS[def.npcId].name}: “${closingSpeech}”`,
+      );
+    },
+    [activeNightEmergency, save.gender, save.potions, showToast],
+  );
+
+  const handleResolveEmergencyFirstAid = useCallback(() => {
+    if (!activeNightEmergency) return;
+    const def = NIGHT_EMERGENCY_DEFS[activeNightEmergency.id];
+    soundEngine.playTalk();
+
+    setSave((prev) => {
+      const prevDone = prev.completedNightEmergencies || [];
+      return {
+        ...prev,
+        reputation: prev.reputation + 1,
+        npcHearts: {
+          ...prev.npcHearts,
+          [def.npcId]: (prev.npcHearts[def.npcId] || 0) + 1,
+        },
+        completedNightEmergencies: prevDone.includes(def.id)
+          ? prevDone
+          : [...prevDone, def.id],
+      };
+    });
+
+    setActiveNightEmergency(null);
+    const firstAidMsg = formatNpcDialogue(def.firstAidDialogue, save.gender, def.npcId);
+    showToast(
+      `Đã sơ cứu tạm (+1 Uy tín, +1 Tim). ${NPCS[def.npcId].name}: “${firstAidMsg}”`,
+    );
+  }, [activeNightEmergency, save.gender, showToast]);
 
   const handleToggleMute = () => {
     const next = soundEngine.toggleMute();
@@ -1558,6 +1731,13 @@ export default function App() {
         setModal({ type: 'guild', focusQuestId });
       }}
       onCheckContractStatus={handleCheckContractStatus}
+      clockText={clockText}
+      isNightClosed={isNightClosed}
+      activeNightEmergency={activeNightEmergency}
+      onAdvanceEmergencyStory={handleAdvanceEmergencyStory}
+      onResolveEmergencyWithPotion={handleResolveEmergencyWithPotion}
+      onResolveEmergencyFirstAid={handleResolveEmergencyFirstAid}
+      onRestUntilMorning={handleRestMorning}
     />
   );
 
@@ -1574,6 +1754,9 @@ export default function App() {
         <GameHUD
           day={save.day}
           timePhase={timePhase}
+          clockText={clockText}
+          isShopOpenNow={isShopOpenNow}
+          hasNightEmergency={Boolean(activeNightEmergency)}
           scene={scene}
           sceneLabel={SCENE_LABELS[scene]}
           gold={save.gold}
@@ -1661,7 +1844,7 @@ export default function App() {
               modal.type === 'none' && (
                 <NpcDirectoryPanel
                   activeNpcId={activeNpcId}
-                  dailyShopVisitors={dailyShopVisitors}
+                  dailyShopVisitors={isShopOpenNow ? dailyShopVisitors : []}
                   departedNpcs={departedNpcs}
                   npcHearts={save.npcHearts}
                   npcStoryIndex={save.npcStoryIndex}
@@ -1669,7 +1852,9 @@ export default function App() {
                   onMeetNpc={(npcId, loc) => {
                     if (isDecoratingShop) setIsDecoratingShop(false);
                     const isWaitingInShop =
-                      dailyShopVisitors.includes(npcId) && !departedNpcs.includes(npcId);
+                      isShopOpenNow &&
+                      dailyShopVisitors.includes(npcId) &&
+                      !departedNpcs.includes(npcId);
                     const targetLoc = isWaitingInShop ? 'shop' : loc;
                     if (targetLoc !== 'shop') {
                       setDepartedOutdoorNpcs((prev) => prev.filter((id) => id !== npcId));

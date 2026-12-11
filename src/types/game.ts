@@ -937,6 +937,7 @@ export interface SaveData {
   pinnedRecipes?: PotionId[];
   unlockedRelics?: RelicId[];
   guildQuests?: Partial<Record<GuildQuestId, GuildQuestState>>;
+  completedNightEmergencies?: string[];
 }
 
 export const HERBS: Record<HerbId, HerbDef> = {
@@ -8884,4 +8885,5 @@ export const INITIAL_SAVE: SaveData = {
   pinnedRecipes: [],
   unlockedRelics: [],
   guildQuests: {},
+  completedNightEmergencies: [],
 };

@@ -43,6 +43,9 @@ import { HerbIconSVG } from './PotionSVG';
 interface GameHUDProps {
   day: number;
   timePhase: TimePhase;
+  clockText: string;
+  isShopOpenNow: boolean;
+  hasNightEmergency?: boolean;
   scene: SceneId;
   sceneLabel: string;
   gold: number;
@@ -86,6 +89,9 @@ const PHASE_LABELS: Record<TimePhase, string> = {
 export const GameHUD: React.FC<GameHUDProps> = ({
   day,
   timePhase,
+  clockText,
+  isShopOpenNow,
+  hasNightEmergency = false,
   scene,
   sceneLabel,
   gold,
@@ -193,13 +199,39 @@ export const GameHUD: React.FC<GameHUDProps> = ({
           <button
             type="button"
             onClick={onCycleTimePhase}
-            className="inline-flex items-center gap-1.5 h-9 rounded-lg border border-[#dfd1ba] bg-white px-2.5 text-[#2c221a] hover:bg-[#efe4d0] transition-colors cursor-pointer whitespace-nowrap"
-            title="Nhấn để chuyển buổi trong ngày (Sáng · Chiều · Hoàng hôn · Đêm)"
+            className={`inline-flex items-center gap-1.5 h-9 rounded-lg border px-2.5 transition-colors cursor-pointer whitespace-nowrap ${
+              hasNightEmergency
+                ? 'border-[#fca5a5] bg-[#fef2f2] text-[#991b1b] hover:bg-[#fee2e2]'
+                : isShopOpenNow
+                  ? 'border-[#dfd1ba] bg-white text-[#2c221a] hover:bg-[#efe4d0]'
+                  : 'border-[#cfc2dd] bg-[#f4effa] text-[#3b2a52] hover:bg-[#e8def5]'
+            }`}
+            title="Giờ mở cửa tiệm: 07:00 – 19:00 (19:00 – 07:00 là giờ nghỉ đêm). Nhấn để tua nhanh sang khung giờ tiếp theo."
           >
-            <PhaseIcon className="w-4 h-4 shrink-0 text-[#7c5c3c]" />
+            <PhaseIcon
+              className={`w-4 h-4 shrink-0 ${
+                hasNightEmergency
+                  ? 'text-[#b91c1c]'
+                  : isShopOpenNow
+                    ? 'text-[#7c5c3c]'
+                    : 'text-[#5d4677]'
+              }`}
+            />
             <span className="tabular-nums">Ngày {day}</span>
+            <span className="tabular-nums font-bold">· {clockText}</span>
             <span className="text-[#6d5a47] font-medium hidden xl:inline">
-              · {PHASE_LABELS[timePhase]}
+              ({PHASE_LABELS[timePhase]})
+            </span>
+            <span
+              className={`hidden md:inline-block rounded px-1.5 py-0.5 text-[10px] font-bold tracking-tight ${
+                hasNightEmergency
+                  ? 'bg-[#dc2626] text-white'
+                  : isShopOpenNow
+                    ? 'bg-[#e7f4ec] text-[#166534]'
+                    : 'bg-[#e5dcf0] text-[#4a3761]'
+              }`}
+            >
+              {hasNightEmergency ? 'Khẩn cấp!' : isShopOpenNow ? 'Mở cửa' : 'Nghỉ đêm'}
             </span>
           </button>
           <span className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#dfd1ba] bg-white px-2.5 text-[#2c221a] tabular-nums whitespace-nowrap">
@@ -223,14 +255,24 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               closePopovers();
               onSelectScene('shop');
             }}
-            className={`h-8 rounded-lg px-3 text-[13px] font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+            className={`relative h-8 rounded-lg px-3 text-[13px] font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               scene === 'shop'
                 ? 'bg-white text-[#2c221a] shadow-sm ring-1 ring-[#cbb99b]'
                 : 'text-[#5c4938] hover:bg-[#e5d8c3] hover:text-[#2c221a]'
             }`}
-            title="Tiệm Thuốc — Pha chế, bài trí & đón khách"
+            title={
+              hasNightEmergency
+                ? 'Có người gõ cửa khẩn cấp ngoài tiệm thuốc!'
+                : 'Tiệm Thuốc — Pha chế, bài trí & đón khách (07:00 – 19:00)'
+            }
           >
             Tiệm Thuốc
+            {hasNightEmergency && scene !== 'shop' && (
+              <span
+                aria-hidden="true"
+                className="absolute top-1 right-1 w-2.5 h-2.5 rounded-full bg-[#dc2626] ring-2 ring-[#f3ead8] animate-pulse"
+              />
+            )}
           </button>
 
           <button

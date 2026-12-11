@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
+  AlertTriangle,
   ArrowLeftRight,
   BookOpen,
   ChevronDown,
@@ -10,10 +11,13 @@ import {
   Heart,
   LogOut,
   MessageCircle,
+  Moon,
+  Move,
   ScrollText,
   ShoppingBag,
   Sparkles,
   Store,
+  Sunrise,
   UserCheck,
   UserPlus,
   Users,
@@ -40,12 +44,17 @@ import {
   UpgradeId,
   formatNpcDialogue,
   getIngredientAcquisition,
+  getPotionDisplay,
 } from '../types/game';
 import {
   GUILD_QUEST_DEFS,
   GUILD_QUEST_ORDER,
   formatPartyNames,
 } from '../game/guildQuests';
+import {
+  ActiveNightEmergency,
+  NIGHT_EMERGENCY_DEFS,
+} from '../game/nightEmergencies';
 import {
   ConversationTopic,
   getContextualTimeRemark,
@@ -253,6 +262,13 @@ interface VisualNovelStageProps {
   onAdvanceStory: (npcId: NpcId) => void;
   onOpenGuildHouse?: (focusQuestId?: GuildQuestId) => void;
   onCheckContractStatus?: (questId: GuildQuestId) => { accepted: boolean; message: string };
+  clockText: string;
+  isNightClosed: boolean;
+  activeNightEmergency: ActiveNightEmergency | null;
+  onAdvanceEmergencyStory: () => void;
+  onResolveEmergencyWithPotion: (potionUid: string) => void;
+  onResolveEmergencyFirstAid: () => void;
+  onRestUntilMorning: () => void;
 }
 
 export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
@@ -303,6 +319,13 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
   onAdvanceStory,
   onOpenGuildHouse,
   onCheckContractStatus,
+  clockText,
+  isNightClosed,
+  activeNightEmergency,
+  onAdvanceEmergencyStory,
+  onResolveEmergencyWithPotion,
+  onResolveEmergencyFirstAid,
+  onRestUntilMorning,
 }) => {
   const [vnMode, setVnMode] = useState<'greeting' | 'story' | 'reply'>('greeting');
   const [storyLineIdx, setStoryLineIdx] = useState(0);
@@ -355,8 +378,8 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
   }, []);
 
   const waitingShopVisitors = useMemo(
-    () => dailyShopVisitors.filter((id) => !departedNpcs.includes(id)),
-    [dailyShopVisitors, departedNpcs],
+    () => (isNightClosed ? [] : dailyShopVisitors.filter((id) => !departedNpcs.includes(id))),
+    [dailyShopVisitors, departedNpcs, isNightClosed],
   );
 
   // Exclude NPCs currently waiting inside the shop so they are never cloned into the plaza or guild
@@ -381,22 +404,33 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
     [waitingShopVisitors, departedOutdoorNpcs],
   );
 
+  const emergencyDef = activeNightEmergency
+    ? NIGHT_EMERGENCY_DEFS[activeNightEmergency.id]
+    : null;
+  const isEmergencyActiveInShop = Boolean(scene === 'shop' && activeNightEmergency && emergencyDef);
+
   const currentNpcId: NpcId | null =
-    scene === 'guild'
-      ? activeNpcId &&
-        NPCS[activeNpcId]?.homeScene === 'guild' &&
-        !waitingShopVisitors.includes(activeNpcId)
-        ? activeNpcId
-        : null
-      : scene === 'plaza'
+    isEmergencyActiveInShop && emergencyDef
+      ? emergencyDef.npcId
+      : scene === 'guild'
         ? activeNpcId &&
-          NPCS[activeNpcId]?.homeScene !== 'guild' &&
+          NPCS[activeNpcId]?.homeScene === 'guild' &&
           !waitingShopVisitors.includes(activeNpcId)
           ? activeNpcId
           : null
-        : scene === 'shop' && !shopClosed && activeNpcId && waitingShopVisitors.includes(activeNpcId)
-          ? activeNpcId
-          : null;
+        : scene === 'plaza'
+          ? activeNpcId &&
+            NPCS[activeNpcId]?.homeScene !== 'guild' &&
+            !waitingShopVisitors.includes(activeNpcId)
+            ? activeNpcId
+            : null
+          : scene === 'shop' &&
+              !shopClosed &&
+              !isNightClosed &&
+              activeNpcId &&
+              waitingShopVisitors.includes(activeNpcId)
+            ? activeNpcId
+            : null;
   const npc = currentNpcId ? NPCS[currentNpcId] : null;
   const npcPortrait = npc ? npc.portraitImg || '/assets/sprites/npc_lyra.webp' : '';
   const hasVendorShop = Boolean(
@@ -416,7 +450,8 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
     : false;
 
   const hasAlreadyBoughtToday = currentNpcId ? departedNpcs.includes(currentNpcId) : false;
-  const hasCompletedShopVisit = scene === 'shop' && hasAlreadyBoughtToday;
+  const hasCompletedShopVisit =
+    scene === 'shop' && !isEmergencyActiveInShop && hasAlreadyBoughtToday;
 
   const allNpcStories = npc ? getNpcAllStories(npc) : [];
   const activeChapterIdx =
@@ -583,11 +618,26 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
     setCustomNpcSpeech(replyText);
   };
 
+  const emergencyLine =
+    isEmergencyActiveInShop &&
+    activeNightEmergency &&
+    emergencyDef &&
+    !activeNightEmergency.storyCompleted
+      ? emergencyDef.storyLines[
+          Math.min(activeNightEmergency.storyStep, emergencyDef.storyLines.length - 1)
+        ]
+      : null;
+
   const currentLine =
     vnMode === 'story' && currentStoryChapter ? currentStoryChapter[storyLineIdx] : null;
+  const activeDialogueLine = emergencyLine || currentLine;
   const isPlayerSpeakingLine = Boolean(
-    currentLine && currentLine.speaker.startsWith('Bạn'),
+    activeDialogueLine && activeDialogueLine.speaker.startsWith('Bạn'),
   );
+  const matchingEmergencyPotions = useMemo(() => {
+    if (!emergencyDef) return [];
+    return potions.filter((p) => emergencyDef.acceptedPotions.includes(p.potionId));
+  }, [emergencyDef, potions]);
 
   const isGatheringScene = scene !== 'shop' && scene !== 'plaza' && scene !== 'guild';
   const activeGatheringMeta = isGatheringScene
@@ -597,7 +647,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
   const isVnDialoguePairActive = Boolean(
     (scene === 'shop' || scene === 'plaza' || scene === 'guild') &&
       npc &&
-      !hasCompletedShopVisit &&
+      (!hasCompletedShopVisit || isEmergencyActiveInShop) &&
       !isDecoratingShop,
   );
 
@@ -711,21 +761,25 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
   const gatherStandAboveH = Math.min(bigCharH, roomAboveDialogue);
 
   const collapsedSummaryTitle =
-    scene === 'shop' && shopClosed
-      ? 'Tiệm Thuốc Rừng Sương (Đóng cửa nghỉ ngơi)'
-      : scene === 'shop' && (!npc || hasCompletedShopVisit)
-        ? 'Tiệm Thuốc Rừng Sương (Yên tĩnh)'
-        : scene === 'plaza' && !npc
-          ? 'Quảng Trường Làng Sương (Yên tĩnh)'
-          : scene === 'guild' && !npc
-            ? 'Hội Mạo Hiểm Giả Làng Sương (Yên tĩnh)'
-            : (scene === 'shop' || scene === 'plaza' || scene === 'guild') && npc
-              ? (currentLine ? currentLine.speaker : npc.name)
-              : activeGatheringMeta
-                ? `${activeGatheringMeta.name} (${availableCount}/${sceneSpots.length} nguyên liệu${
-                    sceneDecorSpots.length > 0 ? ` · ${availableDecorCount} đồ trang trí` : ''
-                  })`
-                : 'Rừng Sương';
+    isEmergencyActiveInShop && emergencyDef
+      ? `Khẩn cấp đêm khuya · ${NPCS[emergencyDef.npcId].name}`
+      : scene === 'shop' && isNightClosed
+        ? `Tiệm Thuốc Rừng Sương (Nghỉ đêm · ${clockText})`
+        : scene === 'shop' && shopClosed
+          ? 'Tiệm Thuốc Rừng Sương (Đóng cửa nghỉ ngơi)'
+          : scene === 'shop' && (!npc || hasCompletedShopVisit)
+            ? 'Tiệm Thuốc Rừng Sương (Yên tĩnh)'
+            : scene === 'plaza' && !npc
+              ? 'Quảng Trường Làng Sương (Yên tĩnh)'
+              : scene === 'guild' && !npc
+                ? 'Hội Mạo Hiểm Giả Làng Sương (Yên tĩnh)'
+                : (scene === 'shop' || scene === 'plaza' || scene === 'guild') && npc
+                  ? (currentLine ? currentLine.speaker : npc.name)
+                  : activeGatheringMeta
+                    ? `${activeGatheringMeta.name} (${availableCount}/${sceneSpots.length} nguyên liệu${
+                        sceneDecorSpots.length > 0 ? ` · ${availableDecorCount} đồ trang trí` : ''
+                      })`
+                    : 'Rừng Sương';
 
   const displayedSpeech = currentLine
     ? say(currentLine.text)
@@ -791,7 +845,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
               alt={playerGender === 'male' ? 'Nam Phù Thủy' : 'Nữ Phù Thủy'}
               heightClass=""
               heightPx={playerStandH}
-              dimmed={Boolean(currentLine && !isPlayerSpeakingLine)}
+              dimmed={Boolean(activeDialogueLine && !isPlayerSpeakingLine)}
             />
           </motion.div>
 
@@ -850,7 +904,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
               heightClass=""
               heightPx={speakerH}
               grounded={false}
-              dimmed={Boolean(currentLine && !isPlayerSpeakingLine)}
+              dimmed={Boolean(activeDialogueLine && !isPlayerSpeakingLine)}
             />
           </motion.div>
         </div>
@@ -1073,8 +1127,28 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
           className="absolute inset-x-0 bottom-3 z-20 px-3 sm:px-6 pointer-events-none"
         >
           <div ref={dialogueBoxRef} className="mx-auto max-w-3xl pointer-events-auto">
+            {activeNightEmergency && emergencyDef && scene !== 'shop' && (
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-[#dc2626] bg-[#fef2f2]/95 backdrop-blur-[2px] px-3 py-2 text-xs text-[#7f1d1d] shadow-lg">
+                <div className="flex items-center gap-2 min-w-0">
+                  <AlertTriangle className="w-4 h-4 text-[#dc2626] shrink-0 animate-pulse" />
+                  <span className="truncate font-semibold">
+                    Khẩn cấp đêm khuya ({activeNightEmergency.triggeredTimeText}):{' '}
+                    <strong>{NPCS[emergencyDef.npcId].name}</strong> đang gõ cửa Tiệm Thuốc cần cứu gấp!
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onSelectScene('shop')}
+                  className="inline-flex items-center gap-1 rounded-lg bg-[#b91c1c] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#991b1b] cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <Store className="w-3.5 h-3.5" />
+                  Về Tiệm Mở Cửa Ngay
+                </button>
+              </div>
+            )}
             {(scene === 'shop' || scene === 'plaza' || scene === 'guild') &&
               onOpenGuildHouse &&
+              !isEmergencyActiveInShop &&
               (() => {
                 if (firstAcceptedQuestId) {
                   const qDef = GUILD_QUEST_DEFS[firstAcceptedQuestId];
@@ -1173,6 +1247,159 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                   <ChevronUp className="w-3.5 h-3.5" />
                   Mở hộp thoại
                 </button>
+              </div>
+            ) : isEmergencyActiveInShop && activeNightEmergency && emergencyDef && npc ? (
+              /* Late-Night Emergency Story Event Dialogue Box (after-hours exception) */
+              <div className="rounded-2xl border-2 border-[#b91c1c] bg-[#fffaf5]/95 backdrop-blur-[3px] p-3.5 sm:p-4 text-[#2c221a] shadow-2xl">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2 border-b border-[#f3d4cc]">
+                  <div className="flex flex-wrap items-center gap-2 min-w-0">
+                    <span className="inline-flex items-center gap-1 rounded-md bg-[#b91c1c] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+                      <AlertTriangle className="w-3 h-3" />
+                      Khẩn Cấp Đêm Khuya · {activeNightEmergency.triggeredTimeText}
+                    </span>
+                    <span className="text-sm font-bold text-[#2c221a] truncate">
+                      {emergencyLine ? emergencyLine.speaker : npc.name}
+                    </span>
+                    <span className="text-[11px] text-[#991b1b] font-semibold hidden sm:inline">
+                      · {emergencyDef.urgencyTag}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="inline-flex items-center gap-1 rounded-md bg-[#fdecec] px-2 py-0.5 text-[11px] font-semibold text-[#9f1239]">
+                      <Heart className="w-3 h-3 fill-[#e11d48] text-[#e11d48]" />
+                      {npcHearts[npc.id] || 0}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setIsDialogueCollapsed(true)}
+                      className="rounded-lg border border-[#e5c9c2] bg-[#f9ece8] p-1 text-[#7f1d1d] hover:bg-[#f3d4cc] cursor-pointer"
+                      title="Thu gọn"
+                      aria-label="Thu gọn"
+                    >
+                      <ChevronDown className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                {!activeNightEmergency.storyCompleted && emergencyLine ? (
+                  <div className="space-y-3">
+                    <p className="text-xs sm:text-sm leading-relaxed text-[#2c221a]">
+                      “{formatNpcDialogue(emergencyLine.text, playerGender, emergencyDef.npcId)}”
+                    </p>
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                      <span className="text-[11px] font-medium text-[#7c5c3c]">
+                        Diễn biến {activeNightEmergency.storyStep + 1} / {emergencyDef.storyLines.length}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={onAdvanceEmergencyStory}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#b91c1c] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#991b1b] transition-colors cursor-pointer"
+                      >
+                        <span>
+                          {activeNightEmergency.storyStep + 1 < emergencyDef.storyLines.length
+                            ? 'Đọc tiếp'
+                            : 'Xem nhu cầu cấp cứu'}
+                        </span>
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    <p className="text-xs sm:text-sm leading-relaxed text-[#2c221a]">
+                      {emergencyDef.potionRequestPrompt}
+                    </p>
+                    <div className="rounded-xl border border-[#eed6c4] bg-[#fdf3e7] px-3 py-2 text-[11px] text-[#5c3d28]">
+                      <span className="font-bold text-[#7c2d12]">Thuốc phù hợp: </span>
+                      {emergencyDef.acceptedPotions
+                        .map((pid) => POTIONS[pid]?.name || pid)
+                        .join(' · ')}
+                      <span className="ml-2 font-semibold text-[#166534]">
+                        (Thưởng khẩn cấp: +{emergencyDef.rewardGoldBonus} Vàng · +{emergencyDef.rewardReputation} Uy tín · +{emergencyDef.rewardHearts} Tim + Thảo mộc cảm tạ)
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                      {matchingEmergencyPotions.slice(0, 3).map((item) => {
+                        const disp = getPotionDisplay(item);
+                        return (
+                          <button
+                            key={item.uid}
+                            type="button"
+                            onClick={() => onResolveEmergencyWithPotion(item.uid)}
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-[#166534] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#14532d] transition-colors cursor-pointer whitespace-nowrap"
+                          >
+                            <Sparkles className="w-3.5 h-3.5" />
+                            Trao gấp: {disp.name}
+                          </button>
+                        );
+                      })}
+                      <button
+                        type="button"
+                        onClick={onOpenBrew}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#5d4677] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#4a3761] transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        <Flame className="w-3.5 h-3.5" />
+                        Ra Vạc Pha Gấp Ngay
+                      </button>
+                      <button
+                        type="button"
+                        onClick={onResolveEmergencyFirstAid}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-[#bfa98a] bg-white px-3 py-1.5 text-xs font-semibold text-[#5c4938] hover:bg-[#f3ead8] transition-colors cursor-pointer whitespace-nowrap"
+                        title="Dùng khi tiệm chưa kịp pha thuốc: gói thảo mộc sơ cứu tạm để khách yên tâm rời đi"
+                      >
+                        Gói thảo mộc sơ cứu tạm
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : scene === 'shop' && isNightClosed ? (
+              /* Night Rest Hours (19:00 – 07:00): regular customers do not visit */
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#8e7aa8] bg-[#fbf6ec]/88 backdrop-blur-[2px] px-4 py-2.5 text-[#2c221a] shadow-xl">
+                <div className="flex items-start gap-2.5 text-xs sm:text-sm text-[#4a3b5c] flex-1 min-w-[220px]">
+                  <Moon className="w-4 h-4 text-[#5d4677] shrink-0 mt-0.5" />
+                  <div>
+                    <span className="font-bold text-[#2c221a]">
+                      Giờ nghỉ đêm ({clockText} · 19:00 – 07:00).
+                    </span>{' '}
+                    Tiệm đã đóng cửa đón khách thường — dân làng sẽ ghé lại từ 07:00 sáng mai, trừ phi có tình huống khẩn cấp ban đêm.
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={onRestUntilMorning}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#5d4677] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#4a3761] transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <Sunrise className="w-3.5 h-3.5" />
+                    Nghỉ đến 07:00 sáng
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onOpenBrew}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#bfa98a] bg-white px-3 py-1.5 text-xs font-semibold text-[#2c221a] hover:bg-[#f3ead8] transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <Flame className="w-3.5 h-3.5" />
+                    Pha Thuốc
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onToggleDecorateShop(true)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#bfa98a] bg-white px-3 py-1.5 text-xs font-semibold text-[#2c221a] hover:bg-[#f3ead8] transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <Move className="w-3.5 h-3.5" />
+                    Sắp Xếp Tiệm
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsDialogueCollapsed(true)}
+                    className="rounded-lg border border-[#dfd1ba] bg-[#f3ead8] p-1.5 text-[#5c4938] hover:bg-[#e5d8c3] cursor-pointer"
+                    title="Thu gọn"
+                    aria-label="Thu gọn"
+                  >
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
             ) : scene === 'shop' && shopClosed ? (
               /* Closed for the day: the keeper rests, no customers come in */
