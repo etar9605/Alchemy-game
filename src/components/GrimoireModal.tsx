@@ -442,19 +442,19 @@ export const GrimoireModal: React.FC<GrimoireModalProps> = ({
         </div>
 
         {/* Tabs */}
-        <div role="tablist" className="shrink-0 flex gap-1 overflow-x-auto [scrollbar-width:thin] border-b border-[#e5d8c3] bg-[#f7f0e2] px-3 sm:px-5">
+        <div role="tablist" className="no-scrollbar shrink-0 flex gap-0.5 overflow-x-auto border-b border-[#e5d8c3] bg-[#f7f0e2] px-3 sm:px-5">
           <button
             onClick={() => setTab('recipes')}
-            className={`flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+            className={`flex shrink-0 items-center gap-1.5 border-b-2 px-2.5 py-3 text-[13px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
               tab === 'recipes' ? 'border-[#2d5a3d] text-[#2c221a]' : 'border-transparent text-[#6d5a47] hover:text-[#2c221a] hover:border-[#cbb99b]'
             }`}
           >
             <BookOpen className="w-4 h-4" />
-            <span>Công Thức ({RECIPE_LIST.length}/{RECIPE_LIST.length})</span>
+            <span>Công Thức ({RECIPE_LIST.length})</span>
           </button>
           <button
             onClick={() => setTab('guide')}
-            className={`flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+            className={`flex shrink-0 items-center gap-1.5 border-b-2 px-2.5 py-3 text-[13px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
               tab === 'guide' ? 'border-[#2d5a3d] text-[#2c221a]' : 'border-transparent text-[#6d5a47] hover:text-[#2c221a] hover:border-[#cbb99b]'
             }`}
           >
@@ -463,7 +463,7 @@ export const GrimoireModal: React.FC<GrimoireModalProps> = ({
           </button>
           <button
             onClick={() => setTab('forecast')}
-            className={`flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+            className={`flex shrink-0 items-center gap-1.5 border-b-2 px-2.5 py-3 text-[13px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
               tab === 'forecast' ? 'border-[#2d5a3d] text-[#2c221a]' : 'border-transparent text-[#6d5a47] hover:text-[#2c221a] hover:border-[#cbb99b]'
             }`}
           >
@@ -474,7 +474,7 @@ export const GrimoireModal: React.FC<GrimoireModalProps> = ({
           </button>
           <button
             onClick={() => setTab('herbs')}
-            className={`flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+            className={`flex shrink-0 items-center gap-1.5 border-b-2 px-2.5 py-3 text-[13px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
               tab === 'herbs' ? 'border-[#2d5a3d] text-[#2c221a]' : 'border-transparent text-[#6d5a47] hover:text-[#2c221a] hover:border-[#cbb99b]'
             }`}
           >
@@ -483,7 +483,7 @@ export const GrimoireModal: React.FC<GrimoireModalProps> = ({
           </button>
           <button
             onClick={() => setTab('upgrades')}
-            className={`flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+            className={`flex shrink-0 items-center gap-1.5 border-b-2 px-2.5 py-3 text-[13px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
               tab === 'upgrades' ? 'border-[#2d5a3d] text-[#2c221a]' : 'border-transparent text-[#6d5a47] hover:text-[#2c221a] hover:border-[#cbb99b]'
             }`}
           >
@@ -492,7 +492,7 @@ export const GrimoireModal: React.FC<GrimoireModalProps> = ({
           </button>
           <button
             onClick={() => setTab('wardrobe')}
-            className={`flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+            className={`flex shrink-0 items-center gap-1.5 border-b-2 px-2.5 py-3 text-[13px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
               tab === 'wardrobe' ? 'border-[#2d5a3d] text-[#2c221a]' : 'border-transparent text-[#6d5a47] hover:text-[#2c221a] hover:border-[#cbb99b]'
             }`}
           >
@@ -505,9 +505,9 @@ export const GrimoireModal: React.FC<GrimoireModalProps> = ({
         <div className="p-5 sm:p-6 overflow-y-auto">
           {tab === 'recipes' && (
             <div className="space-y-4">
-              <div className="rounded-xl border border-[#dfd1ba] bg-[#f7f0e2] px-4 py-3 text-xs text-[#47382b] leading-relaxed">
-                Toàn bộ <strong className="text-[#2d5a3d]">{RECIPE_LIST.length} công thức định danh</strong> đã được mở sẵn. Nhấn trực tiếp vào bất kỳ nguyên liệu nào dưới mỗi công thức để xem hướng dẫn cách kiếm chi tiết!
-              </div>
+              <p className="text-xs text-[#6d5a47]">
+                Mẹo: nhấn vào nguyên liệu dưới mỗi công thức để xem cách kiếm.
+              </p>
 
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="inline-flex flex-wrap rounded-lg border border-[#dfd1ba] bg-[#f3ead8] p-0.5 text-xs font-semibold">

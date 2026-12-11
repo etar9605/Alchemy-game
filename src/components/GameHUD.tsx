@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Backpack,
@@ -108,6 +108,21 @@ export const GameHUD: React.FC<GameHUDProps> = ({
   const [satchelOpen, setSatchelOpen] = useState(false);
   const [mapMenuOpen, setMapMenuOpen] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const headerRef = useRef<HTMLElement | null>(null);
+
+  // Close the map / satchel / more popovers when the player clicks anywhere outside the HUD
+  useEffect(() => {
+    if (!satchelOpen && !mapMenuOpen && !moreMenuOpen) return;
+    const handlePointerDown = (e: PointerEvent) => {
+      if (headerRef.current && !headerRef.current.contains(e.target as Node)) {
+        setSatchelOpen(false);
+        setMapMenuOpen(false);
+        setMoreMenuOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    return () => document.removeEventListener('pointerdown', handlePointerDown);
+  }, [satchelOpen, mapMenuOpen, moreMenuOpen]);
 
   const PhaseIcon =
     timePhase === 'MORNING'
@@ -154,7 +169,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
   }
 
   return (
-    <header className="shrink-0 relative z-30 w-full border-b border-[#cbb99b] bg-[#fbf6ec] text-[#2c221a] shadow-[0_2px_10px_rgba(60,40,20,0.12)] px-3 sm:px-5 py-2">
+    <header ref={headerRef} className="shrink-0 relative z-30 w-full border-b border-[#cbb99b] bg-[#fbf6ec] text-[#2c221a] shadow-[0_2px_10px_rgba(60,40,20,0.12)] px-3 sm:px-5 py-2">
       <div className="mx-auto w-full max-w-[1440px] flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         {/* Cluster 1: Day/Time · Gold · Reputation */}
         <div
@@ -365,7 +380,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               onOpenBrew();
             }}
             disabled={isDecoratingShop}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#2d5a3d] px-3.5 text-[13px] font-semibold text-white shadow-sm hover:bg-[#234730] disabled:opacity-45 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#b9cdbf] bg-[#e9f1eb] px-3 text-[13px] font-semibold text-[#2d5a3d] hover:bg-[#2d5a3d] hover:border-[#2d5a3d] hover:text-white disabled:opacity-45 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             title="Mở Vạc Pha Chế (B)"
           >
             <FlaskConical className="w-4 h-4 shrink-0" />
@@ -402,7 +417,8 @@ export const GameHUD: React.FC<GameHUDProps> = ({
             title="Xem nhanh túi đồ & nguyên liệu"
           >
             <Backpack className="w-4 h-4 shrink-0 text-[#7c5c3c]" />
-            <span className="tabular-nums">{potions.length}</span>
+            <span className="hidden lg:inline">Túi</span>
+            <span className="tabular-nums opacity-85">({potions.length})</span>
           </button>
 
           <button
@@ -461,7 +477,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                         className="flex items-center gap-1.5 rounded-lg border border-[#e4d6c0] bg-white px-2 py-1"
                       >
                         <HerbIconSVG herbId={id} size={22} />
-                        <span className="text-[11px] font-medium truncate flex-1">
+                        <span className="text-[11px] font-medium leading-tight line-clamp-2 flex-1 min-w-0">
                           {HERBS[id].name}
                         </span>
                         <span className="text-[11px] font-bold text-[#2d5a3d] tabular-nums">

@@ -33,7 +33,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   }, [hasSave, onStartContinue, onStartNew]);
 
   return (
-    <div className="fixed inset-0 z-30 flex flex-col items-center justify-between p-5 md:p-8 bg-gradient-to-b from-[#17211a]/75 via-[#17211a]/25 to-[#17211a]/85 pointer-events-auto overflow-y-auto">
+    <div className="fixed inset-0 z-30 flex flex-col items-center justify-between p-5 md:p-8 bg-gradient-to-b from-[#17211a]/80 via-[#17211a]/55 to-[#17211a]/90 backdrop-blur-[2px] pointer-events-auto overflow-y-auto">
       <div />
 
       {/* Centerpiece Character Selector & Title Lockup */}
@@ -129,7 +129,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
       </div>
 
       {/* Single Flat Control-Hint Line */}
-      <div className="mt-4 text-xs sm:text-sm text-[#e7dcc7] tracking-wide drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] text-center">
+      <div className="mt-4 rounded-full bg-[#17211a]/60 px-4 py-1.5 text-xs text-[#e7dcc7]/90 tracking-wide text-center">
         Chọn địa điểm · Nhấn hái nguyên liệu · Trò chuyện &amp; Bán thuốc · B Pha chế · G Dược thư · N Sổ hái thuốc · Esc Tạm dừng
       </div>
     </div>

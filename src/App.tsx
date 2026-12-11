@@ -891,7 +891,7 @@ export default function App() {
       npcStoryIndex={save.npcStoryIndex}
       npcOrders={npcOrders}
       isDecoratingShop={isDecoratingShop}
-      isPanoramic={isPanoramic}
+      isPanoramic={isPanoramic || gamePhase === 'TITLE_MENU'}
       onToggleDecorateShop={(active) => {
         soundEngine.playTalk();
         setIsDecoratingShop(active);

@@ -684,11 +684,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                       <span className="text-[11px] font-semibold text-[#2d5a3d] hidden sm:inline">
                         {hasMatchingPotion ? 'Cần mua thuốc (Có sẵn)' : 'Cần mua thuốc (Chưa có)'}
                       </span>
-                    ) : (
-                      <span className="text-[11px] text-[#6d5a47] hidden sm:inline">
-                        Ghé thăm / Trò chuyện
-                      </span>
-                    )}
+                    ) : null}
                     {scene === 'plaza' && (
                       <button
                         type="button"
