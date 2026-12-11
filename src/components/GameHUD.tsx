@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Backpack,
+  BedDouble,
   BookOpen,
   ChevronDown,
   Coins,
@@ -68,6 +69,8 @@ interface GameHUDProps {
   onToggleMute: () => void;
   onToggleMusic: () => void;
   onPause: () => void;
+  isResting: boolean;
+  onToggleResting: () => void;
   onExportSave: () => void;
   onImportSave: (file: File) => void;
 }
@@ -108,6 +111,8 @@ export const GameHUD: React.FC<GameHUDProps> = ({
   onToggleMute,
   onToggleMusic,
   onPause,
+  isResting,
+  onToggleResting,
   onExportSave,
   onImportSave,
 }) => {
@@ -544,6 +549,21 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                 >
                   <Compass className="w-4 h-4 text-[#7c5c3c]" />
                   <span>Dự Báo Thảo Mộc</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMoreMenuOpen(false);
+                    onToggleResting();
+                  }}
+                  className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-semibold text-[#2c221a] hover:bg-[#efe4d0] transition-colors cursor-pointer"
+                >
+                  {isResting ? (
+                    <Store className="w-4 h-4 text-[#7c5c3c]" />
+                  ) : (
+                    <BedDouble className="w-4 h-4 text-[#7c5c3c]" />
+                  )}
+                  <span>{isResting ? 'Mở Cửa Tiệm' : 'Đóng Tiệm & Nghỉ Ngơi'}</span>
                 </button>
                 <button
                   type="button"

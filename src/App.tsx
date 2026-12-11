@@ -46,6 +46,9 @@ import { NpcDirectoryPanel } from './components/NpcDirectoryPanel';
 import { ForageSpot, VisualNovelStage } from './components/VisualNovelStage';
 
 const STORAGE_KEY = 'mistwood_witch_apothecary_v1';
+const PHASE_SECONDS = 45;
+// While the shop is closed to rest, the day clock runs this many times slower.
+const REST_SLOWDOWN = 8;
 const REMOVED_DECOR_IDS = new Set(['treasure_chest', 'shelf']);
 // The old counter was replaced by the wooden table; its drawn size was 148px against the table's 130px.
 const COUNTER_TO_TABLE_SCALE = 148 / 130;
@@ -277,6 +280,7 @@ export default function App() {
     if (modal.type === 'alchemy') setBrewNotebookOpen(true);
   }, [modal.type]);
   const [timePhase, setTimePhase] = useState<TimePhase>('MORNING');
+  const [isResting, setIsResting] = useState(false);
   const [muted, setMuted] = useState<boolean>(false);
   const [musicOn, setMusicOn] = useState<boolean>(() => soundEngine.isMusicEnabled());
   const [toast, setToast] = useState<string | null>(null);
@@ -397,10 +401,21 @@ export default function App() {
     [showToast],
   );
 
-  // Automatic time-of-day cycle: NIGHT automatically transitions into the next day's MORNING
+  // Automatic time-of-day cycle: NIGHT automatically transitions into the next day's MORNING.
+  // Each phase lasts PHASE_SECONDS of play; while the shop is closed to rest it runs
+  // REST_SLOWDOWN times slower. The keeper's idle poses keep their own real-time pace.
+  const phaseElapsedRef = useRef(0);
+  const isRestingRef = useRef(isResting);
+  isRestingRef.current = isResting;
+  useEffect(() => {
+    phaseElapsedRef.current = 0;
+  }, [timePhase, save.day]);
   useEffect(() => {
     if (gamePhase !== 'PLAYING') return;
     const id = window.setInterval(() => {
+      phaseElapsedRef.current += isRestingRef.current ? 1 / REST_SLOWDOWN : 1;
+      if (phaseElapsedRef.current < PHASE_SECONDS) return;
+      phaseElapsedRef.current = 0;
       setTimePhase((prev) => {
         const idx = TIME_PHASE_ORDER.indexOf(prev);
         if (idx === TIME_PHASE_ORDER.length - 1) {
@@ -409,9 +424,27 @@ export default function App() {
         }
         return TIME_PHASE_ORDER[idx + 1];
       });
-    }, 45000);
+    }, 1000);
     return () => window.clearInterval(id);
   }, [gamePhase, advanceToNextDay]);
+
+  const handleStartResting = useCallback(() => {
+    soundEngine.playTalk();
+    setModal({ type: 'none' });
+    setIsDecoratingShop(false);
+    setIsNpcDirectoryOpen(false);
+    setScene('shop');
+    setIsResting(true);
+    showToast(`Đã đóng tiệm nghỉ ngơi. Thời gian trôi chậm ${REST_SLOWDOWN} lần, không có khách ghé.`);
+  }, [showToast]);
+
+  const handleReopenShop = useCallback(() => {
+    soundEngine.playTalk();
+    setIsResting(false);
+    const firstWaiting = dailyShopVisitors.find((id) => !departedNpcs.includes(id)) || null;
+    setActiveNpcId(firstWaiting);
+    showToast('Tiệm mở cửa trở lại.');
+  }, [dailyShopVisitors, departedNpcs, showToast]);
 
   // Harvest Sickle upgrade gently regrows a depleted spot within the current window
   useEffect(() => {
@@ -966,6 +999,9 @@ export default function App() {
         if (isDecoratingShop && nextScene !== 'shop') {
           setIsDecoratingShop(false);
         }
+        if (isResting && nextScene !== 'shop') {
+          setIsResting(false);
+        }
         if (nextScene === 'shop') {
           const firstWaiting = dailyShopVisitors.find((id) => !departedNpcs.includes(id)) || null;
           setActiveNpcId(firstWaiting);
@@ -977,6 +1013,8 @@ export default function App() {
         setActiveNpcId(npcId);
       }}
       onInviteNextCustomer={handleInviteNextCustomer}
+      shopClosed={isResting}
+      onReopenShop={handleReopenShop}
       onNpcLeaveShop={handleNpcLeaveShop}
       onHarvestSpot={handleHarvestSpot}
       onOpenForecast={() => {
@@ -1058,6 +1096,8 @@ export default function App() {
           onToggleMute={handleToggleMute}
           onToggleMusic={handleToggleMusic}
           onPause={() => setGamePhase((p) => (p === 'PLAYING' ? 'PAUSED' : 'PLAYING'))}
+          isResting={isResting}
+          onToggleResting={isResting ? handleReopenShop : handleStartResting}
           onExportSave={handleExportSave}
           onImportSave={handleImportSave}
         />

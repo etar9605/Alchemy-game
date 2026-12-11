@@ -223,6 +223,8 @@ interface VisualNovelStageProps {
   onSelectScene: (scene: SceneId) => void;
   onSelectNpc: (npcId: NpcId) => void;
   onInviteNextCustomer: () => void;
+  shopClosed?: boolean;
+  onReopenShop?: () => void;
   onNpcLeaveShop: (npcId: NpcId, toastNote?: string) => void;
   onHarvestSpot: (spotId: string) => void;
   onOpenForecast: () => void;
@@ -264,6 +266,8 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
   onSelectScene,
   onSelectNpc,
   onInviteNextCustomer,
+  shopClosed = false,
+  onReopenShop,
   onNpcLeaveShop,
   onHarvestSpot,
   onOpenForecast,
@@ -325,7 +329,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
   const currentNpcId: NpcId | null =
     scene === 'plaza'
       ? effectivePlazaNpcId
-      : scene === 'shop' && activeNpcId && dailyShopVisitors.includes(activeNpcId)
+      : scene === 'shop' && !shopClosed && activeNpcId && dailyShopVisitors.includes(activeNpcId)
         ? activeNpcId
         : null;
   const npc = currentNpcId ? NPCS[currentNpcId] : null;
@@ -604,7 +608,9 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
   );
 
   const collapsedSummaryTitle =
-    scene === 'shop' && (!npc || hasCompletedShopVisit)
+    scene === 'shop' && shopClosed
+      ? 'Tiệm Thuốc Rừng Sương (Đóng cửa nghỉ ngơi)'
+      : scene === 'shop' && (!npc || hasCompletedShopVisit)
       ? 'Tiệm Thuốc Rừng Sương (Yên tĩnh)'
       : (scene === 'shop' || scene === 'plaza') && npc
         ? (currentLine ? currentLine.speaker : npc.name)
@@ -879,6 +885,33 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                   <ChevronUp className="w-3.5 h-3.5" />
                   Mở hộp thoại
                 </button>
+              </div>
+            ) : scene === 'shop' && shopClosed ? (
+              /* Closed for the day: the keeper rests, no customers come in */
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#7c5c3c] bg-[#fbf6ec]/95 px-4 py-2.5 text-[#2c221a] shadow-xl">
+                <div className="text-xs sm:text-sm text-[#5c4938] flex-1 min-w-[200px]">
+                  <span className="font-semibold text-[#2c221a]">Tiệm đang đóng cửa nghỉ ngơi.</span>{' '}
+                  Không có khách ghé, thời gian trong ngày trôi chậm lại.
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={onReopenShop}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#5d4677] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#4a3761] transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <Store className="w-3.5 h-3.5" />
+                    Mở Cửa Tiệm
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsDialogueCollapsed(true)}
+                    className="rounded-lg border border-[#dfd1ba] bg-[#f3ead8] p-1.5 text-[#5c4938] hover:bg-[#e5d8c3] cursor-pointer"
+                    title="Thu gọn"
+                    aria-label="Thu gọn"
+                  >
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
             ) : scene === 'shop' && (!npc || hasCompletedShopVisit) ? (
               /* Quiet Shop Bar */
