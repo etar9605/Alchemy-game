@@ -46,6 +46,12 @@ import { ForageSpot, VisualNovelStage } from './components/VisualNovelStage';
 
 const STORAGE_KEY = 'mistwood_witch_apothecary_v1';
 const REMOVED_DECOR_IDS = new Set(['treasure_chest', 'shelf']);
+// The old counter was replaced by the wooden table; its drawn size was 148px against the table's 130px.
+const COUNTER_TO_TABLE_SCALE = 148 / 130;
+const migrateCounter = (item: PlacedShopItem): PlacedShopItem =>
+  item.decorId === 'wood_counter'
+    ? { ...item, decorId: 'wood_table', scale: Math.min(3.5, item.scale * COUNTER_TO_TABLE_SCALE) }
+    : item;
 const ALL_RECIPE_IDS: PotionId[] = RECIPE_LIST.map((r) => r.id);
 
 type GamePhase = 'TITLE_MENU' | 'PLAYING' | 'PAUSED';
@@ -108,7 +114,9 @@ function loadSave(): SaveData | null {
 
     const cleanedDecor =
       Array.isArray(parsed.shopDecor) && parsed.shopDecor.length > 0
-        ? parsed.shopDecor.filter((item) => !REMOVED_DECOR_IDS.has(item.decorId))
+        ? parsed.shopDecor
+            .filter((item) => !REMOVED_DECOR_IDS.has(item.decorId))
+            .map(migrateCounter)
         : DEFAULT_SHOP_DECOR;
     const finalDecor = cleanedDecor.length > 0 ? cleanedDecor : DEFAULT_SHOP_DECOR;
 
@@ -117,6 +125,15 @@ function loadSave(): SaveData | null {
     if (parsed.ownedDecor && typeof parsed.ownedDecor === 'object') {
       for (const [decorId, qty] of Object.entries(parsed.ownedDecor)) {
         if (REMOVED_DECOR_IDS.has(decorId) || typeof qty !== 'number') continue;
+        if (decorId === 'wood_counter') {
+          // The counter became a table: keep every owned copy, on top of the tables already owned.
+          const tables = (parsed.ownedDecor as Record<string, number>).wood_table || 0;
+          mergedOwnedDecor.wood_table = Math.max(
+            mergedOwnedDecor.wood_table || 0,
+            Math.floor(qty) + Math.floor(tables),
+          );
+          continue;
+        }
         mergedOwnedDecor[decorId] = Math.max(mergedOwnedDecor[decorId] || 0, Math.floor(qty));
       }
     }

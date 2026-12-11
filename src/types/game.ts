@@ -7665,7 +7665,6 @@ export const SHOP_DECOR_CATALOG: ShopDecorDef[] = [
   { id: 'iron_kettle', name: 'Ấm Sắt Đun Thảo Dược', img: '/assets/sprites/decor_iron_kettle.webp', category: 'tool', defaultSizePx: 74, price: 34 },
   { id: 'tall_bookcase', name: 'Tủ Sách Gỗ Cao', img: '/assets/sprites/decor_tall_bookcase.webp', category: 'furniture', defaultSizePx: 176, price: 88 },
   { id: 'wood_cabinet', name: 'Tủ Gỗ Hai Cánh', img: '/assets/sprites/decor_wood_cabinet.webp', category: 'furniture', defaultSizePx: 162, price: 78 },
-  { id: 'wood_counter', name: 'Quầy Gỗ Pha Chế', img: '/assets/sprites/decor_wood_counter.webp', category: 'furniture', defaultSizePx: 148, price: 72 },
   { id: 'wood_table', name: 'Bàn Gỗ Bốn Chân', img: '/assets/sprites/decor_wood_table.webp', category: 'furniture', defaultSizePx: 130, price: 54 },
   { id: 'herb_drawer_chest', name: 'Tủ Ngăn Kéo Thảo Mộc', img: '/assets/sprites/decor_herb_drawer_chest.webp', category: 'furniture', defaultSizePx: 104, price: 56 },
   { id: 'wall_plank', name: 'Thanh Kệ Gỗ Dây Leo', img: '/assets/sprites/decor_wall_plank.webp', category: 'furniture', defaultSizePx: 118, price: 32 },
@@ -7735,7 +7734,7 @@ export const DEFAULT_CAULDRON_PLACEMENT: ShopEntityPlacement = {
 export const DEFAULT_SHOP_DECOR: PlacedShopItem[] = [
   { uid: 'd_bookcase_1', decorId: 'tall_bookcase', xPercent: 14, yPercent: 42, scale: 1.05 },
   { uid: 'd_plank_1', decorId: 'wall_plank', xPercent: 52, yPercent: 26, scale: 1.05 },
-  { uid: 'd_counter_1', decorId: 'wood_counter', xPercent: 54, yPercent: 68, scale: 1.1 },
+  { uid: 'd_counter_1', decorId: 'wood_table', xPercent: 54, yPercent: 68, scale: 1.25 },
   { uid: 'd_bundle_1', decorId: 'hanging_herbs', xPercent: 74, yPercent: 22, scale: 1.0 },
   { uid: 'd_candle_1', decorId: 'candle', xPercent: 57, yPercent: 58, scale: 0.95 },
   { uid: 'd_mortar_1', decorId: 'mortar', xPercent: 46, yPercent: 60, scale: 0.95 },
