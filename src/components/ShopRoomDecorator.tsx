@@ -57,7 +57,9 @@ const DECOR_MAP: Record<string, ShopDecorDef> = Object.fromEntries(
 );
 
 const PLAYER_BASE_HEIGHT_PX = 522; // 2.25x the original 232px
-const CAULDRON_BASE_SIZE_PX = 122;
+// Furniture is drawn 2x its catalog size so it matches the larger characters.
+const DECOR_SIZE_MULT = 2;
+const CAULDRON_BASE_SIZE_PX = 122 * DECOR_SIZE_MULT;
 const POTION_BASE_SIZE_PX = 52;
 
 const MIN_SCALE = 0.4;
@@ -433,7 +435,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
           isEditing && selected?.kind === 'decor' && selected.uid === item.uid;
         const isDragging =
           isEditing && dragTarget?.target.kind === 'decor' && dragTarget.target.uid === item.uid;
-        const sizePx = Math.round(def.defaultSizePx * item.scale);
+        const sizePx = Math.round(def.defaultSizePx * DECOR_SIZE_MULT * item.scale);
 
         return (
           <div
@@ -694,8 +696,8 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
           style={{
             left: dragNew.clientX,
             top: dragNew.clientY,
-            width: dragNew.kind === 'decor' ? dragNew.def.defaultSizePx : POTION_BASE_SIZE_PX,
-            height: dragNew.kind === 'decor' ? dragNew.def.defaultSizePx : POTION_BASE_SIZE_PX,
+            width: dragNew.kind === 'decor' ? dragNew.def.defaultSizePx * DECOR_SIZE_MULT : POTION_BASE_SIZE_PX,
+            height: dragNew.kind === 'decor' ? dragNew.def.defaultSizePx * DECOR_SIZE_MULT : POTION_BASE_SIZE_PX,
           }}
           className="fixed -translate-x-1/2 -translate-y-1/2 pointer-events-none z-50 opacity-90 flex items-center justify-center"
         >
