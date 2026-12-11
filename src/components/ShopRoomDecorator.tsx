@@ -29,6 +29,13 @@ import {
 } from '../types/game';
 import { PotionBottleSVG } from './PotionSVG';
 import { PlayerFloorActivity } from './PlayerFloorActivity';
+import { CAULDRON_FOOTPRINT, DECOR_FOOTPRINT } from '../game/floorFootprints';
+
+// A mirrored piece's opaque area is mirrored too.
+const flipFootprint = (
+  f: [number, number, number, number] | undefined,
+  flipped?: boolean,
+): [number, number, number, number] | undefined => (f && flipped ? [1 - f[2], f[1], 1 - f[0], f[3]] : f);
 
 interface ShopRoomDecoratorProps {
   items: PlacedShopItem[];
@@ -643,6 +650,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                       xPercent: item.xPercent,
                       yPercent: item.yPercent,
                       sizePx: def.defaultSizePx * DECOR_SIZE_MULT * item.scale,
+                      footprint: flipFootprint(DECOR_FOOTPRINT[item.decorId], item.flipped),
                     },
                   ]
                 : [];
@@ -651,6 +659,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
               xPercent: cauldronPlacement.xPercent,
               yPercent: cauldronPlacement.yPercent,
               sizePx: cauldronSizePx,
+              footprint: flipFootprint(CAULDRON_FOOTPRINT, cauldronPlacement.flipped),
             },
           ]}
         />

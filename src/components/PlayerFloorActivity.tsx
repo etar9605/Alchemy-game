@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { PlayerGender } from '../types/game';
+import { KEEPER_POSE_EXTENT } from '../game/floorFootprints';
 
 /**
  * The shop keeper going about their day: one pose at a time, shown at a random spot on the
@@ -22,11 +23,11 @@ const FLOOR_CURVE = [
   { x: 88, y: 91 },
 ];
 
-// Candidate spots every 3% along the curve, so there is still somewhere to stand when
+// Candidate spots every 1.5% along the curve, so there is still somewhere to stand when
 // furniture covers part of the floor.
 const FLOOR_SPOTS = (() => {
   const spots: { x: number; y: number }[] = [];
-  for (let x = FLOOR_CURVE[0].x; x <= FLOOR_CURVE[FLOOR_CURVE.length - 1].x; x += 3) {
+  for (let x = FLOOR_CURVE[0].x; x <= FLOOR_CURVE[FLOOR_CURVE.length - 1].x; x += 1.5) {
     const i = Math.max(0, FLOOR_CURVE.findIndex((p) => p.x >= x) - 1);
     const a = FLOOR_CURVE[i];
     const b = FLOOR_CURVE[Math.min(i + 1, FLOOR_CURVE.length - 1)];
@@ -41,14 +42,15 @@ export interface FloorObstacle {
   xPercent: number; // centre
   yPercent: number; // centre
   sizePx: number; // drawn as a square box
+  // Where the art's opaque pixels sit inside that box: [left, top, right, bottom] fractions.
+  footprint?: [number, number, number, number];
 }
 
-// How much of the sprite's box the body really fills, side to side.
-const BODY_WIDTH_RATIO = 0.3;
 // Only things that reach down into the floor area block a spot; pictures on the wall don't.
 const FLOOR_LINE = 0.55;
-// Feet this far (px) in front of a piece's bottom edge read as standing in front of it.
-const FRONT_MARGIN_PX = 14;
+// Clear gap (px) kept between the keeper's body and any piece of furniture.
+const SIDE_MARGIN_PX = 8;
+const DEFAULT_FOOTPRINT: [number, number, number, number] = [0.08, 0.08, 0.92, 0.92];
 
 const FULL_HEIGHT = 'min(522px, 64%)'; // 2.25x the original 232px floor sprite
 const SWAP_MIN_MS = 9000;
@@ -61,51 +63,82 @@ interface Activity {
   flipped: boolean;
 }
 
-const pickOther = (count: number, current: number) => {
-  if (count <= 1) return 0;
-  const next = Math.floor(Math.random() * (count - 1));
-  return next >= current ? next + 1 : next;
-};
+interface FloorContext {
+  obstacles: FloorObstacle[];
+  w: number;
+  h: number;
+  gender: 'female' | 'male';
+}
 
 const spotDepth = (y: number) => 0.88 + ((y - 77) / 14) * 0.12;
 
-/** Spots whose standing keeper would not overlap any furniture, given the stage size. */
-const freeSpots = (obstacles: FloorObstacle[], w: number, h: number): number[] => {
-  if (w <= 0 || h <= 0) return FLOOR_SPOTS.map((_, i) => i);
-  const blockers = obstacles
-    .map((o) => ({
-      cx: (o.xPercent / 100) * w,
-      half: o.sizePx * 0.42, // furniture art rarely fills its whole box
-      bottom: (o.yPercent / 100) * h + o.sizePx * 0.46,
-    }))
-    .filter((o) => o.bottom > h * FLOOR_LINE);
-  const fullH = Math.min(522, h * 0.64);
-  const free: number[] = [];
-  FLOOR_SPOTS.forEach((spot, i) => {
-    const fx = (spot.x / 100) * w;
-    const fy = (spot.y / 100) * h;
-    const halfBody = (fullH * spotDepth(spot.y) * BODY_WIDTH_RATIO) / 2;
-    const hit = blockers.some(
-      (o) => Math.abs(fx - o.cx) < halfBody + o.half && fy < o.bottom + FRONT_MARGIN_PX,
-    );
-    if (!hit) free.push(i);
-  });
-  return free;
+/** Pixels by which the keeper, drawn in this pose at this spot, overlaps furniture (0 = clear). */
+const overlapAt = (ctx: FloorContext, spotIdx: number, pose: Pose, flipped: boolean): number => {
+  const { obstacles, w, h, gender } = ctx;
+  if (w <= 0 || h <= 0) return 0;
+  const spot = FLOOR_SPOTS[spotIdx];
+  const fx = (spot.x / 100) * w;
+  const fy = (spot.y / 100) * h;
+  const keeperH = Math.min(522, h * 0.64) * spotDepth(spot.y);
+  const [el, er] = KEEPER_POSE_EXTENT[`${gender}_${pose}`] ?? [-0.3, 0.3];
+  const left = fx + (flipped ? -er : el) * keeperH - SIDE_MARGIN_PX;
+  const right = fx + (flipped ? -el : er) * keeperH + SIDE_MARGIN_PX;
+  const top = fy - keeperH;
+  let total = 0;
+  for (const o of obstacles) {
+    const [fl, ft, fr, fb] = o.footprint ?? DEFAULT_FOOTPRINT;
+    const boxL = (o.xPercent / 100) * w - o.sizePx / 2;
+    const boxT = (o.yPercent / 100) * h - o.sizePx / 2;
+    const oL = boxL + fl * o.sizePx;
+    const oR = boxL + fr * o.sizePx;
+    const oT = boxT + ft * o.sizePx;
+    const oB = boxT + fb * o.sizePx;
+    if (oB < h * FLOOR_LINE) continue; // hangs on the wall above the floor
+    if (oT > fy || oB < top) continue; // no vertical overlap with the keeper
+    const xOverlap = Math.min(right, oR) - Math.max(left, oL);
+    if (xOverlap > 0) total += xOverlap;
+  }
+  return total;
 };
 
-const nextActivity = (prev: Activity | null, allowed: number[]): Activity => {
-  const poseIdx = pickOther(POSES.length, prev ? POSES.indexOf(prev.pose) : -1);
-  // Prefer a free spot that is clearly somewhere else; fall back to any free spot, then any spot.
-  const pool = allowed.length ? allowed : FLOOR_SPOTS.map((_, i) => i);
-  const far = prev ? pool.filter((i) => Math.abs(FLOOR_SPOTS[i].x - FLOOR_SPOTS[prev.spot].x) >= 12) : pool;
-  const choices = far.length ? far : pool;
-  const spot = choices[Math.floor(Math.random() * choices.length)];
-  return {
-    id: (prev?.id ?? 0) + 1,
-    pose: POSES[poseIdx],
-    spot,
-    flipped: Math.random() < 0.5,
-  };
+const shuffled = <T,>(list: readonly T[]): T[] => {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+};
+
+/**
+ * Pick the next pose and spot. Only spots where the whole body clears every piece of
+ * furniture are used; if none exists anywhere, the spot with the least overlap is taken.
+ */
+const nextActivity = (prev: Activity | null, ctx: FloorContext): Activity => {
+  const id = (prev?.id ?? 0) + 1;
+  const poses = shuffled(POSES.filter((p) => p !== prev?.pose));
+  let best: { pose: Pose; spot: number; flipped: boolean; cost: number } | null = null;
+  for (const pose of poses) {
+    for (const flipped of shuffled([false, true])) {
+      const clear: number[] = [];
+      FLOOR_SPOTS.forEach((_, i) => {
+        const cost = overlapAt(ctx, i, pose, flipped);
+        if (cost === 0) clear.push(i);
+        else if (!best || cost < best.cost) best = { pose, spot: i, flipped, cost };
+      });
+      if (clear.length) {
+        const far = prev
+          ? clear.filter((i) => Math.abs(FLOOR_SPOTS[i].x - FLOOR_SPOTS[prev.spot].x) >= 12)
+          : clear;
+        const choices = far.length ? far : clear;
+        return { id, pose, flipped, spot: choices[Math.floor(Math.random() * choices.length)] };
+      }
+    }
+  }
+  const fallback = best as { pose: Pose; spot: number; flipped: boolean } | null;
+  return fallback
+    ? { id, pose: fallback.pose, spot: fallback.spot, flipped: fallback.flipped }
+    : { id, pose: POSES[0], spot: 0, flipped: false };
 };
 
 export const PlayerFloorActivity: React.FC<{
@@ -125,39 +158,36 @@ export const PlayerFloorActivity: React.FC<{
     return () => ro.disconnect();
   }, []);
 
+  const gender = playerGender === 'male' ? 'male' : 'female';
+  const ctx: FloorContext = { obstacles, w: box.w, h: box.h, gender };
+  const ctxRef = useRef(ctx);
+  ctxRef.current = ctx;
   const obstacleKey = obstacles
     .map((o) => `${o.xPercent.toFixed(1)},${o.yPercent.toFixed(1)},${Math.round(o.sizePx)}`)
     .join('|');
-  const allowed = useMemo(
-    () => freeSpots(obstacles, box.w, box.h),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [obstacleKey, box.w, box.h],
-  );
-  const allowedRef = useRef(allowed);
-  allowedRef.current = allowed;
 
-  const [activity, setActivity] = useState<Activity>(() => nextActivity(null, []));
+  const [activity, setActivity] = useState<Activity>(() => nextActivity(null, ctx));
 
   useEffect(() => {
     const timer = window.setTimeout(
-      () => setActivity((prev) => nextActivity(prev, allowedRef.current)),
+      () => setActivity((prev) => nextActivity(prev, ctxRef.current)),
       SWAP_MIN_MS + Math.random() * SWAP_RANGE_MS,
     );
     return () => window.clearTimeout(timer);
   }, [activity.id]);
 
-  // Move on at once if furniture now covers the current spot (or the stage was just measured).
+  // Move on at once if furniture now covers the keeper (or the stage was just measured).
   useEffect(() => {
-    if (allowed.length && !allowed.includes(activity.spot)) {
-      setActivity((prev) => nextActivity(prev, allowed));
+    if (box.w <= 0 || box.h <= 0) return;
+    if (overlapAt(ctxRef.current, activity.spot, activity.pose, activity.flipped) > 0) {
+      setActivity((prev) => nextActivity(prev, ctxRef.current));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allowed]);
+  }, [obstacleKey, box.w, box.h, gender]);
 
   const spot = FLOOR_SPOTS[activity.spot];
   // Spots further back on the floor are drawn a little smaller.
   const depth = spotDepth(spot.y);
-  const gender = playerGender === 'male' ? 'male' : 'female';
 
   return (
     <div ref={boxRef} className="pointer-events-none absolute inset-0">
