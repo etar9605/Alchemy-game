@@ -61,7 +61,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               }`}
             >
               <img
-                src="/assets/sprites/player_witch.png"
+                src="/assets/sprites/player_witch.webp"
                 alt="Nữ Phù Thủy"
                 referrerPolicy="no-referrer"
                 className="h-32 sm:h-40 w-auto object-contain drop-shadow-[0_6px_12px_rgba(0,0,0,0.5)]"
@@ -85,7 +85,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               }`}
             >
               <img
-                src="/assets/sprites/player_witch_male.png"
+                src="/assets/sprites/player_witch_male.webp"
                 alt="Nam Phù Thủy"
                 referrerPolicy="no-referrer"
                 className="h-32 sm:h-40 w-auto object-contain drop-shadow-[0_6px_12px_rgba(0,0,0,0.5)]"

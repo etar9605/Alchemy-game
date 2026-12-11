@@ -1,22 +1,56 @@
 import React, { useState } from 'react';
-import { Heart, MessageCircle, ShoppingBag, Sparkles, X } from 'lucide-react';
+import { motion } from 'motion/react';
 import {
+  Check,
+  Coins,
+  Flame,
+  FlaskConical,
+  Hammer,
+  Heart,
+  Loader2,
+  MessageCircle,
+  ScrollText,
+  Search,
+  Send,
+  ShoppingBag,
+  Sparkles,
+  Store,
+  X,
+} from 'lucide-react';
+import {
+  HERBS,
+  HerbId,
   NPCS,
   NpcId,
   POTIONS,
+  POTION_QUALITY_META,
   PlayerGender,
   PotionItem,
+  SHOP_DECOR_CATALOG,
+  SceneId,
+  TimePhase,
   UpgradeId,
   formatNpcDialogue,
   getPotionDisplay,
+  normalizePotionQuality,
 } from '../types/game';
-import { PotionBottleSVG } from './PotionSVG';
+import { RoleplayTurn, sendNpcRoleplayChat } from '../game/npcChatClient';
+import { HerbIconSVG, PotionBottleSVG } from './PotionSVG';
 import { soundEngine } from '../game/audio';
 
 interface DialogueShopModalProps {
   mode: 'npc' | 'counter';
   npcId?: NpcId;
+  initialNpcTab?: 'order' | 'shop' | 'story';
+  day: number;
+  scene: SceneId;
+  timePhase: TimePhase;
   playerGender: PlayerGender;
+  gold: number;
+  herbs: Record<HerbId, number>;
+  emptyVials: number;
+  labelPaper: number;
+  ownedDecor: Record<string, number>;
   potions: PotionItem[];
   shelfPotionIds: (string | null)[];
   upgrades: UpgradeId[];
@@ -25,7 +59,12 @@ interface DialogueShopModalProps {
   npcActiveOrders: Record<NpcId, number | null>;
   onClose: () => void;
   onSellPotionToNpc: (npcId: NpcId, potionUid: string) => void;
+  onBuyNpcGood: (npcId: NpcId, goodId: string) => void;
+  onBuyDecor: (decorId: string) => void;
   onAdvanceStory: (npcId: NpcId) => void;
+  onNpcLeaveShop: (npcId: NpcId, toastNote?: string) => void;
+  onRewardHeart: (npcId: NpcId, delta: number) => void;
+  onOpenBrew: () => void;
   onUpdateShelf: (slotIndex: number, potionUid: string | null) => void;
   onQuickSellFromShelf: (slotIndex: number) => void;
 }
@@ -33,7 +72,16 @@ interface DialogueShopModalProps {
 export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
   mode,
   npcId,
+  initialNpcTab,
+  day,
+  scene,
+  timePhase,
   playerGender,
+  gold,
+  herbs,
+  emptyVials,
+  labelPaper,
+  ownedDecor,
   potions,
   shelfPotionIds,
   upgrades,
@@ -42,25 +90,53 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
   npcActiveOrders,
   onClose,
   onSellPotionToNpc,
+  onBuyNpcGood,
+  onBuyDecor,
   onAdvanceStory,
+  onNpcLeaveShop,
+  onRewardHeart,
+  onOpenBrew,
   onUpdateShelf,
   onQuickSellFromShelf,
 }) => {
-  const [tab, setTab] = useState<'order' | 'story'>('order');
+  const npcObj = mode === 'npc' && npcId ? NPCS[npcId] : null;
+  const hasVendorGoods = Boolean(
+    (npcObj?.shopGoods && npcObj.shopGoods.length > 0) || npcObj?.sellsFurniture,
+  );
+  const hasActiveOrder = mode === 'npc' && npcId ? npcActiveOrders[npcId] !== null : false;
+
+  const defaultTab: 'order' | 'shop' | 'story' =
+    initialNpcTab || (hasActiveOrder ? 'order' : hasVendorGoods ? 'shop' : 'story');
+
+  const [tab, setTab] = useState<'order' | 'shop' | 'story'>(defaultTab);
   const [storyStep, setStoryStep] = useState(0);
   const [soldFeedback, setSoldFeedback] = useState<string | null>(null);
   const [selectedShelfSlot, setSelectedShelfSlot] = useState<number>(0);
+  const [furnitureCat, setFurnitureCat] = useState<
+    'all' | 'furniture' | 'decor' | 'tool' | 'gear'
+  >('all');
+  const [furnitureSearch, setFurnitureSearch] = useState('');
+
+  // Roleplay chat state inside modal
+  const [chatHistory, setChatHistory] = useState<RoleplayTurn[]>([]);
+  const [chatInput, setChatInput] = useState('');
+  const [chatLoading, setChatLoading] = useState(false);
+  const [chatError, setChatError] = useState<string | null>(null);
 
   if (mode === 'npc' && npcId) {
     const npc = NPCS[npcId];
     const orderIdx = npcActiveOrders[npcId];
     const order = orderIdx !== null ? npc.orders[orderIdx % npc.orders.length] : null;
-    const sIdx = npcStoryIndex[npcId] % npc.stories.length;
+    const sIdx = (npcStoryIndex[npcId] || 0) % npc.stories.length;
     const storyLines = npc.stories[sIdx];
     const hearts = npcHearts[npcId] || 0;
     const bonusGold =
       (upgrades.includes('forest_lanterns') ? 5 : 0) +
       (upgrades.includes('enchanted_broom') ? 8 : 0);
+
+    const hasMatchingPotion = order
+      ? potions.some((p) => order.acceptedPotions.includes(p.potionId))
+      : false;
 
     const handleNextStory = () => {
       soundEngine.playTalk();
@@ -69,21 +145,102 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
       } else {
         setStoryStep(0);
         onAdvanceStory(npcId);
+        if (scene === 'shop' && !order) {
+          onNpcLeaveShop(npcId, `${npc.name} trò chuyện xong và vui vẻ rời tiệm.`);
+          onClose();
+        }
       }
     };
 
     const handleSell = (item: PotionItem) => {
+      if (!order) return;
       soundEngine.playCoin();
       onSellPotionToNpc(npcId, item.uid);
-      const rawThank = order ? order.thankYouText : 'Cảm ơn cô chủ tiệm rất nhiều!';
-      setSoldFeedback(formatNpcDialogue(rawThank, playerGender));
+      setSoldFeedback(formatNpcDialogue(order.thankYouText, playerGender));
     };
 
-    const portraitUrl = npc.portraitImg || '/assets/sprites/npc_lyra.png';
+    const handleDeclineOrder = (reason: 'out_of_potion' | 'out_of_ingredients') => {
+      soundEngine.playTalk();
+      const note =
+        reason === 'out_of_potion'
+          ? `${npc.name} thông cảm vì tiệm đang hết thuốc và rời đi.`
+          : `${npc.name} hẹn hôm khác ghé lại sau khi bạn kiếm đủ nguyên liệu.`;
+      if (scene === 'shop') {
+        onNpcLeaveShop(npcId, note);
+        onClose();
+      } else {
+        setSoldFeedback(
+          reason === 'out_of_potion'
+            ? 'Không sao đâu, hết hàng rồi thì hôm khác tôi ghé lại mua sau nhé!'
+            : 'Cô cứ thong thả đi hái thêm nguyên liệu, khi nào pha xong tôi sẽ ghé tiệm!',
+        );
+      }
+    };
+
+    const handleSendRoleplay = async (preset?: string, mode: 'chat' | 'story' = 'chat') => {
+      const msg = (preset ?? chatInput).trim();
+      if ((mode === 'chat' && !msg) || chatLoading) return;
+      setChatLoading(true);
+      setChatError(null);
+      if (!preset) setChatInput('');
+
+      try {
+        const res = await sendNpcRoleplayChat({
+          mode,
+          npcId,
+          playerMessage: msg || 'Kể cho mình nghe một câu chuyện thú vị ở Làng Sương nhé!',
+          scene,
+          timePhase,
+          day,
+          playerGender,
+          orderIdx,
+          potions,
+          history: chatHistory,
+          npcHearts: hearts,
+        });
+        setChatHistory((prev) => [
+          ...prev,
+          {
+            role: 'player',
+            text: msg || 'Mời bạn tách trà, kể cho mình nghe chuyện thú vị ở làng đi!',
+          },
+          { role: 'npc', text: res.reply },
+        ]);
+        if (res.heartDelta > 0) {
+          onRewardHeart(npcId, res.heartDelta);
+        }
+        if (res.shouldLeave && scene === 'shop') {
+          window.setTimeout(() => {
+            onNpcLeaveShop(npcId, `${npc.name} đã chào tạm biệt và rời khỏi tiệm.`);
+            onClose();
+          }, 2200);
+        }
+      } catch (err: unknown) {
+        setChatError(
+          err instanceof Error
+            ? err.message
+            : 'Không thể kết nối hội thoại AI lúc này.',
+        );
+      } finally {
+        setChatLoading(false);
+      }
+    };
+
+    const portraitUrl = npc.portraitImg || '/assets/sprites/npc_lyra.webp';
 
     return (
-      <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/55 p-4">
-        <div className="w-full max-w-2xl rounded-2xl border border-[#7c5c3c] bg-[#fbf6ec] text-[#2c221a] shadow-2xl overflow-hidden flex flex-col max-h-[88vh]">
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.22 }}
+        className="fixed inset-0 z-40 flex items-center justify-center bg-black/55 backdrop-blur-[2px] p-4"
+      >
+        <motion.div
+          initial={{ opacity: 0, scale: 0.95, y: 12 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+          className="w-full max-w-2xl rounded-2xl border border-[#7c5c3c] bg-[#fbf6ec] text-[#2c221a] shadow-2xl overflow-hidden flex flex-col max-h-[88vh]"
+        >
           {/* Header */}
           <div className="flex items-center justify-between border-b border-[#e5d8c3] bg-[#f3ead8] px-6 py-3.5">
             <div className="flex items-center gap-3.5">
@@ -127,50 +284,303 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                 </div>
               </div>
             </div>
-            <button
-              onClick={onClose}
-              className="rounded-lg p-2 text-[#5c4938] hover:bg-[#e5d8c3] transition-colors"
-              aria-label="Đóng hội thoại"
-            >
-              <X className="w-5 h-5" />
-            </button>
+            <div className="flex items-center gap-3">
+              <span className="inline-flex items-center gap-1 text-xs font-bold text-[#b45309] tabular-nums">
+                <Coins className="w-4 h-4" />
+                {gold} Vàng
+              </span>
+              <button
+                onClick={onClose}
+                className="rounded-lg p-2 text-[#5c4938] hover:bg-[#e5d8c3] transition-colors cursor-pointer"
+                aria-label="Đóng hội thoại"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
           </div>
 
           {/* Segmented Tabs */}
-          <div className="flex gap-2 border-b border-[#e5d8c3] bg-[#f7f0e2] px-6 py-2.5">
+          <div className="flex flex-wrap gap-2 border-b border-[#e5d8c3] bg-[#f7f0e2] px-6 py-2.5">
+            {hasVendorGoods && (
+              <button
+                onClick={() => {
+                  soundEngine.playTalk();
+                  setTab('shop');
+                }}
+                className={`flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                  tab === 'shop' ? 'bg-[#b45309] text-white' : 'text-[#5c4938] hover:bg-[#e5d8c3]'
+                }`}
+              >
+                <Store className="w-3.5 h-3.5" />
+                <span>
+                  {npc.sellsFurniture
+                    ? 'Tiệm Mộc & Gỗ Quý'
+                    : npc.id === 'lyra'
+                      ? 'Bảo Vật Chiêm Tinh'
+                      : npc.id === 'lao_thao'
+                        ? 'Lọ Rỗng, Giấy & Dược Liệu'
+                        : npc.id === 'linh_lan'
+                          ? 'Giấy Nhãn & Đồ Thủ Công'
+                          : 'Mua & Thu Nguyên Liệu'}
+                </span>
+              </button>
+            )}
             <button
               onClick={() => {
                 soundEngine.playTalk();
                 setTab('order');
               }}
-              className={`flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+              className={`flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                 tab === 'order' ? 'bg-[#2d5a3d] text-white' : 'text-[#5c4938] hover:bg-[#e5d8c3]'
               }`}
             >
               <ShoppingBag className="w-3.5 h-3.5" />
-              <span>Bán Thuốc ({order ? 'Có nhu cầu' : 'Thăm hỏi'})</span>
+              <span>{order ? 'Bán Thuốc (Có đơn)' : 'Nhu Cầu Thuốc (Không có)'}</span>
             </button>
             <button
               onClick={() => {
                 soundEngine.playTalk();
                 setTab('story');
               }}
-              className={`flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-                tab === 'story' ? 'bg-[#b45309] text-white' : 'text-[#5c4938] hover:bg-[#e5d8c3]'
+              className={`flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                tab === 'story' ? 'bg-[#4f46e5] text-white' : 'text-[#5c4938] hover:bg-[#e5d8c3]'
               }`}
             >
               <MessageCircle className="w-3.5 h-3.5" />
-              <span>Nghe Kể Chuyện Thế Giới</span>
+              <span>Trò Chuyện &amp; Nhập Vai AI</span>
             </button>
           </div>
 
           {/* Content */}
           <div className="p-6 overflow-y-auto space-y-4">
-            {tab === 'order' ? (
+            {tab === 'shop' && (npc.shopGoods || npc.sellsFurniture) && (
+              <div className="space-y-4">
+                <div className="rounded-xl border border-[#dfd1ba] bg-[#f7f0e2] p-4">
+                  <div className="font-display text-sm font-bold text-[#2c221a]">
+                    {npc.shopTitle || `Cửa hàng của ${npc.name}`}
+                  </div>
+                  <p className="text-xs text-[#5c4938] mt-1 leading-relaxed">
+                    {npc.shopIntro ||
+                      'Mua sản vật tương ứng để thu ngay nguyên liệu quý vào túi giả kim.'}
+                  </p>
+                  {(npc.id === 'lao_thao' || npc.id === 'linh_lan') && (
+                    <div className="mt-2 flex flex-wrap gap-2 text-[11px] font-semibold">
+                      <span className="inline-flex items-center gap-1 rounded-md border border-[#bae6fd] bg-[#f0f9ff] px-2 py-0.5 text-[#0369a1] tabular-nums">
+                        <FlaskConical className="w-3 h-3" />
+                        Lọ rỗng hiện có: {emptyVials}
+                      </span>
+                      <span className="inline-flex items-center gap-1 rounded-md border border-[#fde68a] bg-[#fffbeb] px-2 py-0.5 text-[#92400e] tabular-nums">
+                        <ScrollText className="w-3 h-3" />
+                        Giấy nhãn hiện có: {labelPaper}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Carpenter Furniture & Decor Storefront (Thợ Mộc Bá Tùng) */}
+                {npc.sellsFurniture && (
+                  <div className="space-y-3 rounded-xl border border-[#d6c2a5] bg-[#faf5ec] p-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-[#2c221a]">
+                        <Hammer className="w-4 h-4 text-[#b45309]" />
+                        Đặt Mua Đồ Nội Thất &amp; Trang Trí Tiệm ({SHOP_DECOR_CATALOG.length} món)
+                      </div>
+                      <div className="relative min-w-[160px] flex-1 max-w-[220px]">
+                        <Search className="w-3.5 h-3.5 text-[#7c6955] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          type="text"
+                          value={furnitureSearch}
+                          onChange={(e) => setFurnitureSearch(e.target.value)}
+                          placeholder="Tìm tủ, cửa, đèn, bàn..."
+                          className="w-full rounded-lg border border-[#dfd1ba] bg-white pl-8 pr-2.5 py-1 text-xs text-[#2c221a] placeholder:text-[#9c8770] focus:outline-none focus:border-[#2d5a3d]"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="inline-flex flex-wrap rounded-lg border border-[#dfd1ba] bg-[#f3ead8] p-0.5 text-[11px] font-semibold">
+                      {(
+                        [
+                          { id: 'all', label: 'Tất cả' },
+                          { id: 'furniture', label: 'Nội thất' },
+                          { id: 'decor', label: 'Trang trí' },
+                          { id: 'tool', label: 'Dụng cụ' },
+                          { id: 'gear', label: 'Hành trang' },
+                        ] as const
+                      ).map((c) => (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => setFurnitureCat(c.id)}
+                          className={`rounded-md px-2.5 py-0.5 transition-colors cursor-pointer whitespace-nowrap ${
+                            furnitureCat === c.id
+                              ? 'bg-[#2d5a3d] text-white'
+                              : 'text-[#5c4938] hover:bg-[#e5d8c3]'
+                          }`}
+                        >
+                          {c.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-72 overflow-y-auto pr-1">
+                      {SHOP_DECOR_CATALOG.filter((d) => {
+                        if (furnitureCat !== 'all' && d.category !== furnitureCat) return false;
+                        const q = furnitureSearch.trim().toLowerCase();
+                        return !q || d.name.toLowerCase().includes(q);
+                      }).map((def) => {
+                        const ownedCount = ownedDecor[def.id] || 0;
+                        const canAfford = gold >= def.price;
+                        return (
+                          <div
+                            key={def.id}
+                            className="flex items-center gap-2.5 rounded-xl border border-[#dfd1ba] bg-white p-2.5 shadow-sm"
+                          >
+                            <img
+                              src={def.img}
+                              alt={def.name}
+                              referrerPolicy="no-referrer"
+                              className="w-12 h-12 object-contain shrink-0 rounded-lg bg-[#f6efe2] p-1 border border-[#e5d8c3]"
+                              draggable={false}
+                            />
+                            <div className="min-w-0 flex-1">
+                              <div className="text-xs font-bold text-[#2c221a] truncate">
+                                {def.name}
+                              </div>
+                              <div className="mt-0.5 flex items-center gap-2 text-[11px]">
+                                <span className="font-bold text-[#b45309] tabular-nums">
+                                  {def.price} Vàng
+                                </span>
+                                <span className="text-[#6d5a47] tabular-nums">
+                                  · Đang có: <strong>{ownedCount}</strong>
+                                </span>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              disabled={!canAfford}
+                              onClick={() => onBuyDecor(def.id)}
+                              className="shrink-0 rounded-lg bg-[#2d5a3d] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[#234730] disabled:opacity-45 transition-colors cursor-pointer"
+                            >
+                              Mua
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {npc.shopGoods && npc.shopGoods.length > 0 && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {npc.shopGoods.map((good) => {
+                      const alreadyUnlocked = Boolean(
+                        good.upgradeUnlock && upgrades.includes(good.upgradeUnlock),
+                      );
+                      const canAfford = gold >= good.cost && !alreadyUnlocked;
+                      return (
+                        <div
+                          key={good.id}
+                          className="flex flex-col justify-between rounded-xl border border-[#dfd1ba] bg-white p-3.5 shadow-sm"
+                        >
+                          <div className="flex items-start gap-3">
+                            <img
+                              src={good.iconImg}
+                              alt={good.title}
+                              referrerPolicy="no-referrer"
+                              className="w-12 h-12 object-contain shrink-0 rounded-lg bg-[#f6efe2] p-1 border border-[#e5d8c3]"
+                              draggable={false}
+                            />
+                            <div className="min-w-0 flex-1">
+                              <h4 className="font-display text-sm font-bold text-[#2c221a]">
+                                {good.title}
+                              </h4>
+                              <p className="text-[11px] text-[#5c4938] mt-1 leading-relaxed">
+                                {good.description}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="mt-3 pt-2.5 border-t border-[#efe5d5] space-y-2">
+                            <div className="flex flex-wrap gap-1.5">
+                              {good.rewards.map((rw) => (
+                                <span
+                                  key={rw.herbId}
+                                  className="inline-flex items-center gap-1 rounded-md bg-[#edf7f0] border border-[#cde5d5] px-2 py-0.5 text-[11px] font-semibold text-[#2d5a3d]"
+                                >
+                                  <HerbIconSVG herbId={rw.herbId} size={15} />
+                                  +{rw.amount} {HERBS[rw.herbId].name}
+                                  <span className="text-[10px] text-[#5c4938] font-normal">
+                                    (có {herbs[rw.herbId] || 0})
+                                  </span>
+                                </span>
+                              ))}
+                              {good.supplyRewards?.emptyVials && (
+                                <span className="inline-flex items-center gap-1 rounded-md bg-[#f0f9ff] border border-[#bae6fd] px-2 py-0.5 text-[11px] font-semibold text-[#0369a1]">
+                                  <FlaskConical className="w-3.5 h-3.5" />
+                                  +{good.supplyRewards.emptyVials} Lọ Thủy Tinh Rỗng
+                                </span>
+                              )}
+                              {good.supplyRewards?.labelPaper && (
+                                <span className="inline-flex items-center gap-1 rounded-md bg-[#fffbeb] border border-[#fde68a] px-2 py-0.5 text-[11px] font-semibold text-[#92400e]">
+                                  <ScrollText className="w-3.5 h-3.5" />
+                                  +{good.supplyRewards.labelPaper} Giấy Làm Nhãn
+                                </span>
+                              )}
+                              {good.upgradeUnlock && (
+                                <span className="inline-flex items-center gap-1 rounded-md bg-[#f3e8ff] border border-[#d8b4fe] px-2 py-0.5 text-[11px] font-semibold text-[#6b21a8]">
+                                  <Sparkles className="w-3.5 h-3.5" />
+                                  {good.harvestNote}
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-bold text-[#b45309] tabular-nums">
+                                {good.cost} Vàng
+                              </span>
+                              {alreadyUnlocked ? (
+                                <span className="inline-flex items-center gap-1 rounded-lg bg-[#dcfce7] px-2.5 py-1 text-xs font-semibold text-[#166534]">
+                                  <Check className="w-3.5 h-3.5" />
+                                  Đã sở hữu
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={!canAfford}
+                                  onClick={() => onBuyNpcGood(npcId, good.id)}
+                                  className="rounded-lg bg-[#2d5a3d] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#234730] disabled:opacity-45 transition-colors cursor-pointer"
+                                >
+                                  {good.upgradeUnlock
+                                    ? 'Mua Bảo Vật'
+                                    : good.supplyRewards
+                                      ? 'Mua Vật Tư'
+                                      : 'Mua & Thu Hoạch'}
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {tab === 'order' && (
               <>
                 <div className="rounded-xl border border-[#dfd1ba] bg-white p-4">
                   <p className="text-sm leading-relaxed text-[#2c221a]">
-                    “{soldFeedback ? soldFeedback : formatNpcDialogue(order ? order.requestText : npc.greeting, playerGender)}”
+                    “
+                    {soldFeedback
+                      ? soldFeedback
+                      : formatNpcDialogue(
+                          order
+                            ? order.requestText
+                            : 'Hôm nay tôi chưa có nhu cầu mua thuốc đâu, chỉ ghé qua thăm hỏi một chút thôi!',
+                          playerGender,
+                        )}
+                    ”
                   </p>
                   {order && !soldFeedback && (
                     <div className="mt-2.5 text-xs text-[#6d5a47]">
@@ -185,80 +595,269 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                   )}
                 </div>
 
-                <div>
-                  <h4 className="text-xs font-semibold text-[#5c4938] mb-2">
-                    Chọn lọ thuốc trong túi để bán cho {npc.name}:
-                  </h4>
-                  {potions.length === 0 ? (
-                    <div className="rounded-xl border border-dashed border-[#cbb99b] bg-[#f6efe2] p-5 text-center text-xs text-[#6d5a47]">
-                      Túi hiện chưa có lọ thuốc nào. Hãy ra Vạc Giả Kim để pha chế thảo mộc nhé!
+                {!order ? (
+                  <div className="rounded-xl border border-dashed border-[#cbb99b] bg-[#f6efe2] p-5 text-center text-xs text-[#5c4938] space-y-2">
+                    <p>
+                      Hôm nay <strong>{npc.name}</strong> không cần mua thuốc. Dân làng chỉ đặt mua thuốc vào những ngày thực sự cần!
+                    </p>
+                    {hasVendorGoods && (
+                      <button
+                        type="button"
+                        onClick={() => setTab('shop')}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#b45309] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#92400e] transition-colors cursor-pointer"
+                      >
+                        <Store className="w-3.5 h-3.5" />
+                        Xem sạp nguyên liệu của {npc.name}
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    <div>
+                      <h4 className="text-xs font-semibold text-[#5c4938] mb-2">
+                        Chọn lọ thuốc trong túi để bán cho {npc.name}:
+                      </h4>
+                      {potions.length === 0 ? (
+                        <div className="rounded-xl border border-dashed border-[#cbb99b] bg-[#f6efe2] p-4 text-center text-xs text-[#6d5a47]">
+                          Túi hiện chưa có lọ thuốc nào. Bạn có thể báo hết thuốc / thiếu nguyên liệu bên dưới hoặc ra Vạc pha ngay!
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          {potions.map((item) => {
+                            const disp = getPotionDisplay(item);
+                            const qMeta = POTION_QUALITY_META[normalizePotionQuality(item.quality)];
+                            const isMatch = order.acceptedPotions.includes(item.potionId);
+                            const totalPay =
+                              item.sellPrice + (isMatch ? order.rewardBonus : 0) + bonusGold;
+                            return (
+                              <button
+                                key={item.uid}
+                                onClick={() => handleSell(item)}
+                                className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-all duration-200 cursor-pointer ${
+                                  isMatch
+                                    ? 'border-[#2d5a3d] bg-[#edf7f0] hover:bg-[#dff1e5]'
+                                    : 'border-[#dfd1ba] bg-white hover:bg-[#f6efe2]'
+                                }`}
+                              >
+                                <PotionBottleSVG
+                                  vial={item.vial}
+                                  liquidColor={disp.liquidColor}
+                                  highlightColor={disp.liquidHighlight}
+                                  quality={item.quality}
+                                  size={46}
+                                />
+                                <div className="min-w-0 flex-1">
+                                  <div className="text-xs font-bold truncate">{disp.name}</div>
+                                  <div className="mt-0.5 flex flex-wrap items-center gap-1">
+                                    <span
+                                      className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${qMeta.badgeClass}`}
+                                    >
+                                      {qMeta.shortLabel}
+                                    </span>
+                                    <span className="text-[11px] text-[#5c4938]">
+                                      {isMatch ? 'Đúng nhu cầu' : 'Thuốc khác'} ·{' '}
+                                      <span className="font-semibold text-[#b45309] tabular-nums">
+                                        +{totalPay} Vàng
+                                      </span>
+                                    </span>
+                                  </div>
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
-                  ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      {potions.map((item) => {
-                        const disp = getPotionDisplay(item);
-                        const isMatch = order ? order.acceptedPotions.includes(item.potionId) : false;
-                        const totalPay =
-                          item.sellPrice + (isMatch && order ? order.rewardBonus : 0) + bonusGold;
-                        return (
-                          <button
-                            key={item.uid}
-                            onClick={() => handleSell(item)}
-                            className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-colors ${
-                              isMatch
-                                ? 'border-[#2d5a3d] bg-[#edf7f0] hover:bg-[#dff1e5]'
-                                : 'border-[#dfd1ba] bg-white hover:bg-[#f6efe2]'
-                            }`}
-                          >
-                            <PotionBottleSVG
-                              vial={item.vial}
-                              liquidColor={disp.liquidColor}
-                              highlightColor={disp.liquidHighlight}
-                              masterwork={item.quality === 'masterwork'}
-                              size={46}
-                            />
-                            <div className="min-w-0 flex-1">
-                              <div className="text-xs font-bold truncate">{disp.name}</div>
-                              <div className="text-[11px] text-[#5c4938] mt-0.5">
-                                {isMatch ? 'Đúng nhu cầu' : 'Thuốc khác'} ·{' '}
-                                <span className="font-semibold text-[#b45309] tabular-nums">
-                                  +{totalPay} Vàng
-                                </span>
-                              </div>
-                            </div>
-                          </button>
-                        );
-                      })}
+
+                    {/* Player Dialogue Reply Choices when unable/not wanting to sell */}
+                    <div className="rounded-xl border border-[#dfd1ba] bg-[#f7f0e2] p-3.5 space-y-2">
+                      <div className="text-xs font-semibold text-[#47382b]">
+                        {hasMatchingPotion
+                          ? 'Hoặc trả lời trực tiếp với khách:'
+                          : 'Chưa có thuốc phù hợp? Chọn câu trả lời của bạn:'}
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleDeclineOrder('out_of_potion')}
+                          className="rounded-lg border border-[#cbb99b] bg-white px-3 py-1.5 text-xs font-medium text-[#2c221a] hover:bg-[#f3ead8] cursor-pointer"
+                        >
+                          “Xin lỗi, tiệm vừa hết loại thuốc này rồi...”
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeclineOrder('out_of_ingredients')}
+                          className="rounded-lg border border-[#cbb99b] bg-white px-3 py-1.5 text-xs font-medium text-[#2c221a] hover:bg-[#f3ead8] cursor-pointer"
+                        >
+                          “Mình đang thiếu nguyên liệu, hẹn hôm khác nhé!”
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onClose();
+                            onOpenBrew();
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg bg-[#2d5a3d] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#234730] cursor-pointer"
+                        >
+                          <Flame className="w-3.5 h-3.5" />
+                          Ra Vạc pha ngay
+                        </button>
+                      </div>
                     </div>
-                  )}
-                </div>
+                  </div>
+                )}
               </>
-            ) : (
+            )}
+
+            {tab === 'story' && (
               <div className="space-y-4">
-                <div className="rounded-xl border border-[#dfd1ba] bg-white p-5">
-                  <div className="text-xs font-semibold text-[#b45309] mb-1.5">
-                    {storyLines[storyStep]?.speaker}
+                {/* Scripted Story Chapter */}
+                <div className="rounded-xl border border-[#dfd1ba] bg-white p-4">
+                  <div className="flex items-center justify-between mb-1.5">
+                    <span className="text-xs font-semibold text-[#b45309]">
+                      {storyLines[storyStep]?.speaker}
+                    </span>
+                    <span className="text-[11px] text-[#7c6955] tabular-nums">
+                      Cốt truyện {storyStep + 1} / {storyLines.length}
+                    </span>
                   </div>
                   <p className="text-sm leading-relaxed text-[#2c221a]">
                     “{formatNpcDialogue(storyLines[storyStep]?.text || '', playerGender)}”
                   </p>
-                  <div className="mt-4 flex items-center justify-between">
-                    <span className="text-xs text-[#7c6955] tabular-nums">
-                      Đoạn {storyStep + 1} / {storyLines.length}
-                    </span>
+                  <div className="mt-3 flex justify-end">
                     <button
                       onClick={handleNextStory}
-                      className="rounded-xl bg-[#b45309] px-4 py-2 text-xs font-semibold text-white hover:bg-[#92400e] transition-colors"
+                      className="rounded-xl bg-[#b45309] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#92400e] transition-colors cursor-pointer"
                     >
-                      {storyStep + 1 < storyLines.length ? 'Nghe tiếp' : 'Hoàn thành câu chuyện (+1 Thân thiết)'}
+                      {storyStep + 1 < storyLines.length
+                        ? 'Nghe tiếp'
+                        : scene === 'shop' && !order
+                          ? 'Hoàn thành & Tiễn khách (+1 Thân thiết)'
+                          : 'Hoàn thành (+1 Thân thiết)'}
                     </button>
                   </div>
+                </div>
+
+                {/* AI Roleplay Conversation Box */}
+                <div className="rounded-xl border border-[#c7d2fe] bg-[#f8f9ff] p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-[#4338ca]">
+                      <Sparkles className="w-4 h-4" />
+                      Trò Chuyện Nhập Vai Tự Do cùng {npc.name}
+                    </div>
+                    <span className="text-[10px] text-[#6366f1]">Phản hồi tự nhiên theo tình huống</span>
+                  </div>
+
+                  {chatHistory.length > 0 && (
+                    <div className="space-y-2 max-h-44 overflow-y-auto pr-1">
+                      {chatHistory.map((turn, idx) => (
+                        <div
+                          key={idx}
+                          className={`rounded-xl px-3 py-2 text-xs leading-relaxed ${
+                            turn.role === 'player'
+                              ? 'bg-[#2d5a3d] text-white ml-8'
+                              : 'bg-white border border-[#dfd1ba] text-[#2c221a] mr-8'
+                          }`}
+                        >
+                          <div className="text-[10px] font-semibold opacity-75 mb-0.5">
+                            {turn.role === 'player' ? 'Bạn' : npc.name}
+                          </div>
+                          {turn.text}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {chatError && (
+                    <div className="rounded-lg border border-[#fca5a5] bg-[#fef2f2] px-3 py-1.5 text-xs text-[#991b1b]">
+                      {chatError}
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap gap-1.5">
+                    {order && !hasMatchingPotion && (
+                      <button
+                        type="button"
+                        disabled={chatLoading}
+                        onClick={() =>
+                          handleSendRoleplay(
+                            'Xin lỗi bạn nhé, hôm nay tiệm vừa hết loại thuốc đó rồi.',
+                          )
+                        }
+                        className="rounded-lg border border-[#dfd1ba] bg-white px-2.5 py-1 text-[11px] font-medium text-[#47382b] hover:bg-[#f3ead8] cursor-pointer"
+                      >
+                        Báo hết thuốc
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={chatLoading}
+                      onClick={() =>
+                        handleSendRoleplay(
+                          'Mời bạn tách trà, kể cho mình nghe chuyện thú vị ở Làng Sương đi!',
+                          'story',
+                        )
+                      }
+                      className="rounded-lg border border-[#c7d2fe] bg-[#eef2ff] px-2.5 py-1 text-[11px] font-semibold text-[#4338ca] hover:bg-[#e0e7ff] cursor-pointer"
+                    >
+                      Nghe kể chuyện (AI)
+                    </button>
+                    <button
+                      type="button"
+                      disabled={chatLoading}
+                      onClick={() =>
+                        handleSendRoleplay('Hôm nay công việc của bạn ở làng thế nào rồi?')
+                      }
+                      className="rounded-lg border border-[#dfd1ba] bg-white px-2.5 py-1 text-[11px] font-medium text-[#47382b] hover:bg-[#f3ead8] cursor-pointer"
+                    >
+                      Hỏi thăm công việc
+                    </button>
+                    <button
+                      type="button"
+                      disabled={chatLoading}
+                      onClick={() =>
+                        handleSendRoleplay('Bạn có mẹo nào tìm nguyên liệu quý quanh làng không?')
+                      }
+                      className="rounded-lg border border-[#dfd1ba] bg-white px-2.5 py-1 text-[11px] font-medium text-[#47382b] hover:bg-[#f3ead8] cursor-pointer"
+                    >
+                      Hỏi kinh nghiệm tìm NL
+                    </button>
+                  </div>
+
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      handleSendRoleplay();
+                    }}
+                    className="flex items-center gap-2"
+                  >
+                    <input
+                      type="text"
+                      value={chatInput}
+                      onChange={(e) => setChatInput(e.target.value)}
+                      disabled={chatLoading}
+                      placeholder={`Nhập câu thoại của bạn với ${npc.name}...`}
+                      className="flex-1 rounded-xl border border-[#c7d2fe] bg-white px-3 py-2 text-xs text-[#2c221a] placeholder:text-[#9c8770] focus:outline-none focus:border-[#4f46e5]"
+                    />
+                    <button
+                      type="submit"
+                      disabled={chatLoading || !chatInput.trim()}
+                      className="inline-flex items-center gap-1 rounded-xl bg-[#4f46e5] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4338ca] disabled:opacity-45 transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      {chatLoading ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Send className="w-3.5 h-3.5" />
+                      )}
+                      Gửi
+                    </button>
+                  </form>
                 </div>
               </div>
             )}
           </div>
-        </div>
-      </div>
+        </motion.div>
+      </motion.div>
     );
   }
 
@@ -266,8 +865,18 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
   const maxSlots = upgrades.includes('extra_shelf') ? 4 : 2;
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/55 p-4">
-      <div className="w-full max-w-3xl rounded-2xl border border-[#7c5c3c] bg-[#fbf6ec] text-[#2c221a] shadow-2xl overflow-hidden flex flex-col max-h-[88vh]">
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.22 }}
+      className="fixed inset-0 z-40 flex items-center justify-center bg-black/55 backdrop-blur-[2px] p-4"
+    >
+      <motion.div
+        initial={{ opacity: 0, scale: 0.95, y: 12 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+        className="w-full max-w-3xl rounded-2xl border border-[#7c5c3c] bg-[#fbf6ec] text-[#2c221a] shadow-2xl overflow-hidden flex flex-col max-h-[88vh]"
+      >
         <div className="flex items-center justify-between border-b border-[#e5d8c3] bg-[#f3ead8] px-6 py-4">
           <div className="flex items-center gap-2.5">
             <ShoppingBag className="w-5 h-5 text-[#2d5a3d]" />
@@ -275,7 +884,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="rounded-lg p-2 text-[#5c4938] hover:bg-[#e5d8c3] transition-colors"
+            className="rounded-lg p-2 text-[#5c4938] hover:bg-[#e5d8c3] transition-colors cursor-pointer"
             aria-label="Đóng quầy hàng"
           >
             <X className="w-5 h-5" />
@@ -310,11 +919,18 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                           vial={item.vial}
                           liquidColor={disp.liquidColor}
                           highlightColor={disp.liquidHighlight}
-                          masterwork={item.quality === 'masterwork'}
+                          quality={item.quality}
                           size={50}
                         />
                         <div className="text-xs font-bold mt-1 line-clamp-1">{disp.name}</div>
-                        <div className="text-[11px] text-[#b45309] font-semibold tabular-nums">
+                        <span
+                          className={`mt-0.5 rounded border px-1.5 py-0.5 text-[9px] font-bold ${
+                            POTION_QUALITY_META[normalizePotionQuality(item.quality)].badgeClass
+                          }`}
+                        >
+                          {POTION_QUALITY_META[normalizePotionQuality(item.quality)].label}
+                        </span>
+                        <div className="text-[11px] text-[#b45309] font-semibold tabular-nums mt-0.5">
                           {item.sellPrice} Vàng
                         </div>
                         <div className="mt-2 flex gap-1.5 w-full">
@@ -324,7 +940,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                               soundEngine.playCoin();
                               onQuickSellFromShelf(idx);
                             }}
-                            className="flex-1 rounded-lg bg-[#2d5a3d] py-1 text-[11px] font-semibold text-white hover:bg-[#234730]"
+                            className="flex-1 rounded-lg bg-[#2d5a3d] py-1 text-[11px] font-semibold text-white hover:bg-[#234730] cursor-pointer"
                           >
                             Bán Nhanh
                           </button>
@@ -333,7 +949,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                               e.stopPropagation();
                               onUpdateShelf(idx, null);
                             }}
-                            className="rounded-lg border border-[#dfd1ba] px-2 py-1 text-[11px] hover:bg-[#f3ead8]"
+                            className="rounded-lg border border-[#dfd1ba] px-2 py-1 text-[11px] hover:bg-[#f3ead8] cursor-pointer"
                           >
                             Gỡ
                           </button>
@@ -362,6 +978,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {potions.map((item) => {
                   const disp = getPotionDisplay(item);
+                  const qMeta = POTION_QUALITY_META[normalizePotionQuality(item.quality)];
                   const onShelfIdx = shelfPotionIds.indexOf(item.uid);
                   return (
                     <button
@@ -371,21 +988,28 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                         soundEngine.playBubble();
                         onUpdateShelf(selectedShelfSlot, item.uid);
                       }}
-                      className="flex items-center gap-3 rounded-xl border border-[#dfd1ba] bg-white p-2.5 text-left hover:border-[#2d5a3d] disabled:opacity-45 transition-colors"
+                      className="flex items-center gap-3 rounded-xl border border-[#dfd1ba] bg-white p-2.5 text-left hover:border-[#2d5a3d] disabled:opacity-45 transition-all duration-200 cursor-pointer"
                     >
                       <PotionBottleSVG
                         vial={item.vial}
                         liquidColor={disp.liquidColor}
                         highlightColor={disp.liquidHighlight}
-                        masterwork={item.quality === 'masterwork'}
+                        quality={item.quality}
                         size={42}
                       />
                       <div className="min-w-0 flex-1">
                         <div className="text-xs font-bold truncate">{disp.name}</div>
-                        <div className="text-[11px] text-[#5c4938] tabular-nums">
-                          {onShelfIdx !== -1
-                            ? `Đang bày ở Ô #${onShelfIdx + 1}`
-                            : `${item.sellPrice} Vàng · Nhấn để bày`}
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[11px] text-[#5c4938] tabular-nums">
+                          <span
+                            className={`rounded border px-1.5 py-0.5 text-[9px] font-bold ${qMeta.badgeClass}`}
+                          >
+                            {qMeta.shortLabel}
+                          </span>
+                          <span>
+                            {onShelfIdx !== -1
+                              ? `Đang bày ở Ô #${onShelfIdx + 1}`
+                              : `${item.sellPrice} Vàng · Nhấn để bày`}
+                          </span>
                         </div>
                       </div>
                       <Sparkles className="w-4 h-4 text-[#d97706] shrink-0" />
@@ -396,7 +1020,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
             )}
           </div>
         </div>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 };

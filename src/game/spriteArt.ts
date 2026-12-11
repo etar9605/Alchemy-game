@@ -934,7 +934,7 @@ export function getCustomAssetTexture(spriteName: string, maxAnisotropy = 4): TH
   const existing = fileTextureCache.get(spriteName);
   if (existing) return existing;
 
-  const tex = textureLoader.load(`/assets/sprites/${spriteName}.png`);
+  const tex = textureLoader.load(`/assets/sprites/${spriteName}.webp`);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = maxAnisotropy;
   tex.minFilter = THREE.LinearMipmapLinearFilter;

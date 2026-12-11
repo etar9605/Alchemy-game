@@ -1,8 +1,145 @@
 export type PlayerGender = 'female' | 'male';
 
-export type SceneId = 'shop' | 'forest' | 'brook' | 'plaza';
+export type GatheringSceneId =
+  | 'forest'
+  | 'brook'
+  | 'meadow'
+  | 'cavern'
+  | 'marsh'
+  | 'frost_peak'
+  | 'orchard'
+  | 'harbor';
+
+export type SceneId = 'shop' | 'plaza' | GatheringSceneId;
+
+export interface GatheringSceneMeta {
+  id: GatheringSceneId;
+  shortLabel: string;
+  name: string;
+  specialty: string;
+  description: string;
+  accentColor: string;
+  refreshToast: string;
+}
+
+export const GATHERING_SCENES_META: Record<GatheringSceneId, GatheringSceneMeta> = {
+  forest: {
+    id: 'forest',
+    shortLabel: 'Rừng Sương',
+    name: 'Rừng Sương Mù',
+    specialty: 'Thảo mộc, quả mọng, hạt gỗ & côn trùng rừng',
+    description:
+      'Rừng Sương cổ thụ um tùm thảo mộc, nấm rừng, quả mọng, hạt dẻ và nhiều loài côn trùng thân thiện.',
+    accentColor: '#2d5a3d',
+    refreshToast: 'Đã tìm thấy thêm thảo mộc, hạt rừng & nguyên liệu mới trong Rừng Sương!',
+  },
+  brook: {
+    id: 'brook',
+    shortLabel: 'Suối Ngọc',
+    name: 'Cầu Gỗ Suối Ngọc',
+    specialty: 'Bạc hà, rêu ngọc, hoa lưu ly & sinh vật suối',
+    description:
+      'Làn nước Suối Ngọc trong mát nuôi dưỡng lá bạc hà sương, hoa chuông xanh, ngọc rêu và cánh chuồn chuồn.',
+    accentColor: '#0f766e',
+    refreshToast: 'Dòng Suối Ngọc vừa trôi về nhiều thảo dược, rêu ngọc & khoáng suối mới!',
+  },
+  meadow: {
+    id: 'meadow',
+    shortLabel: 'Đồi Hoa',
+    name: 'Đồi Hoa Nắng Sớm',
+    specialty: 'Trăm loài hoa, cánh hoa khô, mật & phấn hoa',
+    description:
+      'Triền đồi rực rỡ ánh nắng mai nở rộ anh thảo, tử đinh hương, hoa quế, mẫu đơn, đậu biếc cùng hương phấn hoa thơm ngát.',
+    accentColor: '#db2777',
+    refreshToast: 'Gió sớm trên Đồi Hoa vừa thổi nở thêm nhiều khóm hoa tươi rực rỡ!',
+  },
+  cavern: {
+    id: 'cavern',
+    shortLabel: 'Hang Tinh Thể',
+    name: 'Hang Tinh Thể & Mỏ Quặng',
+    specialty: 'Quặng sắt, thạch anh, đá quý, than & tinh thể',
+    description:
+      'Hang đá lấp lánh thạch anh tím, hồng ngọc, quặng sắt, than đá và những mạch tinh thể ma lực cổ xưa.',
+    accentColor: '#7c3aed',
+    refreshToast: 'Ánh đèn lồng vừa soi thấy thêm mạch quặng và cụm tinh thể lấp lánh!',
+  },
+  marsh: {
+    id: 'marsh',
+    shortLabel: 'Đầm Sương',
+    name: 'Đầm Lầy Sương Đêm',
+    specialty: 'Nấm phát sáng, rễ cổ, dây leo & hoa bóng đêm',
+    description:
+      'Vùng đầm lầy tĩnh mịch phủ màn sương lam, ẩn giấu nấm bạch tuyết, dây leo lam quang, rễ sâm và bọ đêm hiếm.',
+    accentColor: '#4338ca',
+    refreshToast: 'Sương đêm lắng xuống làm lộ ra thêm nấm huỳnh quang và rễ quý quanh đầm!',
+  },
+  frost_peak: {
+    id: 'frost_peak',
+    shortLabel: 'Đỉnh Tuyết',
+    name: 'Đỉnh Tuyết & Hồ Băng',
+    specialty: 'Liên hoa băng, lan tuyết, quả băng & tinh thể lạnh',
+    description:
+      'Rặng núi tuyết phương Bắc quanh năm phủ băng trong vắt, nơi sinh trưởng Liên Hoa Băng Tuyết và Lan Băng quý hiếm.',
+    accentColor: '#0284c7',
+    refreshToast: 'Làn gió tuyết mới vừa để lộ thêm Liên Hoa Băng và tinh thể băng ngọc!',
+  },
+  orchard: {
+    id: 'orchard',
+    shortLabel: 'Vườn Quả',
+    name: 'Nông Trại & Vườn Quả',
+    specialty: 'Táo vàng, lựu đỏ, hạt dẻ, đậu xanh & gia vị',
+    description:
+      'Khu vườn trái cây và thung lũng nông trại ngập nắng, trĩu quả táo vàng, lựu ngọc, việt quất, đậu rừng và các loại hạt bùi.',
+    accentColor: '#d97706',
+    refreshToast: 'Các tán cây trong Vườn Quả vừa chín rộ thêm nhiều trái mọng và hạt bùi!',
+  },
+  harbor: {
+    id: 'harbor',
+    shortLabel: 'Bến Cảng',
+    name: 'Bến Cảng & Bãi Biển',
+    specialty: 'Vỏ ốc, san hô đỏ, muối biển, tảo & hóa thạch',
+    description:
+      'Bãi cát trắng sóng vỗ nhẹ mang theo vỏ ốc xoắn, san hô đỏ, hóa thạch cổ, muối ngọc lam và rong biển thơm mát.',
+    accentColor: '#0369a1',
+    refreshToast: 'Con sóng thủy triều vừa dạt lên bờ thêm vỏ ốc, san hô và muối biển mới!',
+  },
+};
+
+export const GATHERING_SCENE_IDS: GatheringSceneId[] = [
+  'forest',
+  'brook',
+  'meadow',
+  'cavern',
+  'marsh',
+  'frost_peak',
+  'orchard',
+  'harbor',
+];
 
 export type IngredientCategory = 'herb' | 'reagent' | 'curio' | 'arcane';
+
+export type IngredientSubType =
+  | 'flower'
+  | 'seed'
+  | 'fruit'
+  | 'plant'
+  | 'root'
+  | 'fungi'
+  | 'insect'
+  | 'mineral'
+  | 'spice';
+
+export const INGREDIENT_SUBTYPE_META: { id: IngredientSubType; label: string }[] = [
+  { id: 'flower', label: 'Hoa & Cánh hoa' },
+  { id: 'plant', label: 'Thực vật & Dây leo' },
+  { id: 'root', label: 'Rễ & Vỏ cây' },
+  { id: 'fruit', label: 'Quả & Trái mọng' },
+  { id: 'seed', label: 'Hạt & Đậu' },
+  { id: 'fungi', label: 'Nấm & Rêu' },
+  { id: 'insect', label: 'Côn trùng & Sinh vật' },
+  { id: 'mineral', label: 'Khoáng & Đá quý' },
+  { id: 'spice', label: 'Gia vị, Mật & Bột' },
+];
 
 export type HerbId =
   | 'dewmint'
@@ -118,7 +255,79 @@ export type HerbId =
   | 'opal_quartz'
   | 'chamomile'
   | 'marigold'
-  | 'lotus_pod';
+  | 'lotus_pod'
+  | 'sheep_wool'
+  | 'bird_feather'
+  | 'speckled_egg'
+  | 'conch_shell'
+  | 'iron_ore'
+  | 'sulfur_chunk'
+  | 'black_coal'
+  | 'raw_quartz'
+  | 'pine_cone'
+  | 'forest_acorn'
+  | 'tangled_root'
+  | 'wild_walnut'
+  | 'silk_cocoon'
+  | 'almond_nut'
+  | 'hazelnut_seed'
+  | 'roasted_coffee'
+  | 'pistachio_nut'
+  | 'sesame_mix'
+  | 'dried_cinnamon'
+  | 'vanilla_pod'
+  | 'dried_orange'
+  | 'dried_ginger'
+  | 'black_pepper'
+  | 'amethyst_geode'
+  | 'pyrite_cluster'
+  | 'red_coral'
+  | 'moon_diamond'
+  | 'ammonite_fossil'
+  | 'sakura_blossom'
+  | 'frost_lotus'
+  | 'pink_peony'
+  | 'red_hibiscus'
+  | 'tiger_lily'
+  | 'flame_petals'
+  | 'white_jasmine'
+  | 'black_peony'
+  | 'red_camellia'
+  | 'spider_lily'
+  | 'white_magnolia'
+  | 'honeysuckle'
+  | 'forget_me_not'
+  | 'saffron_crocus'
+  | 'jade_lotus'
+  | 'wisteria_branch'
+  | 'wild_rosebuds'
+  | 'dandelion_pile'
+  | 'thorny_vine'
+  | 'glow_vine'
+  | 'gnarled_root'
+  | 'wild_blueberry'
+  | 'dried_gourd'
+  | 'green_peapod'
+  | 'golden_grapes'
+  | 'herbal_sap'
+  | 'oak_bark'
+  | 'silver_starvine'
+  | 'yellow_primrose'
+  | 'purple_lilac'
+  | 'white_nerine'
+  | 'orange_peony'
+  | 'pink_heather'
+  | 'yellow_osmanthus'
+  | 'violet_iris_petals'
+  | 'pink_primrose'
+  | 'orange_safflower'
+  | 'parchment_lotus'
+  | 'ice_orchid'
+  | 'crimson_dried_petals'
+  | 'pink_carnation'
+  | 'ivory_petals'
+  | 'butterfly_pea'
+  | 'golden_champaca';
 
 export type VialShapeId = 'round' | 'teardrop' | 'star' | 'gourd';
 
@@ -231,6 +440,42 @@ export type PotionId =
   | 'fourteen_ancient_witch_grimoire'
   | 'sixteen_supreme_mistwood_immortal'
   | 'sixteen_celestial_prism_genesis'
+  | 'hunter_feather_wind'
+  | 'wool_hearth_salve'
+  | 'spiced_ginger_elixir'
+  | 'lunar_sulfur_tincture'
+  | 'sakura_mist_tonic'
+  | 'saffron_royal_elixir'
+  | 'starvine_healing_draught'
+  | 'osmanthus_lilac_tea'
+  | 'butterfly_pea_elixir'
+  | 'ice_orchid_champaca_serum'
+  | 'peony_camellia_blush'
+  | 'hibiscus_safflower_rubies'
+  | 'magnolia_ivory_calm'
+  | 'forget_me_not_wisteria_mist'
+  | 'dandelion_primrose_breeze'
+  | 'carnation_blueberry_cordial'
+  | 'coffee_hazelnut_focus'
+  | 'pistachio_sesame_vigor'
+  | 'walnut_gourd_vital_broth'
+  | 'conch_coral_tide_tonic'
+  | 'ammonite_quartz_clarity'
+  | 'iron_coal_blacksmith_draught'
+  | 'silk_cocoon_egg_remedy'
+  | 'spider_lily_black_peony_veil'
+  | 'flame_tiger_lily_surge'
+  | 'thorny_glow_vine_ward'
+  | 'spring_meadow_bouquet_elixir'
+  | 'roasted_nut_caravan_stamina'
+  | 'abyssal_reef_pearl_potion'
+  | 'volcanic_forge_sovereign_oil'
+  | 'twilight_wisteria_orchid_dew'
+  | 'ancient_grove_seven_roots'
+  | 'crimson_blossom_eight_nectar'
+  | 'crystal_fossil_nine_oracle'
+  | 'twelve_blossom_forest_crown'
+  | 'sixteen_grand_harvest_cosmos'
   | 'mystery_brew';
 
 export type NpcId =
@@ -240,7 +485,33 @@ export type NpcId =
   | 'ba_may'
   | 'lyra'
   | 'bram'
-  | 'aria';
+  | 'aria'
+  | 'kael'
+  | 'moc_lan'
+  | 'luc_dien'
+  | 'lao_thao'
+  | 'lancel'
+  | 'garen'
+  | 'linh_lan'
+  | 'ba_tung'
+  | 'da_huong'
+  | 'huu_dien'
+  | 'phong_vu'
+  | 'tuyet_lan';
+
+export type AcquisitionTier = 'easy' | 'medium' | 'rare' | 'npc_shop';
+
+export interface NpcShopGood {
+  id: string;
+  title: string;
+  cost: number;
+  iconImg: string;
+  description: string;
+  harvestNote: string;
+  rewards: { herbId: HerbId; amount: number }[];
+  supplyRewards?: { emptyVials?: number; labelPaper?: number };
+  upgradeUnlock?: UpgradeId;
+}
 
 export type UpgradeId =
   | 'extra_shelf'
@@ -252,7 +523,10 @@ export type UpgradeId =
   | 'brass_scale'
   | 'harvest_sickle'
   | 'alchemy_hourglass'
-  | 'enchanted_broom';
+  | 'enchanted_broom'
+  | 'divination_compass'
+  | 'astrology_lens'
+  | 'star_chime';
 
 export type TimePhase = 'MORNING' | 'AFTERNOON' | 'DUSK' | 'NIGHT';
 
@@ -287,11 +561,129 @@ export interface PotionDef {
   description: string;
 }
 
+export type PotionQuality = 'common' | 'uncommon' | 'fine' | 'epic' | 'legendary';
+
+export type LegacyPotionQuality = PotionQuality | 'standard' | 'masterwork';
+
+export interface PotionQualityMeta {
+  id: PotionQuality;
+  label: string;
+  shortLabel: string;
+  colorName: string;
+  priceMultiplier: number;
+  swatchHex: string;
+  badgeClass: string;
+  glowColor: string;
+  description: string;
+}
+
+export const POTION_QUALITY_ORDER: PotionQuality[] = [
+  'common',
+  'uncommon',
+  'fine',
+  'epic',
+  'legendary',
+];
+
+export const POTION_QUALITY_META: Record<PotionQuality, PotionQualityMeta> = {
+  common: {
+    id: 'common',
+    label: 'Phẩm Thường',
+    shortLabel: 'Thường',
+    colorName: 'Xanh Lá',
+    priceMultiplier: 1.0,
+    swatchHex: '#4ade80',
+    badgeClass: 'bg-[#dcfce7] text-[#166534] border-[#86efac]',
+    glowColor: 'rgba(74, 222, 128, 0.22)',
+    description: 'Lọ sắc Xanh Lá dịu nhẹ — dược tính ổn định, dễ dùng hằng ngày.',
+  },
+  uncommon: {
+    id: 'uncommon',
+    label: 'Trung Phẩm',
+    shortLabel: 'Trung Phẩm',
+    colorName: 'Xanh Ngọc',
+    priceMultiplier: 1.25,
+    swatchHex: '#38bdf8',
+    badgeClass: 'bg-[#e0f2fe] text-[#0369a1] border-[#7dd3fc]',
+    glowColor: 'rgba(56, 189, 248, 0.28)',
+    description: 'Lọ sắc Xanh Ngọc trong trẻo — tinh chất thanh lọc tốt (+25% giá).',
+  },
+  fine: {
+    id: 'fine',
+    label: 'Hảo Hạng',
+    shortLabel: 'Hảo Hạng',
+    colorName: 'Đỏ Hồng',
+    priceMultiplier: 1.5,
+    swatchHex: '#f43f5e',
+    badgeClass: 'bg-[#ffe4e6] text-[#be123c] border-[#fda4af]',
+    glowColor: 'rgba(244, 63, 94, 0.3)',
+    description: 'Lọ sắc Đỏ Hồng đậm đà — dược lực dồi dào, rất được ưa chuộng (+50% giá).',
+  },
+  epic: {
+    id: 'epic',
+    label: 'Cực Phẩm',
+    shortLabel: 'Cực Phẩm',
+    colorName: 'Tím Huyền',
+    priceMultiplier: 1.85,
+    swatchHex: '#a855f7',
+    badgeClass: 'bg-[#f3e8ff] text-[#6b21a8] border-[#d8b4fe]',
+    glowColor: 'rgba(168, 85, 247, 0.42)',
+    description: 'Lọ sắc Tím Huyền ảo — hội tụ ma lực sâu lắng hiếm có (+85% giá).',
+  },
+  legendary: {
+    id: 'legendary',
+    label: 'Thượng Phẩm',
+    shortLabel: 'Thượng Phẩm',
+    colorName: 'Vàng Kim',
+    priceMultiplier: 2.4,
+    swatchHex: '#f59e0b',
+    badgeClass: 'bg-[#fef3c7] text-[#b45309] border-[#fcd34d]',
+    glowColor: 'rgba(245, 158, 11, 0.55)',
+    description: 'Lọ sắc Vàng Kim quý hiếm nhất — kiệt tác giả kim lấp lánh (+140% giá)!',
+  },
+};
+
+export function normalizePotionQuality(q?: LegacyPotionQuality): PotionQuality {
+  if (q === 'legendary' || q === 'masterwork') return 'legendary';
+  if (q === 'epic') return 'epic';
+  if (q === 'fine') return 'fine';
+  if (q === 'uncommon') return 'uncommon';
+  return 'common';
+}
+
+export function rollPotionQuality(
+  ingredients: HerbId[],
+  isExactRecipe: boolean,
+  hasCopperCauldron: boolean,
+  hasBrassScale: boolean,
+): PotionQuality {
+  let score = 0;
+  if (isExactRecipe) score += 16;
+  score += Math.min(28, Math.max(0, ingredients.length - 2) * 4);
+  for (const id of ingredients) {
+    const h = HERBS[id];
+    if (!h) continue;
+    if (h.category === 'arcane') score += 11;
+    else if (h.category === 'curio') score += 5;
+    else if (h.category === 'reagent') score += 3;
+  }
+  if (hasCopperCauldron) score += 14;
+  if (hasBrassScale) score += 12;
+
+  // Add gentle luck variance so every brew has excitement
+  const luck = Math.random() * 58 + score;
+  if (luck >= 96) return 'legendary';
+  if (luck >= 76) return 'epic';
+  if (luck >= 56) return 'fine';
+  if (luck >= 36) return 'uncommon';
+  return 'common';
+}
+
 export interface PotionItem {
   uid: string;
   potionId: PotionId;
   vial: VialShapeId;
-  quality: 'standard' | 'masterwork';
+  quality: PotionQuality;
   sellPrice: number;
   customName?: string;
   customColor?: string;
@@ -326,6 +718,10 @@ export interface NpcDef {
   stories: NpcStoryLine[][];
   orders: NpcOrder[];
   homePos: { x: number; z: number };
+  shopTitle?: string;
+  shopIntro?: string;
+  shopGoods?: NpcShopGood[];
+  sellsFurniture?: boolean;
 }
 
 export interface UpgradeDef {
@@ -335,6 +731,7 @@ export interface UpgradeDef {
   iconImg: string;
   description: string;
   effectLabel: string;
+  vendorOnlyNpcId?: NpcId;
 }
 
 export interface ShopDecorDef {
@@ -343,6 +740,7 @@ export interface ShopDecorDef {
   img: string;
   category: 'furniture' | 'decor' | 'gear' | 'tool';
   defaultSizePx: number;
+  price: number;
 }
 
 export interface PlacedShopItem {
@@ -354,6 +752,20 @@ export interface PlacedShopItem {
   flipped?: boolean;
 }
 
+export interface ShopEntityPlacement {
+  xPercent: number;
+  yPercent: number;
+  scale: number;
+  flipped?: boolean;
+}
+
+export interface PlacedShopPotion {
+  potionUid: string;
+  xPercent: number;
+  yPercent: number;
+  scale: number;
+}
+
 export interface SaveData {
   gender: PlayerGender;
   day: number;
@@ -362,11 +774,17 @@ export interface SaveData {
   herbs: Record<HerbId, number>;
   potions: PotionItem[];
   shelfPotionIds: (string | null)[];
+  placedPotions: PlacedShopPotion[];
   discoveredPotions: PotionId[];
   npcHearts: Record<NpcId, number>;
   npcStoryIndex: Record<NpcId, number>;
   upgrades: UpgradeId[];
   shopDecor: PlacedShopItem[];
+  ownedDecor: Record<string, number>;
+  playerPlacement: ShopEntityPlacement;
+  cauldronPlacement: ShopEntityPlacement;
+  emptyVials: number;
+  labelPaper: number;
   totalSold: number;
   totalBrewed: number;
 }
@@ -377,7 +795,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Lá Bạc Hà Sương',
     subtitle: 'Thanh mát & hồi phục',
     category: 'herb',
-    iconImg: '/assets/sprites/herb_dewmint.png',
+    iconImg: '/assets/sprites/herb_dewmint.webp',
     color: '#34d399',
     accentColor: '#a7f3d0',
     zone: 'Bờ suối Rừng Sương',
@@ -388,7 +806,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Nấm Đỏ Đốm',
     subtitle: 'Sinh lực dồi dào',
     category: 'herb',
-    iconImg: '/assets/sprites/herb_crimson_cap.png',
+    iconImg: '/assets/sprites/herb_crimson_cap.webp',
     color: '#ef4444',
     accentColor: '#fecaca',
     zone: 'Gốc sồi cổ thụ',
@@ -399,7 +817,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Hoa Ánh Trăng',
     subtitle: 'Ma lực & tĩnh tâm',
     category: 'herb',
-    iconImg: '/assets/sprites/herb_moonbloom.png',
+    iconImg: '/assets/sprites/herb_moonbloom.webp',
     color: '#818cf8',
     accentColor: '#e0e7ff',
     zone: 'Bãi đá cổ phía Tây',
@@ -410,7 +828,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Quả Mọng Lửa',
     subtitle: 'Ấm áp & can đảm',
     category: 'herb',
-    iconImg: '/assets/sprites/herb_emberberry.png',
+    iconImg: '/assets/sprites/herb_emberberry.webp',
     color: '#f97316',
     accentColor: '#fed7aa',
     zone: 'Bụi cây nắng ấm',
@@ -421,7 +839,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Rêu Tinh Thể',
     subtitle: 'Thanh tẩy & sáng suốt',
     category: 'herb',
-    iconImg: '/assets/sprites/herb_crystal_moss.png',
+    iconImg: '/assets/sprites/herb_crystal_moss.webp',
     color: '#2dd4bf',
     accentColor: '#ccfbf1',
     zone: 'Đá rêu gần suối',
@@ -432,7 +850,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Mật Ong Rừng',
     subtitle: 'Ngọt dịu & kết tinh',
     category: 'herb',
-    iconImg: '/assets/sprites/herb_wild_honey.png',
+    iconImg: '/assets/sprites/herb_wild_honey.webp',
     color: '#f59e0b',
     accentColor: '#fef3c7',
     zone: 'Tổ ong rìa rừng',
@@ -443,7 +861,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Hoa Chuông Xanh',
     subtitle: 'Mát lành & thanh âm',
     category: 'herb',
-    iconImg: '/assets/sprites/herb_bluebell.png',
+    iconImg: '/assets/sprites/herb_bluebell.webp',
     color: '#60a5fa',
     accentColor: '#dbeafe',
     zone: 'Thảm cỏ rìa suối',
@@ -454,7 +872,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Hướng Dương Nắng',
     subtitle: 'Rạng rỡ & hồi sức',
     category: 'herb',
-    iconImg: '/assets/sprites/herb_sunflower.png',
+    iconImg: '/assets/sprites/herb_sunflower.webp',
     color: '#facc15',
     accentColor: '#fef9c3',
     zone: 'Trảng cỏ đón nắng',
@@ -465,7 +883,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Lan Đêm Tinh Tú',
     subtitle: 'Huyền bí & sâu lắng',
     category: 'herb',
-    iconImg: '/assets/sprites/herb_night_orchid.png',
+    iconImg: '/assets/sprites/herb_night_orchid.webp',
     color: '#7c3aed',
     accentColor: '#ede9fe',
     zone: 'Bóng râm rừng sâu',
@@ -476,7 +894,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Cỏ Bốn Lá',
     subtitle: 'May mắn & bình an',
     category: 'herb',
-    iconImg: '/assets/sprites/herb_clover.png',
+    iconImg: '/assets/sprites/herb_clover.webp',
     color: '#22c55e',
     accentColor: '#dcfce7',
     zone: 'Bờ cỏ xanh gần cầu',
@@ -487,7 +905,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Lá Bạc Sương',
     subtitle: 'Tĩnh lặng & bảo hộ',
     category: 'herb',
-    iconImg: '/assets/sprites/herb_silverleaf.png',
+    iconImg: '/assets/sprites/herb_silverleaf.webp',
     color: '#94a3b8',
     accentColor: '#e2e8f0',
     zone: 'Bụi cây sương phủ',
@@ -498,7 +916,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Rễ Nhân Sâm Rừng',
     subtitle: 'Bồi bổ nguyên khí',
     category: 'herb',
-    iconImg: '/assets/sprites/herb_mandrake.png',
+    iconImg: '/assets/sprites/herb_mandrake.webp',
     color: '#d97706',
     accentColor: '#fde68a',
     zone: 'Đất ẩm dưới gốc sồi',
@@ -509,7 +927,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Dương Xỉ Phát Sáng',
     subtitle: 'Soi sáng & thanh lọc',
     category: 'herb',
-    iconImg: '/assets/sprites/herb_glowfern.png',
+    iconImg: '/assets/sprites/herb_glowfern.webp',
     color: '#84cc16',
     accentColor: '#ecfccb',
     zone: 'Khe đá ẩm ướt',
@@ -520,7 +938,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Cành Tầm Xuân Gai',
     subtitle: 'Kiên cường & hộ thân',
     category: 'herb',
-    iconImg: '/assets/sprites/herb_briar.png',
+    iconImg: '/assets/sprites/herb_briar.webp',
     color: '#a16207',
     accentColor: '#fef3c7',
     zone: 'Rìa rừng phía Tây',
@@ -531,7 +949,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Táo Vàng Rừng Thiêng',
     subtitle: 'Ngọt thanh & trường thọ',
     category: 'herb',
-    iconImg: '/assets/sprites/herb_golden_apple.png',
+    iconImg: '/assets/sprites/herb_golden_apple.webp',
     color: '#eab308',
     accentColor: '#fef08a',
     zone: 'Cây táo cổ thụ',
@@ -542,7 +960,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Quả Mọng Băng Giá',
     subtitle: 'Mát lạnh & giữ tỉnh táo',
     category: 'herb',
-    iconImg: '/assets/sprites/herb_frostberry.png',
+    iconImg: '/assets/sprites/herb_frostberry.webp',
     color: '#38bdf8',
     accentColor: '#e0f2fe',
     zone: 'Bụi cây gió bắc',
@@ -553,7 +971,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Hạt Dẻ Rừng Gai',
     subtitle: 'Bùi béo & vững chãi',
     category: 'herb',
-    iconImg: '/assets/sprites/herb_chestnut.png',
+    iconImg: '/assets/sprites/herb_chestnut.webp',
     color: '#92400e',
     accentColor: '#fed7aa',
     zone: 'Dưới tán cây dẻ',
@@ -564,7 +982,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Lựu Đỏ Ngọc Bích',
     subtitle: 'Tái tạo & hồng hào',
     category: 'herb',
-    iconImg: '/assets/sprites/herb_pomegranate.png',
+    iconImg: '/assets/sprites/herb_pomegranate.webp',
     color: '#be123c',
     accentColor: '#fecdd3',
     zone: 'Vườn hoang phía Nam',
@@ -575,7 +993,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Bột Muối Ánh Trăng',
     subtitle: 'Khoáng chất tĩnh tâm',
     category: 'reagent',
-    iconImg: '/assets/sprites/reagent_moondust.png',
+    iconImg: '/assets/sprites/reagent_moondust.webp',
     color: '#94a3b8',
     accentColor: '#e2e8f0',
     zone: 'Bờ đá Suối Ngọc',
@@ -586,7 +1004,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Phấn Hoa Nắng Vàng',
     subtitle: 'Nhụy hoa ấm áp',
     category: 'reagent',
-    iconImg: '/assets/sprites/reagent_sun_pollen.png',
+    iconImg: '/assets/sprites/reagent_sun_pollen.webp',
     color: '#f59e0b',
     accentColor: '#fef3c7',
     zone: 'Trảng cỏ Rừng Sương',
@@ -597,7 +1015,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Bột Thảo Mộc Xay',
     subtitle: 'Tinh chất cô đặc',
     category: 'reagent',
-    iconImg: '/assets/sprites/reagent_herb_powder.png',
+    iconImg: '/assets/sprites/reagent_herb_powder.webp',
     color: '#65a30d',
     accentColor: '#ecfccb',
     zone: 'Rừng Sương Mù',
@@ -608,7 +1026,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Bột Tinh Tú Lam Tím',
     subtitle: 'Ánh sao huyền bí',
     category: 'reagent',
-    iconImg: '/assets/sprites/reagent_star_ash.png',
+    iconImg: '/assets/sprites/reagent_star_ash.webp',
     color: '#6366f1',
     accentColor: '#e0e7ff',
     zone: 'Khe đá ánh trăng',
@@ -619,7 +1037,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Tinh Thể Băng Ngọc',
     subtitle: 'Khoáng thạch thanh mát',
     category: 'reagent',
-    iconImg: '/assets/sprites/reagent_ice_crystal.png',
+    iconImg: '/assets/sprites/reagent_ice_crystal.webp',
     color: '#38bdf8',
     accentColor: '#e0f2fe',
     zone: 'Hốc đá Suối Ngọc',
@@ -630,7 +1048,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Vỏ Quế Rừng Cuộn',
     subtitle: 'Thơm cay & ấm bụng',
     category: 'reagent',
-    iconImg: '/assets/sprites/reagent_cinnamon_bark.png',
+    iconImg: '/assets/sprites/reagent_cinnamon_bark.webp',
     color: '#b45309',
     accentColor: '#fde68a',
     zone: 'Thân cây sồi già',
@@ -641,7 +1059,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Vỏ Xà Cừ Suối Ngọc',
     subtitle: 'Thanh tẩy & sáng trong',
     category: 'reagent',
-    iconImg: '/assets/sprites/reagent_pearl_shell.png',
+    iconImg: '/assets/sprites/reagent_pearl_shell.webp',
     color: '#f472b6',
     accentColor: '#fce7f3',
     zone: 'Bờ cát Suối Ngọc',
@@ -652,7 +1070,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Lát Rễ Bạch Mộc',
     subtitle: 'Ngọt thanh & dịu êm',
     category: 'reagent',
-    iconImg: '/assets/sprites/reagent_sweet_root.png',
+    iconImg: '/assets/sprites/reagent_sweet_root.webp',
     color: '#d6b382',
     accentColor: '#fef3c7',
     zone: 'Đất mùn Rừng Sương',
@@ -663,7 +1081,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Vụn Gỗ Tuyết Tùng',
     subtitle: 'Hương gỗ trầm ấm',
     category: 'reagent',
-    iconImg: '/assets/sprites/reagent_cedar_chips.png',
+    iconImg: '/assets/sprites/reagent_cedar_chips.webp',
     color: '#9a3412',
     accentColor: '#ffedd5',
     zone: 'Gốc thông cổ thụ',
@@ -674,7 +1092,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Cánh Hoa Hồng Khô',
     subtitle: 'Sắc hồng & hương thơm',
     category: 'reagent',
-    iconImg: '/assets/sprites/reagent_dried_petals.png',
+    iconImg: '/assets/sprites/reagent_dried_petals.webp',
     color: '#e11d48',
     accentColor: '#ffe4e6',
     zone: 'Vườn hoa rìa rừng',
@@ -685,7 +1103,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Muối Vàng Tinh Khiết',
     subtitle: 'Kết tinh lấp lánh',
     category: 'reagent',
-    iconImg: '/assets/sprites/reagent_golden_salt.png',
+    iconImg: '/assets/sprites/reagent_golden_salt.webp',
     color: '#eab308',
     accentColor: '#fef9c3',
     zone: 'Ghềnh đá Suối Ngọc',
@@ -696,7 +1114,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Nhựa Hổ Phách Rừng',
     subtitle: 'Bền bỉ & phục hồi',
     category: 'reagent',
-    iconImg: '/assets/sprites/reagent_amber_resin.png',
+    iconImg: '/assets/sprites/reagent_amber_resin.webp',
     color: '#d97706',
     accentColor: '#fef3c7',
     zone: 'Nhựa thông hóa thạch',
@@ -707,7 +1125,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Hạt Bạch Đậu Khấu',
     subtitle: 'Thơm thanh & an thần',
     category: 'reagent',
-    iconImg: '/assets/sprites/reagent_cardamom_seed.png',
+    iconImg: '/assets/sprites/reagent_cardamom_seed.webp',
     color: '#84cc16',
     accentColor: '#ecfccb',
     zone: 'Bụi cây rìa rừng',
@@ -718,7 +1136,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Than Hồng Rừng Sâu',
     subtitle: 'Giữ lửa bền bỉ',
     category: 'reagent',
-    iconImg: '/assets/sprites/reagent_ember_coal.png',
+    iconImg: '/assets/sprites/reagent_ember_coal.webp',
     color: '#ea580c',
     accentColor: '#fed7aa',
     zone: 'Lò rèn & bìa rừng',
@@ -729,7 +1147,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Vảy Cá Suối Bạc',
     subtitle: 'Nhẹ nhàng & linh hoạt',
     category: 'reagent',
-    iconImg: '/assets/sprites/reagent_silver_scale.png',
+    iconImg: '/assets/sprites/reagent_silver_scale.webp',
     color: '#60a5fa',
     accentColor: '#dbeafe',
     zone: 'Làn nước Suối Ngọc',
@@ -740,7 +1158,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Tro Thảo Mộc Trắng',
     subtitle: 'Cân bằng dược tính',
     category: 'reagent',
-    iconImg: '/assets/sprites/reagent_white_ash.png',
+    iconImg: '/assets/sprites/reagent_white_ash.webp',
     color: '#a8a29e',
     accentColor: '#f5f5f4',
     zone: 'Tro gỗ tầm xuân',
@@ -751,7 +1169,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Bột Hồng Ngọc Lấp Lánh',
     subtitle: 'Sinh lực rực rỡ',
     category: 'reagent',
-    iconImg: '/assets/sprites/reagent_ruby_dust.png',
+    iconImg: '/assets/sprites/reagent_ruby_dust.webp',
     color: '#e11d48',
     accentColor: '#ffe4e6',
     zone: 'Vách đá ánh đỏ',
@@ -762,7 +1180,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Bó Oải Hương Tím',
     subtitle: 'Êm dịu giấc ngủ',
     category: 'herb',
-    iconImg: '/assets/sprites/herb_lavender.png',
+    iconImg: '/assets/sprites/herb_lavender.webp',
     color: '#8b5cf6',
     accentColor: '#ede9fe',
     zone: 'Đồi gió Rừng Sương',
@@ -773,7 +1191,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Tinh Thể Ngọc Lục Bảo',
     subtitle: 'Bảo hộ & sinh khí',
     category: 'reagent',
-    iconImg: '/assets/sprites/reagent_emerald_shard.png',
+    iconImg: '/assets/sprites/reagent_emerald_shard.webp',
     color: '#10b981',
     accentColor: '#d1fae5',
     zone: 'Động đá xanh Suối Ngọc',
@@ -784,7 +1202,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Bụi Đá Hắc Diệu',
     subtitle: 'Hấp thụ tà khí',
     category: 'reagent',
-    iconImg: '/assets/sprites/reagent_obsidian_dust.png',
+    iconImg: '/assets/sprites/reagent_obsidian_dust.webp',
     color: '#334155',
     accentColor: '#cbd5e1',
     zone: 'Hầm đá cổ phía Tây',
@@ -795,7 +1213,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Tổ Sáp Mật Vàng',
     subtitle: 'Ngọt ngào bồi bổ',
     category: 'herb',
-    iconImg: '/assets/sprites/herb_honeycomb.png',
+    iconImg: '/assets/sprites/herb_honeycomb.webp',
     color: '#f59e0b',
     accentColor: '#fef3c7',
     zone: 'Tán sồi mật ong',
@@ -806,7 +1224,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Lông Vũ Chim Trời Lam',
     subtitle: 'Khinh công nhẹ bước',
     category: 'reagent',
-    iconImg: '/assets/sprites/reagent_sky_feather.png',
+    iconImg: '/assets/sprites/reagent_sky_feather.webp',
     color: '#0ea5e9',
     accentColor: '#e0f2fe',
     zone: 'Ngọn đồi gió Suối Ngọc',
@@ -817,7 +1235,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Hoa Hồi & Đinh Hương',
     subtitle: 'Thơm nồng ấm áp',
     category: 'herb',
-    iconImg: '/assets/sprites/herb_star_anise.png',
+    iconImg: '/assets/sprites/herb_star_anise.webp',
     color: '#92400e',
     accentColor: '#fde68a',
     zone: 'Rừng thông cổ',
@@ -828,7 +1246,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Nấm Bạch Tuyết Phát Sáng',
     subtitle: 'Ẩn mình trong sương',
     category: 'herb',
-    iconImg: '/assets/sprites/herb_ghost_shroom.png',
+    iconImg: '/assets/sprites/herb_ghost_shroom.webp',
     color: '#e2e8f0',
     accentColor: '#f8fafc',
     zone: 'Thân gỗ mục Rừng Sương',
@@ -839,7 +1257,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Vỏ Gỗ Đồng Bào Mỏng',
     subtitle: 'Giữ lửa dược liệu',
     category: 'reagent',
-    iconImg: '/assets/sprites/reagent_copper_curls.png',
+    iconImg: '/assets/sprites/reagent_copper_curls.webp',
     color: '#c2410c',
     accentColor: '#ffedd5',
     zone: 'Xưởng mộc bìa rừng',
@@ -850,7 +1268,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Việt Quất Đêm Rừng',
     subtitle: 'Tăng thị lực đêm',
     category: 'herb',
-    iconImg: '/assets/sprites/herb_night_berry.png',
+    iconImg: '/assets/sprites/herb_night_berry.webp',
     color: '#3730a3',
     accentColor: '#c7d2fe',
     zone: 'Bụi rậm sườn đồi',
@@ -861,7 +1279,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Vỏ Trứng Chim Đêm Đốm',
     subtitle: 'Khoáng chất phòng hộ',
     category: 'reagent',
-    iconImg: '/assets/sprites/reagent_moon_eggshell.png',
+    iconImg: '/assets/sprites/reagent_moon_eggshell.webp',
     color: '#d6d3d1',
     accentColor: '#fafaf9',
     zone: 'Tổ chim bỏ trống',
@@ -872,7 +1290,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Muối Ngọc Lam Tinh Khiết',
     subtitle: 'Thanh lọc tâm trí',
     category: 'reagent',
-    iconImg: '/assets/sprites/reagent_sea_salt.png',
+    iconImg: '/assets/sprites/reagent_sea_salt.webp',
     color: '#2dd4bf',
     accentColor: '#ccfbf1',
     zone: 'Mạch khoáng Suối Ngọc',
@@ -883,7 +1301,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Rễ Xô Thơm Cổ Thụ',
     subtitle: 'Cường hóa gân cốt',
     category: 'herb',
-    iconImg: '/assets/sprites/herb_sage_root.png',
+    iconImg: '/assets/sprites/herb_sage_root.webp',
     color: '#84cc16',
     accentColor: '#ecfccb',
     zone: 'Gốc cây đại thụ',
@@ -894,7 +1312,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Cánh Hoa Hồng Nhung Đỏ',
     subtitle: 'Hồi phục sắc khí',
     category: 'herb',
-    iconImg: '/assets/sprites/herb_crimson_rose.png',
+    iconImg: '/assets/sprites/herb_crimson_rose.webp',
     color: '#be123c',
     accentColor: '#ffe4e6',
     zone: 'Vườn hồng sau tiệm',
@@ -905,7 +1323,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Đá Thạch Anh Vàng Nắng',
     subtitle: 'Tăng sinh khí ấm',
     category: 'reagent',
-    iconImg: '/assets/sprites/reagent_citrine_chunk.png',
+    iconImg: '/assets/sprites/reagent_citrine_chunk.webp',
     color: '#eab308',
     accentColor: '#fef9c3',
     zone: 'Bãi đá nắng Suối Ngọc',
@@ -916,7 +1334,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Muối Hồng Pha Lê Mịn',
     subtitle: 'Dịu nhẹ & may mắn',
     category: 'reagent',
-    iconImg: '/assets/sprites/reagent_rose_salt.png',
+    iconImg: '/assets/sprites/reagent_rose_salt.webp',
     color: '#f472b6',
     accentColor: '#fce7f3',
     zone: 'Hang muối cổ phía Đông',
@@ -927,7 +1345,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Vỏ Bọ Rùa Đỏ Chấm',
     subtitle: 'May mắn & nhẹ nhàng',
     category: 'curio',
-    iconImg: '/assets/sprites/curio_ladybug_shell.png',
+    iconImg: '/assets/sprites/curio_ladybug_shell.webp',
     color: '#ef4444',
     accentColor: '#fecaca',
     zone: 'Bụi hoa dại Rừng Sương',
@@ -938,7 +1356,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Nhộng Đom Đóm Phát Quang',
     subtitle: 'Thắp sáng màn đêm',
     category: 'curio',
-    iconImg: '/assets/sprites/curio_glow_grub.png',
+    iconImg: '/assets/sprites/curio_glow_grub.webp',
     color: '#22d3ee',
     accentColor: '#cffafe',
     zone: 'Hang rêu Suối Ngọc',
@@ -949,7 +1367,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Cánh Bướm Lam Điểm Vàng',
     subtitle: 'Giấc mộng êm đềm',
     category: 'curio',
-    iconImg: '/assets/sprites/curio_morpho_wing.png',
+    iconImg: '/assets/sprites/curio_morpho_wing.webp',
     color: '#3b82f6',
     accentColor: '#dbeafe',
     zone: 'Thung lũng hoa rừng',
@@ -960,7 +1378,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Chân Bọ Đen Gai Nhọn',
     subtitle: 'Bám đá leo vách',
     category: 'curio',
-    iconImg: '/assets/sprites/curio_shadow_leg.png',
+    iconImg: '/assets/sprites/curio_shadow_leg.webp',
     color: '#334155',
     accentColor: '#94a3b8',
     zone: 'Hốc đá tối Rừng Sương',
@@ -971,7 +1389,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Hổ Phách Hóa Thạch Cổ',
     subtitle: 'Trường tồn thời gian',
     category: 'curio',
-    iconImg: '/assets/sprites/curio_fossil_amber.png',
+    iconImg: '/assets/sprites/curio_fossil_amber.webp',
     color: '#d97706',
     accentColor: '#fef3c7',
     zone: 'Rễ cổ thụ nghìn năm',
@@ -982,7 +1400,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Lông Bọ Cánh Vàng Khô',
     subtitle: 'Nhanh nhẹn tinh tế',
     category: 'curio',
-    iconImg: '/assets/sprites/curio_amber_fern.png',
+    iconImg: '/assets/sprites/curio_amber_fern.webp',
     color: '#b45309',
     accentColor: '#fde68a',
     zone: 'Bờ cát Suối Ngọc',
@@ -993,7 +1411,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Sừng Bọ Kẹp Ánh Tím',
     subtitle: 'Sức mạnh giáp trụ',
     category: 'curio',
-    iconImg: '/assets/sprites/curio_stag_horn.png',
+    iconImg: '/assets/sprites/curio_stag_horn.webp',
     color: '#7c3aed',
     accentColor: '#ede9fe',
     zone: 'Thân sồi già Rừng Sương',
@@ -1004,7 +1422,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Kén Tằm Trắng Mềm',
     subtitle: 'Liền sẹo & êm da',
     category: 'curio',
-    iconImg: '/assets/sprites/curio_silk_larva.png',
+    iconImg: '/assets/sprites/curio_silk_larva.webp',
     color: '#e5e7eb',
     accentColor: '#ffffff',
     zone: 'Vòm lá dâu Rừng Sương',
@@ -1015,7 +1433,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Giáp Cuốn Ngọc Bích',
     subtitle: 'Khiên chắn bền bỉ',
     category: 'curio',
-    iconImg: '/assets/sprites/curio_jade_carapace.png',
+    iconImg: '/assets/sprites/curio_jade_carapace.webp',
     color: '#059669',
     accentColor: '#d1fae5',
     zone: 'Lớp lá mục ẩm ướt',
@@ -1026,7 +1444,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Đốt Bọ Cạp Tím Khử Độc',
     subtitle: 'Lấy độc trị độc',
     category: 'curio',
-    iconImg: '/assets/sprites/curio_amethyst_stinger.png',
+    iconImg: '/assets/sprites/curio_amethyst_stinger.webp',
     color: '#6b21a8',
     accentColor: '#f3e8ff',
     zone: 'Bãi đá khô phía Bắc',
@@ -1037,7 +1455,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Cánh Chuồn Chuồn Trong Suốt',
     subtitle: 'Lướt gió trên nước',
     category: 'curio',
-    iconImg: '/assets/sprites/curio_dew_wing.png',
+    iconImg: '/assets/sprites/curio_dew_wing.webp',
     color: '#93c5fd',
     accentColor: '#eff6ff',
     zone: 'Mặt nước Suối Ngọc',
@@ -1048,7 +1466,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Vảy Khoáng Lấp Lánh Xanh',
     subtitle: 'Khuếch đại ma lực',
     category: 'curio',
-    iconImg: '/assets/sprites/curio_prism_flakes.png',
+    iconImg: '/assets/sprites/curio_prism_flakes.webp',
     color: '#14b8a6',
     accentColor: '#ccfbf1',
     zone: 'Đáy cát Suối Ngọc',
@@ -1059,7 +1477,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Càng Bọ Ngựa Lá Xanh',
     subtitle: 'Phản xạ chớp nhoáng',
     category: 'curio',
-    iconImg: '/assets/sprites/curio_mantis_claw.png',
+    iconImg: '/assets/sprites/curio_mantis_claw.webp',
     color: '#65a30d',
     accentColor: '#ecfccb',
     zone: 'Bụi cỏ cao Rừng Sương',
@@ -1070,7 +1488,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Xác Ve Sầu Ánh Đồng',
     subtitle: 'Thanh âm & tỉnh táo',
     category: 'curio',
-    iconImg: '/assets/sprites/curio_bronze_cicada.png',
+    iconImg: '/assets/sprites/curio_bronze_cicada.webp',
     color: '#b45309',
     accentColor: '#fef3c7',
     zone: 'Vỏ cây thông mùa hạ',
@@ -1081,7 +1499,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Tơ Nhện Băng & Nanh Bạc',
     subtitle: 'Kết dính ma pháp',
     category: 'curio',
-    iconImg: '/assets/sprites/curio_frost_fang.png',
+    iconImg: '/assets/sprites/curio_frost_fang.webp',
     color: '#64748b',
     accentColor: '#f1f5f9',
     zone: 'Hốc đá sương mù',
@@ -1092,7 +1510,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Giáp Bọ Tê Giác Nâu',
     subtitle: 'Sức mạnh phi thường',
     category: 'curio',
-    iconImg: '/assets/sprites/curio_rhino_shell.png',
+    iconImg: '/assets/sprites/curio_rhino_shell.webp',
     color: '#78350f',
     accentColor: '#fed7aa',
     zone: 'Khúc gỗ sồi mục',
@@ -1103,7 +1521,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Củ Sâm Tinh Tú Tím',
     subtitle: 'Hồi sinh ma lực',
     category: 'arcane',
-    iconImg: '/assets/sprites/arcane_astral_root.png',
+    iconImg: '/assets/sprites/arcane_astral_root.webp',
     color: '#a855f7',
     accentColor: '#f3e8ff',
     zone: 'Mạch ngầm Rừng Sương',
@@ -1114,7 +1532,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Dương Xỉ Tuyết Băng',
     subtitle: 'Thanh mát cực độ',
     category: 'arcane',
-    iconImg: '/assets/sprites/arcane_frost_fern.png',
+    iconImg: '/assets/sprites/arcane_frost_fern.webp',
     color: '#38bdf8',
     accentColor: '#e0f2fe',
     zone: 'Thác lạnh Suối Ngọc',
@@ -1125,7 +1543,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Tảo Gai Đỏ Suối Thiêng',
     subtitle: 'Tái tạo khí huyết',
     category: 'arcane',
-    iconImg: '/assets/sprites/arcane_crimson_kelp.png',
+    iconImg: '/assets/sprites/arcane_crimson_kelp.webp',
     color: '#e11d48',
     accentColor: '#ffe4e6',
     zone: 'Lòng Suối Ngọc sâu',
@@ -1136,7 +1554,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Dây Leo Lục Xà Cuộn',
     subtitle: 'Dẻo dai bền sức',
     category: 'arcane',
-    iconImg: '/assets/sprites/arcane_serpent_vine.png',
+    iconImg: '/assets/sprites/arcane_serpent_vine.webp',
     color: '#10b981',
     accentColor: '#d1fae5',
     zone: 'Cổ thụ tầng sâu',
@@ -1147,7 +1565,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Bột Tinh Vân Lam Tím',
     subtitle: 'Phép thuật cao cấp',
     category: 'arcane',
-    iconImg: '/assets/sprites/arcane_nebula_powder.png',
+    iconImg: '/assets/sprites/arcane_nebula_powder.webp',
     color: '#8b5cf6',
     accentColor: '#ede9fe',
     zone: 'Đài đá sao Rừng Sương',
@@ -1158,7 +1576,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Tro Than Đỏ Lửa Thiêng',
     subtitle: 'Giữ nhiệt bất tận',
     category: 'arcane',
-    iconImg: '/assets/sprites/arcane_cinder_ash.png',
+    iconImg: '/assets/sprites/arcane_cinder_ash.webp',
     color: '#f97316',
     accentColor: '#ffedd5',
     zone: 'Tro lò giả kim cổ',
@@ -1169,7 +1587,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Bụi Cầu Vồng Đêm Đen',
     subtitle: 'Biến hóa sắc màu',
     category: 'arcane',
-    iconImg: '/assets/sprites/arcane_prism_soot.png',
+    iconImg: '/assets/sprites/arcane_prism_soot.webp',
     color: '#6366f1',
     accentColor: '#e0e7ff',
     zone: 'Hang tinh thể tối',
@@ -1180,7 +1598,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Bào Tử Nấm Lục Huỳnh Quang',
     subtitle: 'Tăng sinh trưởng',
     category: 'arcane',
-    iconImg: '/assets/sprites/arcane_glow_spores.png',
+    iconImg: '/assets/sprites/arcane_glow_spores.webp',
     color: '#84cc16',
     accentColor: '#ecfccb',
     zone: 'Thảm rêu phát sáng',
@@ -1191,7 +1609,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Cánh Hoa Hắc Ngọc Sao',
     subtitle: 'Màn đêm huyền bí',
     category: 'arcane',
-    iconImg: '/assets/sprites/arcane_midnight_petal.png',
+    iconImg: '/assets/sprites/arcane_midnight_petal.webp',
     color: '#1e293b',
     accentColor: '#fef08a',
     zone: 'Bụi hoa đêm Rừng Sương',
@@ -1202,7 +1620,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Liên Hoa Băng Tinh Thể',
     subtitle: 'An thần tuyệt đối',
     category: 'arcane',
-    iconImg: '/assets/sprites/arcane_glacial_lotus.png',
+    iconImg: '/assets/sprites/arcane_glacial_lotus.webp',
     color: '#0ea5e9',
     accentColor: '#e0f2fe',
     zone: 'Hồ băng thượng nguồn',
@@ -1213,7 +1631,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Lan Tiên Hồng Ánh Vàng',
     subtitle: 'Mê hoặc & tinh túy',
     category: 'arcane',
-    iconImg: '/assets/sprites/arcane_fairy_orchid.png',
+    iconImg: '/assets/sprites/arcane_fairy_orchid.webp',
     color: '#db2777',
     accentColor: '#fce7f3',
     zone: 'Gốc cây tiên Rừng Sương',
@@ -1224,7 +1642,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Sen Đá Ngọc Trăng Non',
     subtitle: 'Trữ nước thanh lọc',
     category: 'arcane',
-    iconImg: '/assets/sprites/arcane_moon_succulent.png',
+    iconImg: '/assets/sprites/arcane_moon_succulent.webp',
     color: '#6ee7b7',
     accentColor: '#ecfdf5',
     zone: 'Khe đá ẩm Suối Ngọc',
@@ -1235,7 +1653,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Vỏ Bọ Cánh Cứng Lục Bảo',
     subtitle: 'Hộ mệnh bất khả xâm phạm',
     category: 'arcane',
-    iconImg: '/assets/sprites/arcane_emerald_scarab.png',
+    iconImg: '/assets/sprites/arcane_emerald_scarab.webp',
     color: '#059669',
     accentColor: '#a7f3d0',
     zone: 'Hốc cây cổ thụ',
@@ -1246,7 +1664,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Cánh Tiên Bảy Sắc Mỏng',
     subtitle: 'Tăng tốc & bay bổng',
     category: 'arcane',
-    iconImg: '/assets/sprites/arcane_prism_wing.png',
+    iconImg: '/assets/sprites/arcane_prism_wing.webp',
     color: '#ec4899',
     accentColor: '#fdf2f8',
     zone: 'Thác cầu vồng Suối Ngọc',
@@ -1257,7 +1675,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Bọ Kẹp Đồng Cổ Đại',
     subtitle: 'Cường lực thép nguội',
     category: 'arcane',
-    iconImg: '/assets/sprites/arcane_copper_beetle.png',
+    iconImg: '/assets/sprites/arcane_copper_beetle.webp',
     color: '#b45309',
     accentColor: '#fde68a',
     zone: 'Đá quặng đồng bìa rừng',
@@ -1268,7 +1686,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Kén Tơ Vàng Huyền Thoại',
     subtitle: 'Tái sinh & phú quý',
     category: 'arcane',
-    iconImg: '/assets/sprites/arcane_golden_cocoon.png',
+    iconImg: '/assets/sprites/arcane_golden_cocoon.webp',
     color: '#eab308',
     accentColor: '#fef9c3',
     zone: 'Cành cây cao Rừng Sương',
@@ -1279,7 +1697,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Cánh Ve Sầu Xanh Ngọc',
     subtitle: 'Trong veo & vang vọng',
     category: 'curio',
-    iconImg: '/assets/sprites/curio_cicada_green_wing.png',
+    iconImg: '/assets/sprites/curio_cicada_green_wing.webp',
     color: '#4ade80',
     accentColor: '#dcfce7',
     zone: 'Thân cây sồi Suối Ngọc',
@@ -1290,7 +1708,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Ấu Trùng Tím Phát Sáng',
     subtitle: 'Quang năng huyền ảo',
     category: 'curio',
-    iconImg: '/assets/sprites/curio_magenta_grub.png',
+    iconImg: '/assets/sprites/curio_magenta_grub.webp',
     color: '#d946ef',
     accentColor: '#fae8ff',
     zone: 'Hốc rêu ẩm Suối Ngọc',
@@ -1301,7 +1719,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Mảnh Giáp Bọ Đồng Cổ',
     subtitle: 'Bền chắc & chống va đập',
     category: 'curio',
-    iconImg: '/assets/sprites/curio_copper_carapace.png',
+    iconImg: '/assets/sprites/curio_copper_carapace.webp',
     color: '#b45309',
     accentColor: '#fed7aa',
     zone: 'Vỏ cây thông khô Rừng Sương',
@@ -1312,7 +1730,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Râu Hoa Hướng Dương Vàng',
     subtitle: 'Xoắn ốc tụ nắng',
     category: 'curio',
-    iconImg: '/assets/sprites/curio_sun_tendril.png',
+    iconImg: '/assets/sprites/curio_sun_tendril.webp',
     color: '#f59e0b',
     accentColor: '#fef3c7',
     zone: 'Trảng cỏ nắng Rừng Sương',
@@ -1323,7 +1741,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Sâu Lông Lửa Cam',
     subtitle: 'Kích nhiệt tức thì',
     category: 'curio',
-    iconImg: '/assets/sprites/curio_ember_caterpillar.png',
+    iconImg: '/assets/sprites/curio_ember_caterpillar.webp',
     color: '#ea580c',
     accentColor: '#ffedd5',
     zone: 'Bụi cây khô bìa rừng',
@@ -1334,7 +1752,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Sợi Râu Đêm Vằn Bạc',
     subtitle: 'Ẩn ảnh & tĩnh lặng',
     category: 'curio',
-    iconImg: '/assets/sprites/curio_shadow_whisker.png',
+    iconImg: '/assets/sprites/curio_shadow_whisker.webp',
     color: '#64748b',
     accentColor: '#e2e8f0',
     zone: 'Hang đá tối Rừng Sương',
@@ -1345,7 +1763,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Chân Bọ Băng Lam',
     subtitle: 'Nhanh nhẹn băng giá',
     category: 'curio',
-    iconImg: '/assets/sprites/curio_frost_leg.png',
+    iconImg: '/assets/sprites/curio_frost_leg.webp',
     color: '#38bdf8',
     accentColor: '#e0f2fe',
     zone: 'Phiến đá lạnh Suối Ngọc',
@@ -1356,7 +1774,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Bọ Cuốn Hồng Ngọc',
     subtitle: 'Hồi huyết & kết tụ',
     category: 'curio',
-    iconImg: '/assets/sprites/curio_ruby_isopod.png',
+    iconImg: '/assets/sprites/curio_ruby_isopod.webp',
     color: '#be123c',
     accentColor: '#ffe4e6',
     zone: 'Dưới lớp lá mục Rừng Sương',
@@ -1367,7 +1785,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Tổ Ong Đất Khô Giòn',
     subtitle: 'Hương trầm tự nhiên',
     category: 'curio',
-    iconImg: '/assets/sprites/curio_hollow_comb.png',
+    iconImg: '/assets/sprites/curio_hollow_comb.webp',
     color: '#a16207',
     accentColor: '#fef08a',
     zone: 'Hốc cây khô Rừng Sương',
@@ -1378,7 +1796,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Bọ Vòi Voi Lam Ngọc',
     subtitle: 'Lanh lợi & tinh anh',
     category: 'curio',
-    iconImg: '/assets/sprites/curio_azure_weevil.png',
+    iconImg: '/assets/sprites/curio_azure_weevil.webp',
     color: '#0284c7',
     accentColor: '#bae6fd',
     zone: 'Cành liễu bên Suối Ngọc',
@@ -1389,7 +1807,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Lông Vũ Bạc Tuyết',
     subtitle: 'Khinh công & thanh khiết',
     category: 'curio',
-    iconImg: '/assets/sprites/curio_silver_plume.png',
+    iconImg: '/assets/sprites/curio_silver_plume.webp',
     color: '#94a3b8',
     accentColor: '#f8fafc',
     zone: 'Mỏm đá gió Suối Ngọc',
@@ -1400,7 +1818,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Càng Kẹp Thép Đỏ',
     subtitle: 'Sức mạnh bền bỉ',
     category: 'curio',
-    iconImg: '/assets/sprites/curio_iron_pincer.png',
+    iconImg: '/assets/sprites/curio_iron_pincer.webp',
     color: '#7f1d1d',
     accentColor: '#fecaca',
     zone: 'Đá rêu Rừng Sương',
@@ -1411,7 +1829,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Giọt Nhựa Ngọc Lục Bảo',
     subtitle: 'Thanh lọc & làm dịu',
     category: 'curio',
-    iconImg: '/assets/sprites/curio_emerald_droplet.png',
+    iconImg: '/assets/sprites/curio_emerald_droplet.webp',
     color: '#22c55e',
     accentColor: '#dcfce7',
     zone: 'Lá non bên Suối Ngọc',
@@ -1422,7 +1840,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Kén Lông Mịn Vàng Nhạt',
     subtitle: 'Che chở êm dịu',
     category: 'curio',
-    iconImg: '/assets/sprites/curio_fuzzy_pod.png',
+    iconImg: '/assets/sprites/curio_fuzzy_pod.webp',
     color: '#ca8a04',
     accentColor: '#fef9c3',
     zone: 'Cành thông thấp Rừng Sương',
@@ -1433,7 +1851,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Xác Ve Hổ Phách Cổ',
     subtitle: 'Lột xác & phục hồi',
     category: 'curio',
-    iconImg: '/assets/sprites/curio_amber_nymph.png',
+    iconImg: '/assets/sprites/curio_amber_nymph.webp',
     color: '#b45309',
     accentColor: '#fde68a',
     zone: 'Gốc sồi cổ thụ Rừng Sương',
@@ -1444,7 +1862,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Bụi Sao Tím Mộng Mơ',
     subtitle: 'Tăng ma lực dịu nhẹ',
     category: 'curio',
-    iconImg: '/assets/sprites/curio_violet_stardust.png',
+    iconImg: '/assets/sprites/curio_violet_stardust.webp',
     color: '#a855f7',
     accentColor: '#f3e8ff',
     zone: 'Khe đá Suối Ngọc đêm trăng',
@@ -1455,7 +1873,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Quả Lồng Đèn Cam',
     subtitle: 'Thắp sáng & ấm áp',
     category: 'herb',
-    iconImg: '/assets/sprites/herb_lantern_berry.png',
+    iconImg: '/assets/sprites/herb_lantern_berry.webp',
     color: '#f97316',
     accentColor: '#ffedd5',
     zone: 'Bìa Rừng Sương nắng mai',
@@ -1466,7 +1884,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Hạt Cánh Phong Vàng',
     subtitle: 'Nhẹ nhàng theo gió',
     category: 'herb',
-    iconImg: '/assets/sprites/herb_maple_wing.png',
+    iconImg: '/assets/sprites/herb_maple_wing.webp',
     color: '#d97706',
     accentColor: '#fef3c7',
     zone: 'Rừng phong Làng Sương',
@@ -1477,7 +1895,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Búp Kế Gai Hồng Thẫm',
     subtitle: 'Kích thích tuần hoàn',
     category: 'herb',
-    iconImg: '/assets/sprites/herb_crimson_thistle.png',
+    iconImg: '/assets/sprites/herb_crimson_thistle.webp',
     color: '#db2777',
     accentColor: '#fce7f3',
     zone: 'Đồi cỏ Rừng Sương',
@@ -1488,7 +1906,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Đậu Đen Đốm Sao',
     subtitle: 'Dẻo dai & bền sức',
     category: 'herb',
-    iconImg: '/assets/sprites/herb_speckled_bean.png',
+    iconImg: '/assets/sprites/herb_speckled_bean.webp',
     color: '#475569',
     accentColor: '#e2e8f0',
     zone: 'Bụi leo Rừng Sương',
@@ -1499,7 +1917,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Thanh Quế Cuộn Thơm',
     subtitle: 'Ấm lòng & dậy hương',
     category: 'herb',
-    iconImg: '/assets/sprites/herb_cinnamon_quill.png',
+    iconImg: '/assets/sprites/herb_cinnamon_quill.webp',
     color: '#9a3412',
     accentColor: '#fed7aa',
     zone: 'Rừng cây hương liệu',
@@ -1510,7 +1928,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Dây Gai Tầm Xuân Xanh',
     subtitle: 'Kháng độc & hộ thân',
     category: 'herb',
-    iconImg: '/assets/sprites/herb_thorn_crown.png',
+    iconImg: '/assets/sprites/herb_thorn_crown.webp',
     color: '#166534',
     accentColor: '#bbf7d0',
     zone: 'Hàng rào cổ Rừng Sương',
@@ -1521,7 +1939,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Củ Tỏi Tím Ánh Trăng',
     subtitle: 'Trừ tà & giải cảm',
     category: 'herb',
-    iconImg: '/assets/sprites/herb_moon_garlic.png',
+    iconImg: '/assets/sprites/herb_moon_garlic.webp',
     color: '#9333ea',
     accentColor: '#f3e8ff',
     zone: 'Vườn thảo mộc cổ',
@@ -1532,7 +1950,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Ống Mía Mật Rừng',
     subtitle: 'Ngọt thanh hồi sức',
     category: 'herb',
-    iconImg: '/assets/sprites/herb_honey_cane.png',
+    iconImg: '/assets/sprites/herb_honey_cane.webp',
     color: '#65a30d',
     accentColor: '#fef08a',
     zone: 'Bờ nắng Suối Ngọc',
@@ -1543,7 +1961,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Rêu San Hô Đầu Đỏ',
     subtitle: 'Hấp thụ thủy khí',
     category: 'herb',
-    iconImg: '/assets/sprites/herb_coral_moss.png',
+    iconImg: '/assets/sprites/herb_coral_moss.webp',
     color: '#10b981',
     accentColor: '#fecdd3',
     zone: 'Ghềnh đá ẩm Suối Ngọc',
@@ -1554,7 +1972,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Lá Xô Thơm Sấy Bạc',
     subtitle: 'Tĩnh tâm & thanh lọc',
     category: 'herb',
-    iconImg: '/assets/sprites/herb_dried_sage.png',
+    iconImg: '/assets/sprites/herb_dried_sage.webp',
     color: '#6b7280',
     accentColor: '#d1fae5',
     zone: 'Triền đồi khô Rừng Sương',
@@ -1565,7 +1983,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Rong Suối Lam Phát Sáng',
     subtitle: 'Thở dưới nước & mát dịu',
     category: 'herb',
-    iconImg: '/assets/sprites/herb_teal_seaweed.png',
+    iconImg: '/assets/sprites/herb_teal_seaweed.webp',
     color: '#0d9488',
     accentColor: '#ccfbf1',
     zone: 'Đáy trong Suối Ngọc',
@@ -1576,7 +1994,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Lá Thường Xuân Rừng Tối',
     subtitle: 'Bền bỉ trong bóng râm',
     category: 'herb',
-    iconImg: '/assets/sprites/herb_shadow_ivy.png',
+    iconImg: '/assets/sprites/herb_shadow_ivy.webp',
     color: '#14532d',
     accentColor: '#bbf7d0',
     zone: 'Thân cây cổ thụ Rừng Sương',
@@ -1587,7 +2005,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Đá Thạch Anh Ngũ Sắc',
     subtitle: 'Khuếch đại tinh chất',
     category: 'reagent',
-    iconImg: '/assets/sprites/reagent_opal_quartz.png',
+    iconImg: '/assets/sprites/reagent_opal_quartz.webp',
     color: '#93c5fd',
     accentColor: '#fef3c7',
     zone: 'Lòng đá Suối Ngọc',
@@ -1598,7 +2016,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Hoa Cúc La Mã Mộc',
     subtitle: 'An giấc & dịu êm',
     category: 'herb',
-    iconImg: '/assets/sprites/herb_chamomile.png',
+    iconImg: '/assets/sprites/herb_chamomile.webp',
     color: '#eab308',
     accentColor: '#fef9c3',
     zone: 'Thảm cỏ Làng Sương',
@@ -1609,7 +2027,7 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Hoa Cúc Vạn Thọ Cam',
     subtitle: 'Kháng viêm & rực rỡ',
     category: 'herb',
-    iconImg: '/assets/sprites/herb_marigold.png',
+    iconImg: '/assets/sprites/herb_marigold.webp',
     color: '#ea580c',
     accentColor: '#ffedd5',
     zone: 'Vườn nắng Làng Sương',
@@ -1620,13 +2038,1397 @@ export const HERBS: Record<HerbId, HerbDef> = {
     name: 'Đài Sen Khô Rừng Tĩnh',
     subtitle: 'Định thần & thanh cao',
     category: 'herb',
-    iconImg: '/assets/sprites/herb_lotus_pod.png',
+    iconImg: '/assets/sprites/herb_lotus_pod.webp',
     color: '#6366f1',
     accentColor: '#e0e7ff',
     zone: 'Đầm sen cạnh Suối Ngọc',
     description: 'Đài sen tím xám chứa những hạt sen già đượm hương thanh tịnh sâu lắng.',
   },
+  sheep_wool: {
+    id: 'sheep_wool',
+    name: 'Búi Lông Cừu',
+    subtitle: 'Ấm áp & mềm mịn',
+    category: 'curio',
+    iconImg: '/assets/sprites/mat_sheep_wool.webp',
+    color: '#e5dec9',
+    accentColor: '#faf6ec',
+    zone: 'Sạp Thôn Nữ Mộc Lan',
+    description: 'Lông cừu đồng cỏ mới xén mềm như mây, giúp giữ nhiệt cho các bài cao xoa ấm cốt.',
+  },
+  bird_feather: {
+    id: 'bird_feather',
+    name: 'Lông Chim Rừng',
+    subtitle: 'Nhẹ bẫng & thuận gió',
+    category: 'curio',
+    iconImg: '/assets/sprites/mat_bird_feather.webp',
+    color: '#a16207',
+    accentColor: '#fde68a',
+    zone: 'Tiệm Thợ Săn Kael (mua chim)',
+    description: 'Lông cánh chim rừng săn được từ Tiệm Thợ Săn Kael, là vị chính cho thuốc khinh công.',
+  },
+  speckled_egg: {
+    id: 'speckled_egg',
+    name: 'Trứng Chim Đốm',
+    subtitle: 'Bồi bổ & kết dính',
+    category: 'curio',
+    iconImg: '/assets/sprites/mat_speckled_egg.webp',
+    color: '#93c5fd',
+    accentColor: '#fef3c7',
+    zone: 'Tiệm Thợ Săn Kael / Thôn Nữ Mộc Lan',
+    description: 'Trứng chim rừng vỏ đốm xanh kem, lòng trắng dùng làm chất kết tinh dược liệu cực chuẩn.',
+  },
+  conch_shell: {
+    id: 'conch_shell',
+    name: 'Vỏ Ốc Suối',
+    subtitle: 'Âm vang thủy khí',
+    category: 'curio',
+    iconImg: '/assets/sprites/mat_conch_shell.webp',
+    color: '#d6a28c',
+    accentColor: '#fde8df',
+    zone: 'Bờ đá Suối Ngọc',
+    description: 'Vỏ ốc xoắn hồng nhạt nằm lẫn trong cát Suối Ngọc, nghiền mịn giúp thanh lọc dược dịch.',
+  },
+  iron_ore: {
+    id: 'iron_ore',
+    name: 'Quặng Sắt Thô',
+    subtitle: 'Cứng cỏi & hộ thân',
+    category: 'reagent',
+    iconImg: '/assets/sprites/mat_iron_ore.webp',
+    color: '#57534e',
+    accentColor: '#d97706',
+    zone: 'Kho Đội Trưởng Garen / Vách đá Rừng',
+    description: 'Khối quặng sắt lẫn gỉ đỏ nặng tay, dùng để tăng cường độ bền bỉ cho thuốc hộ thể.',
+  },
+  sulfur_chunk: {
+    id: 'sulfur_chunk',
+    name: 'Đá Lưu Huỳnh',
+    subtitle: 'Xúc tác hỏa thuật',
+    category: 'reagent',
+    iconImg: '/assets/sprites/mat_sulfur_chunk.webp',
+    color: '#eab308',
+    accentColor: '#fef08a',
+    zone: 'Gánh Lão Dược Sư Thảo Nguyên',
+    description: 'Tinh thể lưu huỳnh vàng rực mang hơi nóng địa nhiệt, chất xúc tác đắt giá của giả kim thuật.',
+  },
+  black_coal: {
+    id: 'black_coal',
+    name: 'Than Đá Đen',
+    subtitle: 'Hấp phụ & lọc độc',
+    category: 'reagent',
+    iconImg: '/assets/sprites/mat_black_coal.webp',
+    color: '#27272a',
+    accentColor: '#71717a',
+    zone: 'Kho Đội Trưởng Garen / Rừng Sương',
+    description: 'Cục than đen nhánh giữ lửa lâu và hấp phụ tạp chất hiệu quả khi nấu thuốc giải độc.',
+  },
+  raw_quartz: {
+    id: 'raw_quartz',
+    name: 'Thạch Anh Trắng',
+    subtitle: 'Trong suốt & dẫn ma lực',
+    category: 'reagent',
+    iconImg: '/assets/sprites/mat_raw_quartz.webp',
+    color: '#e2e8f0',
+    accentColor: '#ffffff',
+    zone: 'Ghềnh đá Suối Ngọc',
+    description: 'Khối thạch anh thô ánh hồng nhạt giúp cân bằng và dẫn truyền dòng chảy ma lực.',
+  },
+  pine_cone: {
+    id: 'pine_cone',
+    name: 'Quả Thông Khô',
+    subtitle: 'Hương nhựa rừng dễ hái',
+    category: 'herb',
+    iconImg: '/assets/sprites/mat_pine_cone.webp',
+    color: '#92400e',
+    accentColor: '#65a30d',
+    zone: 'Rừng Sương Mù (Dễ hái)',
+    description: 'Quả thông rụng đầy dưới tán thông cổ thụ, nhựa thơm ấm rất dễ thu thập quanh năm.',
+  },
+  forest_acorn: {
+    id: 'forest_acorn',
+    name: 'Hạt Dẻ Sồi Rừng',
+    subtitle: 'Bền sức & phổ biến',
+    category: 'herb',
+    iconImg: '/assets/sprites/mat_forest_acorn.webp',
+    color: '#b45309',
+    accentColor: '#f59e0b',
+    zone: 'Rừng Sương Mù (Dễ hái)',
+    description: 'Những hạt sồi nâu bóng rụng dưới gốc cây lớn, dễ nhặt và bổ sung thể lực rất tốt.',
+  },
+  tangled_root: {
+    id: 'tangled_root',
+    name: 'Rễ Cây Cổ Thụ',
+    subtitle: 'Bền bỉ & địa khí',
+    category: 'herb',
+    iconImg: '/assets/sprites/mat_tangled_root.webp',
+    color: '#78350f',
+    accentColor: '#d97706',
+    zone: 'Rừng Sương Mù',
+    description: 'Chùm rễ đan xoắn hấp thụ tinh khí lòng đất suốt nhiều mùa mưa nắng.',
+  },
+  wild_walnut: {
+    id: 'wild_walnut',
+    name: 'Quả Óc Chó Rừng',
+    subtitle: 'Minh mẫn & dễ hái',
+    category: 'herb',
+    iconImg: '/assets/sprites/mat_wild_walnut.webp',
+    color: '#854d0e',
+    accentColor: '#d6a25e',
+    zone: 'Rừng Sương Mù (Dễ hái)',
+    description: 'Quả óc chó vỏ cứng rụng dọc lối mòn bìa rừng, nhân béo bùi giúp sáng suốt đầu óc.',
+  },
+  silk_cocoon: {
+    id: 'silk_cocoon',
+    name: 'Kén Tằm Rừng',
+    subtitle: 'Tơ mềm & hộ mệnh',
+    category: 'curio',
+    iconImg: '/assets/sprites/mat_silk_cocoon.webp',
+    color: '#d4c39a',
+    accentColor: '#fef9c3',
+    zone: 'Tiệm Thợ Săn Kael',
+    description: 'Tổ kén tơ vàng bám trên cành cây cao trong rừng sâu, chỉ thợ săn lành nghề mới trèo lấy được.',
+  },
+  almond_nut: {
+    id: 'almond_nut',
+    name: 'Hạt Hạnh Nhân',
+    subtitle: 'Dịu ngọt & dưỡng tâm',
+    category: 'herb',
+    iconImg: '/assets/sprites/seed_almond.webp',
+    color: '#c2783e',
+    accentColor: '#f5d0a9',
+    zone: 'Sạp Thôn Nữ Mộc Lan',
+    description: 'Hạt hạnh nhân phơi khô giòn thơm từ vườn đồi, giúp điều hòa vị đắng của thuốc cổ.',
+  },
+  hazelnut_seed: {
+    id: 'hazelnut_seed',
+    name: 'Hạt Phỉ Rừng',
+    subtitle: 'Thơm bùi & dễ hái',
+    category: 'herb',
+    iconImg: '/assets/sprites/seed_hazelnut.webp',
+    color: '#9a5828',
+    accentColor: '#a3be68',
+    zone: 'Rừng Sương Mù (Dễ hái)',
+    description: 'Hạt phỉ mọc thành chùm bên bìa rừng nắng ấm, sóc rừng và người hái thuốc đều yêu thích.',
+  },
+  roasted_coffee: {
+    id: 'roasted_coffee',
+    name: 'Hạt Cà Phê Rang',
+    subtitle: 'Tỉnh táo tức thì',
+    category: 'reagent',
+    iconImg: '/assets/sprites/seed_coffee_bean.webp',
+    color: '#5c3317',
+    accentColor: '#a66b38',
+    zone: 'Sạp Bác Nông Dân Lục Điền',
+    description: 'Hạt cà phê rang thủ công thơm nức, vài hạt thả vào vạc giúp xua tan cơn buồn ngủ.',
+  },
+  pistachio_nut: {
+    id: 'pistachio_nut',
+    name: 'Hạt Dẻ Cười',
+    subtitle: 'Sinh khí tươi vui',
+    category: 'herb',
+    iconImg: '/assets/sprites/seed_pistachio.webp',
+    color: '#84cc16',
+    accentColor: '#e7dcc5',
+    zone: 'Sạp Bác Nông Dân Lục Điền',
+    description: 'Hạt dẻ hé vỏ lộ nhân xanh ngọc, mang lại vị ngọt thanh cho các loại trà bồi bổ.',
+  },
+  sesame_mix: {
+    id: 'sesame_mix',
+    name: 'Mè Đen Trắng',
+    subtitle: 'Cân bằng âm dương',
+    category: 'reagent',
+    iconImg: '/assets/sprites/seed_sesame.webp',
+    color: '#44403c',
+    accentColor: '#e7e5e4',
+    zone: 'Sạp Bác Nông Dân Lục Điền',
+    description: 'Hỗn hợp hạt mè đen và mè trắng phơi nắng, dùng để cân bằng dược tính nóng lạnh.',
+  },
+  dried_cinnamon: {
+    id: 'dried_cinnamon',
+    name: 'Quế Khô Nghiền',
+    subtitle: 'Ấm phổi & thơm nồng',
+    category: 'reagent',
+    iconImg: '/assets/sprites/spice_cinnamon.webp',
+    color: '#b45309',
+    accentColor: '#f59e0b',
+    zone: 'Sạp Bác Nông Dân Lục Điền',
+    description: 'Thanh quế phơi giòn cùng bột quế mịn tỏa hương cay ấm nồng nàn khắp gian tiệm.',
+  },
+  vanilla_pod: {
+    id: 'vanilla_pod',
+    name: 'Quả Vani Đen',
+    subtitle: 'Hương thơm quý phái',
+    category: 'arcane',
+    iconImg: '/assets/sprites/spice_vanilla.webp',
+    color: '#3f2a1d',
+    accentColor: '#a87d56',
+    zone: 'Gánh Lão Dược Sư Thảo Nguyên',
+    description: 'Quả vani ủ sương đen bóng tỏa hương ngọt dịu, giúp nâng hạng các lọ thuốc quý.',
+  },
+  dried_orange: {
+    id: 'dried_orange',
+    name: 'Cam Khô Thái Lát',
+    subtitle: 'Thanh hương giải cảm',
+    category: 'herb',
+    iconImg: '/assets/sprites/spice_orange_slice.webp',
+    color: '#ea580c',
+    accentColor: '#fdba74',
+    zone: 'Sạp Thôn Nữ Mộc Lan',
+    description: 'Lát cam vàng sấy khô giữ nguyên tinh dầu vỏ cam, đem lại sự khoan khoái dễ chịu.',
+  },
+  dried_ginger: {
+    id: 'dried_ginger',
+    name: 'Gừng Khô Thái Lát',
+    subtitle: 'Trừ hàn tức thì',
+    category: 'herb',
+    iconImg: '/assets/sprites/spice_ginger.webp',
+    color: '#ca8a04',
+    accentColor: '#fef08a',
+    zone: 'Sạp Bác Nông Dân Lục Điền',
+    description: 'Gừng già thái lát phơi nắng cùng bột gừng mịn, vị thuốc không thể thiếu khi trời trở gió.',
+  },
+  black_pepper: {
+    id: 'black_pepper',
+    name: 'Tiêu Hạt Rừng',
+    subtitle: 'Kích hoạt dược lực',
+    category: 'reagent',
+    iconImg: '/assets/sprites/spice_peppercorn.webp',
+    color: '#292524',
+    accentColor: '#dc2626',
+    zone: 'Sạp Bác Nông Dân Lục Điền',
+    description: 'Hạt tiêu đen và tiêu đỏ phơi khô xay dập, tăng tốc độ phát huy tác dụng của mọi lọ thuốc.',
+  },
+  amethyst_geode: {
+    id: 'amethyst_geode',
+    name: 'Hốc Thạch Anh Tím',
+    subtitle: 'Tụ linh ma thuật',
+    category: 'arcane',
+    iconImg: '/assets/sprites/crys_amethyst_geode.webp',
+    color: '#9333ea',
+    accentColor: '#e9d5ff',
+    zone: 'Suối Ngọc (Hiếm) / Lão Dược Sư',
+    description: 'Khối đá mở ra hốc tinh thể tím lấp lánh, chứa đựng nguồn ma lực cổ xưa cô đặc.',
+  },
+  pyrite_cluster: {
+    id: 'pyrite_cluster',
+    name: 'Khối Pyrite Vàng',
+    subtitle: 'Ánh kim rực lửa',
+    category: 'arcane',
+    iconImg: '/assets/sprites/crys_pyrite_cluster.webp',
+    color: '#b48a2c',
+    accentColor: '#fef08a',
+    zone: 'Kho Đội Trưởng Garen',
+    description: 'Những khối lập phương vàng óng ánh kim loại, mang năng lượng bảo hộ cực mạnh.',
+  },
+  red_coral: {
+    id: 'red_coral',
+    name: 'San Hô Đỏ Cổ',
+    subtitle: 'Huyết mạch thủy tinh',
+    category: 'arcane',
+    iconImg: '/assets/sprites/crys_red_coral.webp',
+    color: '#dc2626',
+    accentColor: '#fca5a5',
+    zone: 'Suối Ngọc (Hiếm)',
+    description: 'Nhánh san hô đỏ thắm kết tinh từ mạch nước ngầm cổ đại chảy qua Suối Ngọc.',
+  },
+  moon_diamond: {
+    id: 'moon_diamond',
+    name: 'Tinh Thể Nguyệt Quang',
+    subtitle: 'Cực phẩm ánh trăng',
+    category: 'arcane',
+    iconImg: '/assets/sprites/crys_moon_diamond.webp',
+    color: '#6366f1',
+    accentColor: '#e0e7ff',
+    zone: 'Gánh Lão Dược Sư Thảo Nguyên',
+    description: 'Tinh thể bát diện trong vắt phản chiếu ánh trăng lam, nguyên liệu thượng hạng hiếm có.',
+  },
+  ammonite_fossil: {
+    id: 'ammonite_fossil',
+    name: 'Hóa Thạch Ốc Vàng',
+    subtitle: 'Dấu ấn thời gian',
+    category: 'arcane',
+    iconImg: '/assets/sprites/crys_ammonite.webp',
+    color: '#d97706',
+    accentColor: '#fde68a',
+    zone: 'Suối Ngọc (Hiếm)',
+    description: 'Vỏ ốc cổ hóa thạch ánh hổ phách vàng rực, lưu giữ linh khí của khu rừng từ ngàn năm trước.',
+  },
+  sakura_blossom: {
+    id: 'sakura_blossom',
+    name: 'Hoa Anh Đào Rừng',
+    subtitle: 'Cánh xuân thanh tao',
+    category: 'herb',
+    iconImg: '/assets/sprites/flower_sakura_blossom.webp',
+    color: '#f472b6',
+    accentColor: '#fbcfe8',
+    zone: 'Rừng Sương Mù / Sạp Hoa Dạ Hương',
+    description: 'Những cánh anh đào hồng phớt thơm dịu, giúp làm mềm hương thuốc và an thần rất tốt.',
+  },
+  frost_lotus: {
+    id: 'frost_lotus',
+    name: 'Liên Hoa Băng Tuyết',
+    subtitle: 'Đóa sen sương giá',
+    category: 'arcane',
+    iconImg: '/assets/sprites/flower_frost_lotus.webp',
+    color: '#38bdf8',
+    accentColor: '#e0f2fe',
+    zone: 'Suối Ngọc (Hiếm) / Nữ Kiếm Sĩ Tuyết Lan',
+    description: 'Đóa sen kết tinh từ sương băng thanh khiết, giúp hạ sốt cao và giải độc hỏa tính.',
+  },
+  pink_peony: {
+    id: 'pink_peony',
+    name: 'Hoa Mẫu Đơn Hồng',
+    subtitle: 'Phú quý dưỡng nhan',
+    category: 'herb',
+    iconImg: '/assets/sprites/flower_pink_peony.webp',
+    color: '#fb7185',
+    accentColor: '#ffe4e6',
+    zone: 'Rừng Sương Mù',
+    description: 'Đóa mẫu đơn nhiều lớp cánh mềm mịn, thường dùng trong các loại cao dưỡng da và hoạt huyết.',
+  },
+  red_hibiscus: {
+    id: 'red_hibiscus',
+    name: 'Hoa Dâm Bụt Đỏ',
+    subtitle: 'Vị chua thanh mát',
+    category: 'herb',
+    iconImg: '/assets/sprites/flower_red_hibiscus.webp',
+    color: '#dc2626',
+    accentColor: '#fecaca',
+    zone: 'Rừng Sương Mù (Dễ hái)',
+    description: 'Cánh hoa đỏ thắm giàu sinh khí, hãm trà giải nhiệt và phục hồi thể lực nhanh.',
+  },
+  tiger_lily: {
+    id: 'tiger_lily',
+    name: 'Hoa Bách Hợp Đốm',
+    subtitle: 'Hương rừng nồng nàn',
+    category: 'herb',
+    iconImg: '/assets/sprites/flower_tiger_lily.webp',
+    color: '#e11d48',
+    accentColor: '#fde68a',
+    zone: 'Rừng Sương Mù',
+    description: 'Loài bách hợp cánh kem điểm chấm đỏ tía, hỗ trợ sáng mắt và giảm ho khan.',
+  },
+  flame_petals: {
+    id: 'flame_petals',
+    name: 'Cánh Hoa Hỏa Diệm',
+    subtitle: 'Ngọn lửa thảo mộc',
+    category: 'arcane',
+    iconImg: '/assets/sprites/flower_flame_petals.webp',
+    color: '#ea580c',
+    accentColor: '#fde047',
+    zone: 'Nữ Kiếm Sĩ Tuyết Lan',
+    description: 'Những cánh hoa đỏ rực phát ra hơi ấm như đốm lửa nhỏ, tăng mạnh uy lực thuốc hỏa hệ.',
+  },
+  white_jasmine: {
+    id: 'white_jasmine',
+    name: 'Hoa Nhài Trắng',
+    subtitle: 'Hương đêm dịu nhẹ',
+    category: 'herb',
+    iconImg: '/assets/sprites/flower_white_jasmine.webp',
+    color: '#f5f5f4',
+    accentColor: '#fef9c3',
+    zone: 'Rừng Sương Mù (Dễ hái)',
+    description: 'Hoa nhài trắng tinh khôi tỏa hương thanh mát, rất hợp pha trà an giấc.',
+  },
+  black_peony: {
+    id: 'black_peony',
+    name: 'Hắc Mẫu Đơn',
+    subtitle: 'Đóa hoa bóng đêm',
+    category: 'arcane',
+    iconImg: '/assets/sprites/flower_black_peony.webp',
+    color: '#3b0764',
+    accentColor: '#d8b4fe',
+    zone: 'Sạp Hoa Dạ Hương',
+    description: 'Loài mẫu đơn cánh tím đen hiếm thấy chỉ nở dưới trăng non, giúp khuếch đại ma lực.',
+  },
+  red_camellia: {
+    id: 'red_camellia',
+    name: 'Hoa Sơn Trà Đỏ',
+    subtitle: 'Tinh túy mùa đông',
+    category: 'herb',
+    iconImg: '/assets/sprites/flower_red_camellia.webp',
+    color: '#be123c',
+    accentColor: '#fda4af',
+    zone: 'Rừng Sương Mù',
+    description: 'Bông sơn trà đỏ mọng bền bỉ trong sương lạnh, giúp bổ huyết và tăng sức bền.',
+  },
+  spider_lily: {
+    id: 'spider_lily',
+    name: 'Hoa Bỉ Ngạn Đỏ',
+    subtitle: 'Đóa hoa ranh giới',
+    category: 'arcane',
+    iconImg: '/assets/sprites/flower_spider_lily.webp',
+    color: '#b91c1c',
+    accentColor: '#fca5a5',
+    zone: 'Sạp Hoa Dạ Hương',
+    description: 'Cánh hoa mảnh cong rực đỏ đầy bí ẩn, dùng trong các bài thuốc thanh tẩy và tĩnh tâm sâu.',
+  },
+  white_magnolia: {
+    id: 'white_magnolia',
+    name: 'Hoa Mộc Lan Trắng',
+    subtitle: 'Hương ngọc thanh cao',
+    category: 'herb',
+    iconImg: '/assets/sprites/flower_white_magnolia.webp',
+    color: '#e7e5e4',
+    accentColor: '#f5d0fe',
+    zone: 'Rừng Sương Mù',
+    description: 'Đóa mộc lan trắng ngà dày cánh, giúp thông mũi, dịu đầu óc và thư thái tinh thần.',
+  },
+  honeysuckle: {
+    id: 'honeysuckle',
+    name: 'Hoa Kim Ngân',
+    subtitle: 'Thảo dược thanh nhiệt',
+    category: 'herb',
+    iconImg: '/assets/sprites/flower_honeysuckle.webp',
+    color: '#eab308',
+    accentColor: '#fef08a',
+    zone: 'Rừng Sương Mù (Dễ hái)',
+    description: 'Bó hoa kim ngân vàng nhạt vị ngọt thanh, là vị thuốc giải độc và tiêu viêm quen thuộc.',
+  },
+  forget_me_not: {
+    id: 'forget_me_not',
+    name: 'Hoa Lưu Ly Xanh',
+    subtitle: 'Sắc xanh ký ức',
+    category: 'herb',
+    iconImg: '/assets/sprites/flower_forget_me_not.webp',
+    color: '#3b82f6',
+    accentColor: '#bfdbfe',
+    zone: 'Suối Ngọc (Dễ hái)',
+    description: 'Những bông hoa xanh biếc nhỏ xinh mọc ven suối, giúp minh mẫn và tăng trí nhớ.',
+  },
+  saffron_crocus: {
+    id: 'saffron_crocus',
+    name: 'Nhụy Hoa Nghệ Tây',
+    subtitle: 'Vàng đỏ quý hiếm',
+    category: 'reagent',
+    iconImg: '/assets/sprites/flower_saffron_crocus.webp',
+    color: '#7e22ce',
+    accentColor: '#ef4444',
+    zone: 'Sạp Hoa Dạ Hương / Thợ May Linh Lan',
+    description: 'Sợi nhụy đỏ thắm hái tỉ mỉ từ hoa nghệ tây tím, mang lại giá trị cực cao cho thuốc hoàng gia.',
+  },
+  jade_lotus: {
+    id: 'jade_lotus',
+    name: 'Liên Hoa Phỉ Thúy',
+    subtitle: 'Ngọc bích mặt hồ',
+    category: 'arcane',
+    iconImg: '/assets/sprites/flower_jade_lotus.webp',
+    color: '#10b981',
+    accentColor: '#a7f3d0',
+    zone: 'Suối Ngọc (Hiếm) / Sạp Hoa Dạ Hương',
+    description: 'Đóa liên hoa xanh ngọc trong suốt như pha lê, chứa sinh lực chữa lành cực kỳ dồi dào.',
+  },
+  wisteria_branch: {
+    id: 'wisteria_branch',
+    name: 'Cành Hoa Tử Đằng',
+    subtitle: 'Chùm tím dịu dàng',
+    category: 'herb',
+    iconImg: '/assets/sprites/flower_wisteria_branch.webp',
+    color: '#8b5cf6',
+    accentColor: '#ddd6fe',
+    zone: 'Rừng Sương Mù',
+    description: 'Chùm hoa tử đằng tím buông rủ tỏa hương ngọt ngào, giúp xua tan ác mộng.',
+  },
+  wild_rosebuds: {
+    id: 'wild_rosebuds',
+    name: 'Nụ Tầm Xuân Hồng',
+    subtitle: 'Nụ hoa sương sớm',
+    category: 'herb',
+    iconImg: '/assets/sprites/flower_wild_rosebuds.webp',
+    color: '#ec4899',
+    accentColor: '#fbcfe8',
+    zone: 'Rừng Sương Mù (Dễ hái)',
+    description: 'Những nụ tầm xuân hồng phớt e ấp trên cành gai, giữ trọn tinh dầu thơm nguyên chất.',
+  },
+  dandelion_pile: {
+    id: 'dandelion_pile',
+    name: 'Hoa Bồ Công Anh',
+    subtitle: 'Nắng vàng đồng cỏ',
+    category: 'herb',
+    iconImg: '/assets/sprites/flower_dandelion_pile.webp',
+    color: '#facc15',
+    accentColor: '#fef9c3',
+    zone: 'Rừng Sương Mù (Dễ hái)',
+    description: 'Hoa bồ công anh vàng rực dễ bắt gặp dọc lối mòn, giúp mát gan và giải độc nhẹ.',
+  },
+  thorny_vine: {
+    id: 'thorny_vine',
+    name: 'Dây Gai Rừng Sâu',
+    subtitle: 'Dây leo phòng hộ',
+    category: 'herb',
+    iconImg: '/assets/sprites/plant_thorny_vine.webp',
+    color: '#4d7c0f',
+    accentColor: '#bef264',
+    zone: 'Cung Thủ Phong Vũ / Rừng Sương',
+    description: 'Cuộn dây leo đầy gai cứng cáp do thợ rừng cắt tỉa, dùng luyện thuốc tăng sức đề kháng.',
+  },
+  glow_vine: {
+    id: 'glow_vine',
+    name: 'Dây Leo Lam Quang',
+    subtitle: 'Nhánh sáng ma lực',
+    category: 'arcane',
+    iconImg: '/assets/sprites/plant_glow_vine.webp',
+    color: '#06b6d4',
+    accentColor: '#a5f3fc',
+    zone: 'Cung Thủ Phong Vũ / Rừng Sương (Hiếm)',
+    description: 'Nhánh dây leo phát sáng màu xanh ngọc bích trong đêm, dẫn truyền ma lực cực nhanh.',
+  },
+  gnarled_root: {
+    id: 'gnarled_root',
+    name: 'Rễ Cổ Thụ Xoắn',
+    subtitle: 'Cội nguồn bền bỉ',
+    category: 'herb',
+    iconImg: '/assets/sprites/root_gnarled_tree.webp',
+    color: '#78350f',
+    accentColor: '#d97706',
+    zone: 'Thợ Mộc Bá Tùng / Rừng Sương',
+    description: 'Chùm rễ cổ thụ bám đất hàng trăm năm, giàu dưỡng chất giúp bồi bổ gân cốt.',
+  },
+  wild_blueberry: {
+    id: 'wild_blueberry',
+    name: 'Chùm Việt Quất Rừng',
+    subtitle: 'Quả mọng sáng mắt',
+    category: 'herb',
+    iconImg: '/assets/sprites/fruit_wild_blueberry.webp',
+    color: '#3730a3',
+    accentColor: '#a5b4fc',
+    zone: 'Rừng Sương Mù (Dễ hái)',
+    description: 'Chùm việt quất rừng tím đậm mọng nước, rất tốt cho thị lực ban đêm.',
+  },
+  dried_gourd: {
+    id: 'dried_gourd',
+    name: 'Quả Hồ Lô Khô',
+    subtitle: 'Vỏ khô chứa linh khí',
+    category: 'herb',
+    iconImg: '/assets/sprites/fruit_dried_gourd.webp',
+    color: '#b45309',
+    accentColor: '#fde68a',
+    zone: 'Bác Nông Dân Hữu Điền',
+    description: 'Quả hồ lô phơi nắng vàng ươm từ nông trại làng, nghiền bột giúp giữ ổn định thuốc lâu dài.',
+  },
+  green_peapod: {
+    id: 'green_peapod',
+    name: 'Quả Đậu Rừng Xanh',
+    subtitle: 'Hạt đậu non giàu đạm',
+    category: 'herb',
+    iconImg: '/assets/sprites/seed_green_peapod.webp',
+    color: '#65a30d',
+    accentColor: '#d9f99d',
+    zone: 'Bác Nông Dân Hữu Điền / Rừng Sương',
+    description: 'Những trái đậu rừng xanh mướt hạt chắc nịch, giúp phục hồi thể lực và chống đói khi đi xa.',
+  },
+  golden_grapes: {
+    id: 'golden_grapes',
+    name: 'Chùm Nho Ánh Dương',
+    subtitle: 'Ngọc ngọt nắng sớm',
+    category: 'herb',
+    iconImg: '/assets/sprites/fruit_golden_grapes.webp',
+    color: '#f59e0b',
+    accentColor: '#fef08a',
+    zone: 'Bác Nông Dân Hữu Điền',
+    description: 'Chùm nho chín vàng trong suốt lấp lánh như mật ong, tạo vị ngọt tự nhiên cho thuốc quý.',
+  },
+  herbal_sap: {
+    id: 'herbal_sap',
+    name: 'Lọ Nhựa Thảo Mộc',
+    subtitle: 'Tinh nhựa cây rừng',
+    category: 'reagent',
+    iconImg: '/assets/sprites/essence_herbal_sap.webp',
+    color: '#16a34a',
+    accentColor: '#bbf7d0',
+    zone: 'Thợ Mộc Bá Tùng',
+    description: 'Nhựa cây xanh mát được bác thợ mộc hứng từ thân cây cổ thụ, làm dung môi kết dính hoàn hảo.',
+  },
+  oak_bark: {
+    id: 'oak_bark',
+    name: 'Vỏ Cây Sồi Khô',
+    subtitle: 'Vỏ gỗ kiên cố',
+    category: 'reagent',
+    iconImg: '/assets/sprites/bark_rolled_oak.webp',
+    color: '#92400e',
+    accentColor: '#fed7aa',
+    zone: 'Thợ Mộc Bá Tùng / Rừng Sương',
+    description: 'Mảnh vỏ cây sồi phơi khô thơm mùi gỗ rừng, dùng chế thuốc bảo vệ và cầm máu.',
+  },
+  silver_starvine: {
+    id: 'silver_starvine',
+    name: 'Dây Leo Ngân Tinh',
+    subtitle: 'Nhánh bạc ánh sao',
+    category: 'arcane',
+    iconImg: '/assets/sprites/plant_silver_starvine.webp',
+    color: '#818cf8',
+    accentColor: '#e0e7ff',
+    zone: 'Đỉnh Tuyết / Nữ Kiếm Sĩ Tuyết Lan',
+    description: 'Loài dây leo lá bạc lấp lánh bụi sao mang về từ đỉnh núi xa, cực quý trong các đại dược.',
+  },
+  yellow_primrose: {
+    id: 'yellow_primrose',
+    name: 'Hoa Anh Thảo Vàng',
+    subtitle: 'Dịu êm & thanh tâm',
+    category: 'herb',
+    iconImg: '/assets/sprites/flower_yellow_primrose.webp',
+    color: '#facc15',
+    accentColor: '#fef9c3',
+    zone: 'Đồi Hoa Nắng Sớm',
+    description: 'Đóa anh thảo năm cánh vàng nhạt phơi trên mảnh vải thô, làm dịu cơn đau đầu và mệt mỏi.',
+  },
+  purple_lilac: {
+    id: 'purple_lilac',
+    name: 'Hoa Tử Đinh Hương',
+    subtitle: 'Hương tím an giấc',
+    category: 'herb',
+    iconImg: '/assets/sprites/flower_purple_lilac.webp',
+    color: '#a855f7',
+    accentColor: '#f3e8ff',
+    zone: 'Đồi Hoa Nắng Sớm',
+    description: 'Chùm hoa tử đinh hương tím mộng mơ tỏa mùi thơm dịu giúp ngủ ngon và giảm lo âu.',
+  },
+  white_nerine: {
+    id: 'white_nerine',
+    name: 'Hoa Bạch Thần Lan',
+    subtitle: 'Thuần khiết & thanh lọc',
+    category: 'herb',
+    iconImg: '/assets/sprites/flower_white_nerine.webp',
+    color: '#f5f5f4',
+    accentColor: '#ffffff',
+    zone: 'Đồi Hoa Nắng Sớm',
+    description: 'Cánh hoa trắng muốt uốn cong thanh mảnh, chuyên dùng thanh lọc tạp chất trong thuốc quý.',
+  },
+  orange_peony: {
+    id: 'orange_peony',
+    name: 'Hoa Mẫu Đơn Cam',
+    subtitle: 'Rực rỡ & ấm khí huyết',
+    category: 'herb',
+    iconImg: '/assets/sprites/flower_orange_peony.webp',
+    color: '#fb923c',
+    accentColor: '#ffedd5',
+    zone: 'Đồi Hoa Nắng Sớm',
+    description: 'Bông mẫu đơn cam san hô nở bung cánh dày, mang lại sinh khí dồi dào và sắc mặt hồng hào.',
+  },
+  pink_heather: {
+    id: 'pink_heather',
+    name: 'Hoa Thạch Nam Hồng',
+    subtitle: 'Bền bỉ gió sương',
+    category: 'herb',
+    iconImg: '/assets/sprites/flower_pink_heather.webp',
+    color: '#f472b6',
+    accentColor: '#fce7f3',
+    zone: 'Đồi Hoa Nắng Sớm',
+    description: 'Từng bông thạch nam hồng nhỏ li ti mọc trên triền đồi gió, giúp tăng sức đề kháng tự nhiên.',
+  },
+  yellow_osmanthus: {
+    id: 'yellow_osmanthus',
+    name: 'Hoa Quế Vàng Thơm',
+    subtitle: 'Ngọt ngào & ấm bụng',
+    category: 'herb',
+    iconImg: '/assets/sprites/flower_yellow_osmanthus.webp',
+    color: '#eab308',
+    accentColor: '#fef08a',
+    zone: 'Đồi Hoa Nắng Sớm',
+    description: 'Chùm hoa quế bốn cánh vàng óng tỏa hương ngọt thanh, rất hợp nấu trà thuốc dưỡng sinh.',
+  },
+  violet_iris_petals: {
+    id: 'violet_iris_petals',
+    name: 'Cánh Diên Vĩ Tím',
+    subtitle: 'Tĩnh trí & minh mẫn',
+    category: 'herb',
+    iconImg: '/assets/sprites/flower_violet_iris_petals.webp',
+    color: '#7c3aed',
+    accentColor: '#ede9fe',
+    zone: 'Đồi Hoa Nắng Sớm',
+    description: 'Cánh hoa diên vĩ tím thẫm mịn như nhung, giúp mở rộng tâm trí và tăng độ tập trung.',
+  },
+  pink_primrose: {
+    id: 'pink_primrose',
+    name: 'Hoa Xuân Thảo Hồng',
+    subtitle: 'Tươi tắn ban mai',
+    category: 'herb',
+    iconImg: '/assets/sprites/flower_pink_primrose.webp',
+    color: '#ec4899',
+    accentColor: '#fbcfe8',
+    zone: 'Đồi Hoa Nắng Sớm',
+    description: 'Khóm xuân thảo cánh hồng nhụy vàng nở rộ đầu xuân, hồi phục tinh thần nhanh chóng.',
+  },
+  orange_safflower: {
+    id: 'orange_safflower',
+    name: 'Hoa Hồng Hoa Khô',
+    subtitle: 'Hoạt huyết & ấm áp',
+    category: 'reagent',
+    iconImg: '/assets/sprites/flower_orange_safflower.webp',
+    color: '#ea580c',
+    accentColor: '#fed7aa',
+    zone: 'Đồi Hoa Nắng Sớm',
+    description: 'Những sợi hồng hoa phơi khô sắc cam rực rỡ, chuyên dùng hoạt huyết và pha thuốc trị thương.',
+  },
+  parchment_lotus: {
+    id: 'parchment_lotus',
+    name: 'Cánh Sen Hồng Ép',
+    subtitle: 'An thần & thanh khiết',
+    category: 'herb',
+    iconImg: '/assets/sprites/flower_parchment_lotus.webp',
+    color: '#e11d48',
+    accentColor: '#ffe4e6',
+    zone: 'Suối Ngọc / Đồi Hoa',
+    description: 'Cánh sen hồng tươi đặt trên giấy da giữ nguyên hương thơm thanh khiết của mặt hồ sớm.',
+  },
+  ice_orchid: {
+    id: 'ice_orchid',
+    name: 'Lan Băng Tuyết',
+    subtitle: 'Mát lạnh tinh khiết',
+    category: 'arcane',
+    iconImg: '/assets/sprites/flower_ice_orchid.webp',
+    color: '#38bdf8',
+    accentColor: '#e0f2fe',
+    zone: 'Đỉnh Tuyết & Hồ Băng',
+    description: 'Cánh lan trắng ánh băng xanh trong suốt đọng sương tuyết, quý hiếm trong thuốc giải nhiệt cao cấp.',
+  },
+  crimson_dried_petals: {
+    id: 'crimson_dried_petals',
+    name: 'Cánh Hoa Đỏ Sấy',
+    subtitle: 'Cô đặc hồng huyết',
+    category: 'reagent',
+    iconImg: '/assets/sprites/flower_crimson_dried_petals.webp',
+    color: '#991b1b',
+    accentColor: '#fecaca',
+    zone: 'Đồi Hoa Nắng Sớm',
+    description: 'Cánh hoa đỏ thẫm sấy chậm trên lửa than gỗ, tăng mạnh dược tính cho các bình hồi sinh lực.',
+  },
+  pink_carnation: {
+    id: 'pink_carnation',
+    name: 'Hoa Cẩm Chướng Hồng',
+    subtitle: 'Ân cần & dịu lành',
+    category: 'herb',
+    iconImg: '/assets/sprites/flower_pink_carnation.webp',
+    color: '#f43f5e',
+    accentColor: '#ffe4e6',
+    zone: 'Đồi Hoa Nắng Sớm',
+    description: 'Đóa cẩm chướng xếp cánh cầu kỳ viền trắng hồng, đem lại cảm giác thư thái ấm áp.',
+  },
+  ivory_petals: {
+    id: 'ivory_petals',
+    name: 'Cánh Ngọc Lan Trắng',
+    subtitle: 'Hương ngọc thanh tao',
+    category: 'herb',
+    iconImg: '/assets/sprites/flower_ivory_petals.webp',
+    color: '#e7e5e4',
+    accentColor: '#fafaf9',
+    zone: 'Đồi Hoa Nắng Sớm',
+    description: 'Từng cánh ngọc lan trắng ngà dày dặn ngát hương, giữ mùi thơm bền bỉ cho nước thuốc.',
+  },
+  butterfly_pea: {
+    id: 'butterfly_pea',
+    name: 'Hoa Đậu Biếc Khô',
+    subtitle: 'Sắc lam ma thuật',
+    category: 'herb',
+    iconImg: '/assets/sprites/flower_butterfly_pea.webp',
+    color: '#3b82f6',
+    accentColor: '#dbeafe',
+    zone: 'Đồi Hoa Nắng Sớm',
+    description: 'Hoa đậu biếc xanh chàm phơi khô trên vải lanh, đổi màu huyền ảo khi nhỏ vào vạc giả kim.',
+  },
+  golden_champaca: {
+    id: 'golden_champaca',
+    name: 'Hoa Hoàng Lan Sấy',
+    subtitle: 'Vương giả & hoàng kim',
+    category: 'arcane',
+    iconImg: '/assets/sprites/flower_golden_champaca.webp',
+    color: '#f59e0b',
+    accentColor: '#fef3c7',
+    zone: 'Đồi Hoa Nắng Sớm',
+    description: 'Cánh hoàng lan vàng rực phơi nắng nhẹ, là linh hồn nâng tầm thuốc lên bậc Thượng Phẩm.',
+  },
 };
+
+export interface IngredientAcquisitionInfo {
+  tier: AcquisitionTier;
+  tierLabel: string;
+  dropWeight: number;
+  vendorNpcId?: NpcId;
+  sourceLabel: string;
+}
+
+const NPC_ONLY_SOURCES: Partial<Record<HerbId, { npcId: NpcId; label: string }>> = {
+  bird_feather: { npcId: 'kael', label: 'Mua chim tại Tiệm Thợ Săn Kael' },
+  silk_cocoon: { npcId: 'kael', label: 'Mua tại Tiệm Thợ Săn Kael / Thợ May Linh Lan' },
+  sky_feather: { npcId: 'kael', label: 'Mua chim trời tại Tiệm Thợ Săn Kael' },
+  speckled_egg: { npcId: 'kael', label: 'Tiệm Thợ Săn Kael / Thôn Nữ Mộc Lan' },
+  sheep_wool: { npcId: 'moc_lan', label: 'Mua len tại Thôn Nữ Mộc Lan / Thợ May Linh Lan' },
+  almond_nut: { npcId: 'moc_lan', label: 'Sạp Thôn Nữ Mộc Lan' },
+  dried_orange: { npcId: 'moc_lan', label: 'Sạp Thôn Nữ Mộc Lan' },
+  roasted_coffee: { npcId: 'luc_dien', label: 'Sạp Bác Nông Dân Lục Điền' },
+  pistachio_nut: { npcId: 'luc_dien', label: 'Sạp Bác Nông Dân Lục Điền' },
+  sesame_mix: { npcId: 'luc_dien', label: 'Sạp Bác Nông Dân Lục Điền' },
+  dried_cinnamon: { npcId: 'luc_dien', label: 'Sạp Bác Nông Dân Lục Điền' },
+  dried_ginger: { npcId: 'luc_dien', label: 'Sạp Bác Nông Dân Lục Điền' },
+  black_pepper: { npcId: 'luc_dien', label: 'Sạp Bác Nông Dân Lục Điền' },
+  sulfur_chunk: { npcId: 'lao_thao', label: 'Gánh Lão Dược Sư Thảo Nguyên' },
+  vanilla_pod: { npcId: 'lao_thao', label: 'Gánh Lão Dược Sư Thảo Nguyên' },
+  moon_diamond: { npcId: 'lao_thao', label: 'Gánh Lão Dược Sư Thảo Nguyên' },
+  pyrite_cluster: { npcId: 'garen', label: 'Kho Đội Trưởng Vệ Binh Garen' },
+  saffron_crocus: { npcId: 'da_huong', label: 'Sạp Hoa Dạ Hương / Thợ May Linh Lan' },
+  black_peony: { npcId: 'da_huong', label: 'Sạp Hoa Cô Gái Dạ Hương' },
+  spider_lily: { npcId: 'da_huong', label: 'Sạp Hoa Cô Gái Dạ Hương' },
+  herbal_sap: { npcId: 'ba_tung', label: 'Xưởng Thợ Mộc Bá Tùng' },
+  dried_gourd: { npcId: 'huu_dien', label: 'Nông Sản Bác Hữu Điền' },
+  golden_grapes: { npcId: 'huu_dien', label: 'Nông Sản Bác Hữu Điền' },
+  flame_petals: { npcId: 'tuyet_lan', label: 'Kỳ Trân Nữ Kiếm Sĩ Tuyết Lan' },
+  silver_starvine: { npcId: 'tuyet_lan', label: 'Kỳ Trân Nữ Kiếm Sĩ Tuyết Lan' },
+};
+
+const EASY_FORAGE_SET = new Set<HerbId>([
+  'dewmint',
+  'crimson_cap',
+  'emberberry',
+  'wild_honey',
+  'bluebell',
+  'sunflower',
+  'clover',
+  'chamomile',
+  'marigold',
+  'pine_cone',
+  'forest_acorn',
+  'wild_walnut',
+  'hazelnut_seed',
+  'herb_powder',
+  'dried_petals',
+  'sea_salt',
+  'chestnut',
+  'briar',
+  'honeycomb',
+  'maple_wing',
+  'dried_sage',
+  'red_hibiscus',
+  'white_jasmine',
+  'honeysuckle',
+  'forget_me_not',
+  'wild_rosebuds',
+  'dandelion_pile',
+  'wild_blueberry',
+  'yellow_primrose',
+  'purple_lilac',
+  'pink_heather',
+  'yellow_osmanthus',
+  'pink_primrose',
+  'pink_carnation',
+  'butterfly_pea',
+]);
+
+const RARE_FORAGE_SET = new Set<HerbId>([
+  'night_orchid',
+  'mandrake',
+  'golden_apple',
+  'iron_ore',
+  'amethyst_geode',
+  'red_coral',
+  'ammonite_fossil',
+  'emerald_shard',
+  'obsidian_dust',
+  'ghost_shroom',
+  'astral_root',
+  'glacial_lotus',
+  'fairy_orchid',
+  'emerald_scarab',
+  'golden_cocoon',
+  'violet_stardust',
+  'opal_quartz',
+  'fossil_amber',
+  'prism_wing',
+  'nebula_powder',
+  'frost_lotus',
+  'jade_lotus',
+  'glow_vine',
+  'ice_orchid',
+  'golden_champaca',
+]);
+
+export function getIngredientAcquisition(id: HerbId): IngredientAcquisitionInfo {
+  const npcOnly = NPC_ONLY_SOURCES[id];
+  if (npcOnly) {
+    return {
+      tier: 'npc_shop',
+      tierLabel: 'Cửa tiệm NPC',
+      dropWeight: 0,
+      vendorNpcId: npcOnly.npcId,
+      sourceLabel: npcOnly.label,
+    };
+  }
+  if (EASY_FORAGE_SET.has(id)) {
+    return {
+      tier: 'easy',
+      tierLabel: 'Dễ thu thập',
+      dropWeight: 10,
+      sourceLabel: HERBS[id].zone,
+    };
+  }
+  if (RARE_FORAGE_SET.has(id) || HERBS[id].category === 'arcane') {
+    return {
+      tier: 'rare',
+      tierLabel: 'Hiếm gặp',
+      dropWeight: 1.5,
+      sourceLabel: HERBS[id].zone,
+    };
+  }
+  return {
+    tier: 'medium',
+    tierLabel: 'Trung bình',
+    dropWeight: 4.5,
+    sourceLabel: HERBS[id].zone,
+  };
+}
+
+const FLOWER_IDS = new Set<HerbId>([
+  'moonbloom',
+  'bluebell',
+  'sunflower',
+  'night_orchid',
+  'dried_petals',
+  'lavender',
+  'crimson_rose',
+  'midnight_petal',
+  'glacial_lotus',
+  'fairy_orchid',
+  'crimson_thistle',
+  'chamomile',
+  'marigold',
+  'sakura_blossom',
+  'frost_lotus',
+  'pink_peony',
+  'red_hibiscus',
+  'tiger_lily',
+  'flame_petals',
+  'white_jasmine',
+  'black_peony',
+  'red_camellia',
+  'spider_lily',
+  'white_magnolia',
+  'honeysuckle',
+  'forget_me_not',
+  'saffron_crocus',
+  'jade_lotus',
+  'wisteria_branch',
+  'wild_rosebuds',
+  'dandelion_pile',
+  'yellow_primrose',
+  'purple_lilac',
+  'white_nerine',
+  'orange_peony',
+  'pink_heather',
+  'yellow_osmanthus',
+  'violet_iris_petals',
+  'pink_primrose',
+  'orange_safflower',
+  'parchment_lotus',
+  'ice_orchid',
+  'crimson_dried_petals',
+  'pink_carnation',
+  'ivory_petals',
+  'butterfly_pea',
+  'golden_champaca',
+]);
+
+const SEED_IDS = new Set<HerbId>([
+  'chestnut',
+  'cardamom_seed',
+  'star_anise',
+  'speckled_bean',
+  'fuzzy_pod',
+  'lotus_pod',
+  'pine_cone',
+  'forest_acorn',
+  'wild_walnut',
+  'almond_nut',
+  'hazelnut_seed',
+  'roasted_coffee',
+  'pistachio_nut',
+  'sesame_mix',
+  'green_peapod',
+  'maple_wing',
+]);
+
+const FRUIT_IDS = new Set<HerbId>([
+  'emberberry',
+  'golden_apple',
+  'frostberry',
+  'pomegranate',
+  'night_berry',
+  'lantern_berry',
+  'dried_orange',
+  'wild_blueberry',
+  'dried_gourd',
+  'golden_grapes',
+]);
+
+const ROOT_BARK_IDS = new Set<HerbId>([
+  'mandrake',
+  'cinnamon_bark',
+  'sweet_root',
+  'cedar_chips',
+  'sage_root',
+  'astral_root',
+  'cinnamon_quill',
+  'moon_garlic',
+  'tangled_root',
+  'dried_cinnamon',
+  'dried_ginger',
+  'gnarled_root',
+  'oak_bark',
+]);
+
+const FUNGI_MOSS_IDS = new Set<HerbId>([
+  'crimson_cap',
+  'crystal_moss',
+  'ghost_shroom',
+  'glow_spores',
+  'coral_moss',
+  'crimson_kelp',
+  'teal_seaweed',
+]);
+
+const PLANT_LEAF_IDS = new Set<HerbId>([
+  'dewmint',
+  'clover',
+  'silverleaf',
+  'glowfern',
+  'briar',
+  'amber_fern',
+  'frost_fern',
+  'serpent_vine',
+  'moon_succulent',
+  'sun_tendril',
+  'thorn_crown',
+  'honey_cane',
+  'dried_sage',
+  'shadow_ivy',
+  'thorny_vine',
+  'glow_vine',
+  'silver_starvine',
+]);
+
+const MINERAL_IDS = new Set<HerbId>([
+  'ice_crystal',
+  'ember_coal',
+  'ruby_dust',
+  'emerald_shard',
+  'obsidian_dust',
+  'citrine_chunk',
+  'opal_quartz',
+  'iron_ore',
+  'sulfur_chunk',
+  'black_coal',
+  'raw_quartz',
+  'amethyst_geode',
+  'pyrite_cluster',
+  'red_coral',
+  'moon_diamond',
+  'ammonite_fossil',
+  'fossil_amber',
+  'emerald_droplet',
+  'violet_stardust',
+  'moondust',
+  'star_ash',
+  'nebula_powder',
+  'cinder_ash',
+  'prism_soot',
+  'prism_flakes',
+  'copper_curls',
+]);
+
+const SPICE_POWDER_IDS = new Set<HerbId>([
+  'wild_honey',
+  'sun_pollen',
+  'herb_powder',
+  'golden_salt',
+  'amber_resin',
+  'white_ash',
+  'honeycomb',
+  'sea_salt',
+  'rose_salt',
+  'hollow_comb',
+  'vanilla_pod',
+  'black_pepper',
+  'herbal_sap',
+]);
+
+export function getIngredientSubType(id: HerbId): IngredientSubType {
+  if (FLOWER_IDS.has(id)) return 'flower';
+  if (SEED_IDS.has(id)) return 'seed';
+  if (FRUIT_IDS.has(id)) return 'fruit';
+  if (ROOT_BARK_IDS.has(id)) return 'root';
+  if (FUNGI_MOSS_IDS.has(id)) return 'fungi';
+  if (PLANT_LEAF_IDS.has(id)) return 'plant';
+  if (MINERAL_IDS.has(id)) return 'mineral';
+  if (SPICE_POWDER_IDS.has(id)) return 'spice';
+  return 'insect';
+}
+
+export interface IngredientGuideInfo {
+  subType: IngredientSubType;
+  subTypeLabel: string;
+  tier: AcquisitionTier;
+  tierLabel: string;
+  summaryLocation: string;
+  steps: string[];
+  targetScene: SceneId;
+  vendorNpcId?: NpcId;
+  vendorGoodTitle?: string;
+  vendorGoodCost?: number;
+}
+
+const FROST_PEAK_IDS = new Set<HerbId>([
+  'frostberry',
+  'ice_crystal',
+  'frost_fern',
+  'glacial_lotus',
+  'frost_lotus',
+  'jade_lotus',
+  'frost_fang',
+  'frost_leg',
+  'ice_orchid',
+  'silver_starvine',
+  'silverleaf',
+  'white_ash',
+]);
+
+const HARBOR_IDS = new Set<HerbId>([
+  'conch_shell',
+  'red_coral',
+  'ammonite_fossil',
+  'pearl_shell',
+  'sea_salt',
+  'golden_salt',
+  'crimson_kelp',
+  'teal_seaweed',
+  'coral_moss',
+  'silver_scale',
+  'dew_wing',
+  'silver_plume',
+]);
+
+const CAVERN_IDS = new Set<HerbId>([
+  'iron_ore',
+  'black_coal',
+  'raw_quartz',
+  'amethyst_geode',
+  'emerald_shard',
+  'obsidian_dust',
+  'ruby_dust',
+  'citrine_chunk',
+  'opal_quartz',
+  'rose_salt',
+  'ember_coal',
+  'cinder_ash',
+  'prism_soot',
+  'prism_flakes',
+  'violet_stardust',
+  'copper_curls',
+  'copper_beetle',
+  'copper_carapace',
+  'iron_pincer',
+  'ruby_isopod',
+  'amethyst_stinger',
+  'emerald_droplet',
+  'sulfur_chunk',
+  'pyrite_cluster',
+  'moon_diamond',
+]);
+
+const MARSH_IDS = new Set<HerbId>([
+  'ghost_shroom',
+  'glow_spores',
+  'glowfern',
+  'glow_grub',
+  'magenta_grub',
+  'glow_vine',
+  'thorny_vine',
+  'serpent_vine',
+  'shadow_ivy',
+  'shadow_leg',
+  'shadow_whisker',
+  'midnight_petal',
+  'night_orchid',
+  'night_berry',
+  'astral_root',
+  'gnarled_root',
+  'tangled_root',
+  'mandrake',
+  'nebula_powder',
+  'star_ash',
+  'moondust',
+  'moon_garlic',
+  'moon_eggshell',
+  'moon_succulent',
+  'lotus_pod',
+]);
+
+const ORCHARD_IDS = new Set<HerbId>([
+  'golden_apple',
+  'pomegranate',
+  'wild_blueberry',
+  'emberberry',
+  'lantern_berry',
+  'chestnut',
+  'wild_walnut',
+  'hazelnut_seed',
+  'forest_acorn',
+  'pine_cone',
+  'green_peapod',
+  'speckled_bean',
+  'fuzzy_pod',
+  'honey_cane',
+  'wild_honey',
+  'honeycomb',
+  'hollow_comb',
+  'cardamom_seed',
+  'star_anise',
+  'cinnamon_bark',
+  'cinnamon_quill',
+  'sweet_root',
+  'dried_gourd',
+  'golden_grapes',
+]);
+
+const MEADOW_IDS = new Set<HerbId>([
+  'yellow_primrose',
+  'purple_lilac',
+  'white_nerine',
+  'orange_peony',
+  'pink_heather',
+  'yellow_osmanthus',
+  'violet_iris_petals',
+  'pink_primrose',
+  'orange_safflower',
+  'parchment_lotus',
+  'crimson_dried_petals',
+  'pink_carnation',
+  'ivory_petals',
+  'butterfly_pea',
+  'golden_champaca',
+  'sakura_blossom',
+  'pink_peony',
+  'red_hibiscus',
+  'tiger_lily',
+  'white_jasmine',
+  'red_camellia',
+  'white_magnolia',
+  'honeysuckle',
+  'wisteria_branch',
+  'wild_rosebuds',
+  'dandelion_pile',
+  'chamomile',
+  'marigold',
+  'lavender',
+  'sunflower',
+  'crimson_rose',
+  'dried_petals',
+  'sun_pollen',
+  'fairy_orchid',
+  'morpho_wing',
+  'prism_wing',
+  'ladybug_shell',
+  'sun_tendril',
+]);
+
+export function getIngredientMapScene(id: HerbId): GatheringSceneId {
+  if (FROST_PEAK_IDS.has(id)) return 'frost_peak';
+  if (HARBOR_IDS.has(id)) return 'harbor';
+  if (CAVERN_IDS.has(id)) return 'cavern';
+  if (MARSH_IDS.has(id)) return 'marsh';
+  if (MEADOW_IDS.has(id)) return 'meadow';
+  if (ORCHARD_IDS.has(id)) return 'orchard';
+  const z = HERBS[id].zone.toLowerCase();
+  if (z.includes('suối') || z.includes('bờ') || z.includes('nước') || id === 'dewmint' || id === 'crystal_moss' || id === 'bluebell' || id === 'clover' || id === 'forget_me_not') {
+    return 'brook';
+  }
+  return 'forest';
+}
+
+export function getIngredientGuide(id: HerbId): IngredientGuideInfo {
+  const herb = HERBS[id];
+  const acq = getIngredientAcquisition(id);
+  const subType = getIngredientSubType(id);
+  const subTypeLabel =
+    INGREDIENT_SUBTYPE_META.find((m) => m.id === subType)?.label || 'Nguyên liệu';
+
+  // Find if any NPC sells a good yielding this herb
+  let matchedVendor: { npc: NpcDef; good: NpcShopGood; amount: number } | null = null;
+  for (const npc of Object.values(NPCS)) {
+    if (!npc.shopGoods) continue;
+    for (const good of npc.shopGoods) {
+      const rw = good.rewards.find((r) => r.herbId === id);
+      if (rw) {
+        matchedVendor = { npc, good, amount: rw.amount };
+        break;
+      }
+    }
+    if (matchedVendor) break;
+  }
+
+  if (acq.tier === 'npc_shop') {
+    const npc = acq.vendorNpcId ? NPCS[acq.vendorNpcId] : matchedVendor?.npc;
+    const good = matchedVendor?.good;
+    const amt = matchedVendor?.amount || 1;
+    const steps: string[] = [
+      `Bước 1: Di chuyển đến Quảng Trường Làng (nút "Làng" ở thanh bản đồ trên cùng).`,
+      npc
+        ? `Bước 2: Chọn gặp ${npc.name} (${npc.role}) rồi nhấn nút "Mua Nguyên Liệu".`
+        : `Bước 2: Tìm thương nhân chuyên trách tại Quảng Trường Làng.`,
+      good
+        ? `Bước 3: Mua "${good.title}" với giá ${good.cost} Vàng để thu ngay +${amt} ${herb.name}.`
+        : `Bước 3: Chọn gói hàng tương ứng để thu ngay ${herb.name} vào túi.`,
+    ];
+    return {
+      subType,
+      subTypeLabel,
+      tier: acq.tier,
+      tierLabel: acq.tierLabel,
+      summaryLocation: npc ? `Quảng Trường Làng → ${npc.name}` : acq.sourceLabel,
+      steps,
+      targetScene: 'plaza',
+      vendorNpcId: npc?.id,
+      vendorGoodTitle: good?.title,
+      vendorGoodCost: good?.cost,
+    };
+  }
+
+  const targetScene = getIngredientMapScene(id);
+  const mapName = GATHERING_SCENES_META[targetScene].name;
+
+  const rateNote =
+    acq.tier === 'easy'
+      ? 'Tỷ lệ xuất hiện CAO — thường mọc sẵn ngay khi vào bản đồ.'
+      : acq.tier === 'medium'
+        ? 'Tỷ lệ xuất hiện TRUNG BÌNH — nếu chưa thấy, nhấn "Tìm Thêm" để quét khu vực mới.'
+        : 'Nguyên liệu HIẾM (có viền tím sáng) — hãy nhấn "Tìm Thêm" nhiều lượt hoặc ghé lại vào ngày mới.';
+
+  const steps: string[] = [
+    `Bước 1: Mở mục Bản Đồ trên thanh điều hướng và chọn khu vực ${mapName}.`,
+    `Bước 2: Nhấn trực tiếp vào biểu tượng ${herb.name} trên cảnh để thu thập. ${rateNote}`,
+  ];
+
+  if (matchedVendor) {
+    steps.push(
+      `Mẹo nhanh: Bạn cũng có thể gặp ${matchedVendor.npc.name} ở Quảng Trường Làng, mua "${matchedVendor.good.title}" (${matchedVendor.good.cost} Vàng) để lấy ngay +${matchedVendor.amount} cái.`,
+    );
+  } else {
+    steps.push(
+      `Mẹo: Mua nâng cấp "Giỏ Mây Phép Thuật" trong Sổ Tay để có cơ hội thu nhân đôi số lượng mỗi lần nhặt.`,
+    );
+  }
+
+  return {
+    subType,
+    subTypeLabel,
+    tier: acq.tier,
+    tierLabel: acq.tierLabel,
+    summaryLocation: matchedVendor
+      ? `${mapName} (hoặc mua ở ${matchedVendor.npc.name})`
+      : mapName,
+    steps,
+    targetScene,
+    vendorNpcId: matchedVendor?.npc.id,
+    vendorGoodTitle: matchedVendor?.good.title,
+    vendorGoodCost: matchedVendor?.good.cost,
+  };
+}
 
 export const VIALS: Record<VialShapeId, VialDef> = {
   round: {
@@ -2750,14 +4552,374 @@ export const POTIONS: Record<PotionId, PotionDef> = {
     effectTag: 'Phối Chế Tự Do (2–16 vị)',
     description: 'Công thức sáng tạo tự do kết hợp nhiều thảo mộc, khoáng chất và tinh hoa rừng sương.',
   },
+  hunter_feather_wind: {
+    id: 'hunter_feather_wind',
+    name: 'Tinh Chất Lông Chim Lướt Gió',
+    ingredients: ['bird_feather', 'dewmint', 'pine_cone'],
+    liquidColor: '#0d9488',
+    liquidHighlight: '#99f6e4',
+    basePrice: 54,
+    effectTag: 'Khinh Công · Tốc Độ',
+    description: 'Chế từ lông chim mua tại Tiệm Thợ Săn Kael cùng bạc hà sương và quả thông khô, giúp bước chân nhẹ tênh.',
+  },
+  wool_hearth_salve: {
+    id: 'wool_hearth_salve',
+    name: 'Cao Lông Cừu Ấm Cốt',
+    ingredients: ['sheep_wool', 'dried_cinnamon', 'wild_honey'],
+    liquidColor: '#d97706',
+    liquidHighlight: '#fde68a',
+    basePrice: 56,
+    effectTag: 'Giữ Ấm · Dưỡng Khớp',
+    description: 'Ủ tinh chất lông cừu đồng cỏ cùng quế khô và mật ong rừng, làm ấm cơ thể trong những đêm sương giá.',
+  },
+  spiced_ginger_elixir: {
+    id: 'spiced_ginger_elixir',
+    name: 'Trà Gừng Cam Tiêu Đen',
+    ingredients: ['dried_ginger', 'dried_orange', 'black_pepper'],
+    liquidColor: '#ea580c',
+    liquidHighlight: '#fed7aa',
+    basePrice: 58,
+    effectTag: 'Giải Cảm · Tỉnh Táo',
+    description: 'Hương gừng cay ấm hòa cam sấy và tiêu hạt rừng, xua tan mệt mỏi ngay ngụm đầu tiên.',
+  },
+  lunar_sulfur_tincture: {
+    id: 'lunar_sulfur_tincture',
+    name: 'Tinh Dược Nguyệt Quang Lưu Huỳnh',
+    ingredients: ['moon_diamond', 'sulfur_chunk', 'amethyst_geode', 'vanilla_pod'],
+    liquidColor: '#4f46e5',
+    liquidHighlight: '#c7d2fe',
+    basePrice: 128,
+    effectTag: 'Ma Lực Thượng Hạng',
+    description: 'Kiệt tác giả kim dung hòa Tinh Thể Nguyệt Quang, lưu huỳnh vàng và hương vani đen quý giá.',
+  },
+  sakura_mist_tonic: {
+    id: 'sakura_mist_tonic',
+    name: 'Hương Xuân Anh Đào Sương',
+    ingredients: ['sakura_blossom', 'white_jasmine', 'dewmint'],
+    liquidColor: '#f472b6',
+    liquidHighlight: '#fce7f3',
+    basePrice: 54,
+    effectTag: 'Thư Thái · Dưỡng Nhan',
+    description: 'Lọ thuốc sắc hồng phớt tỏa hương anh đào và hoa nhài trắng, giúp tinh thần nhẹ bẫng giữa ngày dài.',
+  },
+  saffron_royal_elixir: {
+    id: 'saffron_royal_elixir',
+    name: 'Hoàng Kim Nghệ Tây Phỉ Thúy',
+    ingredients: ['saffron_crocus', 'jade_lotus', 'golden_grapes', 'herbal_sap'],
+    liquidColor: '#f59e0b',
+    liquidHighlight: '#fef3c7',
+    basePrice: 136,
+    effectTag: 'Đại Bổ · Phục Sinh Lực',
+    description: 'Thứ linh dược màu vàng mật quý giá kết hợp nhụy nghệ tây, liên hoa phỉ thúy và nho ánh dương.',
+  },
+  starvine_healing_draught: {
+    id: 'starvine_healing_draught',
+    name: 'Tinh Dược Ngân Tinh Hồi Nguyên',
+    ingredients: ['silver_starvine', 'frost_lotus', 'oak_bark'],
+    liquidColor: '#6366f1',
+    liquidHighlight: '#e0e7ff',
+    basePrice: 98,
+    effectTag: 'Hồi Phục · Hộ Thể',
+    description: 'Lọ thuốc ánh bạc lam lành tính giúp liền vết thương nhanh và giữ ấm cơ thể nơi rừng lạnh.',
+  },
+  osmanthus_lilac_tea: {
+    id: 'osmanthus_lilac_tea',
+    name: 'Trà Hoa Quế Tử Đinh Hương',
+    ingredients: ['yellow_osmanthus', 'purple_lilac', 'wild_honey'],
+    liquidColor: '#eab308',
+    liquidHighlight: '#fef08a',
+    basePrice: 56,
+    effectTag: 'An Thần · Hương Ngọt',
+    description: 'Hương hoa quế vàng dịu ngọt quyện cùng tử đinh hương tím giúp xoa dịu tâm hồn sau ngày dài.',
+  },
+  butterfly_pea_elixir: {
+    id: 'butterfly_pea_elixir',
+    name: 'Linh Dược Đậu Biếc Diên Vĩ',
+    ingredients: ['butterfly_pea', 'violet_iris_petals', 'white_nerine'],
+    liquidColor: '#6366f1',
+    liquidHighlight: '#c7d2fe',
+    basePrice: 74,
+    effectTag: 'Minh Mẫn · Đổi Sắc',
+    description: 'Chất thuốc lam tím huyền ảo từ đậu biếc và cánh diên vĩ, giữ cho đầu óc sáng suốt như trăng rằm.',
+  },
+  ice_orchid_champaca_serum: {
+    id: 'ice_orchid_champaca_serum',
+    name: 'Hoàng Lan Băng Tuyết Tuyệt Phẩm',
+    ingredients: ['ice_orchid', 'golden_champaca', 'parchment_lotus', 'orange_peony'],
+    liquidColor: '#f59e0b',
+    liquidHighlight: '#fef3c7',
+    basePrice: 132,
+    effectTag: 'Thượng Phẩm · Tái Sinh',
+    description: 'Tuyệt phẩm bốn loài hoa quý dung hòa băng tuyết và hoàng kim, tỏa hương thanh cao khó quên.',
+  },
+  peony_camellia_blush: {
+    id: 'peony_camellia_blush',
+    name: 'Hương Phấn Mẫu Đơn Sơn Trà',
+    ingredients: ['pink_peony', 'red_camellia', 'wild_rosebuds'],
+    liquidColor: '#ec4899',
+    liquidHighlight: '#fbcfe8',
+    basePrice: 58,
+    effectTag: 'Dưỡng Nhan · Quyến Rũ',
+    description: 'Chưng cất từ cánh mẫu đơn hồng, sơn trà đỏ và nụ tầm xuân, giúp da dẻ hồng hào tỏa hương dịu ngọt.',
+  },
+  hibiscus_safflower_rubies: {
+    id: 'hibiscus_safflower_rubies',
+    name: 'Hồng Trà Dâm Bụt Nhuộm Nắng',
+    ingredients: ['red_hibiscus', 'orange_safflower', 'crimson_dried_petals'],
+    liquidColor: '#dc2626',
+    liquidHighlight: '#fecaca',
+    basePrice: 56,
+    effectTag: 'Hoạt Huyết · Ấm Lòng',
+    description: 'Sắc đỏ rực như nắng chiều, làm lưu thông khí huyết và xua tan cảm giác tê lạnh đầu ngón tay.',
+  },
+  magnolia_ivory_calm: {
+    id: 'magnolia_ivory_calm',
+    name: 'Ngọc Lan Kim Ngân Thanh Tâm',
+    ingredients: ['white_magnolia', 'ivory_petals', 'honeysuckle'],
+    liquidColor: '#f5f0d6',
+    liquidHighlight: '#ffffff',
+    basePrice: 55,
+    effectTag: 'Thanh Lọc · An Giấc',
+    description: 'Làn hương thanh khiết của mộc lan trắng và kim ngân giúp tâm trí lắng dịu như mặt hồ yên ả.',
+  },
+  forget_me_not_wisteria_mist: {
+    id: 'forget_me_not_wisteria_mist',
+    name: 'Sương Lưu Ly Tử Đằng',
+    ingredients: ['forget_me_not', 'wisteria_branch', 'pink_heather'],
+    liquidColor: '#818cf8',
+    liquidHighlight: '#e0e7ff',
+    basePrice: 62,
+    effectTag: 'Ký Ức · Dịu Nhẹ',
+    description: 'Ánh tím xanh mơ màng từ lưu ly và cành tử đằng, gợi nhớ ký ức đẹp và xoa dịu nỗi muộn phiền.',
+  },
+  dandelion_primrose_breeze: {
+    id: 'dandelion_primrose_breeze',
+    name: 'Gió Đồng Cỏ Bồ Công Anh',
+    ingredients: ['dandelion_pile', 'yellow_primrose', 'pink_primrose'],
+    liquidColor: '#facc15',
+    liquidHighlight: '#fef9c3',
+    basePrice: 52,
+    effectTag: 'Khinh Nhẹ · Giải Phiền',
+    description: 'Tinh chất hoa đồng nội nhẹ bẫng như làn gió xuân, uống vào thấy bước chân thanh thoát lạ thường.',
+  },
+  carnation_blueberry_cordial: {
+    id: 'carnation_blueberry_cordial',
+    name: 'Rượu Ngọt Việt Quất Cẩm Chướng',
+    ingredients: ['pink_carnation', 'wild_blueberry', 'wild_honey'],
+    liquidColor: '#7c3aed',
+    liquidHighlight: '#ddd6fe',
+    basePrice: 54,
+    effectTag: 'Bổ Mắt · Ngọt Dịu',
+    description: 'Vị chua ngọt của việt quất rừng hòa mật ong và hương cẩm chướng, giúp đôi mắt tinh tường lúc chập tối.',
+  },
+  coffee_hazelnut_focus: {
+    id: 'coffee_hazelnut_focus',
+    name: 'Tinh Dược Cà Phê Hạnh Nhân',
+    ingredients: ['roasted_coffee', 'hazelnut_seed', 'almond_nut'],
+    liquidColor: '#78350f',
+    liquidHighlight: '#fcd34d',
+    basePrice: 60,
+    effectTag: 'Tỉnh Táo · Tập Trung',
+    description: 'Hương cà phê rang đậm quyện béo bùi của hạt phỉ và hạnh nhân, giữ đầu óc minh mẫn suốt đêm dài.',
+  },
+  pistachio_sesame_vigor: {
+    id: 'pistachio_sesame_vigor',
+    name: 'Bổ Dược Hạt Dẻ Mè Rừng',
+    ingredients: ['pistachio_nut', 'sesame_mix', 'forest_acorn'],
+    liquidColor: '#65a30d',
+    liquidHighlight: '#d9f99d',
+    basePrice: 58,
+    effectTag: 'Bồi Bổ · Bền Sức',
+    description: 'Lọc dầu tinh túy từ hạt dẻ cười, mè hai màu và hạt sồi rừng, giúp nông dân và lữ khách dẻo dai cả ngày.',
+  },
+  walnut_gourd_vital_broth: {
+    id: 'walnut_gourd_vital_broth',
+    name: 'Dược Hồ Lô Óc Chó Xanh',
+    ingredients: ['wild_walnut', 'dried_gourd', 'green_peapod'],
+    liquidColor: '#15803d',
+    liquidHighlight: '#bbf7d0',
+    basePrice: 56,
+    effectTag: 'Khỏe Xương · Dưỡng Lực',
+    description: 'Ninh chậm quả hồ lô khô cùng óc chó rừng và đậu non, bổ trợ gân cốt sau những chuyến băng rừng.',
+  },
+  conch_coral_tide_tonic: {
+    id: 'conch_coral_tide_tonic',
+    name: 'Hải Triều Ốc Suối San Hô',
+    ingredients: ['conch_shell', 'red_coral', 'sea_salt'],
+    liquidColor: '#0284c7',
+    liquidHighlight: '#bae6fd',
+    basePrice: 74,
+    effectTag: 'Thủy Tức · Hô Hấp Dưới Nước',
+    description: 'Nghiền mịn vỏ ốc suối và san hô đỏ trong muối biển, giúp người dùng giữ hơi thật lâu khi lặn sông hồ.',
+  },
+  ammonite_quartz_clarity: {
+    id: 'ammonite_quartz_clarity',
+    name: 'Tinh Thể Hóa Thạch Hoàng Kim',
+    ingredients: ['ammonite_fossil', 'raw_quartz', 'pyrite_cluster'],
+    liquidColor: '#eab308',
+    liquidHighlight: '#fef08a',
+    basePrice: 86,
+    effectTag: 'Minh Mẫn · Khai Nhãn',
+    description: 'Kết tinh năng lượng cổ đại của hóa thạch ốc, thạch anh trắng và pyrite vàng giúp nhìn thấu sương dày.',
+  },
+  iron_coal_blacksmith_draught: {
+    id: 'iron_coal_blacksmith_draught',
+    name: 'Thiết Đan Lò Rèn Bất Khuất',
+    ingredients: ['iron_ore', 'black_coal', 'ember_coal'],
+    liquidColor: '#475569',
+    liquidHighlight: '#cbd5e1',
+    basePrice: 78,
+    effectTag: 'Giáp Thép · Kháng Nhiệt',
+    description: 'Liều thuốc yêu thích của thợ rèn và kỵ sĩ, tăng sức chịu nóng và độ cứng cáp cho cơ thể.',
+  },
+  silk_cocoon_egg_remedy: {
+    id: 'silk_cocoon_egg_remedy',
+    name: 'Cao Tơ Tằm Phục Nguyên',
+    ingredients: ['silk_cocoon', 'speckled_egg', 'dewmint'],
+    liquidColor: '#fef3c7',
+    liquidHighlight: '#ffffff',
+    basePrice: 72,
+    effectTag: 'Liền Da · Dưỡng Thể',
+    description: 'Tơ kén tằm rừng đánh bông cùng lòng trắng trứng đốm và bạc hà sương, làm dịu vết trầy xước tức thì.',
+  },
+  spider_lily_black_peony_veil: {
+    id: 'spider_lily_black_peony_veil',
+    name: 'Hắc Hoa Bỉ Ngạn Ẩn Thân',
+    ingredients: ['spider_lily', 'black_peony', 'shadow_ivy'],
+    liquidColor: '#581c87',
+    liquidHighlight: '#d8b4fe',
+    basePrice: 94,
+    effectTag: 'Ẩn Bóng · Mê Hoặc',
+    description: 'Lọ thuốc tím thẫm bí ẩn chiết xuất từ bỉ ngạn đỏ và hắc mẫu đơn, giúp bước đi lặng lẽ trong màn đêm.',
+  },
+  flame_tiger_lily_surge: {
+    id: 'flame_tiger_lily_surge',
+    name: 'Hỏa Diệm Bách Hợp Cuồng Nhiệt',
+    ingredients: ['flame_petals', 'tiger_lily', 'dried_ginger'],
+    liquidColor: '#ea580c',
+    liquidHighlight: '#fed7aa',
+    basePrice: 88,
+    effectTag: 'Bùng Cháy · Kháng Băng',
+    description: 'Ngọn lửa nhỏ nhảy múa bên trong lọ thủy tinh, bảo vệ mạo hiểm giả vượt qua Đỉnh Băng Tuyết.',
+  },
+  thorny_glow_vine_ward: {
+    id: 'thorny_glow_vine_ward',
+    name: 'Mộc Giáp Cổ Thụ Lam Quang',
+    ingredients: ['thorny_vine', 'glow_vine', 'tangled_root', 'gnarled_root'],
+    liquidColor: '#059669',
+    liquidHighlight: '#6ee7b7',
+    basePrice: 112,
+    effectTag: 'Tứ Vị Hộ Thân (4 vị)',
+    description: 'Kết hợp bốn loài dây leo và rễ cổ thụ tạo lớp khiên mộc nhẹ nhàng che chở trước thú dữ trong rừng sâu.',
+  },
+  spring_meadow_bouquet_elixir: {
+    id: 'spring_meadow_bouquet_elixir',
+    name: 'Ngũ Hoa Xuân Thảo Bách Hương',
+    ingredients: ['pink_peony', 'white_magnolia', 'yellow_primrose', 'pink_carnation', 'dandelion_pile'],
+    liquidColor: '#f472b6',
+    liquidHighlight: '#fce7f3',
+    basePrice: 148,
+    effectTag: 'Ngũ Vị Dưỡng Sinh (5 vị)',
+    description: 'Năm loài hoa mùa xuân bung nở trong một lọ dược thủy, hồi phục tinh thần và mang lại cảm giác an lành.',
+  },
+  roasted_nut_caravan_stamina: {
+    id: 'roasted_nut_caravan_stamina',
+    name: 'Ngũ Hạt Lữ Hành Bền Bỉ',
+    ingredients: ['roasted_coffee', 'almond_nut', 'hazelnut_seed', 'pistachio_nut', 'wild_walnut'],
+    liquidColor: '#92400e',
+    liquidHighlight: '#fde68a',
+    basePrice: 152,
+    effectTag: 'Ngũ Vị Thể Lực (5 vị)',
+    description: 'Bí phương của đoàn thương nhân đường dài từ năm loại hạt bổ dưỡng, xóa sạch cơn mệt mỏi khi hành quân.',
+  },
+  abyssal_reef_pearl_potion: {
+    id: 'abyssal_reef_pearl_potion',
+    name: 'Ngũ Hải San Hô Thủy Tinh',
+    ingredients: ['conch_shell', 'red_coral', 'ammonite_fossil', 'teal_seaweed', 'silver_scale'],
+    liquidColor: '#0891b2',
+    liquidHighlight: '#a5f3fc',
+    basePrice: 176,
+    effectTag: 'Ngũ Vị Đại Dương (5 vị)',
+    description: 'Lọ linh dược xanh biếc sóng sánh ánh xà cừ, hội tụ tinh hoa biển cả từ Cảng Sương Mù.',
+  },
+  volcanic_forge_sovereign_oil: {
+    id: 'volcanic_forge_sovereign_oil',
+    name: 'Ngũ Luyện Hỏa Thiết Thần Dầu',
+    ingredients: ['iron_ore', 'black_coal', 'pyrite_cluster', 'flame_petals', 'sulfur_chunk'],
+    liquidColor: '#b91c1c',
+    liquidHighlight: '#fdba74',
+    basePrice: 184,
+    effectTag: 'Ngũ Vị Rèn Hồn (5 vị)',
+    description: 'Thần dầu rực lửa tôi luyện từ năm khoáng chất và hỏa diệm, tăng uy lực vũ khí và thể chất phi thường.',
+  },
+  twilight_wisteria_orchid_dew: {
+    id: 'twilight_wisteria_orchid_dew',
+    name: 'Lục Ảnh Tử Đằng Nguyệt Lộ',
+    ingredients: ['wisteria_branch', 'forget_me_not', 'spider_lily', 'black_peony', 'glow_vine', 'moonbloom'],
+    liquidColor: '#6d28d9',
+    liquidHighlight: '#ddd6fe',
+    basePrice: 235,
+    effectTag: 'Lục Vị Ảo Mộng (6 vị)',
+    description: 'Sáu loài hoa đêm giao hòa dưới ánh trăng, hồi đầy ma lực và mở rộng linh cảm phép thuật.',
+  },
+  ancient_grove_seven_roots: {
+    id: 'ancient_grove_seven_roots',
+    name: 'Thất Mộc Cổ Thụ Trường Thọ',
+    ingredients: ['tangled_root', 'gnarled_root', 'forest_acorn', 'dried_gourd', 'green_peapod', 'thorny_vine', 'oak_bark'],
+    liquidColor: '#166534',
+    liquidHighlight: '#86efac',
+    basePrice: 285,
+    effectTag: 'Thất Vị Sinh Mệnh (7 vị)',
+    description: 'Bảy vị mộc tinh từ rừng già kết thành nhựa sống cổ thụ, phục hồi sinh lực mạnh mẽ như cây non gặp mưa.',
+  },
+  crimson_blossom_eight_nectar: {
+    id: 'crimson_blossom_eight_nectar',
+    name: 'Bát Hồng Hoa Ngọc Lộ',
+    ingredients: ['red_hibiscus', 'red_camellia', 'tiger_lily', 'pink_peony', 'wild_rosebuds', 'orange_safflower', 'crimson_dried_petals', 'saffron_crocus'],
+    liquidColor: '#be123c',
+    liquidHighlight: '#fda4af',
+    basePrice: 345,
+    effectTag: 'Bát Vị Tuyệt Sắc (8 vị)',
+    description: 'Tám loài hoa đỏ cam quý phái chưng cất suốt ba đêm trăng, được giới quý tộc kinh đô săn tìm ráo riết.',
+  },
+  crystal_fossil_nine_oracle: {
+    id: 'crystal_fossil_nine_oracle',
+    name: 'Cửu Khoáng Thiên Văn Chiêm Tinh',
+    ingredients: ['raw_quartz', 'pyrite_cluster', 'ammonite_fossil', 'red_coral', 'conch_shell', 'iron_ore', 'moon_diamond', 'amethyst_geode', 'opal_quartz'],
+    liquidColor: '#4338ca',
+    liquidHighlight: '#c7d2fe',
+    basePrice: 420,
+    effectTag: 'Cửu Vị Tiên Tri (9 vị)',
+    description: 'Chín loại khoáng thạch và hóa thạch cổ đại khuếch đại linh nhãn, giúp pháp sư nhìn thấu mạch tinh tú.',
+  },
+  twelve_blossom_forest_crown: {
+    id: 'twelve_blossom_forest_crown',
+    name: 'Thập Nhị Hoa Vương Quỳnh Tương',
+    ingredients: ['pink_peony', 'red_hibiscus', 'tiger_lily', 'flame_petals', 'black_peony', 'red_camellia', 'spider_lily', 'white_magnolia', 'honeysuckle', 'forget_me_not', 'wisteria_branch', 'ivory_petals'],
+    liquidColor: '#db2777',
+    liquidHighlight: '#fbcfe8',
+    basePrice: 560,
+    effectTag: 'Thập Nhị Bách Hoa (12 vị)',
+    description: 'Mười hai loài danh hoa khắp tám vùng đất hội tụ trong một bình quỳnh tương ngát hương bất tận.',
+  },
+  sixteen_grand_harvest_cosmos: {
+    id: 'sixteen_grand_harvest_cosmos',
+    name: 'Thập Lục Tinh Hoa Vạn Vật',
+    ingredients: ['speckled_egg', 'silk_cocoon', 'conch_shell', 'red_coral', 'ammonite_fossil', 'iron_ore', 'black_coal', 'raw_quartz', 'pyrite_cluster', 'forest_acorn', 'wild_walnut', 'roasted_coffee', 'almond_nut', 'pistachio_nut', 'sesame_mix', 'wild_blueberry'],
+    liquidColor: '#d97706',
+    liquidHighlight: '#fef08a',
+    basePrice: 760,
+    effectTag: 'Thập Lục Chí Tôn (16 vị)',
+    description: 'Mười sáu tinh hoa đất trời từ biển sâu, lòng núi đến rừng già hòa quyện thành tuyệt phẩm đại giả kim.',
+  },
 };
 
 export const UPGRADES: UpgradeDef[] = [
   {
     id: 'extra_shelf',
-    name: 'Kệ Trưng Bày Gỗ Sồi',
+    name: 'Tủ Kính Trưng Bày Gỗ Sồi',
     cost: 75,
-    iconImg: '/assets/sprites/shelf.png',
+    iconImg: '/assets/sprites/decor_glass_cabinet.webp',
     description: 'Mở rộng quầy hàng thêm ô trưng bày lọ thuốc để thu hút nhiều khách hơn.',
     effectLabel: '+2 ô trưng bày tại quầy',
   },
@@ -2765,7 +4927,7 @@ export const UPGRADES: UpgradeDef[] = [
     id: 'copper_cauldron',
     name: 'Vạc Đồng Phù Phép',
     cost: 120,
-    iconImg: '/assets/sprites/cauldron.png',
+    iconImg: '/assets/sprites/cauldron.webp',
     description: 'Vạc đồng chạm khắc cổ ngữ giúp pha chế nhanh hơn và tăng tỷ lệ ra thuốc Thượng Hạng.',
     effectLabel: '+30% tỷ lệ Thượng Hạng',
   },
@@ -2773,7 +4935,7 @@ export const UPGRADES: UpgradeDef[] = [
     id: 'star_vials',
     name: 'Bộ Lọ Pha Lê Trái Tim',
     cost: 110,
-    iconImg: '/assets/sprites/vial_heart.png',
+    iconImg: '/assets/sprites/vial_heart.webp',
     description: 'Mở khóa mẫu Lọ Trái Tim pha lê lấp lánh giúp tăng giá bán thêm 35%.',
     effectLabel: 'Mở khóa Lọ Trái Tim',
   },
@@ -2781,7 +4943,7 @@ export const UPGRADES: UpgradeDef[] = [
     id: 'forest_lanterns',
     name: 'Đèn Lồng Đom Đóm',
     cost: 90,
-    iconImg: '/assets/sprites/lantern.png',
+    iconImg: '/assets/sprites/lantern.webp',
     description: 'Treo thêm đèn lồng ấm áp quanh tiệm, tăng danh tiếng và tiền thưởng từ khách quý.',
     effectLabel: '+5 Vàng mỗi đơn hàng',
   },
@@ -2789,7 +4951,7 @@ export const UPGRADES: UpgradeDef[] = [
     id: 'herb_satchel',
     name: 'Giỏ Mây Phép Thuật',
     cost: 85,
-    iconImg: '/assets/sprites/basket.png',
+    iconImg: '/assets/sprites/basket.webp',
     description: 'Đôi khi hái được 2 nhánh thảo mộc cùng lúc trong Rừng Sương.',
     effectLabel: '35% cơ hội hái x2 thảo mộc',
   },
@@ -2797,7 +4959,7 @@ export const UPGRADES: UpgradeDef[] = [
     id: 'mortar_pestle',
     name: 'Cối Đá Giã Thảo Mộc',
     cost: 95,
-    iconImg: '/assets/sprites/mortar.png',
+    iconImg: '/assets/sprites/mortar.webp',
     description: 'Nghiền nhuyễn thảo dược trước khi nấu, tăng giá trị mọi lọ thuốc thêm 20%.',
     effectLabel: '+20% giá bán mọi thuốc',
   },
@@ -2805,7 +4967,7 @@ export const UPGRADES: UpgradeDef[] = [
     id: 'brass_scale',
     name: 'Cân Tiểu Ly Đồng',
     cost: 105,
-    iconImg: '/assets/sprites/scale.png',
+    iconImg: '/assets/sprites/scale.webp',
     description: 'Định lượng chuẩn xác từng gam bột hoa, nâng cao tỷ lệ pha ra thuốc Thượng Hạng.',
     effectLabel: '+25% tỷ lệ Thượng Hạng',
   },
@@ -2813,7 +4975,7 @@ export const UPGRADES: UpgradeDef[] = [
     id: 'harvest_sickle',
     name: 'Liềm Bạc Hái Thuốc',
     cost: 80,
-    iconImg: '/assets/sprites/sickle.png',
+    iconImg: '/assets/sprites/sickle.webp',
     description: 'Cắt gọn gàng giúp rễ cây không bị tổn thương, thảo mộc mọc lại nhanh gấp đôi.',
     effectLabel: 'Thảo mộc hồi nhanh x2',
   },
@@ -2821,7 +4983,7 @@ export const UPGRADES: UpgradeDef[] = [
     id: 'alchemy_hourglass',
     name: 'Đồng Hồ Cát Giả Kim',
     cost: 100,
-    iconImg: '/assets/sprites/hourglass.png',
+    iconImg: '/assets/sprites/hourglass.webp',
     description: 'Canh lửa chuẩn từng nhịp cát rơi, rút ngắn thời gian khuấy vạc phép thuật.',
     effectLabel: 'Chế thuốc nhanh hơn 40%',
   },
@@ -2829,9 +4991,36 @@ export const UPGRADES: UpgradeDef[] = [
     id: 'enchanted_broom',
     name: 'Chổi Cỏ Dọn Tiệm',
     cost: 115,
-    iconImg: '/assets/sprites/broom.png',
+    iconImg: '/assets/sprites/broom.webp',
     description: 'Giữ tiệm thuốc luôn sạch sẽ thơm tho, khách quý hào phóng thưởng thêm Vàng.',
     effectLabel: '+8 Vàng mỗi đơn hàng',
+  },
+  {
+    id: 'divination_compass',
+    name: 'La Bàn Thảo Mộc Chiêm Tinh',
+    cost: 75,
+    iconImg: '/assets/sprites/decor_brass_compass.webp',
+    description: 'Bảo vật phép thuật từ Pháp Sư Lyra: khai mở tab Dự Báo Nguyên Liệu trong Sổ Tay để xem nguyên liệu nào đang mọc và sắp xuất hiện hôm nay ở 8 bản đồ.',
+    effectLabel: 'Mở khóa Dự Báo trong ngày',
+    vendorOnlyNpcId: 'lyra',
+  },
+  {
+    id: 'astrology_lens',
+    name: 'Bản Đồ Tinh Tú Tiên Tri',
+    cost: 145,
+    iconImg: '/assets/sprites/decor_star_chart_scroll.webp',
+    description: 'Cuộn tinh đồ cổ của Nhà Chiêm Tinh Lyra: nâng cấp Sổ Tay xem trước lịch xuất hiện 3 ngày tới và định vị chính xác giờ mọc thảo mộc hiếm.',
+    effectLabel: 'Tiên tri 3 ngày & Thảo mộc hiếm',
+    vendorOnlyNpcId: 'lyra',
+  },
+  {
+    id: 'star_chime',
+    name: 'Chuông Gió Tinh Tú',
+    cost: 110,
+    iconImg: '/assets/sprites/decor_moon_windchime.webp',
+    description: 'Chuông gió phù phép cộng hưởng mạch đất: tăng tỷ lệ bắt gặp nguyên liệu hiếm khi khám phá 8 bản đồ.',
+    effectLabel: '+15% cơ hội gặp nguyên liệu hiếm',
+    vendorOnlyNpcId: 'lyra',
   },
 ];
 
@@ -2841,8 +5030,8 @@ export const NPCS: Record<NpcId, NpcDef> = {
     name: 'Hiệp Sĩ Rowan',
     role: 'Mạo hiểm giả tuần tra',
     spriteKey: 'npc_rowan',
-    portraitImg: '/assets/sprites/npc_rowan.png',
-    emblemImg: '/assets/sprites/sword.png',
+    portraitImg: '/assets/sprites/npc_rowan.webp',
+    emblemImg: '/assets/sprites/sword.webp',
     emblemName: 'Thanh Kiếm Bạc Tuần Tra',
     favoritePotions: ['ruby_vitality', 'lionheart_potion', 'sacred_panacea', 'scarlet_vital_wine'],
     greeting: 'Chào cô chủ tiệm! Sáng nay sương trên cầu lành lạnh dễ chịu thật.',
@@ -2893,8 +5082,8 @@ export const NPCS: Record<NpcId, NpcDef> = {
     name: 'Bác Thợ Rèn Gorm',
     role: 'Thợ rèn làng Làng Sương',
     spriteKey: 'npc_gorm',
-    portraitImg: '/assets/sprites/npc_gorm.png',
-    emblemImg: '/assets/sprites/dagger.png',
+    portraitImg: '/assets/sprites/npc_gorm.webp',
+    emblemImg: '/assets/sprites/dagger.webp',
     emblemName: 'Dao Găm Rèn Thủ Công',
     favoritePotions: ['hearthfire_tonic', 'ruby_vitality', 'sunburst_nectar', 'mandrake_vigor', 'honey_cane_vigor'],
     greeting: 'Khà khà, mới sáng sớm mà mùi thảo mộc từ tiệm cháu thơm sang tận lò rèn của bác!',
@@ -2937,9 +5126,9 @@ export const NPCS: Record<NpcId, NpcDef> = {
     name: 'Bé Tí & Bé Na',
     role: 'Trẻ em trong làng',
     spriteKey: 'npc_kids',
-    portraitImg: '/assets/sprites/npc_ti.png',
-    portraitImgSecondary: '/assets/sprites/npc_na.png',
-    emblemImg: '/assets/sprites/herb_bowl.png',
+    portraitImg: '/assets/sprites/npc_ti.webp',
+    portraitImgSecondary: '/assets/sprites/npc_na.webp',
+    emblemImg: '/assets/sprites/herb_bowl.webp',
     emblemName: 'Bát Quả Mọng Ngọt',
     favoritePotions: ['slumbermist_tea', 'hearthfire_tonic', 'sunburst_nectar', 'clover_fortune_brew'],
     greeting: 'Chị ơi! Hôm nay chị có lọ thuốc màu sắc lấp lánh như kẹo phép thuật không ạ?',
@@ -2986,8 +5175,8 @@ export const NPCS: Record<NpcId, NpcDef> = {
     name: 'Bà Mây',
     role: 'Cụ bà giữ vườn thảo mộc',
     spriteKey: 'npc_elder',
-    portraitImg: '/assets/sprites/npc_ba_may.png',
-    emblemImg: '/assets/sprites/key.png',
+    portraitImg: '/assets/sprites/npc_ba_may.webp',
+    emblemImg: '/assets/sprites/key.webp',
     emblemName: 'Chìa Khóa Vườn Cổ',
     favoritePotions: ['slumbermist_tea', 'sacred_panacea', 'forest_antidote', 'clover_fortune_brew', 'chamomile_marigold_tea', 'opal_lotus_elixir'],
     greeting: 'Chào cháu gái. Bà nhìn đôi tay cháu dính phấn Hoa Ánh Trăng là biết sáng nay cháu lại vào rừng sớm rồi.',
@@ -3022,14 +5211,60 @@ export const NPCS: Record<NpcId, NpcDef> = {
   lyra: {
     id: 'lyra',
     name: 'Pháp Sư Lyra',
-    role: 'Học giả du hành',
+    role: 'Hiền Giả & Nhà Chiêm Tinh',
     spriteKey: 'npc_lyra',
-    portraitImg: '/assets/sprites/npc_lyra.png',
-    emblemImg: '/assets/sprites/staff.png',
+    portraitImg: '/assets/sprites/npc_lyra.webp',
+    emblemImg: '/assets/sprites/staff.webp',
     emblemName: 'Trượng Đá Hổ Phách',
     favoritePotions: ['moonlight_mana', 'owleye_philter', 'sacred_panacea', 'starlight_elixir', 'moondust_serenity', 'astral_nebula_philter', 'astral_mandrake_essence', 'midnight_prism_elixir', 'violet_stardust_draught', 'magenta_grub_luminescence'],
-    greeting: 'Xin chào! Tôi nghe danh tiệm thuốc nhỏ bên bìa rừng từ tận kinh đô đấy.',
+    greeting: 'Xin chào! Tôi mang theo các bảo vật chiêm tinh dự báo thời điểm thảo mộc nở hoa quanh 8 vùng đất — ghé xem thử nhé.',
     homePos: { x: 7.0, z: 5.5 },
+    shopTitle: 'Thư Quán Chiêm Tinh & Phép Thuật của Pháp Sư Lyra',
+    shopIntro: 'Sở hữu các bảo vật chiêm tinh để khai mở tính năng Dự Báo Thảo Mộc trong Sổ Tay — biết chính xác khi nào và ở đâu nguyên liệu quý xuất hiện!',
+    shopGoods: [
+      {
+        id: 'lyra_divination_compass',
+        title: 'La Bàn Thảo Mộc Chiêm Tinh',
+        cost: 75,
+        iconImg: '/assets/sprites/decor_brass_compass.webp',
+        description: 'Mở khóa tab Dự Báo trong Sổ Tay: xem tỷ lệ % xuất hiện và nguyên liệu đang mọc / sắp mọc trong ngày ở 8 bản đồ.',
+        harvestNote: 'Mở khóa Dự Báo Nguyên Liệu (trong ngày)',
+        rewards: [],
+        upgradeUnlock: 'divination_compass',
+      },
+      {
+        id: 'lyra_astrology_lens',
+        title: 'Bản Đồ Tinh Tú Tiên Tri',
+        cost: 145,
+        iconImg: '/assets/sprites/decor_star_chart_scroll.webp',
+        description: 'Nâng cấp Dự Báo trong Sổ Tay lên cấp Tiên Tri: xem lịch mọc chính xác 3 ngày tới và khung giờ mọc thảo mộc hiếm.',
+        harvestNote: 'Mở khóa Tiên Tri 3 ngày & Thảo mộc hiếm',
+        rewards: [],
+        upgradeUnlock: 'astrology_lens',
+      },
+      {
+        id: 'lyra_star_chime',
+        title: 'Chuông Gió Tinh Tú',
+        cost: 110,
+        iconImg: '/assets/sprites/decor_moon_windchime.webp',
+        description: 'Chuông gió phép thuật thu hút linh khí, tăng cơ hội gặp nguyên liệu hiếm trên cả 8 bản đồ.',
+        harvestNote: 'Tăng +15% tỷ lệ mọc nguyên liệu hiếm',
+        rewards: [],
+        upgradeUnlock: 'star_chime',
+      },
+      {
+        id: 'lyra_stardust_vial',
+        title: 'Túi Bụi Sao & Bụi Ánh Trăng',
+        cost: 26,
+        iconImg: '/assets/sprites/reagent_moondust.webp',
+        description: 'Tinh chất chiêm tinh lọc từ sương đêm kinh đô, rất hợp pha thuốc Thượng Phẩm.',
+        harvestNote: 'Thu được 2 Bụi Ánh Trăng + 1 Bụi Sao Tím',
+        rewards: [
+          { herbId: 'moondust', amount: 2 },
+          { herbId: 'violet_stardust', amount: 1 },
+        ],
+      },
+    ],
     stories: [
       [
         {
@@ -3068,8 +5303,8 @@ export const NPCS: Record<NpcId, NpcDef> = {
     name: 'Mạo Hiểm Giả Bram',
     role: 'Thợ săn hang cổ',
     spriteKey: 'npc_bram',
-    portraitImg: '/assets/sprites/npc_bram.png',
-    emblemImg: '/assets/sprites/bow.png',
+    portraitImg: '/assets/sprites/npc_bram.webp',
+    emblemImg: '/assets/sprites/bow.webp',
     emblemName: 'Cung & Móc Neo Leo Núi',
     favoritePotions: ['owleye_philter', 'forest_antidote', 'lionheart_potion', 'mandrake_vigor', 'emberheart_forge_tonic', 'silverfin_mist_elixir', 'amber_fossil_vigor', 'garlic_thorn_ward'],
     greeting: 'Chào cô chủ! Tôi vừa từ vách đá Hang Rồng xuống, gió sương ở đây dễ chịu hơn nhiều.',
@@ -3100,8 +5335,8 @@ export const NPCS: Record<NpcId, NpcDef> = {
     name: 'Cung Thủ Aria',
     role: 'Người gác rừng Sương Mù',
     spriteKey: 'npc_aria',
-    portraitImg: '/assets/sprites/npc_aria.png',
-    emblemImg: '/assets/sprites/bow.png',
+    portraitImg: '/assets/sprites/npc_aria.webp',
+    emblemImg: '/assets/sprites/bow.webp',
     emblemName: 'Cung Gỗ Sồi Sương Mai',
     favoritePotions: ['skyfeather_breeze', 'ghost_shroom_veil', 'silverfin_mist_elixir', 'ruby_elixir_dust', 'emerald_warden_draught', 'serpent_kelp_vitality', 'azure_weevil_swiftness', 'emerald_droplet_balm'],
     greeting: 'Chào cô chủ tiệm! Sáng nay gió trên tán thông êm lắm, tiện đường tuần tra tôi ghé thăm tiệm một chút.',
@@ -3140,6 +5375,764 @@ export const NPCS: Record<NpcId, NpcDef> = {
         acceptedPotions: ['ruby_elixir_dust', 'ruby_vitality', 'serpent_kelp_vitality', 'golden_cocoon_blessing', 'emerald_droplet_balm'],
         rewardBonus: 14,
         thankYouText: 'Hương hoa hồng dịu nhẹ thật, vết trầy dịu hẳn ngay!',
+      },
+    ],
+  },
+  kael: {
+    id: 'kael',
+    name: 'Thợ Săn Kael',
+    role: 'Chủ Tiệm Săn Bắn Rừng Sương',
+    spriteKey: 'npc_hunter',
+    portraitImg: '/assets/sprites/npc_hunter.webp',
+    emblemImg: '/assets/sprites/bow.webp',
+    emblemName: 'Cung & Giáo Săn Rừng Sâu',
+    favoritePotions: ['hunter_feather_wind', 'owleye_philter', 'ruby_vitality', 'lionheart_potion'],
+    greeting: 'Chào chủ tiệm! Sáng nay tôi vừa mang về ít chim rừng và tổ kén trên cành cao. Cần lông vũ hay trứng chim thì cứ xem hàng nhé!',
+    homePos: { x: 4.5, z: 3.0 },
+    shopTitle: 'Tiệm Săn Bắn của Thợ Săn Kael',
+    shopIntro: 'Mua chim săn & sản vật rừng sâu để thu ngay Lông Chim Rừng, Trứng Chim Đốm và Kén Tằm Rừng.',
+    shopGoods: [
+      {
+        id: 'kael_pheasant',
+        title: 'Chim Trĩ Rừng (Thu Lông Vũ)',
+        cost: 14,
+        iconImg: '/assets/sprites/mat_bird_feather.webp',
+        description: 'Chú chim trĩ bộ lông mượt óng mới bẫy ở bìa rừng, nhổ lọc được ngay lông cánh chuẩn.',
+        harvestNote: 'Thu được 2 Lông Chim Rừng',
+        rewards: [{ herbId: 'bird_feather', amount: 2 }],
+      },
+      {
+        id: 'kael_falcon_nest',
+        title: 'Cặp Chim Đốm & Trứng Rừng',
+        cost: 18,
+        iconImg: '/assets/sprites/mat_speckled_egg.webp',
+        description: 'Gói hàng gồm chim rừng nhỏ và ổ trứng đốm tươi vừa tìm thấy gần vách đá.',
+        harvestNote: 'Thu được 1 Lông Chim Rừng + 2 Trứng Chim Đốm',
+        rewards: [
+          { herbId: 'bird_feather', amount: 1 },
+          { herbId: 'speckled_egg', amount: 2 },
+        ],
+      },
+      {
+        id: 'kael_silk_branch',
+        title: 'Cành Kén Tằm Rừng Sâu',
+        cost: 22,
+        iconImg: '/assets/sprites/mat_silk_cocoon.webp',
+        description: 'Cành sồi có tổ kén tằm rừng vàng óng mà Kael phải trèo tít ngọn cây mới cắt được.',
+        harvestNote: 'Thu được 2 Kén Tằm Rừng',
+        rewards: [{ herbId: 'silk_cocoon', amount: 2 }],
+      },
+      {
+        id: 'kael_sky_bird',
+        title: 'Chim Xanh Tầng Mây (Thu Lông Xanh)',
+        cost: 20,
+        iconImg: '/assets/sprites/reagent_sky_feather.webp',
+        description: 'Loài chim lam hiếm gặp bay ngang sườn núi, mang lại lông vũ xanh ánh gió.',
+        harvestNote: 'Thu được 2 Lông Chim Xanh',
+        rewards: [{ herbId: 'sky_feather', amount: 2 }],
+      },
+    ],
+    stories: [
+      [
+        {
+          speaker: 'Thợ Săn Kael',
+          text: 'Nghề săn ở Rừng Sương không chỉ cần mũi tên chuẩn mà còn phải biết tôn trọng quy luật của rừng. Tôi chỉ bẫy vừa đủ dùng và bán lại lông chim, kén tằm cho tiệm thuốc trong làng.',
+        },
+        {
+          speaker: 'Thợ Săn Kael',
+          text: 'Muốn có Lông Chim Rừng tốt để pha thuốc khinh công thì cứ ghé tiệm tôi chọn chim tương ứng, chứ đi nhặt ngoài đất khó mà kiếm được lông nguyên vẹn đâu!',
+        },
+      ],
+    ],
+    orders: [
+      {
+        requestText: 'Chiều nay tôi lên dốc đá săn bầy chim ưng, có lọ Tinh Chất Lông Chim Lướt Gió hay Thuốc Tầm Nhìn Đêm nào không?',
+        acceptedPotions: ['hunter_feather_wind', 'owleye_philter', 'ruby_vitality', 'lionheart_potion'],
+        rewardBonus: 16,
+        thankYouText: 'Chuẩn vị! Uống vào mắt sáng hẳn, bước chân cũng nhẹ như gió.',
+      },
+    ],
+  },
+  moc_lan: {
+    id: 'moc_lan',
+    name: 'Thôn Nữ Mộc Lan',
+    role: 'Cô Gái Chăn Cừu Đồng Cỏ',
+    spriteKey: 'npc_shepherdess',
+    portraitImg: '/assets/sprites/npc_shepherdess.webp',
+    emblemImg: '/assets/sprites/mat_sheep_wool.webp',
+    emblemName: 'Búi Lông Cừu Đồng Cỏ',
+    favoritePotions: ['wool_hearth_salve', 'slumbermist_tea', 'chamomile_marigold_tea', 'sunburst_nectar'],
+    greeting: 'Chào cô chủ tiệm! Đàn cừu nhà em mới xén lông sáng nay, em còn mang theo cam khô và hạt hạnh nhân trong giỏ nữa nè!',
+    homePos: { x: 11.5, z: -4.0 },
+    shopTitle: 'Sạp Chăn Nuôi & Vườn Đồi Mộc Lan',
+    shopIntro: 'Đổi trực tiếp Búi Lông Cừu, Trứng Chim Đốm, Hạnh Nhân và Cam Khô Thái Lát tươi mới.',
+    shopGoods: [
+      {
+        id: 'moclan_wool',
+        title: 'Bó Len Cừu Mới Xén',
+        cost: 12,
+        iconImg: '/assets/sprites/mat_sheep_wool.webp',
+        description: 'Lông cừu trắng bông mới chải sạch từ đàn cừu đồng cỏ phía Đông.',
+        harvestNote: 'Thu được 2 Búi Lông Cừu',
+        rewards: [{ herbId: 'sheep_wool', amount: 2 }],
+      },
+      {
+        id: 'moclan_eggs',
+        title: 'Giỏ Trứng Chim Vườn Đồi',
+        cost: 14,
+        iconImg: '/assets/sprites/mat_speckled_egg.webp',
+        description: 'Trứng chim đốm nhặt trong bụi cỏ quanh chuồng cừu lúc sớm mai.',
+        harvestNote: 'Thu được 2 Trứng Chim Đốm',
+        rewards: [{ herbId: 'speckled_egg', amount: 2 }],
+      },
+      {
+        id: 'moclan_orchard',
+        title: 'Túi Hạnh Nhân & Cam Khô',
+        cost: 15,
+        iconImg: '/assets/sprites/spice_orange_slice.webp',
+        description: 'Hạt hạnh nhân phơi giòn kèm lát cam sấy thơm dịu mùi nắng.',
+        harvestNote: 'Thu được 2 Hạt Hạnh Nhân + 2 Cam Khô Thái Lát',
+        rewards: [
+          { herbId: 'almond_nut', amount: 2 },
+          { herbId: 'dried_orange', amount: 2 },
+        ],
+      },
+    ],
+    stories: [
+      [
+        {
+          speaker: 'Thôn Nữ Mộc Lan',
+          text: 'Đàn cừu thích nhất là gặm cỏ gần Suối Ngọc. Mỗi lần gió thổi từ tiệm thuốc sang thơm mùi bạc hà, mấy chú cừu con lại nhảy cẫng lên vui lắm!',
+        },
+      ],
+    ],
+    orders: [
+      {
+        requestText: 'Gió đồng cỏ tối nay hơi lạnh, tiệm có Cao Lông Cừu Ấm Cốt hay Trà Sương Ngủ Ngon không ạ?',
+        acceptedPotions: ['wool_hearth_salve', 'slumbermist_tea', 'chamomile_marigold_tea', 'hearthfire_tonic'],
+        rewardBonus: 14,
+        thankYouText: 'Thơm ấm dễ chịu quá! Em cảm ơn cô chủ nhiều lắm!',
+      },
+    ],
+  },
+  luc_dien: {
+    id: 'luc_dien',
+    name: 'Bác Nông Dân Lục Điền',
+    role: 'Chủ Nông Trại Làng Sương',
+    spriteKey: 'npc_farmer',
+    portraitImg: '/assets/sprites/npc_farmer.webp',
+    emblemImg: '/assets/sprites/spice_ginger.webp',
+    emblemName: 'Gừng Quế Nông Trại',
+    favoritePotions: ['spiced_ginger_elixir', 'hearthfire_tonic', 'ruby_vitality', 'honey_cane_vigor'],
+    greeting: 'Chào cháu! Vụ mùa này gừng, quế, tiêu rừng và cà phê được nắng thơm lừng, cháu cần gia vị nấu thuốc cứ ghé sạp bác!',
+    homePos: { x: 15.0, z: 1.5 },
+    shopTitle: 'Sạp Nông Sản & Gia Vị Lục Điền',
+    shopIntro: 'Chuyên cung cấp các loại hạt rang và gia vị phơi khô chuẩn vị cho vạc giả kim.',
+    shopGoods: [
+      {
+        id: 'lucdien_warm_spice',
+        title: 'Bó Quế Khô & Gừng Thái Lát',
+        cost: 14,
+        iconImg: '/assets/sprites/spice_cinnamon.webp',
+        description: 'Quế thanh nghiền mịn và gừng già phơi nắng, thơm cay rất hợp pha trà trừ hàn.',
+        harvestNote: 'Thu được 2 Quế Khô Nghiền + 2 Gừng Khô Thái Lát',
+        rewards: [
+          { herbId: 'dried_cinnamon', amount: 2 },
+          { herbId: 'dried_ginger', amount: 2 },
+        ],
+      },
+      {
+        id: 'lucdien_pepper_coffee',
+        title: 'Hũ Tiêu Rừng & Cà Phê Rang',
+        cost: 16,
+        iconImg: '/assets/sprites/spice_peppercorn.webp',
+        description: 'Tiêu hạt đen đỏ phơi giòn kèm hạt cà phê rang mộc giúp tăng độ tỉnh táo.',
+        harvestNote: 'Thu được 2 Tiêu Hạt Rừng + 2 Hạt Cà Phê Rang',
+        rewards: [
+          { herbId: 'black_pepper', amount: 2 },
+          { herbId: 'roasted_coffee', amount: 2 },
+        ],
+      },
+      {
+        id: 'lucdien_nuts',
+        title: 'Túi Hạt Dẻ Cười & Mè Đen Trắng',
+        cost: 14,
+        iconImg: '/assets/sprites/seed_pistachio.webp',
+        description: 'Hạt dẻ cười tuyển chọn và mè đen trắng phơi khô sạch sẽ.',
+        harvestNote: 'Thu được 2 Hạt Dẻ Cười + 2 Mè Đen Trắng',
+        rewards: [
+          { herbId: 'pistachio_nut', amount: 2 },
+          { herbId: 'sesame_mix', amount: 2 },
+        ],
+      },
+    ],
+    stories: [
+      [
+        {
+          speaker: 'Bác Nông Dân Lục Điền',
+          text: 'Đất quanh Làng Sương màu mỡ nhờ phù sa từ Suối Ngọc. Gừng và tiêu trồng ở đây cay ấm hơn hẳn vùng khác, đem nấu thuốc thì hết sẩy!',
+        },
+      ],
+    ],
+    orders: [
+      {
+        requestText: 'Sáng nay bác gặt đồng dính mưa phùn hơi lạnh bụng, cháu có Trà Gừng Cam Tiêu Đen hay Thuốc Ấm Lòng không?',
+        acceptedPotions: ['spiced_ginger_elixir', 'hearthfire_tonic', 'honey_cane_vigor', 'ruby_vitality'],
+        rewardBonus: 14,
+        thankYouText: 'Khà! Cay ấm xuống tận bụng, khỏe ngay tức khắc!',
+      },
+    ],
+  },
+  lao_thao: {
+    id: 'lao_thao',
+    name: 'Lão Thảo Nguyên',
+    role: 'Thương Nhân Lữ Hành & Dược Liệu',
+    spriteKey: 'npc_herbalist_elder',
+    portraitImg: '/assets/sprites/npc_herbalist_elder.webp',
+    emblemImg: '/assets/sprites/crys_moon_diamond.webp',
+    emblemName: 'Tinh Thể Nguyệt Quang',
+    favoritePotions: ['lunar_sulfur_tincture', 'sacred_panacea', 'moonlight_mana', 'astral_nebula_philter'],
+    greeting: 'Khụ khụ... Chào hậu bối! Xe hàng lữ hành của lão có đủ Lọ Thủy Tinh Rỗng, Giấy Dán Nhãn và dược liệu quý từ núi xa đây!',
+    homePos: { x: 12.5, z: 5.5 },
+    shopTitle: 'Xe Hàng Thương Nhân Lữ Hành Thảo Nguyên',
+    shopIntro: 'Chuyên cung cấp Lọ Thủy Tinh Rỗng để đóng thuốc, Giấy Dán Nhãn và các dược liệu cổ phương từ phương xa.',
+    shopGoods: [
+      {
+        id: 'laothao_vials_3',
+        title: 'Bộ 3 Lọ Thủy Tinh Rỗng',
+        cost: 12,
+        iconImg: '/assets/sprites/vial_round.webp',
+        description: 'Thủy tinh trong suốt thổi thủ công, cần 1 lọ rỗng cho mỗi lần pha chế thuốc.',
+        harvestNote: '+3 Lọ Thủy Tinh Rỗng',
+        rewards: [],
+        supplyRewards: { emptyVials: 3 },
+      },
+      {
+        id: 'laothao_vials_10',
+        title: 'Thùng 10 Lọ Thủy Tinh Lữ Hành',
+        cost: 34,
+        iconImg: '/assets/sprites/decor_vial_stamp_tray.webp',
+        description: 'Mua sỉ giá hời từ thương nhân lữ hành — đủ dùng dài ngày cho tiệm thuốc bận rộn.',
+        harvestNote: '+10 Lọ Thủy Tinh Rỗng',
+        rewards: [],
+        supplyRewards: { emptyVials: 10 },
+      },
+      {
+        id: 'laothao_paper_5',
+        title: 'Cuộn Giấy Dán Nhãn (5 tờ)',
+        cost: 10,
+        iconImg: '/assets/sprites/scroll.webp',
+        description: 'Giấy dó dai nhẹ để viết tên công thức và dán niêm phong lên từng lọ thuốc.',
+        harvestNote: '+5 Giấy Làm Nhãn Dán',
+        rewards: [],
+        supplyRewards: { labelPaper: 5 },
+      },
+      {
+        id: 'laothao_sulfur',
+        title: 'Túi Đá Lưu Huỳnh Tinh Khiết',
+        cost: 18,
+        iconImg: '/assets/sprites/mat_sulfur_chunk.webp',
+        description: 'Tinh thể lưu huỳnh vàng đào từ khe suối nóng trên núi cao.',
+        harvestNote: 'Thu được 2 Đá Lưu Huỳnh',
+        rewards: [{ herbId: 'sulfur_chunk', amount: 2 }],
+      },
+      {
+        id: 'laothao_vanilla',
+        title: 'Hộp Quả Vani Đen Ủ Sương',
+        cost: 20,
+        iconImg: '/assets/sprites/spice_vanilla.webp',
+        description: 'Những trái vani đen bóng ủ kỹ suốt nửa năm, thơm ngào ngạt.',
+        harvestNote: 'Thu được 2 Quả Vani Đen',
+        rewards: [{ herbId: 'vanilla_pod', amount: 2 }],
+      },
+      {
+        id: 'laothao_moon_crystal',
+        title: 'Cặp Khoáng Thạch Ánh Trăng',
+        cost: 30,
+        iconImg: '/assets/sprites/crys_moon_diamond.webp',
+        description: 'Báu vật sưu tầm gồm Tinh Thể Nguyệt Quang và Hốc Thạch Anh Tím.',
+        harvestNote: 'Thu được 1 Tinh Thể Nguyệt Quang + 1 Hốc Thạch Anh Tím',
+        rewards: [
+          { herbId: 'moon_diamond', amount: 1 },
+          { herbId: 'amethyst_geode', amount: 1 },
+        ],
+      },
+    ],
+    stories: [
+      [
+        {
+          speaker: 'Lão Dược Sư Thảo Nguyên',
+          text: 'Muốn làm bậc thầy giả kim thì phải hiểu nguồn gốc từng vị thuốc: cỏ dại dễ hái ngoài rừng, nhưng lưu huỳnh, lông chim hay tinh thể quý thì phải biết giao du với dân làng và thợ săn.',
+        },
+      ],
+    ],
+    orders: [
+      {
+        requestText: 'Lão đang thử nghiệm cổ phương mới, cháu có Tinh Dược Nguyệt Quang Lưu Huỳnh hay Thần Dược Rừng Thiêng không?',
+        acceptedPotions: ['lunar_sulfur_tincture', 'sacred_panacea', 'moonlight_mana', 'starlight_elixir'],
+        rewardBonus: 22,
+        thankYouText: 'Hảo dược! Tay nghề của cháu quả thật có thiên phú!',
+      },
+    ],
+  },
+  lancel: {
+    id: 'lancel',
+    name: 'Kỵ Sĩ Trẻ Lancel',
+    role: 'Kỵ Sĩ Tập Sự Cổng Nam',
+    spriteKey: 'npc_young_knight',
+    portraitImg: '/assets/sprites/npc_young_knight.webp',
+    emblemImg: '/assets/sprites/sword.webp',
+    emblemName: 'Khiên Điểu Sư Tập Sự',
+    favoritePotions: ['ruby_vitality', 'lionheart_potion', 'hunter_feather_wind', 'sunburst_nectar'],
+    greeting: 'Xin chào cô chủ tiệm! Em vừa tập kiếm ngoài quảng trường xong, tiện đường ghé qua chào hỏi một chút thôi ạ!',
+    homePos: { x: 9.5, z: 4.5 },
+    stories: [
+      [
+        {
+          speaker: 'Kỵ Sĩ Trẻ Lancel',
+          text: 'Đội trưởng Garen nghiêm khắc lắm nhưng rất thương lính mới. Hôm nay em chỉ đi tuần quanh làng chứ chưa phải vào rừng sâu nên chưa cần mua thuốc đâu!',
+        },
+      ],
+    ],
+    orders: [
+      {
+        requestText: 'Chiều nay em có buổi kiểm tra chạy bền với Đội trưởng Garen, chị có Thuốc Hồi Máu hay Tinh Chất Lông Chim Lướt Gió không ạ?',
+        acceptedPotions: ['ruby_vitality', 'lionheart_potion', 'hunter_feather_wind', 'sunburst_nectar'],
+        rewardBonus: 13,
+        thankYouText: 'Tuyệt quá! Em chắc chắn vượt qua bài kiểm tra chiều nay!',
+      },
+    ],
+  },
+  garen: {
+    id: 'garen',
+    name: 'Đội Trưởng Vệ Binh Garen',
+    role: 'Đội Trưởng Tuần Tra Làng Sương',
+    spriteKey: 'npc_guard_captain',
+    portraitImg: '/assets/sprites/npc_guard_captain.webp',
+    emblemImg: '/assets/sprites/mat_iron_ore.webp',
+    emblemName: 'Quặng Sắt & Kích Tuần Tra',
+    favoritePotions: ['lionheart_potion', 'ruby_vitality', 'spiced_ginger_elixir', 'iron_carapace_fortifier'],
+    greeting: 'Chào chủ tiệm. Đội tuần tra vừa dọn xong bãi đá phía Bắc, nhặt được ít quặng sắt, than đá và khối pyrite nếu tiệm cần.',
+    homePos: { x: 13.5, z: -1.5 },
+    shopTitle: 'Kho Khoáng Thạch của Đội Trưởng Garen',
+    shopIntro: 'Đổi các loại quặng sắt, than đá và khối pyrite vàng thu được khi tuần tra hang đá.',
+    shopGoods: [
+      {
+        id: 'garen_iron_coal',
+        title: 'Kiện Quặng Sắt & Than Đá',
+        cost: 16,
+        iconImg: '/assets/sprites/mat_iron_ore.webp',
+        description: 'Quặng sắt thô và than đá đen khai thác từ mỏ đá gần cổng Bắc.',
+        harvestNote: 'Thu được 2 Quặng Sắt Thô + 2 Than Đá Đen',
+        rewards: [
+          { herbId: 'iron_ore', amount: 2 },
+          { herbId: 'black_coal', amount: 2 },
+        ],
+      },
+      {
+        id: 'garen_pyrite',
+        title: 'Khối Pyrite Vàng Nguyên Khối',
+        cost: 24,
+        iconImg: '/assets/sprites/crys_pyrite_cluster.webp',
+        description: 'Khối tinh thể pyrite lập phương vàng óng rất được các nhà giả kim ưa chuộng.',
+        harvestNote: 'Thu được 2 Khối Pyrite Vàng',
+        rewards: [{ herbId: 'pyrite_cluster', amount: 2 }],
+      },
+    ],
+    stories: [
+      [
+        {
+          speaker: 'Đội Trưởng Vệ Binh Garen',
+          text: 'Dạo này Làng Sương yên bình lắm. Không phải hôm nào đội tuần tra cũng cần mua thuốc, nhưng biết tiệm thuốc luôn sáng đèn là anh em vệ binh yên tâm rồi.',
+        },
+      ],
+    ],
+    orders: [
+      {
+        requestText: 'Ca trực đêm nay sương dày và lạnh, cô có Thuốc Dũng Khí, Trà Gừng Cam Tiêu Đen hay Thuốc Thiết Giáp không?',
+        acceptedPotions: ['lionheart_potion', 'spiced_ginger_elixir', 'iron_carapace_fortifier', 'ruby_vitality'],
+        rewardBonus: 17,
+        thankYouText: 'Tốt lắm! Uống vào người cứng cáp hẳn lên.',
+      },
+    ],
+  },
+  linh_lan: {
+    id: 'linh_lan',
+    name: 'Thợ Thủ Công Linh Lan',
+    role: 'Tiệm Đồ Thủ Công, Giấy & May Mặc',
+    spriteKey: 'npc_tailor',
+    emblemImg: '/assets/sprites/flower_saffron_crocus.webp',
+    emblemName: 'Chỉ Tơ & Giấy Thủ Công',
+    portraitImg: '/assets/sprites/npc_tailor.webp',
+    favoritePotions: ['sakura_mist_tonic', 'lavender_calm_mist', 'owleye_philter'],
+    greeting: 'Chào cô chủ tiệm! Xưởng thủ công của mình có giấy ép hoa làm nhãn thuốc rất đẹp, kèm tơ lụa và nghệ tây nhuộm nhé.',
+    homePos: { x: 10.5, z: -2.0 },
+    shopTitle: 'Tiệm Đồ Thủ Công & Giấy Nhãn của Linh Lan',
+    shopIntro: 'Chuyên làm Giấy Dán Nhãn thủ công cho lọ thuốc (giá rẻ hơn thương nhân!), kèm kén tằm, len mềm và hoa nhuộm.',
+    shopGoods: [
+      {
+        id: 'linh_lan_paper_5',
+        title: 'Tập Giấy Nhãn Thủ Công (5 tờ)',
+        cost: 8,
+        iconImg: '/assets/sprites/scroll.webp',
+        description: 'Giấy thủ công ép từ vỏ cây dâu mềm mịn — cần 1 tờ để ghi nhãn mỗi lọ thuốc.',
+        harvestNote: '+5 Giấy Làm Nhãn Dán',
+        rewards: [],
+        supplyRewards: { labelPaper: 5 },
+      },
+      {
+        id: 'linh_lan_paper_15',
+        title: 'Xấp Giấy Nhãn Thảo Mộc (15 tờ)',
+        cost: 21,
+        iconImg: '/assets/sprites/decor_notice_board.webp',
+        description: 'Xấp giấy dày dặn giá xưởng dành riêng cho tiệm thuốc Rừng Sương.',
+        harvestNote: '+15 Giấy Làm Nhãn Dán',
+        rewards: [],
+        supplyRewards: { labelPaper: 15 },
+      },
+      {
+        id: 'linh_lan_silk_wool',
+        title: 'Cuộn Kén Tằm & Bông Len Nhuộm',
+        cost: 16,
+        iconImg: '/assets/sprites/mat_silk_cocoon.webp',
+        description: 'Tơ kén óng ánh và búi len cừu chải kỹ từ xưởng may trong làng.',
+        harvestNote: 'Thu được 2 Kén Tằm Rừng + 2 Búi Lông Cừu',
+        rewards: [
+          { herbId: 'silk_cocoon', amount: 2 },
+          { herbId: 'sheep_wool', amount: 2 },
+        ],
+      },
+      {
+        id: 'linh_lan_saffron_pack',
+        title: 'Gói Nhụy Nghệ Tây & Hoa Anh Đào',
+        cost: 24,
+        iconImg: '/assets/sprites/flower_saffron_crocus.webp',
+        description: 'Nhụy nghệ tây nhuộm màu vàng hoàng gia cùng cánh hoa anh đào ướp hương vải.',
+        harvestNote: 'Thu được 2 Nhụy Hoa Nghệ Tây + 2 Hoa Anh Đào Rừng',
+        rewards: [
+          { herbId: 'saffron_crocus', amount: 2 },
+          { herbId: 'sakura_blossom', amount: 2 },
+        ],
+      },
+    ],
+    stories: [
+      [
+        {
+          speaker: 'Thợ Thủ Công Linh Lan',
+          text: 'Thức khuya thêu áo choàng hay ép giấy thủ công làm nhãn thuốc hay bị mỏi mắt lắm, may mà có hương thảo mộc từ tiệm của cô thoang thoảng sang tận đầu phố.',
+        },
+        {
+          speaker: 'Thợ Thủ Công Linh Lan',
+          text: 'Hôm nào rảnh mình sẽ may tặng tiệm một tấm rèm cửa thêu hoa lưu ly nhé!',
+        },
+      ],
+    ],
+    orders: [
+      {
+        requestText: 'Dạo này mình may áo lễ hội tới khuya nên hơi mỏi mắt, cô có Hương Xuân Anh Đào Sương hay Thuốc Mắt Cú không?',
+        acceptedPotions: ['sakura_mist_tonic', 'owleye_philter', 'lavender_calm_mist', 'chamomile_marigold_tea'],
+        rewardBonus: 16,
+        thankYouText: 'Ôi mùi thơm dễ chịu quá! Cảm ơn cô chủ tiệm nhiều nhé.',
+      },
+    ],
+  },
+  ba_tung: {
+    id: 'ba_tung',
+    name: 'Thợ Mộc Bá Tùng',
+    role: 'Chủ Tiệm Mộc & Chạm Khắc Gỗ',
+    spriteKey: 'npc_carpenter',
+    emblemImg: '/assets/sprites/bark_rolled_oak.webp',
+    emblemName: 'Đục Gỗ Cổ Thụ',
+    portraitImg: '/assets/sprites/npc_carpenter.webp',
+    favoritePotions: ['wool_hearth_salve', 'ancient_root_infusion', 'chestnut_cedar_balm'],
+    greeting: 'Chào cháu! Bác vừa đóng xong nhiều mẫu tủ kệ, bàn ghế và đồ trang trí tiệm mới tinh — cháu muốn sắm thêm nội thất hay mua gỗ nhựa đều có nhé!',
+    homePos: { x: 11.5, z: -2.5 },
+    sellsFurniture: true,
+    shopTitle: 'Tiệm Mộc Nội Thất & Gỗ Quý của Bác Bá Tùng',
+    shopIntro: 'Đặt mua toàn bộ đồ nội thất, tủ kệ, đèn treo và đồ trang trí để bài trí Tiệm Thuốc theo ý thích, kèm nhựa cây & vỏ gỗ quý.',
+    shopGoods: [
+      {
+        id: 'ba_tung_sap_bark',
+        title: 'Bình Nhựa Thảo Mộc & Vỏ Sồi Khô',
+        cost: 17,
+        iconImg: '/assets/sprites/essence_herbal_sap.webp',
+        description: 'Nhựa cây xanh mát hứng lúc sáng sớm cùng vỏ sồi phơi gió tự nhiên.',
+        harvestNote: 'Thu được 2 Lọ Nhựa Thảo Mộc + 2 Vỏ Cây Sồi Khô',
+        rewards: [
+          { herbId: 'herbal_sap', amount: 2 },
+          { herbId: 'oak_bark', amount: 2 },
+        ],
+      },
+      {
+        id: 'ba_tung_roots_cedar',
+        title: 'Bó Rễ Cổ Thụ & Phoi Gỗ Tuyết Tùng',
+        cost: 15,
+        iconImg: '/assets/sprites/root_gnarled_tree.webp',
+        description: 'Rễ cây già đào quanh gốc cổ thụ và phoi gỗ tuyết tùng bào mỏng.',
+        harvestNote: 'Thu được 2 Rễ Cổ Thụ Xoắn + 2 Phoi Gỗ Tuyết Tùng',
+        rewards: [
+          { herbId: 'gnarled_root', amount: 2 },
+          { herbId: 'cedar_chips', amount: 2 },
+        ],
+      },
+    ],
+    stories: [
+      [
+        {
+          speaker: 'Thợ Mộc Bá Tùng',
+          text: 'Mấy chiếc kệ thuốc trong tiệm của cháu đều là gỗ sồi rừng Sương cả đấy. Gỗ tốt càng dùng lâu càng thấm mùi thảo dược.',
+        },
+        {
+          speaker: 'Thợ Mộc Bá Tùng',
+          text: 'Bác đang tạc một chú chim sẻ gỗ nhỏ cho bé Ti Na, tay già rồi nên làm chậm rãi cho đẹp.',
+        },
+      ],
+    ],
+    orders: [
+      {
+        requestText: 'Trời trở ẩm làm khớp tay bác hơi nhức khi cầm đục, cháu có Cao Lông Cừu Ấm Cốt hay Cao Hạt Dẻ Tuyết Tùng không?',
+        acceptedPotions: ['wool_hearth_salve', 'chestnut_cedar_balm', 'ancient_root_infusion', 'hearthfire_tonic'],
+        rewardBonus: 16,
+        thankYouText: 'Thoa vào thấy ấm tay hẳn lên! Đa tạ cháu nhé.',
+      },
+    ],
+  },
+  da_huong: {
+    id: 'da_huong',
+    name: 'Dạ Hương',
+    role: 'Cô Gái Hái Hoa Rừng',
+    spriteKey: 'npc_florist',
+    emblemImg: '/assets/sprites/flower_pink_peony.webp',
+    emblemName: 'Giỏ Hoa Bốn Mùa',
+    portraitImg: '/assets/sprites/npc_florist.webp',
+    favoritePotions: ['sakura_mist_tonic', 'saffron_royal_elixir', 'sixfold_blossom_perfume'],
+    greeting: 'Chào cô chủ tiệm! Sáng nay sương đẹp lắm, mình hái đầy một giỏ hoa rừng hiếm như Hắc Mẫu Đơn, Hoa Bỉ Ngạn và Liên Hoa Phỉ Thúy này!',
+    homePos: { x: 9.0, z: 2.0 },
+    shopTitle: 'Giỏ Hoa Quý của Cô Gái Dạ Hương',
+    shopIntro: 'Chuyên các loài hoa hiếm nở theo sương đêm và nhụy hoa quý khó tự hái ngoài bìa rừng.',
+    shopGoods: [
+      {
+        id: 'da_huong_dark_blooms',
+        title: 'Giỏ Hắc Mẫu Đơn & Hoa Bỉ Ngạn',
+        cost: 22,
+        iconImg: '/assets/sprites/flower_black_peony.webp',
+        description: 'Hai loài hoa bí ẩn chỉ nở ở thung lũng khuất nắng cuối rừng.',
+        harvestNote: 'Thu được 2 Hắc Mẫu Đơn + 2 Hoa Bỉ Ngạn Đỏ',
+        rewards: [
+          { herbId: 'black_peony', amount: 2 },
+          { herbId: 'spider_lily', amount: 2 },
+        ],
+      },
+      {
+        id: 'da_huong_royal_saffron',
+        title: 'Hộp Nhụy Nghệ Tây & Liên Hoa Phỉ Thúy',
+        cost: 28,
+        iconImg: '/assets/sprites/flower_jade_lotus.webp',
+        description: 'Nhụy nghệ tây phơi nắng chuẩn độ cùng đóa liên hoa phỉ thúy hái ở hồ sương.',
+        harvestNote: 'Thu được 2 Nhụy Hoa Nghệ Tây + 1 Liên Hoa Phỉ Thúy',
+        rewards: [
+          { herbId: 'saffron_crocus', amount: 2 },
+          { herbId: 'jade_lotus', amount: 1 },
+        ],
+      },
+      {
+        id: 'da_huong_spring_basket',
+        title: 'Bó Hoa Anh Đào, Mẫu Đơn & Tử Đằng',
+        cost: 15,
+        iconImg: '/assets/sprites/flower_sakura_blossom.webp',
+        description: 'Ba loài hoa thơm dịu phổ biến cho các loại trà dưỡng nhan và an thần.',
+        harvestNote: 'Thu được 2 Hoa Anh Đào + 2 Mẫu Đơn Hồng + 2 Hoa Tử Đằng',
+        rewards: [
+          { herbId: 'sakura_blossom', amount: 2 },
+          { herbId: 'pink_peony', amount: 2 },
+          { herbId: 'wisteria_branch', amount: 2 },
+        ],
+      },
+    ],
+    stories: [
+      [
+        {
+          speaker: 'Dạ Hương',
+          text: 'Mỗi loài hoa đều có giờ nở riêng đấy! Hoa nhài thơm nhất lúc chập tối, còn liên hoa phỉ thúy chỉ hé cánh khi sương sớm chưa tan.',
+        },
+        {
+          speaker: 'Dạ Hương',
+          text: 'Khi nào tiệm cần hoa hiếm mà chưa kịp vào rừng sâu, cứ ra Quảng Trường tìm mình nhé!',
+        },
+      ],
+    ],
+    orders: [
+      {
+        requestText: 'Sáng nay leo đồi hoa hơi mệt, cô có Hương Xuân Anh Đào Sương hay Hoàng Kim Nghệ Tây không?',
+        acceptedPotions: ['sakura_mist_tonic', 'saffron_royal_elixir', 'crimson_petal_cordial', 'slumbermist_tea'],
+        rewardBonus: 18,
+        thankYouText: 'Hương hoa trong lọ thuốc giữ nguyên như mới hái vậy! Thích quá!',
+      },
+    ],
+  },
+  huu_dien: {
+    id: 'huu_dien',
+    name: 'Bác Nông Dân Hữu Điền',
+    role: 'Chủ Vườn Nho & Nông Trại',
+    spriteKey: 'npc_harvester',
+    emblemImg: '/assets/sprites/fruit_golden_grapes.webp',
+    emblemName: 'Giỏ Mùa Vụ Vàng',
+    portraitImg: '/assets/sprites/npc_harvester.webp',
+    favoritePotions: ['hearthfire_tonic', 'honey_cane_vigor', 'spiced_ginger_elixir'],
+    greeting: 'Haha, chào chủ tiệm! Vụ mùa năm nay được nắng, nho ánh dương chín ngọt lịm, hồ lô khô và đậu xanh đầy ắp giỏ đây!',
+    homePos: { x: 8.5, z: -3.0 },
+    shopTitle: 'Sạp Nông Sản Mùa Vụ của Bác Hữu Điền',
+    shopIntro: 'Cung cấp quả hồ lô khô, chùm nho ánh dương chín mọng và đậu rừng xanh mới thu hoạch.',
+    shopGoods: [
+      {
+        id: 'huu_dien_gourd_pea',
+        title: 'Giỏ Quả Hồ Lô Khô & Đậu Rừng Xanh',
+        cost: 14,
+        iconImg: '/assets/sprites/fruit_dried_gourd.webp',
+        description: 'Hồ lô phơi giàn nắng gắt và đậu xanh non mẩy hạt hái ngoài đồng.',
+        harvestNote: 'Thu được 2 Quả Hồ Lô Khô + 3 Quả Đậu Rừng Xanh',
+        rewards: [
+          { herbId: 'dried_gourd', amount: 2 },
+          { herbId: 'green_peapod', amount: 3 },
+        ],
+      },
+      {
+        id: 'huu_dien_golden_grapes',
+        title: 'Chùm Nho Ánh Dương Tuyển Chọn',
+        cost: 19,
+        iconImg: '/assets/sprites/fruit_golden_grapes.webp',
+        description: 'Nho vàng trồng trên sườn đồi đón nắng sớm, giàu mật ngọt tự nhiên.',
+        harvestNote: 'Thu được 3 Chùm Nho Ánh Dương',
+        rewards: [{ herbId: 'golden_grapes', amount: 3 }],
+      },
+    ],
+    stories: [
+      [
+        {
+          speaker: 'Bác Nông Dân Hữu Điền',
+          text: 'Làm ruộng trông trời trông đất, nhưng có tiệm thuốc của cháu ở đây thì bà con khỏi lo cảm nắng cảm sương nữa.',
+        },
+      ],
+    ],
+    orders: [
+      {
+        requestText: 'Gặt lúa ngoài đồng cả buổi trưa hơi đuối sức, cháu có Thuốc Mía Mật Lực hay Trà Gừng Cam Tiêu Đen không?',
+        acceptedPotions: ['honey_cane_vigor', 'spiced_ginger_elixir', 'ruby_vitality', 'sunburst_nectar'],
+        rewardBonus: 15,
+        thankYouText: 'Khỏe khoắn hẳn ra! Cảm ơn chủ tiệm nhiều nhé!',
+      },
+    ],
+  },
+  phong_vu: {
+    id: 'phong_vu',
+    name: 'Cung Thủ Phong Vũ',
+    role: 'Trinh Sát Rừng Sâu',
+    spriteKey: 'npc_ranger',
+    emblemImg: '/assets/sprites/plant_glow_vine.webp',
+    emblemName: 'Cung Tên Trinh Sát',
+    portraitImg: '/assets/sprites/npc_ranger.webp',
+    favoritePotions: ['hunter_feather_wind', 'starvine_healing_draught', 'forest_antidote'],
+    greeting: 'Chào chủ tiệm. Mình vừa trinh sát phía sâu Rừng Sương về, mang theo dây gai rừng, dây leo lam quang và việt quất dại nếu tiệm cần.',
+    homePos: { x: 14.0, z: 1.5 },
+    shopTitle: 'Túi Rừng Sâu của Cung Thủ Phong Vũ',
+    shopIntro: 'Đổi các loại dây leo rừng sâu, quả việt quất dại và lông chim trinh sát nhặt dọc đường mòn.',
+    shopGoods: [
+      {
+        id: 'phong_vu_vines',
+        title: 'Cuộn Dây Gai & Dây Leo Lam Quang',
+        cost: 21,
+        iconImg: '/assets/sprites/plant_glow_vine.webp',
+        description: 'Dây leo lam quang chỉ mọc quanh khe đá sâu nơi ánh mặt trời ít chiếu tới.',
+        harvestNote: 'Thu được 2 Dây Gai Rừng Sâu + 2 Dây Leo Lam Quang',
+        rewards: [
+          { herbId: 'thorny_vine', amount: 2 },
+          { herbId: 'glow_vine', amount: 2 },
+        ],
+      },
+      {
+        id: 'phong_vu_berry_feather',
+        title: 'Túi Việt Quất Rừng & Lông Chim',
+        cost: 16,
+        iconImg: '/assets/sprites/fruit_wild_blueberry.webp',
+        description: 'Chùm việt quất tươi cùng lông chim rụng trên tán thông cao.',
+        harvestNote: 'Thu được 3 Chùm Việt Quất Rừng + 2 Lông Chim Rừng',
+        rewards: [
+          { herbId: 'wild_blueberry', amount: 3 },
+          { herbId: 'bird_feather', amount: 2 },
+        ],
+      },
+    ],
+    stories: [
+      [
+        {
+          speaker: 'Cung Thủ Phong Vũ',
+          text: 'Phía sau Suối Ngọc còn có hang tinh thể và đầm sương mù, nhiều loại cây quý lắm. Khi nào đường quang mình sẽ chỉ lối cho tiệm!',
+        },
+      ],
+    ],
+    orders: [
+      {
+        requestText: 'Sắp tới mình phải đi tuần đường mòn phía Bắc, cô có Phong Linh Vũ Dược hay Thuốc Giải Độc Rừng không?',
+        acceptedPotions: ['hunter_feather_wind', 'forest_antidote', 'starvine_healing_draught', 'owleye_philter'],
+        rewardBonus: 18,
+        thankYouText: 'Chuẩn thứ mình cần! Đi rừng yên tâm hơn hẳn.',
+      },
+    ],
+  },
+  tuyet_lan: {
+    id: 'tuyet_lan',
+    name: 'Nữ Kiếm Sĩ Tuyết Lan',
+    role: 'Mạo Hiểm Giả Phương Bắc',
+    spriteKey: 'npc_swordswoman',
+    emblemImg: '/assets/sprites/plant_silver_starvine.webp',
+    emblemName: 'Thanh Kiếm Bạc',
+    portraitImg: '/assets/sprites/npc_swordswoman.webp',
+    favoritePotions: ['starvine_healing_draught', 'saffron_royal_elixir', 'sacred_panacea'],
+    greeting: 'Xin chào chủ tiệm. Ta mới trở về từ rặng núi băng phương Bắc, trong hành trang có vài kỳ thảo lạ như Hoa Hỏa Diệm, Liên Hoa Băng Tuyết và Dây Leo Ngân Tinh.',
+    homePos: { x: 14.5, z: -2.5 },
+    shopTitle: 'Kỳ Trân Viễn Chinh của Tuyết Lan',
+    shopIntro: 'Chia sẻ những kỳ hoa và dây leo quý hiếm thu thập được từ vùng núi tuyết và hẻm núi lửa.',
+    shopGoods: [
+      {
+        id: 'tuyet_lan_frost_star',
+        title: 'Hộp Liên Hoa Băng & Dây Leo Ngân Tinh',
+        cost: 30,
+        iconImg: '/assets/sprites/plant_silver_starvine.webp',
+        description: 'Hai nguyên liệu thượng hạng hái trên đỉnh núi băng giá phương Bắc.',
+        harvestNote: 'Thu được 2 Dây Leo Ngân Tinh + 1 Liên Hoa Băng Tuyết',
+        rewards: [
+          { herbId: 'silver_starvine', amount: 2 },
+          { herbId: 'frost_lotus', amount: 1 },
+        ],
+      },
+      {
+        id: 'tuyet_lan_flame_petals',
+        title: 'Lọ Cánh Hoa Hỏa Diệm',
+        cost: 26,
+        iconImg: '/assets/sprites/flower_flame_petals.webp',
+        description: 'Cánh hoa ấm rực hái ven khe suối nước nóng, cực quý cho các bài thuốc hỏa hệ.',
+        harvestNote: 'Thu được 2 Cánh Hoa Hỏa Diệm',
+        rewards: [{ herbId: 'flame_petals', amount: 2 }],
+      },
+    ],
+    stories: [
+      [
+        {
+          speaker: 'Nữ Kiếm Sĩ Tuyết Lan',
+          text: 'Ta đã đi qua nhiều thị trấn lớn, nhưng hiếm có tiệm thuốc nào ấm cúng và giữ trọn hương thảo mộc tự nhiên như Tiệm Rừng Sương.',
+        },
+        {
+          speaker: 'Nữ Kiếm Sĩ Tuyết Lan',
+          text: 'Mỗi khi đi xa trở về, ta sẽ ghé mang thêm kỳ thảo lạ để tiệm thử pha chế công thức mới.',
+        },
+      ],
+    ],
+    orders: [
+      {
+        requestText: 'Chuyến viễn chinh sắp tới rất dài, cô có Tinh Dược Ngân Tinh Hồi Nguyên hay Hoàng Kim Nghệ Tây không?',
+        acceptedPotions: ['starvine_healing_draught', 'saffron_royal_elixir', 'sacred_panacea', 'lionheart_potion'],
+        rewardBonus: 22,
+        thankYouText: 'Phẩm chất tuyệt vời! Tiệm của cô quả thật danh bất hư truyền.',
       },
     ],
   },
@@ -3271,6 +6264,42 @@ export const RECIPE_LIST: PotionDef[] = [
   POTIONS.fourteen_ancient_witch_grimoire,
   POTIONS.sixteen_supreme_mistwood_immortal,
   POTIONS.sixteen_celestial_prism_genesis,
+  POTIONS.hunter_feather_wind,
+  POTIONS.wool_hearth_salve,
+  POTIONS.spiced_ginger_elixir,
+  POTIONS.lunar_sulfur_tincture,
+  POTIONS.sakura_mist_tonic,
+  POTIONS.saffron_royal_elixir,
+  POTIONS.starvine_healing_draught,
+  POTIONS.osmanthus_lilac_tea,
+  POTIONS.butterfly_pea_elixir,
+  POTIONS.ice_orchid_champaca_serum,
+  POTIONS.peony_camellia_blush,
+  POTIONS.hibiscus_safflower_rubies,
+  POTIONS.magnolia_ivory_calm,
+  POTIONS.forget_me_not_wisteria_mist,
+  POTIONS.dandelion_primrose_breeze,
+  POTIONS.carnation_blueberry_cordial,
+  POTIONS.coffee_hazelnut_focus,
+  POTIONS.pistachio_sesame_vigor,
+  POTIONS.walnut_gourd_vital_broth,
+  POTIONS.conch_coral_tide_tonic,
+  POTIONS.ammonite_quartz_clarity,
+  POTIONS.iron_coal_blacksmith_draught,
+  POTIONS.silk_cocoon_egg_remedy,
+  POTIONS.spider_lily_black_peony_veil,
+  POTIONS.flame_tiger_lily_surge,
+  POTIONS.thorny_glow_vine_ward,
+  POTIONS.spring_meadow_bouquet_elixir,
+  POTIONS.roasted_nut_caravan_stamina,
+  POTIONS.abyssal_reef_pearl_potion,
+  POTIONS.volcanic_forge_sovereign_oil,
+  POTIONS.twilight_wisteria_orchid_dew,
+  POTIONS.ancient_grove_seven_roots,
+  POTIONS.crimson_blossom_eight_nectar,
+  POTIONS.crystal_fossil_nine_oracle,
+  POTIONS.twelve_blossom_forest_crown,
+  POTIONS.sixteen_grand_harvest_cosmos,
 ];
 
 export function matchPotionRecipe(selectedHerbs: HerbId[]): PotionDef {
@@ -3367,83 +6396,127 @@ export function getPotionDisplay(item: PotionItem): {
 }
 
 export const SHOP_DECOR_CATALOG: ShopDecorDef[] = [
-  { id: 'arched_door', name: 'Cửa Gỗ Vòm Cổ', img: '/assets/sprites/decor_arched_door.png', category: 'furniture', defaultSizePx: 146 },
-  { id: 'wood_window', name: 'Cửa Sổ Gỗ Mở', img: '/assets/sprites/decor_wood_window.png', category: 'furniture', defaultSizePx: 118 },
-  { id: 'wall_clock', name: 'Đồng Hồ Quả Lắc Gỗ', img: '/assets/sprites/decor_wall_clock.png', category: 'furniture', defaultSizePx: 102 },
-  { id: 'treasure_chest', name: 'Rương Gỗ Đai Sắt', img: '/assets/sprites/decor_treasure_chest.png', category: 'furniture', defaultSizePx: 106 },
-  { id: 'wall_tapestry', name: 'Thảm Treo Tường Dệt', img: '/assets/sprites/decor_wall_tapestry.png', category: 'decor', defaultSizePx: 102 },
-  { id: 'leaf_frame', name: 'Tranh Lá Ép Khung Gỗ', img: '/assets/sprites/decor_leaf_frame.png', category: 'decor', defaultSizePx: 84 },
-  { id: 'potted_herb', name: 'Chậu Cây Thảo Mộc', img: '/assets/sprites/decor_potted_herb.png', category: 'decor', defaultSizePx: 84 },
-  { id: 'wall_sconce', name: 'Giá Nến Gắn Tường', img: '/assets/sprites/decor_wall_sconce.png', category: 'decor', defaultSizePx: 66 },
-  { id: 'hanging_herbs', name: 'Bó Lá Thơm Treo Khô', img: '/assets/sprites/decor_hanging_herbs.png', category: 'decor', defaultSizePx: 82 },
-  { id: 'terracotta_jar', name: 'Bình Đất Nung Hai Quai', img: '/assets/sprites/decor_terracotta_jar.png', category: 'decor', defaultSizePx: 92 },
-  { id: 'ceramic_bowls', name: 'Chồng Bát Gốm Mộc', img: '/assets/sprites/decor_ceramic_bowls.png', category: 'decor', defaultSizePx: 68 },
-  { id: 'burlap_sack', name: 'Bao Tải Thảo Mộc', img: '/assets/sprites/decor_burlap_sack.png', category: 'tool', defaultSizePx: 88 },
-  { id: 'wood_bucket', name: 'Xô Gỗ Đai Sắt', img: '/assets/sprites/decor_wood_bucket.png', category: 'tool', defaultSizePx: 76 },
-  { id: 'brass_watering_can', name: 'Bình Tưới Cây Đồng', img: '/assets/sprites/decor_brass_watering_can.png', category: 'tool', defaultSizePx: 78 },
-  { id: 'straw_broom', name: 'Chổi Rơm Cán Gỗ', img: '/assets/sprites/decor_straw_broom.png', category: 'tool', defaultSizePx: 88 },
-  { id: 'iron_kettle', name: 'Ấm Sắt Đun Thảo Dược', img: '/assets/sprites/decor_iron_kettle.png', category: 'tool', defaultSizePx: 74 },
-  { id: 'tall_bookcase', name: 'Tủ Sách Gỗ Cao', img: '/assets/sprites/decor_tall_bookcase.png', category: 'furniture', defaultSizePx: 148 },
-  { id: 'wood_cabinet', name: 'Tủ Thuốc Ngăn Kéo', img: '/assets/sprites/decor_wood_cabinet.png', category: 'furniture', defaultSizePx: 136 },
-  { id: 'wood_counter', name: 'Quầy Gỗ Pha Chế', img: '/assets/sprites/decor_wood_counter.png', category: 'furniture', defaultSizePx: 138 },
-  { id: 'wood_table', name: 'Bàn Gỗ Bốn Chân', img: '/assets/sprites/decor_wood_table.png', category: 'furniture', defaultSizePx: 118 },
-  { id: 'double_rack', name: 'Kệ Gỗ Hai Tầng', img: '/assets/sprites/decor_double_rack.png', category: 'furniture', defaultSizePx: 116 },
-  { id: 'herb_drawer_chest', name: 'Hộp Ngăn Kéo Thảo Mộc', img: '/assets/sprites/decor_herb_drawer_chest.png', category: 'furniture', defaultSizePx: 92 },
-  { id: 'wall_plank', name: 'Thanh Kệ Treo Tường', img: '/assets/sprites/decor_wall_plank.png', category: 'furniture', defaultSizePx: 108 },
-  { id: 'wood_chair', name: 'Ghế Tựa Gỗ Ấm', img: '/assets/sprites/decor_wood_chair.png', category: 'furniture', defaultSizePx: 96 },
-  { id: 'wood_stool', name: 'Ghế Đẩu Tròn', img: '/assets/sprites/decor_wood_stool.png', category: 'furniture', defaultSizePx: 70 },
-  { id: 'step_stool', name: 'Ghế Bậc Gỗ Nhỏ', img: '/assets/sprites/decor_step_stool.png', category: 'furniture', defaultSizePx: 74 },
-  { id: 'oak_barrel', name: 'Thùng Gỗ Sồi Ủ Rượu', img: '/assets/sprites/decor_oak_barrel.png', category: 'furniture', defaultSizePx: 88 },
-  { id: 'wood_crate', name: 'Thùng Gỗ Đựng Hàng', img: '/assets/sprites/decor_wood_crate.png', category: 'furniture', defaultSizePx: 86 },
-  { id: 'iron_lantern', name: 'Đèn Lồng Sắt Treo', img: '/assets/sprites/decor_iron_lantern.png', category: 'decor', defaultSizePx: 66 },
-  { id: 'hanging_sign', name: 'Biển Hiệu Gỗ Lọ Thuốc', img: '/assets/sprites/decor_hanging_sign.png', category: 'decor', defaultSizePx: 84 },
-  { id: 'peg_rack', name: 'Giá Móc Treo Áo', img: '/assets/sprites/decor_peg_rack.png', category: 'decor', defaultSizePx: 86 },
-  { id: 'hemp_rope', name: 'Cuộn Dây Thừng Gai', img: '/assets/sprites/decor_hemp_rope.png', category: 'tool', defaultSizePx: 62 },
-  { id: 'shelf', name: 'Kệ Gỗ Treo Tường', img: '/assets/sprites/shelf.png', category: 'decor', defaultSizePx: 112 },
-  { id: 'herb_bundle', name: 'Bó Thảo Mộc Phơi Khô', img: '/assets/sprites/herb_bundle.png', category: 'decor', defaultSizePx: 68 },
-  { id: 'lantern', name: 'Đèn Lồng Ấm Áp', img: '/assets/sprites/lantern.png', category: 'decor', defaultSizePx: 64 },
-  { id: 'candle', name: 'Chân Nến Đồng', img: '/assets/sprites/candle.png', category: 'decor', defaultSizePx: 54 },
-  { id: 'grimoire', name: 'Sách Phép Trăng Khuyết', img: '/assets/sprites/grimoire.png', category: 'tool', defaultSizePx: 58 },
-  { id: 'mortar', name: 'Cối Đá Giã Thảo Mộc', img: '/assets/sprites/mortar.png', category: 'tool', defaultSizePx: 56 },
-  { id: 'scale', name: 'Cân Tiểu Ly Đồng', img: '/assets/sprites/scale.png', category: 'tool', defaultSizePx: 62 },
-  { id: 'hourglass', name: 'Đồng Hồ Cát Giả Kim', img: '/assets/sprites/hourglass.png', category: 'tool', defaultSizePx: 54 },
-  { id: 'amethyst', name: 'Cụm Thạch Anh Tím', img: '/assets/sprites/amethyst.png', category: 'decor', defaultSizePx: 56 },
-  { id: 'seed_jar', name: 'Lọ Hạt Giống Phát Sáng', img: '/assets/sprites/seed_jar.png', category: 'decor', defaultSizePx: 52 },
-  { id: 'clay_jug', name: 'Bình Gốm Nước Suối', img: '/assets/sprites/clay_jug.png', category: 'decor', defaultSizePx: 58 },
-  { id: 'herb_bowl', name: 'Bát Gỗ Quả Mọng', img: '/assets/sprites/herb_bowl.png', category: 'decor', defaultSizePx: 56 },
-  { id: 'basket', name: 'Giỏ Mây Hái Thuốc', img: '/assets/sprites/basket.png', category: 'gear', defaultSizePx: 66 },
-  { id: 'pouch', name: 'Túi Vải Thảo Dược', img: '/assets/sprites/pouch.png', category: 'gear', defaultSizePx: 54 },
-  { id: 'broom', name: 'Chổi Cỏ Phù Thủy', img: '/assets/sprites/broom.png', category: 'tool', defaultSizePx: 78 },
-  { id: 'mirror', name: 'Gương Bạc Cổ Điển', img: '/assets/sprites/mirror.png', category: 'decor', defaultSizePx: 54 },
-  { id: 'scroll', name: 'Cuộn Giấy Công Thức', img: '/assets/sprites/scroll.png', category: 'tool', defaultSizePx: 54 },
-  { id: 'witch_hat', name: 'Mũ Phù Thủy Dự Phòng', img: '/assets/sprites/witch_hat.png', category: 'gear', defaultSizePx: 66 },
-  { id: 'satchel', name: 'Túi Da Đeo Hông', img: '/assets/sprites/satchel.png', category: 'gear', defaultSizePx: 60 },
-  { id: 'boots', name: 'Ủng Da Đi Rừng', img: '/assets/sprites/boots.png', category: 'gear', defaultSizePx: 60 },
-  { id: 'cloak', name: 'Áo Choàng Sao Gấp Gọn', img: '/assets/sprites/cloak.png', category: 'gear', defaultSizePx: 62 },
-  { id: 'gloves', name: 'Găng Tay Hái Thảo Mộc', img: '/assets/sprites/gloves.png', category: 'gear', defaultSizePx: 52 },
+  { id: 'arched_door', name: 'Cửa Gỗ Vòm Dây Leo', img: '/assets/sprites/decor_arched_door.webp', category: 'furniture', defaultSizePx: 210, price: 85 },
+  { id: 'wood_window', name: 'Cửa Sổ Gỗ Dây Leo', img: '/assets/sprites/decor_wood_window.webp', category: 'furniture', defaultSizePx: 145, price: 60 },
+  { id: 'wall_clock', name: 'Đồng Hồ Quả Lắc Gỗ', img: '/assets/sprites/decor_wall_clock.webp', category: 'furniture', defaultSizePx: 108, price: 48 },
+  { id: 'glass_cabinet', name: 'Tủ Kính Trưng Bày Cổ', img: '/assets/sprites/decor_glass_cabinet.webp', category: 'furniture', defaultSizePx: 178, price: 95 },
+  { id: 'linen_chest', name: 'Tủ Gỗ Khăn Trải Thêu', img: '/assets/sprites/decor_linen_chest.webp', category: 'furniture', defaultSizePx: 132, price: 62 },
+  { id: 'wood_bench', name: 'Ghế Băng Gỗ Đắp Chăn', img: '/assets/sprites/decor_wood_bench.webp', category: 'furniture', defaultSizePx: 136, price: 58 },
+  { id: 'coat_rack', name: 'Giá Treo Áo Choàng Gỗ', img: '/assets/sprites/decor_coat_rack.webp', category: 'furniture', defaultSizePx: 152, price: 46 },
+  { id: 'iron_stove', name: 'Lò Sưởi Gang Đỏ Lửa', img: '/assets/sprites/decor_iron_stove.webp', category: 'furniture', defaultSizePx: 144, price: 90 },
+  { id: 'wood_cart', name: 'Xe Đẩy Gỗ Chở Hàng', img: '/assets/sprites/decor_wood_cart.webp', category: 'furniture', defaultSizePx: 126, price: 64 },
+  { id: 'leather_trunks', name: 'Chồng Vali Da Du Hành', img: '/assets/sprites/decor_leather_trunks.webp', category: 'furniture', defaultSizePx: 112, price: 52 },
+  { id: 'wicker_basket', name: 'Giỏ Mây Nắp Đậy Khóa Da', img: '/assets/sprites/decor_wicker_basket.webp', category: 'furniture', defaultSizePx: 94, price: 32 },
+  { id: 'candle_chandelier', name: 'Đèn Chùm Nến Dây Leo', img: '/assets/sprites/decor_candle_chandelier.webp', category: 'decor', defaultSizePx: 128, price: 72 },
+  { id: 'ornate_mirror', name: 'Gương Bầu Dục Khung Cổ', img: '/assets/sprites/decor_ornate_mirror.webp', category: 'decor', defaultSizePx: 110, price: 54 },
+  { id: 'key_rack', name: 'Giá Treo Chìa Khóa & Túi Thơm', img: '/assets/sprites/decor_key_rack.webp', category: 'decor', defaultSizePx: 92, price: 28 },
+  { id: 'hanging_plant', name: 'Chậu Cây Treo Dây Đan', img: '/assets/sprites/decor_hanging_plant.webp', category: 'decor', defaultSizePx: 102, price: 34 },
+  { id: 'notice_board', name: 'Bảng Ghim Ghi Chú Gỗ', img: '/assets/sprites/decor_notice_board.webp', category: 'decor', defaultSizePx: 104, price: 38 },
+  { id: 'fern_cloche', name: 'Lồng Kính Dương Xỉ Cổ', img: '/assets/sprites/decor_fern_cloche.webp', category: 'decor', defaultSizePx: 88, price: 42 },
+  { id: 'drying_tray', name: 'Khay Lưới Phơi Thảo Mộc', img: '/assets/sprites/decor_drying_tray.webp', category: 'tool', defaultSizePx: 98, price: 36 },
+  { id: 'staff_crock', name: 'Bình Gốm Cắm Gậy Gỗ', img: '/assets/sprites/decor_staff_crock.webp', category: 'decor', defaultSizePx: 98, price: 34 },
+  { id: 'wall_tapestry', name: 'Thảm Treo Tường Dệt', img: '/assets/sprites/decor_wall_tapestry.webp', category: 'decor', defaultSizePx: 112, price: 44 },
+  { id: 'leaf_frame', name: 'Tranh Lá Ép Khung Gỗ', img: '/assets/sprites/decor_leaf_frame.webp', category: 'decor', defaultSizePx: 88, price: 30 },
+  { id: 'potted_herb', name: 'Chậu Cây Thảo Mộc', img: '/assets/sprites/decor_potted_herb.webp', category: 'decor', defaultSizePx: 86, price: 26 },
+  { id: 'wall_sconce', name: 'Giá Nến Gắn Tường', img: '/assets/sprites/decor_wall_sconce.webp', category: 'decor', defaultSizePx: 68, price: 22 },
+  { id: 'hanging_herbs', name: 'Bó Lá Thơm Treo Khô', img: '/assets/sprites/decor_hanging_herbs.webp', category: 'decor', defaultSizePx: 86, price: 24 },
+  { id: 'terracotta_jar', name: 'Bình Đất Nung Hai Quai', img: '/assets/sprites/decor_terracotta_jar.webp', category: 'decor', defaultSizePx: 96, price: 32 },
+  { id: 'ceramic_bowls', name: 'Chồng Bát Gốm Mộc', img: '/assets/sprites/decor_ceramic_bowls.webp', category: 'decor', defaultSizePx: 70, price: 20 },
+  { id: 'burlap_sack', name: 'Bao Tải Thảo Mộc', img: '/assets/sprites/decor_burlap_sack.webp', category: 'tool', defaultSizePx: 92, price: 24 },
+  { id: 'wood_bucket', name: 'Xô Gỗ Đai Sắt', img: '/assets/sprites/decor_wood_bucket.webp', category: 'tool', defaultSizePx: 78, price: 22 },
+  { id: 'brass_watering_can', name: 'Bình Tưới Cây Đồng', img: '/assets/sprites/decor_brass_watering_can.webp', category: 'tool', defaultSizePx: 80, price: 32 },
+  { id: 'straw_broom', name: 'Chổi Rơm Trăng Khuyết', img: '/assets/sprites/decor_straw_broom.webp', category: 'tool', defaultSizePx: 96, price: 26 },
+  { id: 'iron_kettle', name: 'Ấm Sắt Đun Thảo Dược', img: '/assets/sprites/decor_iron_kettle.webp', category: 'tool', defaultSizePx: 74, price: 34 },
+  { id: 'tall_bookcase', name: 'Tủ Sách Gỗ Cao', img: '/assets/sprites/decor_tall_bookcase.webp', category: 'furniture', defaultSizePx: 176, price: 88 },
+  { id: 'wood_cabinet', name: 'Tủ Gỗ Hai Cánh', img: '/assets/sprites/decor_wood_cabinet.webp', category: 'furniture', defaultSizePx: 162, price: 78 },
+  { id: 'wood_counter', name: 'Quầy Gỗ Pha Chế', img: '/assets/sprites/decor_wood_counter.webp', category: 'furniture', defaultSizePx: 148, price: 72 },
+  { id: 'wood_table', name: 'Bàn Gỗ Bốn Chân', img: '/assets/sprites/decor_wood_table.webp', category: 'furniture', defaultSizePx: 130, price: 54 },
+  { id: 'herb_drawer_chest', name: 'Tủ Ngăn Kéo Thảo Mộc', img: '/assets/sprites/decor_herb_drawer_chest.webp', category: 'furniture', defaultSizePx: 104, price: 56 },
+  { id: 'wall_plank', name: 'Thanh Kệ Gỗ Dây Leo', img: '/assets/sprites/decor_wall_plank.webp', category: 'furniture', defaultSizePx: 118, price: 32 },
+  { id: 'wood_chair', name: 'Ghế Tựa Gỗ Ấm', img: '/assets/sprites/decor_wood_chair.webp', category: 'furniture', defaultSizePx: 104, price: 36 },
+  { id: 'wood_stool', name: 'Ghế Đẩu Gỗ Dây Leo', img: '/assets/sprites/decor_wood_stool.webp', category: 'furniture', defaultSizePx: 76, price: 24 },
+  { id: 'step_stool', name: 'Ghế Bậc Gỗ Nhỏ', img: '/assets/sprites/decor_step_stool.webp', category: 'furniture', defaultSizePx: 78, price: 26 },
+  { id: 'oak_barrel', name: 'Thùng Gỗ Sồi Ủ Rượu', img: '/assets/sprites/decor_oak_barrel.webp', category: 'furniture', defaultSizePx: 94, price: 40 },
+  { id: 'wood_crate', name: 'Thùng Gỗ Đựng Hàng', img: '/assets/sprites/decor_wood_crate.webp', category: 'furniture', defaultSizePx: 88, price: 28 },
+  { id: 'iron_lantern', name: 'Đèn Lồng Sắt Treo', img: '/assets/sprites/decor_iron_lantern.webp', category: 'decor', defaultSizePx: 70, price: 28 },
+  { id: 'hanging_sign', name: 'Biển Hiệu Gỗ Cổ Ngữ', img: '/assets/sprites/decor_hanging_sign.webp', category: 'decor', defaultSizePx: 88, price: 32 },
+  { id: 'peg_rack', name: 'Giá Móc Gỗ Dây Thừng', img: '/assets/sprites/decor_peg_rack.webp', category: 'decor', defaultSizePx: 90, price: 24 },
+  { id: 'hemp_rope', name: 'Cuộn Dây Thừng Gai', img: '/assets/sprites/decor_hemp_rope.webp', category: 'tool', defaultSizePx: 64, price: 16 },
+  { id: 'herb_bundle', name: 'Bó Thảo Mộc Phơi Khô', img: '/assets/sprites/herb_bundle.webp', category: 'decor', defaultSizePx: 68, price: 18 },
+  { id: 'lantern', name: 'Đèn Lồng Ấm Áp', img: '/assets/sprites/lantern.webp', category: 'decor', defaultSizePx: 66, price: 26 },
+  { id: 'candle', name: 'Chân Nến Đồng', img: '/assets/sprites/candle.webp', category: 'decor', defaultSizePx: 56, price: 18 },
+  { id: 'grimoire', name: 'Sách Phép Trăng Khuyết', img: '/assets/sprites/grimoire.webp', category: 'tool', defaultSizePx: 58, price: 34 },
+  { id: 'mortar', name: 'Cối Đá Giã Thảo Mộc', img: '/assets/sprites/mortar.webp', category: 'tool', defaultSizePx: 58, price: 26 },
+  { id: 'scale', name: 'Cân Tiểu Ly Đồng', img: '/assets/sprites/scale.webp', category: 'tool', defaultSizePx: 64, price: 36 },
+  { id: 'hourglass', name: 'Đồng Hồ Cát Giả Kim', img: '/assets/sprites/hourglass.webp', category: 'tool', defaultSizePx: 56, price: 32 },
+  { id: 'amethyst', name: 'Cụm Thạch Anh Tím', img: '/assets/sprites/amethyst.webp', category: 'decor', defaultSizePx: 58, price: 38 },
+  { id: 'seed_jar', name: 'Lọ Hạt Giống Phát Sáng', img: '/assets/sprites/seed_jar.webp', category: 'decor', defaultSizePx: 54, price: 24 },
+  { id: 'clay_jug', name: 'Bình Gốm Nước Suối', img: '/assets/sprites/clay_jug.webp', category: 'decor', defaultSizePx: 60, price: 20 },
+  { id: 'herb_bowl', name: 'Bát Gỗ Quả Mọng', img: '/assets/sprites/herb_bowl.webp', category: 'decor', defaultSizePx: 58, price: 22 },
+  { id: 'basket', name: 'Giỏ Mây Hái Thuốc', img: '/assets/sprites/basket.webp', category: 'gear', defaultSizePx: 68, price: 24 },
+  { id: 'pouch', name: 'Túi Vải Thảo Dược', img: '/assets/sprites/pouch.webp', category: 'gear', defaultSizePx: 54, price: 18 },
+  { id: 'broom', name: 'Chổi Cỏ Phù Thủy', img: '/assets/sprites/broom.webp', category: 'tool', defaultSizePx: 82, price: 28 },
+  { id: 'mirror', name: 'Gương Bạc Cổ Điển', img: '/assets/sprites/mirror.webp', category: 'decor', defaultSizePx: 56, price: 32 },
+  { id: 'scroll', name: 'Cuộn Giấy Công Thức', img: '/assets/sprites/scroll.webp', category: 'tool', defaultSizePx: 56, price: 20 },
+  { id: 'witch_hat', name: 'Mũ Phù Thủy Dự Phòng', img: '/assets/sprites/witch_hat.webp', category: 'gear', defaultSizePx: 68, price: 34 },
+  { id: 'satchel', name: 'Túi Da Đeo Hông', img: '/assets/sprites/satchel.webp', category: 'gear', defaultSizePx: 62, price: 30 },
+  { id: 'boots', name: 'Ủng Da Đi Rừng', img: '/assets/sprites/boots.webp', category: 'gear', defaultSizePx: 62, price: 28 },
+  { id: 'cloak', name: 'Áo Choàng Sao Gấp Gọn', img: '/assets/sprites/cloak.webp', category: 'gear', defaultSizePx: 64, price: 36 },
+  { id: 'gloves', name: 'Găng Tay Hái Thảo Mộc', img: '/assets/sprites/gloves.webp', category: 'gear', defaultSizePx: 54, price: 22 },
+  { id: 'wood_bowl_scoops', name: 'Bát Gỗ & Muỗng Xúc Thảo Dược', img: '/assets/sprites/decor_wood_bowl_scoops.webp', category: 'tool', defaultSizePx: 76, price: 26 },
+  { id: 'brass_grinder', name: 'Cối Xay Đồng Cổ Điển', img: '/assets/sprites/decor_brass_grinder.webp', category: 'tool', defaultSizePx: 70, price: 42 },
+  { id: 'ceramic_pot', name: 'Nồi Gốm Hầm Dược Liệu', img: '/assets/sprites/decor_ceramic_pot.webp', category: 'tool', defaultSizePx: 78, price: 36 },
+  { id: 'dried_corn_garland', name: 'Dây Treo Bắp & Thảo Mộc Khô', img: '/assets/sprites/decor_dried_corn_garland.webp', category: 'decor', defaultSizePx: 98, price: 28 },
+  { id: 'copper_samovar', name: 'Bình Samovar Đồng Đun Nước', img: '/assets/sprites/decor_copper_samovar.webp', category: 'tool', defaultSizePx: 96, price: 66 },
+  { id: 'butter_churn', name: 'Thùng Gỗ Quấy Cao Dược', img: '/assets/sprites/decor_butter_churn.webp', category: 'tool', defaultSizePx: 86, price: 38 },
+  { id: 'tiered_stand', name: 'Khay Gỗ Hai Tầng Trưng Bày', img: '/assets/sprites/decor_tiered_stand.webp', category: 'furniture', defaultSizePx: 96, price: 48 },
+  { id: 'cleaver_rack', name: 'Giá Treo Dao Thái Thảo Dược', img: '/assets/sprites/decor_cleaver_rack.webp', category: 'tool', defaultSizePx: 84, price: 38 },
+  { id: 'brass_compass', name: 'La Bàn Đồng Cổ', img: '/assets/sprites/decor_brass_compass.webp', category: 'decor', defaultSizePx: 66, price: 44 },
+  { id: 'bookends_row', name: 'Kệ Sách Chặn Gỗ Cổ Thư', img: '/assets/sprites/decor_bookends_row.webp', category: 'decor', defaultSizePx: 88, price: 40 },
+  { id: 'vial_stamp_tray', name: 'Khay Lọ & Con Dấu Niêm Phong', img: '/assets/sprites/decor_vial_stamp_tray.webp', category: 'tool', defaultSizePx: 80, price: 42 },
+  { id: 'star_chart_scroll', name: 'Cuộn Bản Đồ Tinh Tú Treo Tường', img: '/assets/sprites/decor_star_chart_scroll.webp', category: 'decor', defaultSizePx: 98, price: 54 },
+  { id: 'moon_chalice', name: 'Chén Bạc Trăng Khuyết', img: '/assets/sprites/decor_moon_chalice.webp', category: 'decor', defaultSizePx: 70, price: 50 },
+  { id: 'moon_windchime', name: 'Chuông Gió Trăng Sao Thảo Mộc', img: '/assets/sprites/decor_moon_windchime.webp', category: 'decor', defaultSizePx: 96, price: 46 },
+  { id: 'book_lectern', name: 'Giá Đỡ Sổ Tay Bào Chế', img: '/assets/sprites/decor_book_lectern.webp', category: 'furniture', defaultSizePx: 88, price: 44 },
+  { id: 'crystal_pendulum', name: 'Con Lắc Pha Lê Cảm Xạ', img: '/assets/sprites/decor_crystal_pendulum.webp', category: 'decor', defaultSizePx: 82, price: 58 },
 ];
 
+export const DEFAULT_PLAYER_PLACEMENT: ShopEntityPlacement = {
+  xPercent: 18,
+  yPercent: 64,
+  scale: 1.0,
+  flipped: false,
+};
+
+export const DEFAULT_CAULDRON_PLACEMENT: ShopEntityPlacement = {
+  xPercent: 32,
+  yPercent: 72,
+  scale: 1.0,
+  flipped: false,
+};
+
 export const DEFAULT_SHOP_DECOR: PlacedShopItem[] = [
-  { uid: 'd_bookcase_1', decorId: 'tall_bookcase', xPercent: 15, yPercent: 41, scale: 1.0 },
-  { uid: 'd_clock_1', decorId: 'wall_clock', xPercent: 34, yPercent: 26, scale: 0.9 },
-  { uid: 'd_sign_1', decorId: 'hanging_sign', xPercent: 86, yPercent: 22, scale: 1.0 },
-  { uid: 'd_shelf_1', decorId: 'shelf', xPercent: 52, yPercent: 25, scale: 1.0 },
-  { uid: 'd_amethyst_1', decorId: 'amethyst', xPercent: 47, yPercent: 19, scale: 0.9 },
-  { uid: 'd_seed_1', decorId: 'seed_jar', xPercent: 56, yPercent: 19, scale: 0.9 },
-  { uid: 'd_bundle_1', decorId: 'hanging_herbs', xPercent: 74, yPercent: 21, scale: 1.0 },
-  { uid: 'd_lantern_1', decorId: 'iron_lantern', xPercent: 25, yPercent: 18, scale: 1.0 },
-  { uid: 'd_drawer_1', decorId: 'herb_drawer_chest', xPercent: 64, yPercent: 60, scale: 0.95 },
-  { uid: 'd_potted_1', decorId: 'potted_herb', xPercent: 77, yPercent: 68, scale: 0.95 },
-  { uid: 'd_mortar_1', decorId: 'mortar', xPercent: 39, yPercent: 70, scale: 0.95 },
-  { uid: 'd_candle_1', decorId: 'candle', xPercent: 56, yPercent: 68, scale: 0.95 },
-  { uid: 'd_barrel_1', decorId: 'oak_barrel', xPercent: 89, yPercent: 66, scale: 0.95 },
-  { uid: 'd_basket_1', decorId: 'basket', xPercent: 11, yPercent: 74, scale: 0.95 },
+  { uid: 'd_bookcase_1', decorId: 'tall_bookcase', xPercent: 14, yPercent: 42, scale: 1.05 },
+  { uid: 'd_plank_1', decorId: 'wall_plank', xPercent: 52, yPercent: 26, scale: 1.05 },
+  { uid: 'd_counter_1', decorId: 'wood_counter', xPercent: 54, yPercent: 68, scale: 1.1 },
+  { uid: 'd_bundle_1', decorId: 'hanging_herbs', xPercent: 74, yPercent: 22, scale: 1.0 },
+  { uid: 'd_candle_1', decorId: 'candle', xPercent: 57, yPercent: 58, scale: 0.95 },
+  { uid: 'd_mortar_1', decorId: 'mortar', xPercent: 46, yPercent: 60, scale: 0.95 },
+  { uid: 'd_stool_1', decorId: 'wood_stool', xPercent: 67, yPercent: 72, scale: 0.95 },
 ];
+
+export function buildOwnedDecorFromPlaced(items: PlacedShopItem[]): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const it of items) {
+    counts[it.decorId] = (counts[it.decorId] || 0) + 1;
+  }
+  return counts;
+}
 
 export const INITIAL_SAVE: SaveData = {
   gender: 'female',
   day: 1,
-  gold: 40,
+  gold: 75,
   reputation: 1,
   herbs: {
     dewmint: 2,
@@ -3560,10 +6633,83 @@ export const INITIAL_SAVE: SaveData = {
     chamomile: 1,
     marigold: 1,
     lotus_pod: 0,
+    sheep_wool: 0,
+    bird_feather: 0,
+    speckled_egg: 0,
+    conch_shell: 0,
+    iron_ore: 0,
+    sulfur_chunk: 0,
+    black_coal: 0,
+    raw_quartz: 0,
+    pine_cone: 2,
+    forest_acorn: 2,
+    tangled_root: 0,
+    wild_walnut: 1,
+    silk_cocoon: 0,
+    almond_nut: 0,
+    hazelnut_seed: 1,
+    roasted_coffee: 0,
+    pistachio_nut: 0,
+    sesame_mix: 0,
+    dried_cinnamon: 0,
+    vanilla_pod: 0,
+    dried_orange: 0,
+    dried_ginger: 0,
+    black_pepper: 0,
+    amethyst_geode: 0,
+    pyrite_cluster: 0,
+    red_coral: 0,
+    moon_diamond: 0,
+    ammonite_fossil: 0,
+    sakura_blossom: 1,
+    frost_lotus: 0,
+    pink_peony: 1,
+    red_hibiscus: 1,
+    tiger_lily: 0,
+    flame_petals: 0,
+    white_jasmine: 1,
+    black_peony: 0,
+    red_camellia: 0,
+    spider_lily: 0,
+    white_magnolia: 0,
+    honeysuckle: 1,
+    forget_me_not: 1,
+    saffron_crocus: 0,
+    jade_lotus: 0,
+    wisteria_branch: 0,
+    wild_rosebuds: 1,
+    dandelion_pile: 1,
+    thorny_vine: 0,
+    glow_vine: 0,
+    gnarled_root: 0,
+    wild_blueberry: 1,
+    dried_gourd: 0,
+    green_peapod: 1,
+    golden_grapes: 0,
+    herbal_sap: 0,
+    oak_bark: 1,
+    silver_starvine: 0,
+    yellow_primrose: 1,
+    purple_lilac: 1,
+    white_nerine: 0,
+    orange_peony: 0,
+    pink_heather: 1,
+    yellow_osmanthus: 1,
+    violet_iris_petals: 0,
+    pink_primrose: 1,
+    orange_safflower: 0,
+    parchment_lotus: 0,
+    ice_orchid: 0,
+    crimson_dried_petals: 0,
+    pink_carnation: 1,
+    ivory_petals: 0,
+    butterfly_pea: 1,
+    golden_champaca: 0,
   },
   potions: [],
   shelfPotionIds: [null, null],
-  discoveredPotions: ['ruby_vitality'],
+  placedPotions: [],
+  discoveredPotions: RECIPE_LIST.map((r) => r.id),
   npcHearts: {
     rowan: 0,
     gorm: 0,
@@ -3572,6 +6718,18 @@ export const INITIAL_SAVE: SaveData = {
     lyra: 0,
     bram: 0,
     aria: 0,
+    kael: 0,
+    moc_lan: 0,
+    luc_dien: 0,
+    lao_thao: 0,
+    lancel: 0,
+    garen: 0,
+    linh_lan: 0,
+    ba_tung: 0,
+    da_huong: 0,
+    huu_dien: 0,
+    phong_vu: 0,
+    tuyet_lan: 0,
   },
   npcStoryIndex: {
     rowan: 0,
@@ -3581,9 +6739,26 @@ export const INITIAL_SAVE: SaveData = {
     lyra: 0,
     bram: 0,
     aria: 0,
+    kael: 0,
+    moc_lan: 0,
+    luc_dien: 0,
+    lao_thao: 0,
+    lancel: 0,
+    garen: 0,
+    linh_lan: 0,
+    ba_tung: 0,
+    da_huong: 0,
+    huu_dien: 0,
+    phong_vu: 0,
+    tuyet_lan: 0,
   },
   upgrades: [],
   shopDecor: DEFAULT_SHOP_DECOR,
+  ownedDecor: buildOwnedDecorFromPlaced(DEFAULT_SHOP_DECOR),
+  playerPlacement: DEFAULT_PLAYER_PLACEMENT,
+  cauldronPlacement: DEFAULT_CAULDRON_PLACEMENT,
+  emptyVials: 6,
+  labelPaper: 6,
   totalSold: 0,
   totalBrewed: 0,
 };

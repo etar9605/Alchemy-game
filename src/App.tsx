@@ -3,230 +3,97 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
+  DEFAULT_CAULDRON_PLACEMENT,
+  DEFAULT_PLAYER_PLACEMENT,
   DEFAULT_SHOP_DECOR,
+  GATHERING_SCENES_META,
   HERBS,
   HerbId,
   INITIAL_SAVE,
   NPCS,
   NpcId,
+  POTION_QUALITY_META,
   PlacedShopItem,
+  PlacedShopPotion,
   PlayerGender,
   PotionId,
   PotionItem,
   RECIPE_LIST,
+  SHOP_DECOR_CATALOG,
   SaveData,
   SceneId,
+  ShopEntityPlacement,
   TimePhase,
   UPGRADES,
   UpgradeId,
+  buildOwnedDecorFromPlaced,
   getPotionDisplay,
+  normalizePotionQuality,
 } from './types/game';
 import { soundEngine } from './game/audio';
+import { TIME_PHASE_ORDER, getAllScheduledSpots } from './game/forecast';
 import { TitleScreen } from './components/TitleScreen';
 import { GameHUD } from './components/GameHUD';
 import { AlchemyModal } from './components/AlchemyModal';
 import { DialogueShopModal } from './components/DialogueShopModal';
-import { GrimoireModal } from './components/GrimoireModal';
+import { GrimoireModal, GrimoireTabId } from './components/GrimoireModal';
 import { ForageSpot, VisualNovelStage } from './components/VisualNovelStage';
 
 const STORAGE_KEY = 'mistwood_witch_apothecary_v1';
+const REMOVED_DECOR_IDS = new Set(['treasure_chest', 'double_rack', 'shelf']);
+const ALL_RECIPE_IDS: PotionId[] = RECIPE_LIST.map((r) => r.id);
 
 type GamePhase = 'TITLE_MENU' | 'PLAYING' | 'PAUSED';
 type ActiveModal =
   | { type: 'none' }
   | { type: 'alchemy' }
   | { type: 'counter' }
-  | { type: 'npc'; npcId: NpcId }
-  | { type: 'grimoire'; tab: 'recipes' | 'herbs' | 'upgrades' };
+  | { type: 'npc'; npcId: NpcId; initialTab?: 'order' | 'shop' | 'story' }
+  | { type: 'grimoire'; tab: GrimoireTabId };
 
 const SCENE_LABELS: Record<SceneId, string> = {
   shop: 'Tiệm Thuốc Rừng Sương (Quầy & Vạc)',
-  forest: 'Rừng Sương Mù (Bìa Rừng Cổ Thụ)',
-  brook: 'Cầu Gỗ Suối Ngọc (Bờ Suối Bạc)',
   plaza: 'Quảng Trường Làng Sương',
+  forest: `${GATHERING_SCENES_META.forest.name} (${GATHERING_SCENES_META.forest.specialty})`,
+  brook: `${GATHERING_SCENES_META.brook.name} (${GATHERING_SCENES_META.brook.specialty})`,
+  meadow: `${GATHERING_SCENES_META.meadow.name} (${GATHERING_SCENES_META.meadow.specialty})`,
+  cavern: `${GATHERING_SCENES_META.cavern.name} (${GATHERING_SCENES_META.cavern.specialty})`,
+  marsh: `${GATHERING_SCENES_META.marsh.name} (${GATHERING_SCENES_META.marsh.specialty})`,
+  frost_peak: `${GATHERING_SCENES_META.frost_peak.name} (${GATHERING_SCENES_META.frost_peak.specialty})`,
+  orchard: `${GATHERING_SCENES_META.orchard.name} (${GATHERING_SCENES_META.orchard.specialty})`,
+  harbor: `${GATHERING_SCENES_META.harbor.name} (${GATHERING_SCENES_META.harbor.specialty})`,
 };
 
-const TIME_PHASE_ORDER: TimePhase[] = ['MORNING', 'AFTERNOON', 'DUSK', 'NIGHT'];
-
-const FOREST_POOL: HerbId[] = [
-  'crimson_cap',
-  'moonbloom',
-  'emberberry',
-  'wild_honey',
-  'sunflower',
-  'night_orchid',
-  'mandrake',
-  'glowfern',
-  'briar',
-  'golden_apple',
-  'chestnut',
-  'pomegranate',
-  'sun_pollen',
-  'herb_powder',
-  'cinnamon_bark',
-  'sweet_root',
-  'cedar_chips',
-  'dried_petals',
-  'amber_resin',
-  'cardamom_seed',
-  'ember_coal',
-  'ruby_dust',
-  'lavender',
-  'obsidian_dust',
-  'honeycomb',
-  'star_anise',
-  'ghost_shroom',
-  'copper_curls',
-  'night_berry',
-  'moon_eggshell',
-  'sage_root',
-  'crimson_rose',
-  'rose_salt',
-  'ladybug_shell',
-  'shadow_leg',
-  'fossil_amber',
-  'stag_horn',
-  'silk_larva',
-  'jade_carapace',
-  'amethyst_stinger',
-  'mantis_claw',
-  'bronze_cicada',
-  'frost_fang',
-  'rhino_shell',
-  'astral_root',
-  'serpent_vine',
-  'nebula_powder',
-  'cinder_ash',
-  'prism_soot',
-  'glow_spores',
-  'midnight_petal',
-  'fairy_orchid',
-  'emerald_scarab',
-  'copper_beetle',
-  'golden_cocoon',
-  'copper_carapace',
-  'sun_tendril',
-  'ember_caterpillar',
-  'shadow_whisker',
-  'ruby_isopod',
-  'hollow_comb',
-  'iron_pincer',
-  'fuzzy_pod',
-  'amber_nymph',
-  'lantern_berry',
-  'maple_wing',
-  'crimson_thistle',
-  'speckled_bean',
-  'cinnamon_quill',
-  'thorn_crown',
-  'moon_garlic',
-  'dried_sage',
-  'shadow_ivy',
-  'chamomile',
-  'marigold',
+const AUTO_POTION_SLOTS: { xPercent: number; yPercent: number }[] = [
+  { xPercent: 46, yPercent: 60 },
+  { xPercent: 51, yPercent: 60 },
+  { xPercent: 56, yPercent: 60 },
+  { xPercent: 61, yPercent: 60 },
+  { xPercent: 48, yPercent: 49 },
+  { xPercent: 54, yPercent: 49 },
+  { xPercent: 60, yPercent: 49 },
+  { xPercent: 43, yPercent: 60 },
 ];
 
-const BROOK_POOL: HerbId[] = [
-  'dewmint',
-  'crystal_moss',
-  'bluebell',
-  'clover',
-  'silverleaf',
-  'frostberry',
-  'moondust',
-  'star_ash',
-  'ice_crystal',
-  'pearl_shell',
-  'golden_salt',
-  'silver_scale',
-  'white_ash',
-  'emerald_shard',
-  'sky_feather',
-  'sea_salt',
-  'citrine_chunk',
-  'glow_grub',
-  'morpho_wing',
-  'amber_fern',
-  'dew_wing',
-  'prism_flakes',
-  'frost_fern',
-  'crimson_kelp',
-  'glacial_lotus',
-  'moon_succulent',
-  'prism_wing',
-  'cicada_green_wing',
-  'magenta_grub',
-  'frost_leg',
-  'azure_weevil',
-  'silver_plume',
-  'emerald_droplet',
-  'violet_stardust',
-  'honey_cane',
-  'coral_moss',
-  'teal_seaweed',
-  'opal_quartz',
-  'lotus_pod',
-];
-
-const FOREST_COORDS: { x: number; y: number }[] = [
-  { x: 28, y: 23 },
-  { x: 53, y: 18 },
-  { x: 79, y: 24 },
-  { x: 24, y: 48 },
-  { x: 46, y: 42 },
-  { x: 68, y: 47 },
-  { x: 86, y: 44 },
-  { x: 37, y: 70 },
-  { x: 64, y: 71 },
-];
-
-const BROOK_COORDS: { x: number; y: number }[] = [
-  { x: 27, y: 23 },
-  { x: 52, y: 19 },
-  { x: 78, y: 23 },
-  { x: 34, y: 46 },
-  { x: 60, y: 44 },
-  { x: 84, y: 48 },
-  { x: 26, y: 69 },
-  { x: 72, y: 69 },
-];
-
-function shufflePick<T>(pool: T[], count: number): T[] {
-  const arr = [...pool];
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [arr[i], arr[j]] = [arr[j], arr[i]];
+function sanitizeEntityPlacement(
+  raw: Partial<ShopEntityPlacement> | undefined,
+  fallback: ShopEntityPlacement,
+): ShopEntityPlacement {
+  if (!raw || typeof raw.xPercent !== 'number' || typeof raw.yPercent !== 'number') {
+    return { ...fallback };
   }
-  return arr.slice(0, count);
-}
-
-function buildSceneForageSpots(scene: 'forest' | 'brook'): ForageSpot[] {
-  if (scene === 'forest') {
-    const picks = shufflePick(FOREST_POOL, FOREST_COORDS.length);
-    return FOREST_COORDS.map((pos, idx) => ({
-      id: `forest_${idx}_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
-      scene: 'forest',
-      herbId: picks[idx],
-      xPercent: pos.x,
-      yPercent: pos.y,
-      available: true,
-    }));
-  }
-  const picks = shufflePick(BROOK_POOL, BROOK_COORDS.length);
-  return BROOK_COORDS.map((pos, idx) => ({
-    id: `brook_${idx}_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
-    scene: 'brook',
-    herbId: picks[idx],
-    xPercent: pos.x,
-    yPercent: pos.y,
-    available: true,
-  }));
-}
-
-function buildDailyForageSpots(): ForageSpot[] {
-  return [...buildSceneForageSpots('forest'), ...buildSceneForageSpots('brook')];
+  return {
+    xPercent: Math.max(4, Math.min(96, raw.xPercent)),
+    yPercent: Math.max(10, Math.min(96, raw.yPercent)),
+    scale:
+      typeof raw.scale === 'number' && Number.isFinite(raw.scale)
+        ? Math.max(0.4, Math.min(3.5, raw.scale))
+        : fallback.scale,
+    flipped: typeof raw.flipped === 'boolean' ? raw.flipped : fallback.flipped,
+  };
 }
 
 function loadSave(): SaveData | null {
@@ -235,14 +102,53 @@ function loadSave(): SaveData | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<SaveData>;
     if (!parsed || typeof parsed.gold !== 'number') return null;
+
+    const cleanedDecor =
+      Array.isArray(parsed.shopDecor) && parsed.shopDecor.length > 0
+        ? parsed.shopDecor.filter((item) => !REMOVED_DECOR_IDS.has(item.decorId))
+        : DEFAULT_SHOP_DECOR;
+    const finalDecor = cleanedDecor.length > 0 ? cleanedDecor : DEFAULT_SHOP_DECOR;
+
+    const placedCounts = buildOwnedDecorFromPlaced(finalDecor);
+    const mergedOwnedDecor: Record<string, number> = { ...placedCounts };
+    if (parsed.ownedDecor && typeof parsed.ownedDecor === 'object') {
+      for (const [decorId, qty] of Object.entries(parsed.ownedDecor)) {
+        if (REMOVED_DECOR_IDS.has(decorId) || typeof qty !== 'number') continue;
+        mergedOwnedDecor[decorId] = Math.max(mergedOwnedDecor[decorId] || 0, Math.floor(qty));
+      }
+    }
+
+    const normalizedPotions: PotionItem[] = Array.isArray(parsed.potions)
+      ? parsed.potions.map((p) => ({
+          ...p,
+          quality: normalizePotionQuality(p.quality),
+        }))
+      : [];
+    const validPotionUids = new Set(normalizedPotions.map((p) => p.uid));
+
+    const cleanedPlacedPotions: PlacedShopPotion[] = Array.isArray(parsed.placedPotions)
+      ? parsed.placedPotions.filter((pp) => validPotionUids.has(pp.potionUid))
+      : [];
+
     return {
       ...INITIAL_SAVE,
       ...parsed,
       gender: parsed.gender === 'male' ? 'male' : 'female',
+      potions: normalizedPotions,
+      placedPotions: cleanedPlacedPotions,
       herbs: {
         ...INITIAL_SAVE.herbs,
         ...(parsed.herbs || {}),
       },
+      emptyVials:
+        typeof parsed.emptyVials === 'number' && Number.isFinite(parsed.emptyVials)
+          ? Math.max(0, Math.floor(parsed.emptyVials))
+          : INITIAL_SAVE.emptyVials,
+      labelPaper:
+        typeof parsed.labelPaper === 'number' && Number.isFinite(parsed.labelPaper)
+          ? Math.max(0, Math.floor(parsed.labelPaper))
+          : INITIAL_SAVE.labelPaper,
+      discoveredPotions: ALL_RECIPE_IDS,
       npcHearts: {
         ...INITIAL_SAVE.npcHearts,
         ...(parsed.npcHearts || {}),
@@ -251,25 +157,67 @@ function loadSave(): SaveData | null {
         ...INITIAL_SAVE.npcStoryIndex,
         ...(parsed.npcStoryIndex || {}),
       },
-      shopDecor:
-        Array.isArray(parsed.shopDecor) && parsed.shopDecor.length > 0
-          ? parsed.shopDecor
-          : DEFAULT_SHOP_DECOR,
+      shopDecor: finalDecor,
+      ownedDecor: mergedOwnedDecor,
+      playerPlacement: sanitizeEntityPlacement(parsed.playerPlacement, DEFAULT_PLAYER_PLACEMENT),
+      cauldronPlacement: sanitizeEntityPlacement(
+        parsed.cauldronPlacement,
+        DEFAULT_CAULDRON_PLACEMENT,
+      ),
     };
   } catch {
     return null;
   }
 }
 
-function generateDailyOrders(): Record<NpcId, number | null> {
-  const result = {} as Record<NpcId, number | null>;
-  (Object.keys(NPCS) as NpcId[]).forEach((id, idx) => {
-    result[id] =
-      idx < 5 || Math.random() < 0.7
-        ? Math.floor(Math.random() * NPCS[id].orders.length)
-        : null;
+interface DailySchedule {
+  visitors: NpcId[];
+  orders: Record<NpcId, number | null>;
+}
+
+/**
+ * Generates realistic daily village activity:
+ * - Not every day brings potion customers (some quiet days have 0–1 visitors, normal days 2–4).
+ * - Even among visiting NPCs or villagers in the plaza, only some actually need a potion today;
+ *   others simply stop by to chat or trade materials from their stalls.
+ */
+function generateDailySchedule(isFirstDay = false): DailySchedule {
+  const allIds = Object.keys(NPCS) as NpcId[];
+  const shuffled = [...allIds].sort(() => Math.random() - 0.5);
+
+  let visitorCount: number;
+  if (isFirstDay) {
+    visitorCount = 3;
+  } else {
+    const roll = Math.random();
+    if (roll < 0.18) visitorCount = 0; // Quiet peaceful day with no shop visitors
+    else if (roll < 0.42) visitorCount = 1;
+    else if (roll < 0.72) visitorCount = 2;
+    else if (roll < 0.90) visitorCount = 3;
+    else visitorCount = 4;
+  }
+
+  const visitors = shuffled.slice(0, visitorCount);
+  const orders = {} as Record<NpcId, number | null>;
+
+  allIds.forEach((id) => {
+    const isShopVisitor = visitors.includes(id);
+    // Only ~55% of shop visitors & ~25% of plaza villagers need to buy a potion today
+    const buyChance = isShopVisitor ? 0.55 : 0.25;
+    if (Math.random() < buyChance) {
+      orders[id] = Math.floor(Math.random() * NPCS[id].orders.length);
+    } else {
+      orders[id] = null;
+    }
   });
-  return result;
+
+  // On Day 1, ensure at least 1 visiting customer needs a potion so the player can test selling
+  if (isFirstDay && visitors.length > 0 && visitors.every((id) => orders[id] === null)) {
+    const first = visitors[0];
+    orders[first] = 0;
+  }
+
+  return { visitors, orders };
 }
 
 export default function App() {
@@ -280,24 +228,49 @@ export default function App() {
   );
   const [gamePhase, setGamePhase] = useState<GamePhase>('TITLE_MENU');
   const [scene, setScene] = useState<SceneId>('shop');
-  const [activeNpcId, setActiveNpcId] = useState<NpcId | null>('rowan');
+  const [initialSchedule] = useState<DailySchedule>(() => generateDailySchedule(true));
+  const [dailyShopVisitors, setDailyShopVisitors] = useState<NpcId[]>(initialSchedule.visitors);
+  const [npcOrders, setNpcOrders] = useState<Record<NpcId, number | null>>(initialSchedule.orders);
+  const [activeNpcId, setActiveNpcId] = useState<NpcId | null>(
+    initialSchedule.visitors[0] || null,
+  );
   const [departedNpcs, setDepartedNpcs] = useState<NpcId[]>([]);
   const [isDecoratingShop, setIsDecoratingShop] = useState<boolean>(false);
   const [isPanoramic, setIsPanoramic] = useState<boolean>(false);
-  const [forageSpots, setForageSpots] = useState<ForageSpot[]>(() => buildDailyForageSpots());
+  const [harvestedSpotIds, setHarvestedSpotIds] = useState<string[]>([]);
   const [modal, setModal] = useState<ActiveModal>({ type: 'none' });
   const [timePhase, setTimePhase] = useState<TimePhase>('MORNING');
   const [muted, setMuted] = useState<boolean>(false);
   const [toast, setToast] = useState<string | null>(null);
-  const [npcOrders, setNpcOrders] = useState<Record<NpcId, number | null>>(() =>
-    generateDailyOrders(),
-  );
 
   const toastTimerRef = useRef<number | null>(null);
+  const dayRef = useRef<number>(save.day);
+  dayRef.current = save.day;
+
+  const hasStarChime = save.upgrades.includes('star_chime');
+
+  // Deterministic scarce map spawns that match the Grimoire Forecast 100%
+  const forageSpots: ForageSpot[] = useMemo(() => {
+    const harvestedSet = new Set(harvestedSpotIds);
+    return getAllScheduledSpots(save.day, timePhase, hasStarChime).map((spot) => ({
+      id: spot.id,
+      scene: spot.scene,
+      herbId: spot.herbId,
+      xPercent: spot.xPercent,
+      yPercent: spot.yPercent,
+      available: !harvestedSet.has(spot.id),
+    }));
+  }, [save.day, timePhase, hasStarChime, harvestedSpotIds]);
+
+  // Clear harvested spot list whenever day or time phase advances
+  useEffect(() => {
+    setHarvestedSpotIds([]);
+  }, [save.day, timePhase]);
+
   const showToast = useCallback((msg: string) => {
     setToast(msg);
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = window.setTimeout(() => setToast(null), 3200);
+    toastTimerRef.current = window.setTimeout(() => setToast(null), 3400);
   }, []);
 
   useEffect(() => {
@@ -308,38 +281,88 @@ export default function App() {
     }
   }, [save]);
 
-  // Gentle ambient time-of-day cycle while playing
+  const advanceToNextDay = useCallback(
+    (isAuto: boolean) => {
+      const nextDayNum = dayRef.current + 1;
+      const schedule = generateDailySchedule(false);
+      setTimePhase('MORNING');
+      setHarvestedSpotIds([]);
+      setDailyShopVisitors(schedule.visitors);
+      setNpcOrders(schedule.orders);
+      setDepartedNpcs([]);
+      setActiveNpcId(schedule.visitors[0] || null);
+      setSave((prev) => ({ ...prev, day: prev.day + 1 }));
+
+      const buyerCount = schedule.visitors.filter((id) => schedule.orders[id] !== null).length;
+      if (schedule.visitors.length === 0) {
+        showToast(
+          `${isAuto ? 'Trời đã sang' : 'Bình minh'} Ngày ${nextDayNum}! Hôm nay tiệm yên tĩnh, chưa có khách ghé mua thuốc.`,
+        );
+      } else if (buyerCount === 0) {
+        showToast(
+          `${isAuto ? 'Trời đã sang' : 'Bình minh'} Ngày ${nextDayNum}! Có ${schedule.visitors.length} dân làng ghé tiệm trò chuyện.`,
+        );
+      } else {
+        showToast(
+          `${isAuto ? 'Trời đã sang' : 'Bình minh'} Ngày ${nextDayNum}! Có ${schedule.visitors.length} khách ghé tiệm (${buyerCount} khách cần mua thuốc).`,
+        );
+      }
+    },
+    [showToast],
+  );
+
+  // Automatic time-of-day cycle: NIGHT automatically transitions into the next day's MORNING
   useEffect(() => {
     if (gamePhase !== 'PLAYING') return;
     const id = window.setInterval(() => {
       setTimePhase((prev) => {
         const idx = TIME_PHASE_ORDER.indexOf(prev);
-        return TIME_PHASE_ORDER[(idx + 1) % TIME_PHASE_ORDER.length];
+        if (idx === TIME_PHASE_ORDER.length - 1) {
+          window.setTimeout(() => advanceToNextDay(true), 0);
+          return 'MORNING';
+        }
+        return TIME_PHASE_ORDER[idx + 1];
       });
     }, 45000);
     return () => window.clearInterval(id);
-  }, [gamePhase]);
+  }, [gamePhase, advanceToNextDay]);
 
-  // Harvest Sickle upgrade slowly regrows harvested forage spots
+  // Harvest Sickle upgrade gently regrows a depleted spot within the current window
   useEffect(() => {
-    if (gamePhase !== 'PLAYING') return;
-    const intervalMs = save.upgrades.includes('harvest_sickle') ? 14000 : 28000;
+    if (gamePhase !== 'PLAYING' || !save.upgrades.includes('harvest_sickle')) return;
     const id = window.setInterval(() => {
-      setForageSpots((prev) => {
-        const depleted = prev.filter((s) => !s.available);
-        if (depleted.length === 0) return prev;
-        const pick = depleted[Math.floor(Math.random() * depleted.length)];
-        return prev.map((s) => (s.id === pick.id ? { ...s, available: true } : s));
+      setHarvestedSpotIds((prev) => {
+        if (prev.length === 0) return prev;
+        return prev.slice(1);
       });
-    }, intervalMs);
+    }, 26000);
     return () => window.clearInterval(id);
   }, [gamePhase, save.upgrades]);
 
-  // Keyboard shortcuts
+  // Keyboard shortcuts (strictly disabled while typing in any input/textarea/IME)
   useEffect(() => {
+    const isEditableElement = (el: EventTarget | null): boolean => {
+      if (!(el instanceof HTMLElement)) return false;
+      const tag = el.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+      if (el.isContentEditable) return true;
+      return Boolean(el.closest('input, textarea, select, [contenteditable="true"]'));
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (gamePhase === 'TITLE_MENU') return;
+      if (e.isComposing || e.keyCode === 229) return;
+
+      const typingInField =
+        isEditableElement(e.target) || isEditableElement(document.activeElement);
+
       if (e.code === 'Escape') {
+        if (typingInField) {
+          if (document.activeElement instanceof HTMLElement) {
+            document.activeElement.blur();
+          }
+          return;
+        }
         if (modal.type !== 'none') {
           setModal({ type: 'none' });
         } else if (isDecoratingShop) {
@@ -349,7 +372,12 @@ export default function App() {
         } else {
           setGamePhase((prev) => (prev === 'PLAYING' ? 'PAUSED' : 'PLAYING'));
         }
-      } else if (gamePhase === 'PLAYING' && modal.type === 'none' && !isDecoratingShop) {
+        return;
+      }
+
+      if (typingInField || e.ctrlKey || e.metaKey || e.altKey) return;
+
+      if (gamePhase === 'PLAYING' && modal.type === 'none' && !isDecoratingShop) {
         if (e.code === 'KeyB') {
           soundEngine.playBubble();
           setModal({ type: 'alchemy' });
@@ -369,24 +397,30 @@ export default function App() {
   }, []);
 
   const startContinue = useCallback(() => {
-    setSave((prev) => ({ ...prev, gender: selectedGender }));
+    setSave((prev) => ({
+      ...prev,
+      gender: selectedGender,
+      discoveredPotions: ALL_RECIPE_IDS,
+    }));
     soundEngine.startMusic();
     setGamePhase('PLAYING');
     showToast('Chào mừng trở lại Tiệm Thuốc Rừng Sương!');
   }, [selectedGender, showToast]);
 
   const startNew = useCallback(() => {
-    setSave({ ...INITIAL_SAVE, gender: selectedGender });
-    setNpcOrders(generateDailyOrders());
-    setForageSpots(buildDailyForageSpots());
+    const schedule = generateDailySchedule(true);
+    setSave({ ...INITIAL_SAVE, gender: selectedGender, discoveredPotions: ALL_RECIPE_IDS });
+    setDailyShopVisitors(schedule.visitors);
+    setNpcOrders(schedule.orders);
+    setHarvestedSpotIds([]);
     setDepartedNpcs([]);
     setIsDecoratingShop(false);
     setScene('shop');
-    setActiveNpcId('rowan');
+    setActiveNpcId(schedule.visitors[0] || null);
     setTimePhase('MORNING');
     soundEngine.startMusic();
     setGamePhase('PLAYING');
-    showToast('Hành trình mới bắt đầu! Hãy hái nguyên liệu hoặc mở Vạc Giả Kim.');
+    showToast('Hành trình mới bắt đầu! Hãy quản lý lọ rỗng, giấy nhãn và đồ gỗ tiệm thật khéo.');
   }, [selectedGender, showToast]);
 
   const handleHarvestSpot = useCallback(
@@ -398,9 +432,7 @@ export default function App() {
       const bonusDouble = save.upgrades.includes('herb_satchel') && Math.random() < 0.35;
       const gain = bonusDouble ? 2 : 1;
 
-      setForageSpots((prev) =>
-        prev.map((s) => (s.id === spotId ? { ...s, available: false } : s)),
-      );
+      setHarvestedSpotIds((prev) => (prev.includes(spotId) ? prev : [...prev, spotId]));
       setSave((prev) => ({
         ...prev,
         herbs: {
@@ -415,40 +447,53 @@ export default function App() {
     [forageSpots, save.upgrades, showToast],
   );
 
-  const handleRefreshForage = useCallback(() => {
-    if (scene !== 'forest' && scene !== 'brook') return;
-    soundEngine.playForage();
-    const freshSceneSpots = buildSceneForageSpots(scene);
-    setForageSpots((prev) => [
-      ...prev.filter((s) => s.scene !== scene),
-      ...freshSceneSpots,
-    ]);
-    showToast(
-      scene === 'forest'
-        ? 'Đã tìm thấy thêm thảo mộc, côn trùng & nguyên liệu mới trong Rừng Sương!'
-        : 'Dòng Suối Ngọc vừa trôi về nhiều khoáng chất & thảo dược mới!',
-    );
-  }, [scene, showToast]);
-
-  const handleBrewComplete = (usedHerbs: HerbId[], result: PotionItem, isNewDiscovery: boolean) => {
+  const handleBrewComplete = (usedHerbs: HerbId[], result: PotionItem) => {
     const disp = getPotionDisplay(result);
+    const qMeta = POTION_QUALITY_META[normalizePotionQuality(result.quality)];
     setSave((prev) => {
+      if (prev.emptyVials < 1 || prev.labelPaper < 1) return prev;
       const nextHerbs = { ...prev.herbs };
       for (const h of usedHerbs) {
         nextHerbs[h] = Math.max(0, (nextHerbs[h] || 0) - 1);
       }
-      const nextDiscovered: PotionId[] = isNewDiscovery
-        ? [...prev.discoveredPotions, result.potionId]
-        : prev.discoveredPotions;
+
+      // Automatically place newly brewed bottle onto an open spot in the shop if room allows
+      let nextPlacedPotions = prev.placedPotions;
+      if (prev.placedPotions.length < AUTO_POTION_SLOTS.length) {
+        const occupiedSlot = (slot: { xPercent: number; yPercent: number }) =>
+          prev.placedPotions.some(
+            (pp) =>
+              Math.abs(pp.xPercent - slot.xPercent) < 3.5 &&
+              Math.abs(pp.yPercent - slot.yPercent) < 5,
+          );
+        const openSlot =
+          AUTO_POTION_SLOTS.find((s) => !occupiedSlot(s)) ||
+          AUTO_POTION_SLOTS[prev.placedPotions.length % AUTO_POTION_SLOTS.length];
+        nextPlacedPotions = [
+          ...prev.placedPotions,
+          {
+            potionUid: result.uid,
+            xPercent: openSlot.xPercent,
+            yPercent: openSlot.yPercent,
+            scale: 1,
+          },
+        ];
+      }
+
       return {
         ...prev,
         herbs: nextHerbs,
+        emptyVials: prev.emptyVials - 1,
+        labelPaper: prev.labelPaper - 1,
         potions: [...prev.potions, result],
-        discoveredPotions: nextDiscovered,
+        placedPotions: nextPlacedPotions,
+        discoveredPotions: ALL_RECIPE_IDS,
         totalBrewed: prev.totalBrewed + 1,
       };
     });
-    showToast(`Đã pha xong ${disp.name}!`);
+    showToast(
+      `Đã đóng lọ & dán nhãn ${disp.name} (${qMeta.label} · ${qMeta.colorName})! (-1 lọ rỗng, -1 giấy nhãn)`,
+    );
   };
 
   const handleSellPotionToNpc = (npcId: NpcId, potionUid: string) => {
@@ -456,18 +501,20 @@ export default function App() {
     if (!item) return;
     const npc = NPCS[npcId];
     const orderIdx = npcOrders[npcId];
-    const order = orderIdx !== null ? npc.orders[orderIdx % npc.orders.length] : null;
-    const isMatch = order ? order.acceptedPotions.includes(item.potionId) : false;
+    if (orderIdx === null) return;
+    const order = npc.orders[orderIdx % npc.orders.length];
+    const isMatch = order.acceptedPotions.includes(item.potionId);
     const lanternBonus = save.upgrades.includes('forest_lanterns') ? 5 : 0;
     const broomBonus = save.upgrades.includes('enchanted_broom') ? 8 : 0;
     const earned =
-      item.sellPrice + (isMatch && order ? order.rewardBonus : 0) + lanternBonus + broomBonus;
+      item.sellPrice + (isMatch ? order.rewardBonus : 0) + lanternBonus + broomBonus;
 
     setSave((prev) => ({
       ...prev,
       gold: prev.gold + earned,
       reputation: prev.reputation + (isMatch ? 2 : 1),
       potions: prev.potions.filter((p) => p.uid !== potionUid),
+      placedPotions: prev.placedPotions.filter((pp) => pp.potionUid !== potionUid),
       shelfPotionIds: prev.shelfPotionIds.map((id) => (id === potionUid ? null : id)),
       npcHearts: {
         ...prev.npcHearts,
@@ -478,19 +525,163 @@ export default function App() {
 
     setNpcOrders((prev) => ({ ...prev, [npcId]: null }));
     setDepartedNpcs((prev) => (prev.includes(npcId) ? prev : [...prev, npcId]));
-    // Close shop/dialogue modal and dismiss customer from counter
     setModal({ type: 'none' });
-    setActiveNpcId((prev) => (prev === npcId ? null : prev));
+    setActiveNpcId((prev) => {
+      if (prev !== npcId) return prev;
+      const nextVisitor = dailyShopVisitors.find(
+        (id) => id !== npcId && !departedNpcs.includes(id),
+      );
+      return nextVisitor || null;
+    });
     showToast(`+${earned} Vàng! ${npc.name} hài lòng cảm ơn rồi rời tiệm.`);
   };
 
+  const handleQuickSellPotion = useCallback(
+    (potionUid: string) => {
+      const item = save.potions.find((p) => p.uid === potionUid);
+      if (!item) return;
+      soundEngine.playCoin();
+      const bonus =
+        (save.upgrades.includes('forest_lanterns') ? 5 : 0) +
+        (save.upgrades.includes('enchanted_broom') ? 8 : 0);
+      const earned = item.sellPrice + bonus;
+      const disp = getPotionDisplay(item);
+      setSave((prev) => ({
+        ...prev,
+        gold: prev.gold + earned,
+        reputation: prev.reputation + 1,
+        potions: prev.potions.filter((p) => p.uid !== potionUid),
+        placedPotions: prev.placedPotions.filter((pp) => pp.potionUid !== potionUid),
+        shelfPotionIds: prev.shelfPotionIds.map((id) => (id === potionUid ? null : id)),
+        totalSold: prev.totalSold + 1,
+      }));
+      showToast(`Khách qua đường đã mua ${disp.name} trưng bày trong tiệm (+${earned} Vàng)!`);
+    },
+    [save.potions, save.upgrades, showToast],
+  );
+
+  const handleBuyNpcGood = useCallback(
+    (npcId: NpcId, goodId: string) => {
+      const npc = NPCS[npcId];
+      const good = npc.shopGoods?.find((g) => g.id === goodId);
+      if (!good) return;
+      if (good.upgradeUnlock && save.upgrades.includes(good.upgradeUnlock)) {
+        showToast('Bạn đã sở hữu bảo vật này rồi!');
+        return;
+      }
+      if (save.gold < good.cost) {
+        showToast('Chưa đủ Vàng để mua món hàng này!');
+        return;
+      }
+      soundEngine.playCoin();
+      setSave((prev) => {
+        if (prev.gold < good.cost) return prev;
+        if (good.upgradeUnlock && prev.upgrades.includes(good.upgradeUnlock)) return prev;
+        const nextHerbs = { ...prev.herbs };
+        for (const r of good.rewards) {
+          nextHerbs[r.herbId] = (nextHerbs[r.herbId] || 0) + r.amount;
+        }
+        const addVials = good.supplyRewards?.emptyVials || 0;
+        const addPaper = good.supplyRewards?.labelPaper || 0;
+        const nextUpgrades = good.upgradeUnlock
+          ? [...prev.upgrades, good.upgradeUnlock]
+          : prev.upgrades;
+
+        return {
+          ...prev,
+          gold: prev.gold - good.cost,
+          herbs: nextHerbs,
+          emptyVials: prev.emptyVials + addVials,
+          labelPaper: prev.labelPaper + addPaper,
+          upgrades: nextUpgrades,
+        };
+      });
+
+      const parts: string[] = [];
+      if (good.upgradeUnlock) {
+        const upg = UPGRADES.find((u) => u.id === good.upgradeUnlock);
+        if (upg) parts.push(`Mở khóa ${upg.name}`);
+      }
+      if (good.supplyRewards?.emptyVials) {
+        parts.push(`+${good.supplyRewards.emptyVials} Lọ rỗng`);
+      }
+      if (good.supplyRewards?.labelPaper) {
+        parts.push(`+${good.supplyRewards.labelPaper} Giấy nhãn`);
+      }
+      for (const r of good.rewards) {
+        parts.push(`+${r.amount} ${HERBS[r.herbId].name}`);
+      }
+      showToast(`Đã mua ${good.title} (-${good.cost} Vàng) → ${parts.join(', ')}!`);
+    },
+    [save.gold, save.upgrades, showToast],
+  );
+
+  const handleBuyDecor = useCallback(
+    (decorId: string) => {
+      const def = SHOP_DECOR_CATALOG.find((d) => d.id === decorId);
+      if (!def) return;
+      if (save.gold < def.price) {
+        showToast(`Chưa đủ ${def.price} Vàng để mua ${def.name}!`);
+        return;
+      }
+      soundEngine.playCoin();
+      setSave((prev) => {
+        if (prev.gold < def.price) return prev;
+        return {
+          ...prev,
+          gold: prev.gold - def.price,
+          ownedDecor: {
+            ...prev.ownedDecor,
+            [decorId]: (prev.ownedDecor[decorId] || 0) + 1,
+          },
+        };
+      });
+      showToast(`Đã mua ${def.name} (-${def.price} Vàng)! Vào "Sắp Xếp Tiệm" để đặt vào quán.`);
+    },
+    [save.gold, showToast],
+  );
+
+  const handleGoToNpcVendor = useCallback((npcId: NpcId) => {
+    soundEngine.playTalk();
+    setIsDecoratingShop(false);
+    setScene('plaza');
+    setActiveNpcId(npcId);
+    setModal({ type: 'npc', npcId, initialTab: 'shop' });
+  }, []);
+
   const handleInviteNextCustomer = useCallback(() => {
-    const allIds = Object.keys(NPCS) as NpcId[];
-    const waiting = allIds.filter((id) => !departedNpcs.includes(id));
+    const waiting = dailyShopVisitors.filter((id) => !departedNpcs.includes(id));
     if (waiting.length === 0) return;
     soundEngine.playTalk();
     setActiveNpcId(waiting[0]);
-  }, [departedNpcs]);
+  }, [dailyShopVisitors, departedNpcs]);
+
+  const handleNpcLeaveShop = useCallback(
+    (npcId: NpcId, toastNote?: string) => {
+      soundEngine.playTalk();
+      setDepartedNpcs((prev) => (prev.includes(npcId) ? prev : [...prev, npcId]));
+      setActiveNpcId((prev) => {
+        if (prev !== npcId) return prev;
+        const nextWaiting = dailyShopVisitors.find(
+          (id) => id !== npcId && !departedNpcs.includes(id),
+        );
+        return nextWaiting || null;
+      });
+      showToast(toastNote || `${NPCS[npcId].name} đã chào tạm biệt và rời khỏi tiệm.`);
+    },
+    [dailyShopVisitors, departedNpcs, showToast],
+  );
+
+  const handleRewardHeart = useCallback((npcId: NpcId, delta: number) => {
+    if (delta <= 0) return;
+    setSave((prev) => ({
+      ...prev,
+      npcHearts: {
+        ...prev.npcHearts,
+        [npcId]: (prev.npcHearts[npcId] || 0) + delta,
+      },
+    }));
+  }, []);
 
   const handleAdvanceStory = (npcId: NpcId) => {
     soundEngine.playTalk();
@@ -557,23 +748,31 @@ export default function App() {
     setSave((prev) => ({ ...prev, shopDecor: nextDecor }));
   }, []);
 
+  const handleChangePlacedPotions = useCallback((nextPotions: PlacedShopPotion[]) => {
+    setSave((prev) => ({ ...prev, placedPotions: nextPotions }));
+  }, []);
+
+  const handleChangePlayerPlacement = useCallback((next: ShopEntityPlacement) => {
+    setSave((prev) => ({ ...prev, playerPlacement: next }));
+  }, []);
+
+  const handleChangeCauldronPlacement = useCallback((next: ShopEntityPlacement) => {
+    setSave((prev) => ({ ...prev, cauldronPlacement: next }));
+  }, []);
+
   const handleRestMorning = () => {
     soundEngine.playForage();
-    setTimePhase('MORNING');
-    setForageSpots(buildDailyForageSpots());
-    setNpcOrders(generateDailyOrders());
-    setDepartedNpcs([]);
-    setActiveNpcId('rowan');
-    setSave((prev) => ({ ...prev, day: prev.day + 1 }));
-    showToast('Bình minh mới! Nguyên liệu Rừng Sương & các vị khách mới đã tới.');
+    advanceToNextDay(false);
   };
 
   const handleCycleTimePhase = () => {
     soundEngine.playTalk();
-    setTimePhase((prev) => {
-      const idx = TIME_PHASE_ORDER.indexOf(prev);
-      return TIME_PHASE_ORDER[(idx + 1) % TIME_PHASE_ORDER.length];
-    });
+    const idx = TIME_PHASE_ORDER.indexOf(timePhase);
+    if (idx === TIME_PHASE_ORDER.length - 1) {
+      advanceToNextDay(false);
+    } else {
+      setTimePhase(TIME_PHASE_ORDER[idx + 1]);
+    }
   };
 
   const handleToggleMute = () => {
@@ -585,15 +784,20 @@ export default function App() {
     <div className="relative w-screen h-screen overflow-hidden bg-[#1b1713]">
       {/* Pure 2D Visual Novel Stage, Watercolor Scenes & Drag-and-Drop Shop Room */}
       <VisualNovelStage
+        day={save.day}
         scene={scene}
         timePhase={timePhase}
         playerGender={gamePhase === 'TITLE_MENU' ? selectedGender : save.gender}
         upgrades={save.upgrades}
         potions={save.potions}
-        shelfPotionIds={save.shelfPotionIds}
+        placedPotions={save.placedPotions}
         shopDecor={save.shopDecor}
+        ownedDecor={save.ownedDecor}
+        playerPlacement={save.playerPlacement}
+        cauldronPlacement={save.cauldronPlacement}
         forageSpots={forageSpots}
         activeNpcId={activeNpcId}
+        dailyShopVisitors={dailyShopVisitors}
         departedNpcs={departedNpcs}
         npcHearts={save.npcHearts}
         npcStoryIndex={save.npcStoryIndex}
@@ -607,10 +811,19 @@ export default function App() {
           if (!active) showToast('Đã lưu cách bài trí Tiệm Thuốc!');
         }}
         onChangeShopDecor={handleChangeShopDecor}
+        onChangePlacedPotions={handleChangePlacedPotions}
+        onChangePlayerPlacement={handleChangePlayerPlacement}
+        onChangeCauldronPlacement={handleChangeCauldronPlacement}
+        onQuickSellPotion={handleQuickSellPotion}
+        onGoToCarpenterShop={() => handleGoToNpcVendor('ba_tung')}
         onSelectScene={(nextScene) => {
           soundEngine.playTalk();
           if (isDecoratingShop && nextScene !== 'shop') {
             setIsDecoratingShop(false);
+          }
+          if (nextScene === 'shop') {
+            const firstWaiting = dailyShopVisitors.find((id) => !departedNpcs.includes(id)) || null;
+            setActiveNpcId(firstWaiting);
           }
           setScene(nextScene);
         }}
@@ -619,19 +832,20 @@ export default function App() {
           setActiveNpcId(npcId);
         }}
         onInviteNextCustomer={handleInviteNextCustomer}
+        onNpcLeaveShop={handleNpcLeaveShop}
+        onRewardHeart={handleRewardHeart}
         onHarvestSpot={handleHarvestSpot}
-        onRefreshForage={handleRefreshForage}
+        onOpenForecast={() => {
+          soundEngine.playTalk();
+          setModal({ type: 'grimoire', tab: 'forecast' });
+        }}
         onOpenBrew={() => {
           soundEngine.playBubble();
           setModal({ type: 'alchemy' });
         }}
-        onOpenCounter={() => {
+        onOpenNpcShopModal={(npcId, initialTab) => {
           soundEngine.playTalk();
-          setModal({ type: 'counter' });
-        }}
-        onOpenNpcShopModal={(npcId) => {
-          soundEngine.playTalk();
-          setModal({ type: 'npc', npcId });
+          setModal({ type: 'npc', npcId, initialTab });
         }}
         onAdvanceStory={handleAdvanceStory}
       />
@@ -660,6 +874,8 @@ export default function App() {
           reputation={save.reputation}
           herbs={save.herbs}
           potions={save.potions}
+          emptyVials={save.emptyVials}
+          labelPaper={save.labelPaper}
           muted={muted}
           toast={toast}
           isPanoramic={isPanoramic}
@@ -668,6 +884,11 @@ export default function App() {
             soundEngine.playTalk();
             if (isDecoratingShop && nextScene !== 'shop') {
               setIsDecoratingShop(false);
+            }
+            if (nextScene === 'shop') {
+              const firstWaiting =
+                dailyShopVisitors.find((id) => !departedNpcs.includes(id)) || null;
+              setActiveNpcId(firstWaiting);
             }
             setScene(nextScene);
           }}
@@ -688,9 +909,12 @@ export default function App() {
       {modal.type === 'alchemy' && (
         <AlchemyModal
           herbs={save.herbs}
-          discoveredPotions={save.discoveredPotions}
+          emptyVials={save.emptyVials}
+          labelPaper={save.labelPaper}
+          discoveredPotions={ALL_RECIPE_IDS}
           upgrades={save.upgrades}
           onClose={() => setModal({ type: 'none' })}
+          onGoToNpcVendor={handleGoToNpcVendor}
           onBrewComplete={handleBrewComplete}
         />
       )}
@@ -700,7 +924,16 @@ export default function App() {
         <DialogueShopModal
           mode={modal.type}
           npcId={modal.type === 'npc' ? modal.npcId : undefined}
+          initialNpcTab={modal.type === 'npc' ? modal.initialTab : undefined}
+          day={save.day}
+          scene={scene}
+          timePhase={timePhase}
           playerGender={save.gender}
+          gold={save.gold}
+          herbs={save.herbs}
+          emptyVials={save.emptyVials}
+          labelPaper={save.labelPaper}
+          ownedDecor={save.ownedDecor}
           potions={save.potions}
           shelfPotionIds={save.shelfPotionIds}
           upgrades={save.upgrades}
@@ -709,7 +942,15 @@ export default function App() {
           npcActiveOrders={npcOrders}
           onClose={() => setModal({ type: 'none' })}
           onSellPotionToNpc={handleSellPotionToNpc}
+          onBuyNpcGood={handleBuyNpcGood}
+          onBuyDecor={handleBuyDecor}
           onAdvanceStory={handleAdvanceStory}
+          onNpcLeaveShop={handleNpcLeaveShop}
+          onRewardHeart={handleRewardHeart}
+          onOpenBrew={() => {
+            soundEngine.playBubble();
+            setModal({ type: 'alchemy' });
+          }}
           onUpdateShelf={handleUpdateShelf}
           onQuickSellFromShelf={handleQuickSellFromShelf}
         />
@@ -719,46 +960,70 @@ export default function App() {
       {modal.type === 'grimoire' && (
         <GrimoireModal
           initialTab={modal.tab}
+          day={save.day}
+          timePhase={timePhase}
           playerGender={save.gender}
           gold={save.gold}
           herbs={save.herbs}
-          discoveredPotions={save.discoveredPotions}
+          discoveredPotions={ALL_RECIPE_IDS}
           upgrades={save.upgrades}
           onBuyUpgrade={handleBuyUpgrade}
+          onGoToNpcVendor={handleGoToNpcVendor}
+          onGoToScene={(nextScene) => {
+            soundEngine.playTalk();
+            if (isDecoratingShop && nextScene !== 'shop') {
+              setIsDecoratingShop(false);
+            }
+            setScene(nextScene);
+          }}
           onClose={() => setModal({ type: 'none' })}
         />
       )}
 
       {/* Pause Modal */}
-      {gamePhase === 'PAUSED' && modal.type === 'none' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="w-full max-w-sm rounded-2xl border border-[#7c5c3c] bg-[#fbf6ec] p-6 text-center text-[#2c221a] shadow-2xl">
-            <h2 className="font-display text-2xl font-bold">Tạm Nghỉ Bên Tách Trà</h2>
-            <p className="mt-2 text-xs text-[#6d5a47] leading-relaxed">
-              Tiến trình cửa hàng và công thức của bạn được lưu tự động.
-            </p>
-            <div className="mt-4 rounded-xl bg-[#f3ead8] p-3 text-xs text-[#47382b] space-y-1 tabular-nums">
-              <div>Ngày hiện tại: {save.day} · {save.gold} Vàng</div>
-              <div>Đã pha: {save.totalBrewed} lọ · Đã bán: {save.totalSold} lọ</div>
-              <div>Công thức đã biết: {save.discoveredPotions.length}/{RECIPE_LIST.length}</div>
-            </div>
-            <div className="mt-5 flex flex-col gap-2.5">
-              <button
-                onClick={() => setGamePhase('PLAYING')}
-                className="w-full rounded-xl bg-[#2d5a3d] py-2.5 text-sm font-semibold text-white hover:bg-[#234730] transition-colors cursor-pointer"
-              >
-                Tiếp Tục Chơi
-              </button>
-              <button
-                onClick={() => setGamePhase('TITLE_MENU')}
-                className="w-full rounded-xl border border-[#bfa98a] bg-white py-2.5 text-sm font-semibold text-[#2c221a] hover:bg-[#f3ead8] transition-colors cursor-pointer"
-              >
-                Về Màn Hình Chính
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <AnimatePresence>
+        {gamePhase === 'PAUSED' && modal.type === 'none' && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.24 }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-[2px] p-4"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.94, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 8 }}
+              transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+              className="w-full max-w-sm rounded-2xl border border-[#7c5c3c] bg-[#fbf6ec] p-6 text-center text-[#2c221a] shadow-2xl"
+            >
+              <h2 className="font-display text-2xl font-bold">Tạm Nghỉ Bên Tách Trà</h2>
+              <p className="mt-2 text-xs text-[#6d5a47] leading-relaxed">
+                Tiến trình cửa hàng và công thức của bạn được lưu tự động.
+              </p>
+              <div className="mt-4 rounded-xl bg-[#f3ead8] p-3 text-xs text-[#47382b] space-y-1 tabular-nums">
+                <div>Ngày hiện tại: {save.day} · {save.gold} Vàng</div>
+                <div>Đã pha: {save.totalBrewed} lọ · Đã bán: {save.totalSold} lọ</div>
+                <div>Công thức trong Sổ Tay: {RECIPE_LIST.length}/{RECIPE_LIST.length}</div>
+              </div>
+              <div className="mt-5 flex flex-col gap-2.5">
+                <button
+                  onClick={() => setGamePhase('PLAYING')}
+                  className="w-full rounded-xl bg-[#2d5a3d] py-2.5 text-sm font-semibold text-white hover:bg-[#234730] transition-colors cursor-pointer"
+                >
+                  Tiếp Tục Chơi
+                </button>
+                <button
+                  onClick={() => setGamePhase('TITLE_MENU')}
+                  className="w-full rounded-xl border border-[#bfa98a] bg-white py-2.5 text-sm font-semibold text-[#47382b] hover:bg-[#f3ead8] transition-colors cursor-pointer"
+                >
+                  Về Màn Hình Chính
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
