@@ -1,0 +1,304 @@
+import React, { useMemo, useState } from 'react';
+import { motion } from 'motion/react';
+import {
+  BookOpen,
+  Heart,
+  MapPin,
+  Search,
+  ShoppingBag,
+  Store,
+  Users,
+  X,
+} from 'lucide-react';
+import { NPCS, NpcId, POTIONS } from '../types/game';
+import { soundEngine } from '../game/audio';
+
+interface NpcDirectoryPanelProps {
+  activeNpcId: NpcId | null;
+  dailyShopVisitors: NpcId[];
+  departedNpcs: NpcId[];
+  npcHearts: Record<NpcId, number>;
+  npcStoryIndex: Record<NpcId, number>;
+  npcOrders: Record<NpcId, number | null>;
+  onMeetNpc: (npcId: NpcId, scene: 'shop' | 'plaza') => void;
+  onOpenNpcShop: (npcId: NpcId, tab: 'shop' | 'order' | 'story') => void;
+  onClose: () => void;
+}
+
+export const NpcDirectoryPanel: React.FC<NpcDirectoryPanelProps> = ({
+  activeNpcId,
+  dailyShopVisitors,
+  departedNpcs,
+  npcHearts,
+  npcStoryIndex,
+  npcOrders,
+  onMeetNpc,
+  onOpenNpcShop,
+  onClose,
+}) => {
+  const [filter, setFilter] = useState<'all' | 'orders' | 'vendors'>('all');
+  const [search, setSearch] = useState('');
+
+  const allNpcs = useMemo(() => Object.values(NPCS), []);
+
+  const counts = useMemo(() => {
+    let orders = 0;
+    let vendors = 0;
+    for (const v of allNpcs) {
+      const hasOrder = !departedNpcs.includes(v.id) && npcOrders[v.id] !== null;
+      const isVendor = Boolean((v.shopGoods && v.shopGoods.length > 0) || v.sellsFurniture);
+      if (hasOrder) orders += 1;
+      if (isVendor) vendors += 1;
+    }
+    return { total: allNpcs.length, orders, vendors };
+  }, [allNpcs, departedNpcs, npcOrders]);
+
+  const filteredNpcs = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return allNpcs
+      .filter((v) => {
+        const hasOrder = !departedNpcs.includes(v.id) && npcOrders[v.id] !== null;
+        const isVendor = Boolean((v.shopGoods && v.shopGoods.length > 0) || v.sellsFurniture);
+        if (filter === 'orders' && !hasOrder) return false;
+        if (filter === 'vendors' && !isVendor) return false;
+        if (!q) return true;
+        return (
+          v.name.toLowerCase().includes(q) ||
+          v.role.toLowerCase().includes(q) ||
+          (v.shopTitle && v.shopTitle.toLowerCase().includes(q))
+        );
+      })
+      .sort((a, b) => {
+        const aShop = dailyShopVisitors.includes(a.id) && !departedNpcs.includes(a.id) ? 1 : 0;
+        const bShop = dailyShopVisitors.includes(b.id) && !departedNpcs.includes(b.id) ? 1 : 0;
+        if (aShop !== bShop) return bShop - aShop;
+        const aOrd = !departedNpcs.includes(a.id) && npcOrders[a.id] !== null ? 1 : 0;
+        const bOrd = !departedNpcs.includes(b.id) && npcOrders[b.id] !== null ? 1 : 0;
+        if (aOrd !== bOrd) return bOrd - aOrd;
+        return 0;
+      });
+  }, [allNpcs, dailyShopVisitors, departedNpcs, filter, npcOrders, search]);
+
+  return (
+    <motion.aside
+      initial={{ opacity: 0, x: 24 }}
+      animate={{ opacity: 1, x: 0 }}
+      exit={{ opacity: 0, x: 24 }}
+      transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+      aria-label="Danh sách dân làng"
+      className="absolute top-2.5 right-2.5 sm:right-3.5 bottom-2.5 w-[calc(100vw-1.25rem)] sm:w-[440px] z-35 flex flex-col rounded-xl border border-[#8a6d4b] bg-[#fbf6ec]/98 text-[#2c221a] shadow-2xl overflow-hidden pointer-events-auto"
+    >
+      {/* Header */}
+      <div className="flex items-center justify-between border-b border-[#e5d8c3] bg-[#f3ead8] px-4 py-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <Users className="w-4 h-4 text-[#b45309] shrink-0" />
+            <h2 className="font-display text-base font-bold truncate">
+              Dân Làng Sương ({counts.total})
+            </h2>
+          </div>
+          <p className="text-[11px] text-[#6d5a47] mt-0.5 tabular-nums">
+            {counts.orders} người đang cần thuốc · {counts.vendors} sạp hàng tại Quảng Trường
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          className="rounded-lg p-1.5 text-[#5c4938] hover:bg-[#e5d8c3] transition-colors cursor-pointer"
+          aria-label="Đóng danh sách dân làng"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+
+      {/* Search & Filter */}
+      <div className="border-b border-[#e5d8c3] bg-[#f7f0e2] px-4 py-2.5 space-y-2">
+        <div className="relative">
+          <Search className="w-3.5 h-3.5 text-[#7c6955] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Tìm tên dân làng, nghề nghiệp, sạp hàng..."
+            className="w-full rounded-lg border border-[#dfd1ba] bg-white pl-8 pr-3 py-1.5 text-xs text-[#2c221a] placeholder:text-[#9c8770] focus:outline-none focus:border-[#2d5a3d]"
+          />
+        </div>
+        <div className="grid grid-cols-3 gap-1 rounded-lg border border-[#dfd1ba] bg-[#f3ead8] p-0.5 text-[11px] font-semibold">
+          <button
+            type="button"
+            onClick={() => setFilter('all')}
+            className={`rounded-md py-1 transition-colors cursor-pointer ${
+              filter === 'all' ? 'bg-[#2d5a3d] text-white' : 'text-[#5c4938] hover:bg-[#e5d8c3]'
+            }`}
+          >
+            Tất cả ({counts.total})
+          </button>
+          <button
+            type="button"
+            onClick={() => setFilter('orders')}
+            className={`rounded-md py-1 transition-colors cursor-pointer ${
+              filter === 'orders' ? 'bg-[#2d5a3d] text-white' : 'text-[#5c4938] hover:bg-[#e5d8c3]'
+            }`}
+          >
+            Đang cần thuốc ({counts.orders})
+          </button>
+          <button
+            type="button"
+            onClick={() => setFilter('vendors')}
+            className={`rounded-md py-1 transition-colors cursor-pointer ${
+              filter === 'vendors' ? 'bg-[#b45309] text-white' : 'text-[#5c4938] hover:bg-[#e5d8c3]'
+            }`}
+          >
+            Bán hàng ({counts.vendors})
+          </button>
+        </div>
+      </div>
+
+      {/* NPC List */}
+      <div className="flex-1 overflow-y-auto p-3 space-y-2.5">
+        {filteredNpcs.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-[#cbb99b] bg-[#f6efe2] p-6 text-center text-xs text-[#6d5a47]">
+            Không tìm thấy dân làng phù hợp với bộ lọc hiện tại.
+          </div>
+        ) : (
+          filteredNpcs.map((v) => {
+            const isActive = v.id === activeNpcId;
+            const boughtToday = departedNpcs.includes(v.id);
+            const inShopWaiting = dailyShopVisitors.includes(v.id) && !boughtToday;
+            const orderIdx = npcOrders[v.id];
+            const activeOrder = !boughtToday && orderIdx !== null ? v.orders[orderIdx % v.orders.length] : null;
+            const isVendor = Boolean((v.shopGoods && v.shopGoods.length > 0) || v.sellsFurniture);
+            const hearts = npcHearts[v.id] || 0;
+            const storySeen = npcStoryIndex[v.id] || 0;
+
+            const vendorLabel =
+              v.id === 'ba_tung'
+                ? 'Tiệm Mộc & Nội Thất'
+                : v.id === 'lyra'
+                  ? 'Bảo Vật Chiêm Tinh'
+                  : v.id === 'lao_thao'
+                    ? 'Lọ Rỗng & Dược Liệu'
+                    : v.id === 'linh_lan'
+                      ? 'Giấy Nhãn & Thủ Công'
+                      : isVendor
+                        ? v.shopTitle || 'Sạp Nguyên Liệu'
+                        : null;
+
+            return (
+              <div
+                key={v.id}
+                className={`rounded-xl border p-3 transition-colors ${
+                  isActive
+                    ? 'border-[#2d5a3d] bg-[#f2f9f4] shadow-sm'
+                    : 'border-[#dfd1ba] bg-white hover:border-[#bfa98a]'
+                }`}
+              >
+                <div className="flex items-start gap-3">
+                  <img
+                    src={v.portraitImg || '/assets/sprites/npc_lyra.webp'}
+                    alt={v.name}
+                    referrerPolicy="no-referrer"
+                    className="w-12 h-14 rounded-lg object-cover object-top bg-[#f6efe2] border border-[#dfd1ba] shrink-0"
+                    draggable={false}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-display text-sm font-bold text-[#2c221a] truncate">
+                          {v.name}
+                        </div>
+                        <div className="text-[11px] text-[#6d5a47] truncate">{v.role}</div>
+                      </div>
+                      <span className="inline-flex items-center gap-1 text-xs font-bold text-[#b91c1c] tabular-nums shrink-0">
+                        <Heart className="w-3.5 h-3.5 fill-current" />
+                        {hearts}
+                      </span>
+                    </div>
+
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px]">
+                      {inShopWaiting && (
+                        <span className="font-semibold text-[#166534]">
+                          ● Đang chờ tại Tiệm
+                        </span>
+                      )}
+                      {activeOrder && (
+                        <span className="font-semibold text-[#b45309]">
+                          Cần: {activeOrder.acceptedPotions.slice(0, 2).map((p) => POTIONS[p].name).join(' / ')}
+                        </span>
+                      )}
+                      {boughtToday && (
+                        <span className="text-[#7c6955]">Đã ghé tiệm hôm nay</span>
+                      )}
+                      {vendorLabel && (
+                        <span className="font-medium text-[#7c5c3c]">· {vendorLabel}</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-2.5 pt-2 border-t border-[#efe5d5] flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playTalk();
+                      onMeetNpc(v.id, inShopWaiting ? 'shop' : 'plaza');
+                      onClose();
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg bg-[#2d5a3d] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#234730] transition-colors cursor-pointer"
+                  >
+                    <MapPin className="w-3 h-3" />
+                    {inShopWaiting ? 'Tiếp tại Tiệm' : 'Gặp ở Làng'}
+                  </button>
+
+                  {isVendor && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playTalk();
+                        onOpenNpcShop(v.id, 'shop');
+                        onClose();
+                      }}
+                      className="inline-flex items-center gap-1 rounded-lg bg-[#b45309] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#92400e] transition-colors cursor-pointer"
+                    >
+                      <Store className="w-3 h-3" />
+                      Mở Sạp
+                    </button>
+                  )}
+
+                  {activeOrder && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playTalk();
+                        onOpenNpcShop(v.id, 'order');
+                        onClose();
+                      }}
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#cde5d5] bg-[#edf7f0] px-2.5 py-1 text-[11px] font-semibold text-[#166534] hover:bg-[#dcfce7] transition-colors cursor-pointer"
+                    >
+                      <ShoppingBag className="w-3 h-3" />
+                      Giao Thuốc
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playTalk();
+                      onOpenNpcShop(v.id, 'story');
+                      onClose();
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#dfd1ba] bg-[#f6efe2] px-2.5 py-1 text-[11px] font-semibold text-[#47382b] hover:bg-[#e5d8c3] transition-colors cursor-pointer ml-auto"
+                    title="Đọc cốt truyện & trò chuyện"
+                  >
+                    <BookOpen className="w-3 h-3" />
+                    Cốt truyện ({storySeen + 1})
+                  </button>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+    </motion.aside>
+  );
+};

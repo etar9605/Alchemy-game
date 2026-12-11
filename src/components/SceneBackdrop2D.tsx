@@ -1,6 +1,6 @@
 import React from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { GATHERING_SCENES_META, SceneId, TimePhase, UpgradeId } from '../types/game';
+import { SceneId, TimePhase, UpgradeId } from '../types/game';
 
 interface SceneBackdrop2DProps {
   scene: SceneId;
@@ -16,8 +16,19 @@ const SKY_GRADIENTS: Record<TimePhase, string> = {
 };
 
 type LightingKey = 'day' | 'dusk' | 'night';
-type PaintedSceneId = 'shop' | 'forest' | 'brook' | 'plaza';
-type ScenicPlaceholderId = 'meadow' | 'cavern' | 'marsh' | 'frost_peak' | 'orchard' | 'harbor';
+type PaintedSceneId =
+  | 'shop'
+  | 'forest'
+  | 'brook'
+  | 'plaza'
+  | 'meadow'
+  | 'frost_peak'
+  | 'cavern'
+  | 'mine'
+  | 'marsh';
+type ScenicPlaceholderId = 'orchard' | 'harbor';
+
+const SINGLE_IMAGE_SCENES = new Set<PaintedSceneId>(['cavern', 'marsh']);
 
 const SCENE_BACKGROUNDS: Record<PaintedSceneId, Record<LightingKey, string>> = {
   shop: {
@@ -40,6 +51,31 @@ const SCENE_BACKGROUNDS: Record<PaintedSceneId, Record<LightingKey, string>> = {
     dusk: '/assets/backgrounds/plaza_dusk.webp',
     night: '/assets/backgrounds/plaza_night.webp',
   },
+  meadow: {
+    day: '/assets/backgrounds/meadow_day.webp',
+    dusk: '/assets/backgrounds/meadow_dusk.webp',
+    night: '/assets/backgrounds/meadow_night.webp',
+  },
+  frost_peak: {
+    day: '/assets/backgrounds/frost_peak_day.webp',
+    dusk: '/assets/backgrounds/frost_peak_dusk.webp',
+    night: '/assets/backgrounds/frost_peak_night.webp',
+  },
+  cavern: {
+    day: '/assets/backgrounds/cavern.webp',
+    dusk: '/assets/backgrounds/cavern.webp',
+    night: '/assets/backgrounds/cavern.webp',
+  },
+  mine: {
+    day: '/assets/backgrounds/mine_day.webp',
+    dusk: '/assets/backgrounds/mine_dusk.webp',
+    night: '/assets/backgrounds/mine_night.webp',
+  },
+  marsh: {
+    day: '/assets/backgrounds/marsh.webp',
+    dusk: '/assets/backgrounds/marsh.webp',
+    night: '/assets/backgrounds/marsh.webp',
+  },
 };
 
 const SCENE_ALT_NAMES: Record<PaintedSceneId, string> = {
@@ -47,6 +83,11 @@ const SCENE_ALT_NAMES: Record<PaintedSceneId, string> = {
   forest: 'Rừng Sương Mù',
   brook: 'Cầu Gỗ Suối Ngọc',
   plaza: 'Quảng Trường Làng Sương',
+  meadow: 'Đồi Hoa Nắng Sớm',
+  frost_peak: 'Đỉnh Tuyết & Hồ Băng',
+  cavern: 'Hang Tinh Thể',
+  mine: 'Hang Quặng Cổ',
+  marsh: 'Đầm Lầy Sương Đêm',
 };
 
 const LIGHTING_ORDER: LightingKey[] = ['day', 'dusk', 'night'];
@@ -61,54 +102,6 @@ interface ScenicTheme {
 }
 
 const SCENIC_THEMES: Record<ScenicPlaceholderId, ScenicTheme> = {
-  meadow: {
-    sky: {
-      day: 'linear-gradient(180deg, #b8dff0 0%, #e7f4e4 46%, #f9f0d0 100%)',
-      dusk: 'linear-gradient(180deg, #6b5378 0%, #d48973 48%, #f3c893 100%)',
-      night: 'linear-gradient(180deg, #162238 0%, #273852 55%, #2f4348 100%)',
-    },
-    farHill: { day: '#98c4a0', dusk: '#7c6b75', night: '#243a3e' },
-    midHill: { day: '#79b37c', dusk: '#5c5e56', night: '#1d3230' },
-    nearGround: { day: '#5f9a60', dusk: '#444b3c', night: '#162722' },
-    particleColor: '#fde68a',
-    glowTint: 'rgba(253, 224, 71, 0.22)',
-  },
-  cavern: {
-    sky: {
-      day: 'linear-gradient(180deg, #1c1830 0%, #2c2548 52%, #1b1828 100%)',
-      dusk: 'linear-gradient(180deg, #171327 0%, #2c2042 52%, #181422 100%)',
-      night: 'linear-gradient(180deg, #0e0c1b 0%, #1d1834 52%, #120f1e 100%)',
-    },
-    farHill: { day: '#382d5e', dusk: '#332550', night: '#231b3d' },
-    midHill: { day: '#2b2345', dusk: '#261d3b', night: '#1a142c' },
-    nearGround: { day: '#1f1a30', dusk: '#1c162b', night: '#141021' },
-    particleColor: '#c084fc',
-    glowTint: 'rgba(168, 85, 247, 0.28)',
-  },
-  marsh: {
-    sky: {
-      day: 'linear-gradient(180deg, #759994 0%, #9ab4a7 46%, #56736a 100%)',
-      dusk: 'linear-gradient(180deg, #354154 0%, #5c5e6e 48%, #3c4d49 100%)',
-      night: 'linear-gradient(180deg, #0f1b24 0%, #1b313a 52%, #142628 100%)',
-    },
-    farHill: { day: '#55786f', dusk: '#3e5352', night: '#192f32' },
-    midHill: { day: '#426158', dusk: '#2e4342', night: '#132527' },
-    nearGround: { day: '#2f4942', dusk: '#233534', night: '#0d1b1d' },
-    particleColor: '#5eead4',
-    glowTint: 'rgba(45, 212, 191, 0.25)',
-  },
-  frost_peak: {
-    sky: {
-      day: 'linear-gradient(180deg, #8cc3e6 0%, #d4edf9 48%, #f0f9ff 100%)',
-      dusk: 'linear-gradient(180deg, #4b5685 0%, #a58eb8 48%, #e2cde0 100%)',
-      night: 'linear-gradient(180deg, #0c192c 0%, #193250 52%, #244763 100%)',
-    },
-    farHill: { day: '#b8d8ec', dusk: '#8f89ab', night: '#2c4c6b' },
-    midHill: { day: '#d7ebf7', dusk: '#b2acc7', night: '#3a5d7c' },
-    nearGround: { day: '#eaf6fd', dusk: '#cbd0df', night: '#4b6e8c' },
-    particleColor: '#e0f2fe',
-    glowTint: 'rgba(125, 211, 252, 0.28)',
-  },
   orchard: {
     sky: {
       day: 'linear-gradient(180deg, #c2e3d4 0%, #f1ebd0 48%, #f8ddb0 100%)',
@@ -136,7 +129,17 @@ const SCENIC_THEMES: Record<ScenicPlaceholderId, ScenicTheme> = {
 };
 
 function isPaintedScene(scene: SceneId): scene is PaintedSceneId {
-  return scene === 'shop' || scene === 'forest' || scene === 'brook' || scene === 'plaza';
+  return (
+    scene === 'shop' ||
+    scene === 'forest' ||
+    scene === 'brook' ||
+    scene === 'plaza' ||
+    scene === 'meadow' ||
+    scene === 'frost_peak' ||
+    scene === 'cavern' ||
+    scene === 'mine' ||
+    scene === 'marsh'
+  );
 }
 
 const AMBIENT_PARTICLES = [
@@ -156,7 +159,6 @@ const WatercolorScenicPlaceholder: React.FC<{
   lightingKey: LightingKey;
 }> = ({ scene, lightingKey }) => {
   const theme = SCENIC_THEMES[scene];
-  const meta = GATHERING_SCENES_META[scene];
 
   return (
     <div
@@ -176,46 +178,7 @@ const WatercolorScenicPlaceholder: React.FC<{
         className="absolute inset-0 w-full h-full"
         aria-hidden="true"
       >
-        {scene === 'frost_peak' ? (
-          <>
-            <path
-              d="M0 540 L210 280 L380 430 L610 210 L840 420 L1080 245 L1290 410 L1440 310 L1440 810 L0 810 Z"
-              fill={theme.farHill[lightingKey]}
-              opacity="0.88"
-            />
-            <path
-              d="M0 610 Q320 490 680 565 T1440 530 L1440 810 L0 810 Z"
-              fill={theme.midHill[lightingKey]}
-              opacity="0.92"
-            />
-            <path
-              d="M0 685 Q460 635 880 680 T1440 660 L1440 810 L0 810 Z"
-              fill={theme.nearGround[lightingKey]}
-            />
-          </>
-        ) : scene === 'cavern' ? (
-          <>
-            {/* Cavern ceiling stalactites & crystal pillars */}
-            <path
-              d="M0 0 L1440 0 L1440 230 Q1240 120 1050 205 Q840 90 640 190 Q410 85 210 195 Q90 140 0 220 Z"
-              fill={theme.nearGround[lightingKey]}
-              opacity="0.92"
-            />
-            <polygon points="240,680 285,430 335,680" fill="#7c3aed" opacity="0.32" />
-            <polygon points="300,700 355,485 395,700" fill="#38bdf8" opacity="0.26" />
-            <polygon points="1080,690 1135,410 1190,690" fill="#a855f7" opacity="0.32" />
-            <polygon points="1155,700 1205,490 1255,700" fill="#2dd4bf" opacity="0.26" />
-            <path
-              d="M0 580 Q360 520 720 570 T1440 550 L1440 810 L0 810 Z"
-              fill={theme.farHill[lightingKey]}
-              opacity="0.7"
-            />
-            <path
-              d="M0 650 Q420 600 840 650 T1440 635 L1440 810 L0 810 Z"
-              fill={theme.midHill[lightingKey]}
-            />
-          </>
-        ) : scene === 'harbor' ? (
+        {scene === 'harbor' ? (
           <>
             {/* Calm sea horizon & sandy cove */}
             <rect
@@ -257,10 +220,6 @@ const WatercolorScenicPlaceholder: React.FC<{
         )}
       </svg>
 
-      {/* Subtle watermark badge noting custom painted art can be swapped in */}
-      <div className="absolute top-16 left-1/2 -translate-x-1/2 rounded-full border border-white/25 bg-[#1f1a16]/45 backdrop-blur-sm px-3.5 py-1 text-[11px] font-medium text-[#fbf6ec]/90 shadow-sm">
-        {meta.name} · {meta.specialty}
-      </div>
     </div>
   );
 };
@@ -281,6 +240,19 @@ export const SceneBackdrop2D: React.FC<SceneBackdrop2DProps> = ({
     ? '#fef08a'
     : SCENIC_THEMES[scene as ScenicPlaceholderId].particleColor;
 
+  const isSingleImageScene = painted && SINGLE_IMAGE_SCENES.has(scene);
+  const lightingFilterClass = isSingleImageScene
+    ? isNight
+      ? 'brightness-[0.82] saturate-[0.9] hue-rotate-[-8deg]'
+      : isDusk
+        ? 'brightness-[0.92] saturate-[1.08] sepia-[0.14]'
+        : isAfternoon
+          ? 'brightness-[0.99] saturate-[1.06] sepia-[0.06]'
+          : ''
+    : isAfternoon
+      ? 'brightness-[0.99] saturate-[1.06] sepia-[0.06]'
+      : '';
+
   return (
     <div
       className={`absolute inset-0 overflow-hidden bg-gradient-to-b ${SKY_GRADIENTS[timePhase]} transition-colors duration-1000 select-none pointer-events-none`}
@@ -292,23 +264,31 @@ export const SceneBackdrop2D: React.FC<SceneBackdrop2DProps> = ({
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
-          className={`absolute inset-0 transition-[filter] duration-1000 ${
-            isAfternoon ? 'brightness-[0.99] saturate-[1.06] sepia-[0.06]' : ''
-          }`}
+          className={`absolute inset-0 transition-[filter] duration-1000 ${lightingFilterClass}`}
         >
           {painted ? (
-            LIGHTING_ORDER.map((key) => (
+            isSingleImageScene ? (
               <img
-                key={`${scene}_${key}`}
-                src={SCENE_BACKGROUNDS[scene][key]}
-                alt={`${SCENE_ALT_NAMES[scene]} (${key})`}
+                src={SCENE_BACKGROUNDS[scene].day}
+                alt={SCENE_ALT_NAMES[scene]}
                 referrerPolicy="no-referrer"
-                className={`absolute inset-0 w-full h-full object-cover object-center transition-opacity duration-1000 ease-out ${
-                  lightingKey === key ? 'opacity-100' : 'opacity-0'
-                }`}
+                className="absolute inset-0 w-full h-full object-cover object-center"
                 draggable={false}
               />
-            ))
+            ) : (
+              LIGHTING_ORDER.map((key) => (
+                <img
+                  key={`${scene}_${key}`}
+                  src={SCENE_BACKGROUNDS[scene][key]}
+                  alt={`${SCENE_ALT_NAMES[scene]} (${key})`}
+                  referrerPolicy="no-referrer"
+                  className={`absolute inset-0 w-full h-full object-cover object-center transition-opacity duration-1000 ease-out ${
+                    lightingKey === key ? 'opacity-100' : 'opacity-0'
+                  }`}
+                  draggable={false}
+                />
+              ))
+            )
           ) : (
             <WatercolorScenicPlaceholder
               scene={scene as ScenicPlaceholderId}

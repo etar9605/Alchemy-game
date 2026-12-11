@@ -423,7 +423,7 @@ export const GrimoireModal: React.FC<GrimoireModalProps> = ({
           <div className="flex items-center gap-2.5">
             <BookOpen className="w-5 h-5 text-[#2d5a3d]" />
             <h2 className="font-display text-lg sm:text-xl font-bold">
-              Sổ Tay Phù Thủy &amp; Cẩm Nang Nguyên Liệu
+              Dược Thư — Công Thức &amp; Cẩm Nang Nguyên Liệu
             </h2>
           </div>
           <div className="flex items-center gap-4">
@@ -434,7 +434,7 @@ export const GrimoireModal: React.FC<GrimoireModalProps> = ({
             <button
               onClick={onClose}
               className="rounded-lg p-2 text-[#5c4938] hover:bg-[#e5d8c3] transition-colors cursor-pointer"
-              aria-label="Đóng sổ tay"
+              aria-label="Đóng Dược Thư"
             >
               <X className="w-5 h-5" />
             </button>
@@ -798,7 +798,7 @@ export const GrimoireModal: React.FC<GrimoireModalProps> = ({
                       </div>
                       <div className="text-[11px] font-semibold text-[#b45309] mt-0.5">145 Vàng</div>
                       <p className="text-[11px] text-[#5c4938] mt-1 leading-relaxed">
-                        Tiên đoán trước mạch thảo mộc quý suốt 3 ngày liền kèm thời điểm vàng trên 8 bản đồ.
+                        Tiên đoán trước mạch thảo mộc quý suốt 3 ngày liền kèm thời điểm vàng trên 9 bản đồ.
                       </p>
                     </div>
                     <div className="rounded-xl border border-[#e0d4f5] bg-white p-3">
@@ -836,7 +836,7 @@ export const GrimoireModal: React.FC<GrimoireModalProps> = ({
                         </span>
                       </div>
                       <p className="text-[11px] text-[#5c4678]">
-                        Hiện có <strong>{spawningNowCount}</strong> nguyên liệu đang xuất hiện trên 8 bản đồ.
+                        Hiện có <strong>{spawningNowCount}</strong> nguyên liệu đang xuất hiện trên 9 bản đồ.
                         {hasStarChime
                           ? ' Chuông Gió Dẫn Tinh đang tăng mạnh tỉ lệ mọc đồ hiếm!'
                           : ' Mỗi bản đồ chỉ mọc 2–4 điểm mỗi buổi — hãy đi đúng khung giờ!'}
@@ -913,7 +913,7 @@ export const GrimoireModal: React.FC<GrimoireModalProps> = ({
                             : 'text-[#5c4938] hover:bg-[#e5d8c3]'
                         }`}
                       >
-                        Mọi bản đồ (8)
+                        Mọi bản đồ ({GATHERING_SCENE_IDS.length})
                       </button>
                       {GATHERING_SCENE_IDS.map((sceneId) => (
                         <button

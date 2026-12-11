@@ -58,6 +58,16 @@ export const GATHERING_COORDS: Record<GatheringSceneId, { x: number; y: number }
     { x: 42, y: 69 },
     { x: 68, y: 69 },
   ],
+  mine: [
+    { x: 24, y: 31 },
+    { x: 50, y: 27 },
+    { x: 75, y: 31 },
+    { x: 29, y: 51 },
+    { x: 56, y: 48 },
+    { x: 81, y: 52 },
+    { x: 38, y: 70 },
+    { x: 67, y: 69 },
+  ],
   marsh: [
     { x: 26, y: 28 },
     { x: 52, y: 24 },

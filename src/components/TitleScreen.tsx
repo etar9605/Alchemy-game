@@ -130,7 +130,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
 
       {/* Single Flat Control-Hint Line */}
       <div className="mt-4 text-xs sm:text-sm text-[#e7dcc7] tracking-wide drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] text-center">
-        Chọn địa điểm · Nhấn hái nguyên liệu · Trò chuyện & Bán thuốc · B Pha chế · G Sổ tay · Esc Tạm dừng
+        Chọn địa điểm · Nhấn hái nguyên liệu · Trò chuyện &amp; Bán thuốc · B Pha chế · G Dược thư · N Sổ hái thuốc · Esc Tạm dừng
       </div>
     </div>
   );

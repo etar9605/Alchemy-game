@@ -40,10 +40,12 @@ import { GameHUD } from './components/GameHUD';
 import { AlchemyModal } from './components/AlchemyModal';
 import { DialogueShopModal } from './components/DialogueShopModal';
 import { GrimoireModal, GrimoireTabId } from './components/GrimoireModal';
+import { HerbalistNotebookPanel } from './components/HerbalistNotebookPanel';
+import { NpcDirectoryPanel } from './components/NpcDirectoryPanel';
 import { ForageSpot, VisualNovelStage } from './components/VisualNovelStage';
 
 const STORAGE_KEY = 'mistwood_witch_apothecary_v1';
-const REMOVED_DECOR_IDS = new Set(['treasure_chest', 'double_rack', 'shelf']);
+const REMOVED_DECOR_IDS = new Set(['treasure_chest', 'shelf']);
 const ALL_RECIPE_IDS: PotionId[] = RECIPE_LIST.map((r) => r.id);
 
 type GamePhase = 'TITLE_MENU' | 'PLAYING' | 'PAUSED';
@@ -61,6 +63,7 @@ const SCENE_LABELS: Record<SceneId, string> = {
   brook: `${GATHERING_SCENES_META.brook.name} (${GATHERING_SCENES_META.brook.specialty})`,
   meadow: `${GATHERING_SCENES_META.meadow.name} (${GATHERING_SCENES_META.meadow.specialty})`,
   cavern: `${GATHERING_SCENES_META.cavern.name} (${GATHERING_SCENES_META.cavern.specialty})`,
+  mine: `${GATHERING_SCENES_META.mine.name} (${GATHERING_SCENES_META.mine.specialty})`,
   marsh: `${GATHERING_SCENES_META.marsh.name} (${GATHERING_SCENES_META.marsh.specialty})`,
   frost_peak: `${GATHERING_SCENES_META.frost_peak.name} (${GATHERING_SCENES_META.frost_peak.specialty})`,
   orchard: `${GATHERING_SCENES_META.orchard.name} (${GATHERING_SCENES_META.orchard.specialty})`,
@@ -164,6 +167,17 @@ function loadSave(): SaveData | null {
         parsed.cauldronPlacement,
         DEFAULT_CAULDRON_PLACEMENT,
       ),
+      notebookChecks:
+        parsed.notebookChecks && typeof parsed.notebookChecks === 'object'
+          ? Object.fromEntries(
+              Object.entries(parsed.notebookChecks).filter(
+                ([, val]) => typeof val === 'boolean',
+              ),
+            )
+          : {},
+      pinnedRecipes: Array.isArray(parsed.pinnedRecipes)
+        ? parsed.pinnedRecipes.filter((id): id is PotionId => ALL_RECIPE_IDS.includes(id))
+        : [],
     };
   } catch {
     return null;
@@ -237,6 +251,8 @@ export default function App() {
   const [departedNpcs, setDepartedNpcs] = useState<NpcId[]>([]);
   const [isDecoratingShop, setIsDecoratingShop] = useState<boolean>(false);
   const [isPanoramic, setIsPanoramic] = useState<boolean>(false);
+  const [isNotebookOpen, setIsNotebookOpen] = useState<boolean>(false);
+  const [isNpcDirectoryOpen, setIsNpcDirectoryOpen] = useState<boolean>(false);
   const [harvestedSpotIds, setHarvestedSpotIds] = useState<string[]>([]);
   const [modal, setModal] = useState<ActiveModal>({ type: 'none' });
   const [timePhase, setTimePhase] = useState<TimePhase>('MORNING');
@@ -365,6 +381,10 @@ export default function App() {
         }
         if (modal.type !== 'none') {
           setModal({ type: 'none' });
+        } else if (isNotebookOpen) {
+          setIsNotebookOpen(false);
+        } else if (isNpcDirectoryOpen) {
+          setIsNpcDirectoryOpen(false);
         } else if (isDecoratingShop) {
           setIsDecoratingShop(false);
         } else if (isPanoramic) {
@@ -383,6 +403,10 @@ export default function App() {
           setModal({ type: 'alchemy' });
         } else if (e.code === 'KeyG') {
           setModal({ type: 'grimoire', tab: 'recipes' });
+        } else if (e.code === 'KeyN') {
+          soundEngine.playTalk();
+          setIsNpcDirectoryOpen(false);
+          setIsNotebookOpen((prev) => !prev);
         } else if (e.code === 'KeyH') {
           setIsPanoramic((prev) => !prev);
         }
@@ -390,7 +414,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [gamePhase, isDecoratingShop, isPanoramic, modal.type]);
+  }, [gamePhase, isDecoratingShop, isNotebookOpen, isNpcDirectoryOpen, isPanoramic, modal.type]);
 
   const handleSelectGender = useCallback((gender: PlayerGender) => {
     setSelectedGender(gender);
@@ -433,13 +457,23 @@ export default function App() {
       const gain = bonusDouble ? 2 : 1;
 
       setHarvestedSpotIds((prev) => (prev.includes(spotId) ? prev : [...prev, spotId]));
-      setSave((prev) => ({
-        ...prev,
-        herbs: {
-          ...prev.herbs,
-          [target.herbId]: (prev.herbs[target.herbId] || 0) + gain,
-        },
-      }));
+      setSave((prev) => {
+        const nextChecks = { ...(prev.notebookChecks || {}) };
+        // Clear any manual uncheck override for this newly collected herb so it auto-ticks if sufficient
+        for (const k of Object.keys(nextChecks)) {
+          if (k.endsWith(`:${target.herbId}`) && nextChecks[k] === false) {
+            delete nextChecks[k];
+          }
+        }
+        return {
+          ...prev,
+          herbs: {
+            ...prev.herbs,
+            [target.herbId]: (prev.herbs[target.herbId] || 0) + gain,
+          },
+          notebookChecks: nextChecks,
+        };
+      });
       showToast(
         `+${gain} ${HERBS[target.herbId].name}${bonusDouble ? ' (Nhờ giỏ phép thuật!)' : ''}`,
       );
@@ -578,8 +612,14 @@ export default function App() {
         if (prev.gold < good.cost) return prev;
         if (good.upgradeUnlock && prev.upgrades.includes(good.upgradeUnlock)) return prev;
         const nextHerbs = { ...prev.herbs };
+        const nextChecks = { ...(prev.notebookChecks || {}) };
         for (const r of good.rewards) {
           nextHerbs[r.herbId] = (nextHerbs[r.herbId] || 0) + r.amount;
+          for (const k of Object.keys(nextChecks)) {
+            if (k.endsWith(`:${r.herbId}`) && nextChecks[k] === false) {
+              delete nextChecks[k];
+            }
+          }
         }
         const addVials = good.supplyRewards?.emptyVials || 0;
         const addPaper = good.supplyRewards?.labelPaper || 0;
@@ -594,6 +634,7 @@ export default function App() {
           emptyVials: prev.emptyVials + addVials,
           labelPaper: prev.labelPaper + addPaper,
           upgrades: nextUpgrades,
+          notebookChecks: nextChecks,
         };
       });
 
@@ -722,6 +763,7 @@ export default function App() {
       gold: prev.gold + earned,
       reputation: prev.reputation + 1,
       potions: prev.potions.filter((p) => p.uid !== uid),
+      placedPotions: prev.placedPotions.filter((pp) => pp.potionUid !== uid),
       shelfPotionIds: prev.shelfPotionIds.map((id, i) => (i === slotIndex ? null : id)),
       totalSold: prev.totalSold + 1,
     }));
@@ -780,90 +822,145 @@ export default function App() {
     setMuted(next);
   };
 
+  const handleToggleNotebookCheck = useCallback((key: string, nextChecked: boolean) => {
+    setSave((prev) => ({
+      ...prev,
+      notebookChecks: {
+        ...(prev.notebookChecks || {}),
+        [key]: nextChecked,
+      },
+    }));
+  }, []);
+
+  const handleTogglePinRecipe = useCallback((potionId: PotionId) => {
+    setSave((prev) => {
+      const current = prev.pinnedRecipes || [];
+      const exists = current.includes(potionId);
+      return {
+        ...prev,
+        pinnedRecipes: exists
+          ? current.filter((id) => id !== potionId)
+          : [...current, potionId],
+      };
+    });
+  }, []);
+
+  const activeOrderCount = useMemo(
+    () =>
+      (Object.keys(NPCS) as NpcId[]).filter(
+        (id) => npcOrders[id] !== null && !departedNpcs.includes(id),
+      ).length,
+    [departedNpcs, npcOrders],
+  );
+
+  const handleToggleDecorateShop = useCallback(() => {
+    soundEngine.playTalk();
+    setIsNotebookOpen(false);
+    setIsNpcDirectoryOpen(false);
+    setIsPanoramic(false);
+    if (scene !== 'shop') {
+      setScene('shop');
+      setIsDecoratingShop(true);
+      return;
+    }
+    setIsDecoratingShop((prev) => {
+      const next = !prev;
+      if (!next) showToast('Đã lưu cách bài trí Tiệm Thuốc!');
+      return next;
+    });
+  }, [scene, showToast]);
+
+  const stageElement = (
+    <VisualNovelStage
+      day={save.day}
+      scene={scene}
+      timePhase={timePhase}
+      playerGender={gamePhase === 'TITLE_MENU' ? selectedGender : save.gender}
+      upgrades={save.upgrades}
+      potions={save.potions}
+      placedPotions={save.placedPotions}
+      shopDecor={save.shopDecor}
+      ownedDecor={save.ownedDecor}
+      playerPlacement={save.playerPlacement}
+      cauldronPlacement={save.cauldronPlacement}
+      forageSpots={forageSpots}
+      activeNpcId={activeNpcId}
+      dailyShopVisitors={dailyShopVisitors}
+      departedNpcs={departedNpcs}
+      npcHearts={save.npcHearts}
+      npcStoryIndex={save.npcStoryIndex}
+      npcOrders={npcOrders}
+      isDecoratingShop={isDecoratingShop}
+      isPanoramic={isPanoramic}
+      onToggleDecorateShop={(active) => {
+        soundEngine.playTalk();
+        setIsDecoratingShop(active);
+        if (active) {
+          setIsPanoramic(false);
+          setIsNotebookOpen(false);
+          setIsNpcDirectoryOpen(false);
+        }
+        if (!active) showToast('Đã lưu cách bài trí Tiệm Thuốc!');
+      }}
+      onChangeShopDecor={handleChangeShopDecor}
+      onChangePlacedPotions={handleChangePlacedPotions}
+      onChangePlayerPlacement={handleChangePlayerPlacement}
+      onChangeCauldronPlacement={handleChangeCauldronPlacement}
+      onQuickSellPotion={handleQuickSellPotion}
+      onGoToCarpenterShop={() => handleGoToNpcVendor('ba_tung')}
+      onSelectScene={(nextScene) => {
+        soundEngine.playTalk();
+        if (isDecoratingShop && nextScene !== 'shop') {
+          setIsDecoratingShop(false);
+        }
+        if (nextScene === 'shop') {
+          const firstWaiting = dailyShopVisitors.find((id) => !departedNpcs.includes(id)) || null;
+          setActiveNpcId(firstWaiting);
+        }
+        setScene(nextScene);
+      }}
+      onSelectNpc={(npcId) => {
+        soundEngine.playTalk();
+        setActiveNpcId(npcId);
+      }}
+      onInviteNextCustomer={handleInviteNextCustomer}
+      onNpcLeaveShop={handleNpcLeaveShop}
+      onHarvestSpot={handleHarvestSpot}
+      onOpenForecast={() => {
+        soundEngine.playTalk();
+        setModal({ type: 'grimoire', tab: 'forecast' });
+      }}
+      onOpenNotebook={() => {
+        soundEngine.playTalk();
+        setIsNpcDirectoryOpen(false);
+        setIsNotebookOpen(true);
+      }}
+      onOpenNpcDirectory={() => {
+        soundEngine.playTalk();
+        setIsNotebookOpen(false);
+        setIsNpcDirectoryOpen(true);
+      }}
+      onOpenBrew={() => {
+        soundEngine.playBubble();
+        setModal({ type: 'alchemy' });
+      }}
+      onOpenNpcShopModal={(npcId, initialTab) => {
+        soundEngine.playTalk();
+        setModal({ type: 'npc', npcId, initialTab });
+      }}
+      onAdvanceStory={handleAdvanceStory}
+    />
+  );
+
   return (
-    <div className="relative w-screen h-screen overflow-hidden bg-[#1b1713]">
-      {/* Pure 2D Visual Novel Stage, Watercolor Scenes & Drag-and-Drop Shop Room */}
-      <VisualNovelStage
-        day={save.day}
-        scene={scene}
-        timePhase={timePhase}
-        playerGender={gamePhase === 'TITLE_MENU' ? selectedGender : save.gender}
-        upgrades={save.upgrades}
-        potions={save.potions}
-        placedPotions={save.placedPotions}
-        shopDecor={save.shopDecor}
-        ownedDecor={save.ownedDecor}
-        playerPlacement={save.playerPlacement}
-        cauldronPlacement={save.cauldronPlacement}
-        forageSpots={forageSpots}
-        activeNpcId={activeNpcId}
-        dailyShopVisitors={dailyShopVisitors}
-        departedNpcs={departedNpcs}
-        npcHearts={save.npcHearts}
-        npcStoryIndex={save.npcStoryIndex}
-        npcOrders={npcOrders}
-        isDecoratingShop={isDecoratingShop}
-        isPanoramic={isPanoramic}
-        onToggleDecorateShop={(active) => {
-          soundEngine.playTalk();
-          setIsDecoratingShop(active);
-          if (active) setIsPanoramic(false);
-          if (!active) showToast('Đã lưu cách bài trí Tiệm Thuốc!');
-        }}
-        onChangeShopDecor={handleChangeShopDecor}
-        onChangePlacedPotions={handleChangePlacedPotions}
-        onChangePlayerPlacement={handleChangePlayerPlacement}
-        onChangeCauldronPlacement={handleChangeCauldronPlacement}
-        onQuickSellPotion={handleQuickSellPotion}
-        onGoToCarpenterShop={() => handleGoToNpcVendor('ba_tung')}
-        onSelectScene={(nextScene) => {
-          soundEngine.playTalk();
-          if (isDecoratingShop && nextScene !== 'shop') {
-            setIsDecoratingShop(false);
-          }
-          if (nextScene === 'shop') {
-            const firstWaiting = dailyShopVisitors.find((id) => !departedNpcs.includes(id)) || null;
-            setActiveNpcId(firstWaiting);
-          }
-          setScene(nextScene);
-        }}
-        onSelectNpc={(npcId) => {
-          soundEngine.playTalk();
-          setActiveNpcId(npcId);
-        }}
-        onInviteNextCustomer={handleInviteNextCustomer}
-        onNpcLeaveShop={handleNpcLeaveShop}
-        onRewardHeart={handleRewardHeart}
-        onHarvestSpot={handleHarvestSpot}
-        onOpenForecast={() => {
-          soundEngine.playTalk();
-          setModal({ type: 'grimoire', tab: 'forecast' });
-        }}
-        onOpenBrew={() => {
-          soundEngine.playBubble();
-          setModal({ type: 'alchemy' });
-        }}
-        onOpenNpcShopModal={(npcId, initialTab) => {
-          soundEngine.playTalk();
-          setModal({ type: 'npc', npcId, initialTab });
-        }}
-        onAdvanceStory={handleAdvanceStory}
-      />
-
-      {/* Title Screen */}
-      {gamePhase === 'TITLE_MENU' && (
-        <TitleScreen
-          hasSave={Boolean(existingSave)}
-          savedDay={existingSave?.day || 1}
-          savedGold={existingSave?.gold || 0}
-          selectedGender={selectedGender}
-          onSelectGender={handleSelectGender}
-          onStartContinue={startContinue}
-          onStartNew={startNew}
-        />
-      )}
-
-      {/* Active Playing HUD */}
+    <div
+      className={
+        gamePhase === 'TITLE_MENU'
+          ? 'relative w-screen h-screen overflow-hidden bg-[#1b1713]'
+          : 'flex flex-col w-screen h-screen overflow-hidden bg-[#1b1713]'
+      }
+    >
+      {/* Unified Top Toolbar OUTSIDE Scene Background */}
       {gamePhase !== 'TITLE_MENU' && (
         <GameHUD
           day={save.day}
@@ -876,8 +973,10 @@ export default function App() {
           potions={save.potions}
           emptyVials={save.emptyVials}
           labelPaper={save.labelPaper}
+          activeOrderCount={activeOrderCount}
+          isNotebookOpen={isNotebookOpen}
+          isNpcDirectoryOpen={isNpcDirectoryOpen}
           muted={muted}
-          toast={toast}
           isPanoramic={isPanoramic}
           isDecoratingShop={isDecoratingShop}
           onSelectScene={(nextScene) => {
@@ -893,9 +992,24 @@ export default function App() {
             setScene(nextScene);
           }}
           onTogglePanoramic={() => setIsPanoramic((p) => !p)}
+          onToggleNotebook={() => {
+            soundEngine.playTalk();
+            setIsNpcDirectoryOpen(false);
+            setIsNotebookOpen((p) => !p);
+          }}
+          onToggleNpcDirectory={() => {
+            soundEngine.playTalk();
+            setIsNotebookOpen(false);
+            setIsNpcDirectoryOpen((p) => !p);
+          }}
+          onToggleDecorateShop={handleToggleDecorateShop}
           onOpenBrew={() => {
             soundEngine.playBubble();
             setModal({ type: 'alchemy' });
+          }}
+          onOpenCounter={() => {
+            soundEngine.playTalk();
+            setModal({ type: 'counter' });
           }}
           onOpenGrimoire={(tab) => setModal({ type: 'grimoire', tab })}
           onRestMorning={handleRestMorning}
@@ -903,6 +1017,102 @@ export default function App() {
           onToggleMute={handleToggleMute}
           onPause={() => setGamePhase((p) => (p === 'PLAYING' ? 'PAUSED' : 'PLAYING'))}
         />
+      )}
+
+      {/* Scene Container (Background + Visual Novel Stage + Side Drawers) */}
+      {gamePhase === 'TITLE_MENU' ? (
+        <>
+          {stageElement}
+          <TitleScreen
+            hasSave={Boolean(existingSave)}
+            savedDay={existingSave?.day || 1}
+            savedGold={existingSave?.gold || 0}
+            selectedGender={selectedGender}
+            onSelectGender={handleSelectGender}
+            onStartContinue={startContinue}
+            onStartNew={startNew}
+          />
+        </>
+      ) : (
+        <main className="relative flex-1 min-h-0 overflow-hidden">
+          {stageElement}
+
+          {/* Floating Toast Banner inside Scene Area */}
+          <AnimatePresence>
+            {toast && (
+              <motion.div
+                initial={{ opacity: 0, y: -12, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -10, scale: 0.96 }}
+                transition={{ duration: 0.25 }}
+                className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-40 rounded-xl border border-[#7c5c3c] bg-[#fbf6ec]/95 px-4 py-2 text-xs sm:text-sm font-semibold text-[#2c221a] shadow-lg backdrop-blur-md max-w-[92vw] text-center"
+              >
+                {toast}
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* Non-blocking Herbalist Field Notebook & NPC Directory Drawers */}
+          <AnimatePresence>
+            {isNotebookOpen && gamePhase === 'PLAYING' && !isPanoramic && modal.type === 'none' && (
+              <HerbalistNotebookPanel
+                herbs={save.herbs}
+                potions={save.potions}
+                emptyVials={save.emptyVials}
+                labelPaper={save.labelPaper}
+                dailyShopVisitors={dailyShopVisitors}
+                departedNpcs={departedNpcs}
+                npcOrders={npcOrders}
+                notebookChecks={save.notebookChecks || {}}
+                pinnedRecipes={save.pinnedRecipes || []}
+                onToggleCheck={handleToggleNotebookCheck}
+                onTogglePinRecipe={handleTogglePinRecipe}
+                onGoToScene={(nextScene) => {
+                  if (isDecoratingShop && nextScene !== 'shop') {
+                    setIsDecoratingShop(false);
+                  }
+                  setScene(nextScene);
+                }}
+                onGoToNpcVendor={handleGoToNpcVendor}
+                onGoToNpcCustomer={(npcId, loc) => {
+                  if (isDecoratingShop) setIsDecoratingShop(false);
+                  setScene(loc);
+                  setActiveNpcId(npcId);
+                }}
+                onOpenBrew={() => {
+                  soundEngine.playBubble();
+                  setModal({ type: 'alchemy' });
+                }}
+                onClose={() => setIsNotebookOpen(false)}
+              />
+            )}
+
+            {isNpcDirectoryOpen &&
+              gamePhase === 'PLAYING' &&
+              !isPanoramic &&
+              modal.type === 'none' && (
+                <NpcDirectoryPanel
+                  activeNpcId={activeNpcId}
+                  dailyShopVisitors={dailyShopVisitors}
+                  departedNpcs={departedNpcs}
+                  npcHearts={save.npcHearts}
+                  npcStoryIndex={save.npcStoryIndex}
+                  npcOrders={npcOrders}
+                  onMeetNpc={(npcId, loc) => {
+                    if (isDecoratingShop) setIsDecoratingShop(false);
+                    setScene(loc);
+                    setActiveNpcId(npcId);
+                  }}
+                  onOpenNpcShop={(npcId, initialTab) => {
+                    if (isDecoratingShop) setIsDecoratingShop(false);
+                    setActiveNpcId(npcId);
+                    setModal({ type: 'npc', npcId, initialTab });
+                  }}
+                  onClose={() => setIsNpcDirectoryOpen(false)}
+                />
+              )}
+          </AnimatePresence>
+        </main>
       )}
 
       {/* Alchemy Modal */}
@@ -1004,7 +1214,7 @@ export default function App() {
               <div className="mt-4 rounded-xl bg-[#f3ead8] p-3 text-xs text-[#47382b] space-y-1 tabular-nums">
                 <div>Ngày hiện tại: {save.day} · {save.gold} Vàng</div>
                 <div>Đã pha: {save.totalBrewed} lọ · Đã bán: {save.totalSold} lọ</div>
-                <div>Công thức trong Sổ Tay: {RECIPE_LIST.length}/{RECIPE_LIST.length}</div>
+                <div>Công thức trong Dược Thư: {RECIPE_LIST.length}/{RECIPE_LIST.length}</div>
               </div>
               <div className="mt-5 flex flex-col gap-2.5">
                 <button

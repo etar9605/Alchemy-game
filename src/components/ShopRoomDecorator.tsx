@@ -40,6 +40,7 @@ interface ShopRoomDecoratorProps {
   cauldronPlacement: ShopEntityPlacement;
   isEditing: boolean;
   isPanoramic: boolean;
+  hideFloorPlayer?: boolean;
   onChangeItems: (next: PlacedShopItem[]) => void;
   onChangePlacedPotions: (next: PlacedShopPotion[]) => void;
   onChangePlayerPlacement: (next: ShopEntityPlacement) => void;
@@ -81,6 +82,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
   cauldronPlacement,
   isEditing,
   isPanoramic,
+  hideFloorPlayer = false,
   onChangeItems,
   onChangePlacedPotions,
   onChangePlayerPlacement,
@@ -632,53 +634,55 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
         )}
       </div>
 
-      {/* 4. Player Witch — Fixed at saved position in Shop (does NOT shift with dialogue box!) */}
-      <div
-        onPointerDown={(e) =>
-          startDrag(e, { kind: 'player' }, playerPlacement.xPercent, playerPlacement.yPercent)
-        }
-        style={{
-          left: `${playerPlacement.xPercent}%`,
-          top: `${playerPlacement.yPercent}%`,
-          height: `${playerHeightPx}px`,
-        }}
-        className={`absolute -translate-x-1/2 -translate-y-1/2 select-none inline-flex items-end justify-center ${
-          isEditing
-            ? 'cursor-grab active:cursor-grabbing pointer-events-auto rounded-xl'
-            : 'pointer-events-none'
-        } ${
-          isEditing && selected?.kind === 'player'
-            ? 'ring-2 ring-inset ring-[#2d5a3d] bg-[#fbf6ec]/20'
-            : isEditing
-              ? 'hover:ring-1 hover:ring-inset hover:ring-[#2d5a3d]/75'
-              : ''
-        } ${
-          isEditing && dragTarget?.target.kind === 'player' ? 'opacity-92 z-30' : 'z-[15]'
-        }`}
-        title={isEditing ? 'Kéo để đặt vị trí Nhân Vật Chính trong tiệm' : undefined}
-      >
-        {/* Subtle, compact pale off-white/silver-gray aura behind player */}
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute -inset-x-1.5 -top-1 bottom-0 rounded-full blur-md"
+      {/* 4. Player Witch — Fixed at saved position in Shop (hidden during left-right VN dialogue) */}
+      {(!hideFloorPlayer || isEditing) && (
+        <div
+          onPointerDown={(e) =>
+            startDrag(e, { kind: 'player' }, playerPlacement.xPercent, playerPlacement.yPercent)
+          }
           style={{
-            background:
-              'radial-gradient(ellipse 62% 72% at 50% 54%, rgba(235, 238, 242, 0.34) 0%, rgba(220, 224, 230, 0.14) 55%, rgba(220, 224, 230, 0) 80%)',
+            left: `${playerPlacement.xPercent}%`,
+            top: `${playerPlacement.yPercent}%`,
+            height: `${playerHeightPx}px`,
           }}
-        />
-        <img
-          src={playerPortrait}
-          alt={playerGender === 'male' ? 'Nam Phù Thủy' : 'Nữ Phù Thủy'}
-          referrerPolicy="no-referrer"
-          style={{
-            transform: playerPlacement.flipped ? 'scaleX(-1)' : undefined,
-            filter:
-              'drop-shadow(0 0 6px rgba(232, 236, 240, 0.42)) drop-shadow(0 0 2px rgba(205, 212, 220, 0.32))',
-          }}
-          className={`relative h-full w-auto object-contain ${!isEditing ? 'animate-soft-breath' : ''}`}
-          draggable={false}
-        />
-      </div>
+          className={`absolute -translate-x-1/2 -translate-y-1/2 select-none inline-flex items-end justify-center ${
+            isEditing
+              ? 'cursor-grab active:cursor-grabbing pointer-events-auto rounded-xl'
+              : 'pointer-events-none'
+          } ${
+            isEditing && selected?.kind === 'player'
+              ? 'ring-2 ring-inset ring-[#2d5a3d] bg-[#fbf6ec]/20'
+              : isEditing
+                ? 'hover:ring-1 hover:ring-inset hover:ring-[#2d5a3d]/75'
+                : ''
+          } ${
+            isEditing && dragTarget?.target.kind === 'player' ? 'opacity-92 z-30' : 'z-[15]'
+          }`}
+          title={isEditing ? 'Kéo để đặt vị trí Nhân Vật Chính trong tiệm' : undefined}
+        >
+          {/* Subtle, compact pale off-white/silver-gray aura behind player */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute -inset-x-1.5 -top-1 bottom-0 rounded-full blur-md"
+            style={{
+              background:
+                'radial-gradient(ellipse 62% 72% at 50% 54%, rgba(235, 238, 242, 0.34) 0%, rgba(220, 224, 230, 0.14) 55%, rgba(220, 224, 230, 0) 80%)',
+            }}
+          />
+          <img
+            src={playerPortrait}
+            alt={playerGender === 'male' ? 'Nam Phù Thủy' : 'Nữ Phù Thủy'}
+            referrerPolicy="no-referrer"
+            style={{
+              transform: playerPlacement.flipped ? 'scaleX(-1)' : undefined,
+              filter:
+                'drop-shadow(0 0 6px rgba(232, 236, 240, 0.42)) drop-shadow(0 0 2px rgba(205, 212, 220, 0.32))',
+            }}
+            className={`relative h-full w-auto object-contain ${!isEditing ? 'animate-soft-breath' : ''}`}
+            draggable={false}
+          />
+        </div>
+      )}
 
       {/* 5. Ghost Preview when dragging new item/potion from tray — exact 1:1 size! */}
       {isEditing && dragNew && (
@@ -719,7 +723,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
       {/* 6. Room Arrangement Top Controls & Selected Target Toolbar */}
       {isEditing && (
         <>
-          <div className="absolute top-14 inset-x-0 flex flex-col items-center gap-1.5 px-4 pointer-events-none z-30">
+          <div className="absolute top-3 inset-x-0 flex flex-col items-center gap-1.5 px-4 pointer-events-none z-30">
             <div className="pointer-events-auto inline-flex flex-wrap items-center justify-center gap-2 rounded-xl border border-[#7c5c3c] bg-[#fbf6ec]/96 px-3 py-1.5 shadow-lg text-xs">
               <span className="font-semibold text-[#2c221a]">
                 Kéo thả nội thất, bình thuốc, Vạc &amp; Nhân vật chính
