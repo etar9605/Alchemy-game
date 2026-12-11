@@ -79,7 +79,7 @@ export const PlayerFloorActivity: React.FC<{ playerGender: PlayerGender }> = ({ 
           top: `${spot.y}%`,
           height: `calc(${FULL_HEIGHT} * ${depth.toFixed(3)})`,
         }}
-        className="pointer-events-none absolute z-[15] -translate-x-1/2 -translate-y-full inline-flex items-end justify-center"
+        className="pointer-events-none absolute z-[15] w-max -translate-x-1/2 -translate-y-full inline-flex items-end justify-center"
       >
         <span
           aria-hidden="true"
@@ -90,7 +90,7 @@ export const PlayerFloorActivity: React.FC<{ playerGender: PlayerGender }> = ({ 
           src={`/assets/sprites/player_${gender}_${activity.pose}.webp`}
           alt={gender === 'male' ? 'Nam Phù Thủy đang làm việc trong tiệm' : 'Nữ Phù Thủy đang làm việc trong tiệm'}
           draggable={false}
-          className="relative h-full w-auto object-contain"
+          className="relative h-full w-auto max-w-none object-contain"
           style={{
             transform: activity.flipped ? 'scaleX(-1)' : undefined,
             filter: 'drop-shadow(0 0 6px rgba(232, 236, 240, 0.42)) drop-shadow(0 0 2px rgba(205, 212, 220, 0.32))',

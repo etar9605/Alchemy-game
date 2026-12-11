@@ -103,7 +103,7 @@ const CharacterAuraPortrait: React.FC<{
       src={src}
       alt={alt}
       referrerPolicy="no-referrer"
-      className={`relative ${heightClass} w-auto object-contain transition-transform duration-500 ${
+      className={`relative ${heightClass} w-auto max-w-none object-contain transition-transform duration-500 ${
         breathing ? 'animate-soft-breath' : ''
       }`}
       style={{
@@ -143,11 +143,33 @@ const NPC_SPRITE_HEIGHT: Record<string, number> = {
   npc_ti: 0.718,
   npc_young_knight: 1.077,
 };
-const npcHeightFactor = (src?: string) => {
-  if (!src) return 1;
-  const key = src.split('/').pop()?.replace(/\.\w+$/, '') ?? '';
-  return NPC_SPRITE_HEIGHT[key] ?? 1.08;
+// Width / height of each NPC sprite file, so the portrait gets enough room beside the box.
+const NPC_SPRITE_ASPECT: Record<string, number> = {
+  npc_aria: 0.499,
+  npc_ba_may: 0.488,
+  npc_bram: 0.48,
+  npc_carpenter: 0.64,
+  npc_farmer: 0.663,
+  npc_florist: 0.642,
+  npc_gorm: 0.521,
+  npc_guard_captain: 0.677,
+  npc_harvester: 0.785,
+  npc_herbalist_elder: 0.481,
+  npc_hunter: 0.531,
+  npc_lyra: 0.73,
+  npc_na: 0.459,
+  npc_ranger: 0.508,
+  npc_rowan: 0.576,
+  npc_shepherdess: 0.673,
+  npc_swordswoman: 0.677,
+  npc_tailor: 0.629,
+  npc_ti: 0.496,
+  npc_young_knight: 0.66,
 };
+const spriteKey = (src?: string) => src?.split('/').pop()?.replace(/\.\w+$/, '') ?? '';
+const npcHeightFactor = (src?: string) => (src ? NPC_SPRITE_HEIGHT[spriteKey(src)] ?? 1.08 : 1);
+const npcAspect = (src?: string) => (src ? NPC_SPRITE_ASPECT[spriteKey(src)] ?? 0.65 : 0);
+const PLAYER_SPRITE_ASPECT = 0.47;
 
 interface VisualNovelStageProps {
   day: number;
@@ -480,18 +502,22 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
   const DIALOGUE_BOX_MIN_W = 480;
   const dialoguePadX = stageSize.w >= 640 ? 24 : 12;
   const PLAYER_SLOT = 0.52;
-  const NPC_SLOT = npc?.portraitImgSecondary ? 0.95 : 0.7;
+  // NPC portrait width per pixel of player height (two sprites overlap by 2rem when paired).
+  const npcWidthUnit =
+    npcFactor * npcAspect(npcPortrait) +
+    (npc?.portraitImgSecondary ? npcSecondFactor * npcAspect(npc.portraitImgSecondary) : 0);
+  const NPC_SLOT = npcWidthUnit + 0.06;
   const roomForSlots = stageSize.w - 2 * dialoguePadX - DIALOGUE_BOX_MIN_W;
   const speakerH = Math.round(
     Math.min(
       bigCharH,
       (stageSize.h - 16) / npcTallest,
-      roomForSlots / (PLAYER_SLOT + NPC_SLOT * npcTallest),
+      roomForSlots / (PLAYER_SLOT + NPC_SLOT),
     ),
   );
   const useSidePortrait = isVnDialoguePairActive && stageSize.w >= 900 && speakerH >= 300;
   const playerSlotW = Math.round(speakerH * PLAYER_SLOT);
-  const npcSlotW = Math.round(speakerH * npcTallest * NPC_SLOT);
+  const npcSlotW = Math.round(speakerH * NPC_SLOT);
   const centeredGap =
     (stageSize.w - Math.min(DIALOGUE_BOX_MAX_W, stageSize.w - 2 * dialoguePadX)) / 2;
   const dialoguePadLeft = useSidePortrait && centeredGap < playerSlotW ? playerSlotW : dialoguePadX;
@@ -501,8 +527,14 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
   const dialogueBoxW = Math.min(DIALOGUE_BOX_MAX_W, dialogueInnerW);
   const dialogueBoxLeft = dialoguePadLeft + (dialogueInnerW - dialogueBoxW) / 2;
   const dialogueBoxRight = dialogueBoxLeft + dialogueBoxW;
-  const playerCenterX = dialogueBoxLeft / 2;
-  const speakerCenterX = (dialogueBoxRight + stageSize.w) / 2;
+  // Keep each portrait fully on screen.
+  const playerPortraitW = speakerH * PLAYER_SPRITE_ASPECT;
+  const npcPortraitW = speakerH * npcWidthUnit - (npc?.portraitImgSecondary ? 32 : 0);
+  const playerCenterX = Math.max(dialogueBoxLeft / 2, playerPortraitW / 2 + 8);
+  const speakerCenterX = Math.min(
+    (dialogueBoxRight + stageSize.w) / 2,
+    stageSize.w - npcPortraitW / 2 - 8,
+  );
 
   const collapsedSummaryTitle =
     scene === 'shop' && (!npc || hasCompletedShopVisit)
@@ -616,7 +648,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
       {useSidePortrait && npc && (
         <div
           style={{ left: playerCenterX }}
-          className="pointer-events-none absolute bottom-0 z-[16] -translate-x-1/2 transition-[left] duration-300"
+          className="pointer-events-none absolute bottom-0 z-[16] w-max -translate-x-1/2 transition-[left] duration-300"
         >
           <motion.div
             key={`side_player_${scene}_${playerGender}`}
@@ -640,7 +672,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
       {useSidePortrait && npc && (
         <div
           style={{ left: speakerCenterX }}
-          className="pointer-events-none absolute bottom-0 z-[16] -translate-x-1/2 transition-[left] duration-300"
+          className="pointer-events-none absolute bottom-0 z-[16] w-max -translate-x-1/2 transition-[left] duration-300"
         >
           <AnimatePresence mode="wait">
             <motion.div
