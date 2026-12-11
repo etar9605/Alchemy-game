@@ -35,7 +35,7 @@ import {
   normalizePotionQuality,
 } from './types/game';
 import { soundEngine } from './game/audio';
-import { TIME_PHASE_ORDER, getAllScheduledSpots } from './game/forecast';
+import { TIME_PHASE_ORDER, getAllScheduledDecorSpots, getAllScheduledSpots } from './game/forecast';
 import { TitleScreen } from './components/TitleScreen';
 import { GameHUD } from './components/GameHUD';
 import { AlchemyModal } from './components/AlchemyModal';
@@ -43,7 +43,7 @@ import { DialogueShopModal } from './components/DialogueShopModal';
 import { GrimoireModal, GrimoireTabId } from './components/GrimoireModal';
 import { HerbalistNotebookPanel } from './components/HerbalistNotebookPanel';
 import { NpcDirectoryPanel } from './components/NpcDirectoryPanel';
-import { ForageSpot, VisualNovelStage } from './components/VisualNovelStage';
+import { DecorForageSpot, ForageSpot, VisualNovelStage } from './components/VisualNovelStage';
 
 const STORAGE_KEY = 'mistwood_witch_apothecary_v1';
 const PHASE_SECONDS = 45;
@@ -285,6 +285,7 @@ export default function App() {
   const [brewNotebookOpen, setBrewNotebookOpen] = useState<boolean>(true);
   const [isNpcDirectoryOpen, setIsNpcDirectoryOpen] = useState<boolean>(false);
   const [harvestedSpotIds, setHarvestedSpotIds] = useState<string[]>([]);
+  const [harvestedDecorSpotIds, setHarvestedDecorSpotIds] = useState<string[]>([]);
   const [modal, setModal] = useState<ActiveModal>({ type: 'none' });
   useEffect(() => {
     if (modal.type === 'alchemy') setBrewNotebookOpen(true);
@@ -314,9 +315,23 @@ export default function App() {
     }));
   }, [save.day, timePhase, hasStarChime, harvestedSpotIds]);
 
+  // Free outdoor botanical decor spots (not potion ingredients; added directly to ownedDecor)
+  const decorForageSpots: DecorForageSpot[] = useMemo(() => {
+    const harvestedSet = new Set(harvestedDecorSpotIds);
+    return getAllScheduledDecorSpots(save.day, timePhase, forageSpots).map((spot) => ({
+      id: spot.id,
+      scene: spot.scene,
+      decorId: spot.decorId,
+      xPercent: spot.xPercent,
+      yPercent: spot.yPercent,
+      available: !harvestedSet.has(spot.id),
+    }));
+  }, [save.day, timePhase, forageSpots, harvestedDecorSpotIds]);
+
   // Clear harvested spot list whenever day or time phase advances
   useEffect(() => {
     setHarvestedSpotIds([]);
+    setHarvestedDecorSpotIds([]);
   }, [save.day, timePhase]);
 
   const showToast = useCallback((msg: string) => {
@@ -388,6 +403,7 @@ export default function App() {
       const schedule = generateDailySchedule(false);
       setTimePhase('MORNING');
       setHarvestedSpotIds([]);
+      setHarvestedDecorSpotIds([]);
       setDailyShopVisitors(schedule.visitors);
       setNpcOrders(schedule.orders);
       setDepartedNpcs([]);
@@ -549,6 +565,7 @@ export default function App() {
     setDailyShopVisitors(schedule.visitors);
     setNpcOrders(schedule.orders);
     setHarvestedSpotIds([]);
+    setHarvestedDecorSpotIds([]);
     setDepartedNpcs([]);
     setIsDecoratingShop(false);
     setScene('shop');
@@ -591,6 +608,27 @@ export default function App() {
       );
     },
     [forageSpots, save.upgrades, showToast],
+  );
+
+  const handleHarvestDecorSpot = useCallback(
+    (spotId: string) => {
+      const target = decorForageSpots.find((s) => s.id === spotId && s.available);
+      if (!target) return;
+      const def = SHOP_DECOR_CATALOG.find((d) => d.id === target.decorId);
+      if (!def) return;
+
+      soundEngine.playForage();
+      setHarvestedDecorSpotIds((prev) => (prev.includes(spotId) ? prev : [...prev, spotId]));
+      setSave((prev) => ({
+        ...prev,
+        ownedDecor: {
+          ...prev.ownedDecor,
+          [target.decorId]: (prev.ownedDecor[target.decorId] || 0) + 1,
+        },
+      }));
+      showToast(`+1 ${def.name} (Đã cất vào túi đồ trang trí tiệm!)`);
+    },
+    [decorForageSpots, showToast],
   );
 
   const handleBrewComplete = (usedHerbs: HerbId[], result: PotionItem) => {
@@ -757,7 +795,7 @@ export default function App() {
   const handleBuyDecor = useCallback(
     (decorId: string) => {
       const def = SHOP_DECOR_CATALOG.find((d) => d.id === decorId);
-      if (!def) return;
+      if (!def || def.collectibleOnly) return;
       if (save.gold < def.price) {
         showToast(`Chưa đủ ${def.price} Vàng để mua ${def.name}!`);
         return;
@@ -985,6 +1023,7 @@ export default function App() {
       playerPlacement={save.playerPlacement}
       cauldronPlacement={save.cauldronPlacement}
       forageSpots={forageSpots}
+      decorForageSpots={decorForageSpots}
       activeNpcId={activeNpcId}
       dailyShopVisitors={dailyShopVisitors}
       departedNpcs={departedNpcs}
@@ -1032,6 +1071,7 @@ export default function App() {
       onReopenShop={handleReopenShop}
       onNpcLeaveShop={handleNpcLeaveShop}
       onHarvestSpot={handleHarvestSpot}
+      onHarvestDecorSpot={handleHarvestDecorSpot}
       onOpenForecast={() => {
         soundEngine.playTalk();
         setModal({ type: 'grimoire', tab: 'forecast' });

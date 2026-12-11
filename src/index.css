@@ -103,6 +103,144 @@
   animation: goldenPulse 2.8s ease-in-out infinite;
 }
 
+@keyframes dustFloat {
+  0% {
+    transform: translate3d(0px, 6px, 0) scale(0.85);
+    opacity: 0.15;
+  }
+  25% {
+    transform: translate3d(10px, -10px, 0) scale(1.1);
+    opacity: 0.85;
+  }
+  55% {
+    transform: translate3d(-6px, -24px, 0) scale(0.95);
+    opacity: 0.55;
+  }
+  80% {
+    transform: translate3d(8px, -36px, 0) scale(1.08);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate3d(0px, -46px, 0) scale(0.8);
+    opacity: 0.12;
+  }
+}
+
+@keyframes sparkleTwinkle {
+  0%,
+  100% {
+    transform: scale(0.25) rotate(0deg);
+    opacity: 0;
+  }
+  35% {
+    transform: scale(1.05) rotate(18deg);
+    opacity: 0.95;
+  }
+  55% {
+    transform: scale(0.75) rotate(32deg);
+    opacity: 0.55;
+  }
+  75% {
+    transform: scale(1.15) rotate(45deg);
+    opacity: 1;
+  }
+}
+
+@keyframes fireflyWanderA {
+  0%,
+  100% {
+    transform: translate3d(0px, 0px, 0);
+  }
+  25% {
+    transform: translate3d(26px, -18px, 0);
+  }
+  50% {
+    transform: translate3d(44px, 8px, 0);
+  }
+  75% {
+    transform: translate3d(14px, 22px, 0);
+  }
+}
+
+@keyframes fireflyWanderB {
+  0%,
+  100% {
+    transform: translate3d(0px, 0px, 0);
+  }
+  25% {
+    transform: translate3d(-24px, -20px, 0);
+  }
+  50% {
+    transform: translate3d(-40px, 10px, 0);
+  }
+  75% {
+    transform: translate3d(-12px, 24px, 0);
+  }
+}
+
+@keyframes fireflyWanderC {
+  0%,
+  100% {
+    transform: translate3d(0px, 0px, 0);
+  }
+  30% {
+    transform: translate3d(20px, 16px, 0);
+  }
+  65% {
+    transform: translate3d(-22px, -14px, 0);
+  }
+}
+
+@keyframes fireflyPulse {
+  0%,
+  100% {
+    opacity: 0.18;
+    transform: scale(0.72);
+  }
+  30% {
+    opacity: 0.95;
+    transform: scale(1.12);
+  }
+  52% {
+    opacity: 0.52;
+    transform: scale(0.9);
+  }
+  74% {
+    opacity: 1;
+    transform: scale(1.22);
+  }
+}
+
+.animate-dust-float {
+  animation: dustFloat 10s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.animate-sparkle-twinkle {
+  animation: sparkleTwinkle 4.4s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.animate-firefly-a {
+  animation: fireflyWanderA 14s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-firefly-b {
+  animation: fireflyWanderB 16s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-firefly-c {
+  animation: fireflyWanderC 12s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-firefly-pulse {
+  animation: fireflyPulse 4.6s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
 /* Villager portrait cameo: face-focused crop on soft watercolor paper, matching the painted art */
 .npc-cameo {
   object-fit: cover;

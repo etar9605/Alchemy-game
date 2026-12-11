@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
+  ArrowLeftRight,
   BookOpen,
   ChevronDown,
   ChevronRight,
@@ -28,6 +29,7 @@ import {
   PlacedShopPotion,
   PlayerGender,
   PotionItem,
+  SHOP_DECOR_CATALOG,
   SceneId,
   ShopEntityPlacement,
   TimePhase,
@@ -44,6 +46,7 @@ import {
 import { SceneBackdrop2D } from './SceneBackdrop2D';
 import { HerbIconSVG } from './PotionSVG';
 import { ShopRoomDecorator } from './ShopRoomDecorator';
+import { ShopAmbientEffects } from './ShopAmbientEffects';
 
 export interface ForageSpot {
   id: string;
@@ -54,26 +57,18 @@ export interface ForageSpot {
   available: boolean;
 }
 
-/**
- * Character wrapper with a compact, subtle pale off-white leaning silver-gray alpha aura
- * to softly separate characters from detailed watercolor backgrounds.
- */
-// Where the witch stands in each gathering map, in the painted background's own coordinates:
-// u/v are the feet as a share of the image's width/height, h is the figure's height as a share
-// of the image's height (smaller where the ground is further away).
-const BACKDROP_W = 1344;
-const BACKDROP_H = 756;
-const GATHER_STAND: Partial<Record<SceneId, { u: number; v: number; h: number }>> = {
-  forest: { u: 0.24, v: 0.84, h: 0.55 }, // dirt path in front of the old oak
-  brook: { u: 0.2, v: 0.86, h: 0.55 }, // path on the near bank
-  meadow: { u: 0.785, v: 0.67, h: 0.105 }, // middle of the wide bend of the dirt path, left of the cart
-  frost_peak: { u: 0.24, v: 0.69, h: 0.1 }, // on the trodden snow path in front of the cabin
-  cavern: { u: 0.3, v: 0.86, h: 0.48 }, // on the rock ledge
-  mine: { u: 0.72, v: 0.48, h: 0.12 }, // upper gallery floor behind the rails, between the barrels and the workbench
-  marsh: { u: 0.6, v: 0.71, h: 0.22 }, // on the boardwalk planks
-  orchard: { u: 0.24, v: 0.72, h: 0.17 }, // on the grass between the trees
-  harbor: { u: 0.845, v: 0.64, h: 0.18 }, // open sand on the curved beach, clear of the reeds and the hut
-};
+export interface DecorForageSpot {
+  id: string;
+  scene: GatheringSceneId;
+  decorId: string;
+  xPercent: number;
+  yPercent: number;
+  available: boolean;
+}
+
+const COLLECTIBLE_DECOR_MAP = Object.fromEntries(
+  SHOP_DECOR_CATALOG.map((d) => [d.id, d]),
+);
 
 const CharacterAuraPortrait: React.FC<{
   src: string;
@@ -204,6 +199,7 @@ interface VisualNovelStageProps {
   playerPlacement: ShopEntityPlacement;
   cauldronPlacement: ShopEntityPlacement;
   forageSpots: ForageSpot[];
+  decorForageSpots?: DecorForageSpot[];
   activeNpcId: NpcId | null;
   dailyShopVisitors: NpcId[];
   departedNpcs: NpcId[];
@@ -227,6 +223,7 @@ interface VisualNovelStageProps {
   onReopenShop?: () => void;
   onNpcLeaveShop: (npcId: NpcId, toastNote?: string) => void;
   onHarvestSpot: (spotId: string) => void;
+  onHarvestDecorSpot?: (spotId: string) => void;
   onOpenForecast: () => void;
   onOpenNpcDirectory: () => void;
   onOpenBrew: () => void;
@@ -247,6 +244,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
   playerPlacement,
   cauldronPlacement,
   forageSpots,
+  decorForageSpots = [],
   activeNpcId,
   dailyShopVisitors,
   departedNpcs,
@@ -270,6 +268,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
   onReopenShop,
   onNpcLeaveShop,
   onHarvestSpot,
+  onHarvestDecorSpot,
   onOpenForecast,
   onOpenNpcDirectory,
   onOpenBrew,
@@ -279,6 +278,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
   const [vnMode, setVnMode] = useState<'greeting' | 'story' | 'reply'>('greeting');
   const [storyLineIdx, setStoryLineIdx] = useState(0);
   const [isDialogueCollapsed, setIsDialogueCollapsed] = useState(false);
+  const [gatherSide, setGatherSide] = useState<'left' | 'right'>('left');
   const [customNpcSpeech, setCustomNpcSpeech] = useState<string | null>(null);
   const [pendingLeaveNpcId, setPendingLeaveNpcId] = useState<NpcId | null>(null);
   const [topicTurnOffset, setTopicTurnOffset] = useState(0);
@@ -370,6 +370,12 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
     [forageSpots, scene],
   );
   const availableCount = sceneSpots.filter((s) => s.available).length;
+
+  const sceneDecorSpots = useMemo(
+    () => decorForageSpots.filter((s) => s.scene === scene),
+    [decorForageSpots, scene],
+  );
+  const availableDecorCount = sceneDecorSpots.filter((s) => s.available).length;
 
   const scheduleShopDeparture = (targetNpcId: NpcId, speech: string, toastMsg: string) => {
     clearLeaveTimer();
@@ -544,6 +550,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
     npcFactor * npcAspect(npcPortrait) +
     (npc?.portraitImgSecondary ? npcSecondFactor * npcAspect(npc.portraitImgSecondary) : 0);
   const NPC_SLOT = npcWidthUnit + 0.06;
+  const DEFAULT_GATHER_NPC_EQUIV_SLOT = 0.72;
   const roomForSlots = stageSize.w - 2 * dialoguePadX - DIALOGUE_BOX_MIN_W;
   const speakerH = Math.round(
     Math.min(
@@ -552,7 +559,15 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
       roomForSlots / (PLAYER_SLOT + NPC_SLOT),
     ),
   );
+  const gatherSpeakerH = Math.round(
+    Math.min(
+      bigCharH,
+      stageSize.h - 16,
+      roomForSlots / (PLAYER_SLOT + DEFAULT_GATHER_NPC_EQUIV_SLOT),
+    ),
+  );
   const useSidePortrait = isVnDialoguePairActive && stageSize.w >= 900 && speakerH >= 300;
+  const useGatherSidePortrait = isGatheringScene && stageSize.w >= 900 && gatherSpeakerH >= 300;
   const centeredGap =
     (stageSize.w - Math.min(DIALOGUE_BOX_MAX_W, stageSize.w - 2 * dialoguePadX)) / 2;
   // The box keeps the same centred spot for every NPC: room is kept on both sides for a
@@ -562,41 +577,26 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
     Math.round(Math.min(bigCharH, stageSize.h - 16) * PLAYER_SLOT),
     Math.max(dialoguePadX, (stageSize.w - DIALOGUE_BOX_MIN_W) / 2),
   );
+  const gatherSideSlotW = Math.min(
+    Math.round(Math.min(bigCharH, stageSize.h - 16) * GATHER_SPRITE_ASPECT),
+    Math.max(dialoguePadX, (stageSize.w - DIALOGUE_BOX_MIN_W) / 2),
+  );
   const dialoguePadSide = useSidePortrait && centeredGap < sideSlotW ? sideSlotW : dialoguePadX;
-  const dialoguePadLeft = dialoguePadSide;
-  const dialoguePadRight = dialoguePadSide;
+  const dialoguePadLeft = useSidePortrait
+    ? dialoguePadSide
+    : useGatherSidePortrait && gatherSide === 'left' && centeredGap < gatherSideSlotW
+      ? gatherSideSlotW
+      : dialoguePadX;
+  const dialoguePadRight = useSidePortrait
+    ? dialoguePadSide
+    : useGatherSidePortrait && gatherSide === 'right' && centeredGap < gatherSideSlotW
+      ? gatherSideSlotW
+      : dialoguePadX;
   const shiftDialogue = dialoguePadLeft !== dialoguePadX || dialoguePadRight !== dialoguePadX;
   const dialogueInnerW = stageSize.w - dialoguePadLeft - dialoguePadRight;
   const dialogueBoxW = Math.min(DIALOGUE_BOX_MAX_W, dialogueInnerW);
   const dialogueBoxLeft = dialoguePadLeft + (dialogueInnerW - dialogueBoxW) / 2;
   const dialogueBoxRight = dialogueBoxLeft + dialogueBoxW;
-  // Gathering maps: stand the witch on real ground in the painting, scaled to it.
-  const gatherStand = (() => {
-    const spot = GATHER_STAND[scene] ?? { u: 0.2, v: 0.85, h: 0.5 };
-    const k = Math.max(stageSize.w / BACKDROP_W, stageSize.h / BACKDROP_H);
-    const offX = (stageSize.w - BACKDROP_W * k) / 2;
-    const offY = (stageSize.h - BACKDROP_H * k) / 2;
-    let x = offX + spot.u * BACKDROP_W * k;
-    let y = Math.min(offY + spot.v * BACKDROP_H * k, stageSize.h - 6);
-    let h = spot.h * BACKDROP_H * k;
-    let w = h * GATHER_SPRITE_ASPECT;
-    // Feet hidden behind the area card: step out to its side, or up onto the ground above it.
-    const cardTop = stageSize.h - dialogueH - 24;
-    const cardL = dialogueBoxLeft - w * 0.3;
-    const cardR = dialogueBoxRight + w * 0.3;
-    if (y > cardTop && x > cardL && x < cardR) {
-      const toLeft = x < stageSize.w / 2;
-      const sideX = toLeft ? cardL : cardR;
-      if (toLeft ? sideX - w / 2 >= 8 : sideX + w / 2 <= stageSize.w - 8) x = sideX;
-      else y = cardTop - 4;
-    }
-    // Head stays below the top bar.
-    h = Math.max(60, Math.min(h, y - 56));
-    w = h * GATHER_SPRITE_ASPECT;
-    x = Math.min(Math.max(x, w / 2 + 8), stageSize.w - w / 2 - 8);
-    // Face the middle of the map: on the left half look right, on the right half look left.
-    return { x: Math.round(x), y: Math.round(y), h: Math.round(h), faceRight: x < stageSize.w / 2 };
-  })();
 
   // Keep each portrait fully on screen.
   const playerPortraitW = speakerH * PLAYER_SPRITE_ASPECT;
@@ -606,6 +606,12 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
     (dialogueBoxRight + stageSize.w) / 2,
     stageSize.w - npcPortraitW / 2 - 8,
   );
+  const gatherPortraitW = gatherSpeakerH * GATHER_SPRITE_ASPECT;
+  const gatherCenterX =
+    gatherSide === 'left'
+      ? Math.max(dialogueBoxLeft / 2, gatherPortraitW / 2 + 8)
+      : Math.min((dialogueBoxRight + stageSize.w) / 2, stageSize.w - gatherPortraitW / 2 - 8);
+  const gatherStandAboveH = Math.min(bigCharH, roomAboveDialogue);
 
   const collapsedSummaryTitle =
     scene === 'shop' && shopClosed
@@ -615,7 +621,9 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
       : (scene === 'shop' || scene === 'plaza') && npc
         ? (currentLine ? currentLine.speaker : npc.name)
         : activeGatheringMeta
-          ? `${activeGatheringMeta.name} (${availableCount}/${sceneSpots.length} nguyên liệu)`
+          ? `${activeGatheringMeta.name} (${availableCount}/${sceneSpots.length} nguyên liệu${
+              sceneDecorSpots.length > 0 ? ` · ${availableDecorCount} đồ trang trí` : ''
+            })`
           : 'Rừng Sương';
 
   const displayedSpeech = currentLine
@@ -655,6 +663,11 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
           onGoToCarpenterShop={onGoToCarpenterShop}
           onDoneEditing={() => onToggleDecorateShop(false)}
         />
+      )}
+
+      {/* Sparkling dust motes & drifting fireflies inside the apothecary shop */}
+      {scene === 'shop' && (
+        <ShopAmbientEffects timePhase={timePhase} isEditing={isDecoratingShop} />
       )}
 
       {/* Visual Novel Large Left-Right Dialogue Stage (narrow screens: both stand above the box) */}
@@ -782,29 +795,52 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
         </div>
       )}
 
-      {/* Gathering Scenes (All 9 Biomes — Unobstructed Backdrop) */}
-      {isGatheringScene && stageSize.w > 0 && (
+      {/* Gathering Scenes — Witch stands on left or right of the dialogue box at dialogue size */}
+      {isGatheringScene && stageSize.w > 0 && useGatherSidePortrait && (
         <div
-          style={{ left: gatherStand.x, top: gatherStand.y }}
-          className="hidden sm:block absolute z-10 w-max -translate-x-1/2 -translate-y-full pointer-events-none transition-[left,top] duration-300"
+          style={{ left: gatherCenterX }}
+          className="pointer-events-none absolute bottom-0 z-[14] w-max -translate-x-1/2 transition-[left] duration-300"
         >
           <motion.div
-            key={`gather_player_${scene}`}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.48, ease: [0.22, 1, 0.36, 1] }}
+            key={`gather_side_${playerGender}_${gatherSide}`}
+            initial={{ opacity: 0, x: gatherSide === 'left' ? -24 : 24 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
           >
             <CharacterAuraPortrait
-              src={gatherSprite(playerGender, gatherStand.faceRight)}
+              src={gatherSprite(playerGender, gatherSide === 'left')}
               alt="Phù thủy đang hái thuốc"
               heightClass=""
-              heightPx={gatherStand.h}
+              heightPx={gatherSpeakerH}
+              grounded={false}
+            />
+          </motion.div>
+        </div>
+      )}
+      {isGatheringScene && stageSize.w > 0 && !useGatherSidePortrait && (
+        <div
+          style={standAboveDialogue}
+          className={`pointer-events-none absolute inset-x-0 z-[14] mx-auto max-w-6xl px-4 sm:px-10 flex items-end transition-[bottom] duration-300 ${
+            gatherSide === 'left' ? 'justify-start' : 'justify-end'
+          }`}
+        >
+          <motion.div
+            key={`gather_above_${playerGender}_${gatherSide}`}
+            initial={{ opacity: 0, x: gatherSide === 'left' ? -24 : 24 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <CharacterAuraPortrait
+              src={gatherSprite(playerGender, gatherSide === 'left')}
+              alt="Phù thủy đang hái thuốc"
+              heightClass=""
+              heightPx={gatherStandAboveH}
             />
           </motion.div>
         </div>
       )}
       {isGatheringScene && (
-        <div className="relative z-10 mx-auto max-w-6xl h-full pt-4 pb-24 px-4">
+        <div className="relative z-[16] mx-auto max-w-6xl h-full pt-4 pb-24 px-4">
           <div className="relative w-full h-full">
             {sceneSpots.map((spot, idx) => {
               const def = HERBS[spot.herbId];
@@ -859,6 +895,67 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                   </div>
                   <span className="mt-1 rounded-md bg-[#2c221a]/88 px-2 py-0.5 text-[10px] font-semibold text-[#fbf6ec] whitespace-nowrap shadow">
                     {spot.available ? def.name : 'Đã hái'}
+                  </span>
+                </motion.button>
+              );
+            })}
+            {sceneDecorSpots.map((dSpot, idx) => {
+              const def = COLLECTIBLE_DECOR_MAP[dSpot.decorId];
+              if (!def) return null;
+              return (
+                <motion.button
+                  key={dSpot.id}
+                  type="button"
+                  disabled={!dSpot.available}
+                  onClick={() => onHarvestDecorSpot?.(dSpot.id)}
+                  initial={{ opacity: 0, scale: 0.72, y: 10 }}
+                  animate={{
+                    opacity: dSpot.available ? 1 : 0.28,
+                    scale: dSpot.available ? 1 : 0.86,
+                    y: 0,
+                  }}
+                  whileHover={dSpot.available ? { scale: 1.12, y: -4 } : undefined}
+                  whileTap={dSpot.available ? { scale: 0.92 } : undefined}
+                  transition={{
+                    duration: 0.36,
+                    delay: (sceneSpots.length + idx) * 0.035,
+                    ease: [0.22, 1, 0.36, 1],
+                  }}
+                  style={{
+                    left: `${dSpot.xPercent}%`,
+                    top: `${dSpot.yPercent}%`,
+                  }}
+                  className={`absolute -translate-x-1/2 -translate-y-1/2 group flex flex-col items-center ${
+                    dSpot.available ? 'cursor-pointer' : 'cursor-default'
+                  }`}
+                  title={
+                    dSpot.available
+                      ? `Nhặt ${def.name} (Đồ trang trí tiệm miễn phí — không dùng nấu thuốc)`
+                      : 'Đã thu thập'
+                  }
+                >
+                  <div
+                    className={`relative rounded-2xl border p-2 shadow-md transition-colors duration-200 ${
+                      dSpot.available
+                        ? 'border-[#2f6f4e]/85 bg-[#f0fdf4]/95 group-hover:border-[#166534] group-hover:bg-white shadow-[0_0_12px_rgba(47,111,78,0.22)]'
+                        : 'border-dashed border-[#bfa98a] bg-[#f3ead8]/50'
+                    }`}
+                  >
+                    <img
+                      src={def.img}
+                      alt={def.name}
+                      referrerPolicy="no-referrer"
+                      className="w-[42px] h-[42px] object-contain"
+                      draggable={false}
+                    />
+                    {dSpot.available && (
+                      <span className="absolute -top-2 -right-2 rounded bg-[#2f6f4e] px-1.5 py-0.5 text-[9px] font-bold text-white shadow">
+                        Trang trí
+                      </span>
+                    )}
+                  </div>
+                  <span className="mt-1 rounded-md bg-[#1f3d2b]/90 px-2 py-0.5 text-[10px] font-semibold text-[#f0fdf4] whitespace-nowrap shadow">
+                    {dSpot.available ? def.name : 'Đã nhặt'}
                   </span>
                 </motion.button>
               );
@@ -1247,6 +1344,15 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                     </span>
                   </div>
                   <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setGatherSide((s) => (s === 'left' ? 'right' : 'left'))}
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#dfd1ba] bg-[#f3ead8] px-2 py-1 text-[11px] font-semibold text-[#47382b] hover:bg-[#e5d8c3] transition-colors cursor-pointer whitespace-nowrap"
+                      title="Đổi vị trí nhân vật sang bên trái hoặc phải hộp thoại"
+                    >
+                      <ArrowLeftRight className="w-3 h-3" />
+                      {gatherSide === 'left' ? 'Bên trái' : 'Bên phải'}
+                    </button>
                     <button
                       type="button"
                       onClick={onOpenForecast}

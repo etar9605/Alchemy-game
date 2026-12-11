@@ -1598,7 +1598,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-xs font-bold text-[#2c221a]">
-                    Kho đồ đã mua ({ownedCatalogDefs.length} loại)
+                    Kho đồ hiện có ({ownedCatalogDefs.length} loại)
                   </span>
                   <button
                     type="button"
@@ -1634,7 +1634,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                   <div className="inline-flex flex-wrap rounded-lg border border-[#dfd1ba] bg-[#f3ead8] p-0.5 text-[11px] font-semibold">
                     {(
                       [
-                        { id: 'all', label: 'Đồ đã mua' },
+                        { id: 'all', label: 'Tất cả' },
                         { id: 'furniture', label: 'Nội thất' },
                         { id: 'decor', label: 'Trang trí' },
                         { id: 'tool', label: 'Dụng cụ' },
@@ -1709,7 +1709,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                     )
                   ) : filteredOwnedCatalog.length === 0 ? (
                     <div className="w-full py-3 text-center text-xs text-[#6d5a47]">
-                      Bạn chưa mua món nào trong mục này — hãy ghé <strong>Tiệm Mộc của Bác Bá Tùng</strong> để sắm thêm nội thất!
+                      Bạn chưa có món nào trong mục này — hãy ghé <strong>Tiệm Mộc của Bác Bá Tùng</strong> hoặc ra rừng thu thập thêm cành hoa, dây leo miễn phí!
                     </div>
                   ) : (
                     filteredOwnedCatalog.map((def) => {
@@ -1739,7 +1739,9 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                           title={
                             avail > 0
                               ? `Kéo hoặc nhấn để đặt ${def.name} (Còn ${avail}/${totalOwned})`
-                              : `${def.name} đã đặt hết (${totalOwned}/${totalOwned}) — Mua thêm tại Tiệm Mộc`
+                              : `${def.name} đã đặt hết (${totalOwned}/${totalOwned}) — ${
+                                  def.collectibleOnly ? 'Nhặt thêm ngoài rừng' : 'Mua thêm tại Tiệm Mộc'
+                                }`
                           }
                         >
                           <span

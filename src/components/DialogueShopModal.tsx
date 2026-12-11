@@ -381,7 +381,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5 text-xs font-bold text-[#2c221a]">
                         <Hammer className="w-4 h-4 text-[#b45309]" />
-                        Đặt Mua Đồ Nội Thất &amp; Trang Trí Tiệm ({SHOP_DECOR_CATALOG.length} món)
+                        Đặt Mua Đồ Nội Thất &amp; Trang Trí Tiệm ({SHOP_DECOR_CATALOG.filter((d) => !d.collectibleOnly).length} món)
                       </div>
                       <div className="relative min-w-[160px] flex-1 max-w-[220px]">
                         <Search className="w-3.5 h-3.5 text-[#7c6955] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -422,6 +422,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-72 overflow-y-auto pr-1">
                       {SHOP_DECOR_CATALOG.filter((d) => {
+                        if (d.collectibleOnly) return false;
                         if (furnitureCat !== 'all' && d.category !== furnitureCat) return false;
                         const q = furnitureSearch.trim().toLowerCase();
                         return !q || d.name.toLowerCase().includes(q);

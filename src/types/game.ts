@@ -835,6 +835,10 @@ export interface ShopDecorDef {
   category: 'furniture' | 'decor' | 'gear' | 'tool';
   defaultSizePx: number;
   price: number;
+  /** True for natural branches/vines/flowers gathered free outdoors instead of bought at the carpenter. */
+  collectibleOnly?: boolean;
+  /** Biomes where this collectible decor naturally spawns outdoors. */
+  forageBiomes?: GatheringSceneId[];
 }
 
 export interface PlacedShopItem {
@@ -8210,6 +8214,49 @@ export const SHOP_DECOR_CATALOG: ShopDecorDef[] = [
   { id: 'crystal_pendulum', name: 'Con Lắc Pha Lê Cảm Xạ', img: '/assets/sprites/decor_crystal_pendulum.webp', category: 'decor', defaultSizePx: 82, price: 58 },
   { id: 'double_rack', name: 'Kệ Gỗ Hai Tầng Treo Tường', img: '/assets/sprites/decor_double_rack.webp', category: 'furniture', defaultSizePx: 112, price: 46 },
   { id: 'butter_churn', name: 'Thùng Gỗ Khuấy Bơ & Thảo Mộc', img: '/assets/sprites/decor_butter_churn.webp', category: 'tool', defaultSizePx: 86, price: 38 },
+  { id: 'book_red_moon', name: 'Sách Phép Bìa Đỏ', img: '/assets/sprites/decor_book_red_moon.webp', category: 'decor', defaultSizePx: 64, price: 22 },
+  { id: 'book_green_leaf', name: 'Sách Thảo Mộc Bìa Xanh', img: '/assets/sprites/decor_book_green_leaf.webp', category: 'decor', defaultSizePx: 64, price: 22 },
+  { id: 'book_rune_pair', name: 'Cặp Sách Cổ Ngữ', img: '/assets/sprites/decor_book_rune_pair.webp', category: 'decor', defaultSizePx: 68, price: 30 },
+  { id: 'book_stack_flat', name: 'Chồng Sách Cổ Nằm', img: '/assets/sprites/decor_book_stack_flat.webp', category: 'decor', defaultSizePx: 68, price: 26 },
+  { id: 'ivy_wreath', name: 'Vòng Dây Leo Quả Đỏ', img: '/assets/sprites/decor_ivy_wreath.webp', category: 'decor', defaultSizePx: 84, price: 34 },
+  { id: 'parchment_notes', name: 'Xấp Giấy Công Thức', img: '/assets/sprites/decor_parchment_notes.webp', category: 'tool', defaultSizePx: 68, price: 20 },
+  { id: 'wood_mortar', name: 'Cối Gỗ Giã Thảo Dược', img: '/assets/sprites/decor_wood_mortar.webp', category: 'tool', defaultSizePx: 60, price: 28 },
+  { id: 'honey_jar', name: 'Hũ Mật Ong Rừng', img: '/assets/sprites/decor_honey_jar.webp', category: 'decor', defaultSizePx: 62, price: 26 },
+  { id: 'vintage_scale', name: 'Cân Tiểu Ly Cổ Điển', img: '/assets/sprites/decor_vintage_scale.webp', category: 'tool', defaultSizePx: 68, price: 38 },
+  { id: 'ribbon_scroll', name: 'Cuộn Giấy Buộc Nơ', img: '/assets/sprites/decor_ribbon_scroll.webp', category: 'tool', defaultSizePx: 62, price: 22 },
+  { id: 'brass_censer', name: 'Lư Xông Thảo Dược Đồng', img: '/assets/sprites/decor_brass_censer.webp', category: 'decor', defaultSizePx: 68, price: 44 },
+  { id: 'mushroom_terrarium', name: 'Lồng Kính Nấm Rừng', img: '/assets/sprites/decor_mushroom_terrarium.webp', category: 'decor', defaultSizePx: 76, price: 46 },
+  { id: 'wood_hourglass', name: 'Đồng Hồ Cát Gỗ Cổ', img: '/assets/sprites/decor_wood_hourglass.webp', category: 'tool', defaultSizePx: 64, price: 34 },
+  // Free-foraged botanical shop decor (not potion ingredients, not sold at carpenter)
+  { id: 'branch_dry_slender', name: 'Cành Cây Khô Mảnh', img: '/assets/sprites/decor_branch_dry_slender.webp', category: 'decor', defaultSizePx: 78, price: 0, collectibleOnly: true, forageBiomes: ['forest', 'mine', 'marsh'] },
+  { id: 'branch_birch', name: 'Cành Gỗ Bạch Dương', img: '/assets/sprites/decor_branch_birch.webp', category: 'decor', defaultSizePx: 80, price: 0, collectibleOnly: true, forageBiomes: ['frost_peak', 'forest', 'brook'] },
+  { id: 'branch_gnarled_oak', name: 'Cành Gỗ Sồi Cong', img: '/assets/sprites/decor_branch_gnarled_oak.webp', category: 'decor', defaultSizePx: 80, price: 0, collectibleOnly: true, forageBiomes: ['forest', 'orchard', 'mine'] },
+  { id: 'branch_knotty_wood', name: 'Cành Gỗ Mộc Mắt', img: '/assets/sprites/decor_branch_knotty_wood.webp', category: 'decor', defaultSizePx: 78, price: 0, collectibleOnly: true, forageBiomes: ['forest', 'marsh', 'cavern'] },
+  { id: 'twig_single_leaf', name: 'Cành Lá Xanh Đơn', img: '/assets/sprites/decor_twig_single_leaf.webp', category: 'decor', defaultSizePx: 72, price: 0, collectibleOnly: true, forageBiomes: ['forest', 'meadow', 'brook'] },
+  { id: 'twig_spring_buds', name: 'Cành Chồi Non', img: '/assets/sprites/decor_twig_spring_buds.webp', category: 'decor', defaultSizePx: 72, price: 0, collectibleOnly: true, forageBiomes: ['orchard', 'meadow', 'forest'] },
+  { id: 'twig_serrated_leaf', name: 'Cành Lá Răng Cưa', img: '/assets/sprites/decor_twig_serrated_leaf.webp', category: 'decor', defaultSizePx: 72, price: 0, collectibleOnly: true, forageBiomes: ['forest', 'brook', 'marsh'] },
+  { id: 'twig_four_sprouts', name: 'Cành Non Bốn Lá', img: '/assets/sprites/decor_twig_four_sprouts.webp', category: 'decor', defaultSizePx: 72, price: 0, collectibleOnly: true, forageBiomes: ['meadow', 'orchard', 'brook'] },
+  { id: 'twig_triple_leaf', name: 'Cành Ba Lá Xanh', img: '/assets/sprites/decor_twig_triple_leaf.webp', category: 'decor', defaultSizePx: 74, price: 0, collectibleOnly: true, forageBiomes: ['forest', 'brook', 'orchard'] },
+  { id: 'twig_lush_buds', name: 'Cành Lộc Biếc', img: '/assets/sprites/decor_twig_lush_buds.webp', category: 'decor', defaultSizePx: 74, price: 0, collectibleOnly: true, forageBiomes: ['orchard', 'meadow', 'forest'] },
+  { id: 'twig_wild_hazelnut', name: 'Cành Quả Phỉ Rừng', img: '/assets/sprites/decor_twig_wild_hazelnut.webp', category: 'decor', defaultSizePx: 78, price: 0, collectibleOnly: true, forageBiomes: ['forest', 'orchard', 'frost_peak'] },
+  { id: 'twig_round_leaves', name: 'Cành Lá Tròn Dịu', img: '/assets/sprites/decor_twig_round_leaves.webp', category: 'decor', defaultSizePx: 74, price: 0, collectibleOnly: true, forageBiomes: ['brook', 'meadow', 'harbor'] },
+  { id: 'vine_ivy_curls', name: 'Dây Thường Xuân Mảnh', img: '/assets/sprites/decor_vine_ivy_curls.webp', category: 'decor', defaultSizePx: 80, price: 0, collectibleOnly: true, forageBiomes: ['forest', 'cavern', 'marsh'] },
+  { id: 'vine_spiral_tendril', name: 'Dây Leo Tua Xoắn', img: '/assets/sprites/decor_vine_spiral_tendril.webp', category: 'decor', defaultSizePx: 76, price: 0, collectibleOnly: true, forageBiomes: ['forest', 'orchard', 'brook'] },
+  { id: 'vine_woody_tendril', name: 'Dây Leo Nâu Mảnh', img: '/assets/sprites/decor_vine_woody_tendril.webp', category: 'decor', defaultSizePx: 78, price: 0, collectibleOnly: true, forageBiomes: ['mine', 'cavern', 'marsh'] },
+  { id: 'vine_arched_shoot', name: 'Dây Leo Xanh Cong', img: '/assets/sprites/decor_vine_arched_shoot.webp', category: 'decor', defaultSizePx: 76, price: 0, collectibleOnly: true, forageBiomes: ['brook', 'meadow', 'harbor'] },
+  { id: 'vine_lush_ivy', name: 'Dây Thường Xuân Rậm', img: '/assets/sprites/decor_vine_lush_ivy.webp', category: 'decor', defaultSizePx: 82, price: 0, collectibleOnly: true, forageBiomes: ['forest', 'marsh', 'cavern'] },
+  { id: 'vine_twin_ivy', name: 'Dây Leo Xoắn Hai Lá', img: '/assets/sprites/decor_vine_twin_ivy.webp', category: 'decor', defaultSizePx: 78, price: 0, collectibleOnly: true, forageBiomes: ['brook', 'forest', 'orchard'] },
+  { id: 'vine_forest_bramble', name: 'Dây Leo Lá Chẻ', img: '/assets/sprites/decor_vine_forest_bramble.webp', category: 'decor', defaultSizePx: 80, price: 0, collectibleOnly: true, forageBiomes: ['marsh', 'mine', 'forest'] },
+  { id: 'vine_sprouting_green', name: 'Dây Leo Mầm Biếc', img: '/assets/sprites/decor_vine_sprouting_green.webp', category: 'decor', defaultSizePx: 78, price: 0, collectibleOnly: true, forageBiomes: ['harbor', 'brook', 'meadow'] },
+  { id: 'vine_ivy_branch', name: 'Dây Thường Xuân Bò Ngang', img: '/assets/sprites/decor_vine_ivy_branch.webp', category: 'decor', defaultSizePx: 80, price: 0, collectibleOnly: true, forageBiomes: ['forest', 'brook', 'orchard', 'meadow'] },
+  { id: 'blossom_white_twig', name: 'Cành Hoa Trắng Nhỏ', img: '/assets/sprites/decor_blossom_white_twig.webp', category: 'decor', defaultSizePx: 74, price: 0, collectibleOnly: true, forageBiomes: ['orchard', 'frost_peak', 'meadow'] },
+  { id: 'blossom_pink_twig', name: 'Cành Hoa Đào Hồng', img: '/assets/sprites/decor_blossom_pink_twig.webp', category: 'decor', defaultSizePx: 76, price: 0, collectibleOnly: true, forageBiomes: ['orchard', 'meadow', 'brook'] },
+  { id: 'blossom_violet_twig', name: 'Cành Hoa Tím Biếc', img: '/assets/sprites/decor_blossom_violet_twig.webp', category: 'decor', defaultSizePx: 74, price: 0, collectibleOnly: true, forageBiomes: ['meadow', 'cavern', 'frost_peak'] },
+  { id: 'blossom_amber_twig', name: 'Cành Hoa Vàng Dịu', img: '/assets/sprites/decor_blossom_amber_twig.webp', category: 'decor', defaultSizePx: 74, price: 0, collectibleOnly: true, forageBiomes: ['harbor', 'meadow', 'orchard'] },
+  { id: 'blossom_white_cluster', name: 'Chùm Hoa Mai Trắng', img: '/assets/sprites/decor_blossom_white_cluster.webp', category: 'decor', defaultSizePx: 82, price: 0, collectibleOnly: true, forageBiomes: ['frost_peak', 'orchard', 'brook'] },
+  { id: 'blossom_sakura_cluster', name: 'Chùm Hoa Anh Đào', img: '/assets/sprites/decor_blossom_sakura_cluster.webp', category: 'decor', defaultSizePx: 84, price: 0, collectibleOnly: true, forageBiomes: ['orchard', 'meadow', 'harbor'] },
+  { id: 'blossom_lavender_cluster', name: 'Chùm Hoa Lam Tím', img: '/assets/sprites/decor_blossom_lavender_cluster.webp', category: 'decor', defaultSizePx: 82, price: 0, collectibleOnly: true, forageBiomes: ['meadow', 'frost_peak', 'cavern'] },
+  { id: 'blossom_golden_cluster', name: 'Chùm Hoa Mai Vàng', img: '/assets/sprites/decor_blossom_golden_cluster.webp', category: 'decor', defaultSizePx: 84, price: 0, collectibleOnly: true, forageBiomes: ['harbor', 'orchard', 'meadow'] },
 ];
 
 export const DEFAULT_PLAYER_PLACEMENT: ShopEntityPlacement = {

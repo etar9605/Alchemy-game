@@ -3,6 +3,8 @@ import {
   GatheringSceneId,
   HERBS,
   HerbId,
+  SHOP_DECOR_CATALOG,
+  ShopDecorDef,
   TimePhase,
   getIngredientAcquisition,
   getIngredientMapScene,
@@ -291,6 +293,76 @@ export function getAllScheduledSpots(
   return GATHERING_SCENE_IDS.flatMap((sceneId) =>
     getScheduledSpotsForMap(day, phase, sceneId, hasStarChime, 0),
   );
+}
+
+export interface ScheduledDecorSpot {
+  id: string;
+  scene: GatheringSceneId;
+  decorId: string;
+  xPercent: number;
+  yPercent: number;
+  day: number;
+  phase: TimePhase;
+}
+
+const COLLECTIBLE_DECOR_DEFS: ShopDecorDef[] = SHOP_DECOR_CATALOG.filter(
+  (d) => d.collectibleOnly,
+);
+
+/**
+ * Deterministic free outdoor botanical decor spawns (twigs, branches, vines, flowers).
+ * Uses remaining unused coordinates on each map so they never overlap with herb spots.
+ */
+export function getAllScheduledDecorSpots(
+  day: number,
+  phase: TimePhase,
+  occupiedHerbSpots: { scene: GatheringSceneId; xPercent: number; yPercent: number }[],
+): ScheduledDecorSpot[] {
+  if (COLLECTIBLE_DECOR_DEFS.length === 0) return [];
+
+  return GATHERING_SCENE_IDS.flatMap((sceneId) => {
+    const coords = GATHERING_COORDS[sceneId];
+    const occupied = occupiedHerbSpots.filter((s) => s.scene === sceneId);
+    const freeCoords = coords.filter(
+      (c) => !occupied.some((o) => o.xPercent === c.x && o.yPercent === c.y),
+    );
+    if (freeCoords.length === 0) return [];
+
+    const biomePool = COLLECTIBLE_DECOR_DEFS.filter(
+      (d) => !d.forageBiomes || d.forageBiomes.includes(sceneId),
+    );
+    const pool = biomePool.length > 0 ? biomePool : COLLECTIBLE_DECOR_DEFS;
+
+    const seed = hashString(`decor:${day}:${phase}:${sceneId}`);
+    const rng = makeRng(seed);
+    const count = Math.min(rng() < 0.35 ? 1 : 2, freeCoords.length, pool.length);
+
+    const shuffledCoords = [...freeCoords];
+    for (let i = shuffledCoords.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [shuffledCoords[i], shuffledCoords[j]] = [shuffledCoords[j], shuffledCoords[i]];
+    }
+
+    const shuffledPool = [...pool];
+    for (let i = shuffledPool.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [shuffledPool[i], shuffledPool[j]] = [shuffledPool[j], shuffledPool[i]];
+    }
+
+    return Array.from({ length: count }, (_, idx) => {
+      const def = shuffledPool[idx];
+      const pos = shuffledCoords[idx];
+      return {
+        id: `decor_${sceneId}_d${day}_${phase}_${idx}_${def.id}`,
+        scene: sceneId,
+        decorId: def.id,
+        xPercent: pos.x,
+        yPercent: pos.y,
+        day,
+        phase,
+      };
+    });
+  });
 }
 
 export interface ForecastWindow {

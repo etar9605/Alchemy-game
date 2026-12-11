@@ -315,8 +315,8 @@ export const SceneBackdrop2D: React.FC<SceneBackdrop2DProps> = ({
         </motion.div>
       </AnimatePresence>
 
-      {/* Smoothly drifting ambient particles (fireflies, petals, frost motes, sparkles) */}
-      {(isNight || isDusk || scene !== 'shop') && (
+      {/* Smoothly drifting ambient particles (fireflies, petals, frost motes, sparkles) for outdoor/cavern scenes */}
+      {scene !== 'shop' && (
         <div className="absolute inset-0">
           {AMBIENT_PARTICLES.map((f, i) => (
             <span
