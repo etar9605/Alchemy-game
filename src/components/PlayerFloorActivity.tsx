@@ -4,6 +4,7 @@ import { PlayerGender } from '../types/game';
 import {
   KEEPER_FEET_EXTENT,
   SeatAnchorPoint,
+  SeatStyle,
   getFloorOccupyTopFrac,
 } from '../game/floorFootprints';
 import { PlayerRestState } from '../game/timeSystem';
@@ -64,6 +65,7 @@ export interface FloorSeat {
   zIndex: number;
   anchors: SeatAnchorPoint[];
   floorY: number;
+  seatStyle?: SeatStyle;
   isBed?: boolean;
 }
 
@@ -80,10 +82,14 @@ const FULL_HEIGHT_PCT = 0.64;
 const SWAP_MIN_MS = 9500;
 const SWAP_RANGE_MS = 5000;
 
-// Pixel-verified hip-to-seat underside contact point inside the trimmed sitting sprites
+// Pixel-verified hip-to-seat underside contact points inside the trimmed sitting sprites
 const SIT_HIP_ANCHOR: Record<'female' | 'male', { x: number; y: number }> = {
   female: { x: 0.5, y: 0.645 },
   male: { x: 0.52, y: 0.66 },
+};
+const STOOL_HIP_ANCHOR: Record<'female' | 'male', { x: number; y: number }> = {
+  female: { x: 0.44, y: 0.65 },
+  male: { x: 0.57, y: 0.64 },
 };
 
 // Sitting character is ~80% of standing height (bent thighs shorten vertical height while keeping head/torso 1:1)
@@ -231,7 +237,8 @@ const computeSeatPlacement = (
   const standingH = Math.min(FULL_HEIGHT_MAX_PX, h * FULL_HEIGHT_PCT) * spotDepth(seatFloorPct);
   const sitH = standingH * SIT_HEIGHT_RATIO;
 
-  const hip = SIT_HIP_ANCHOR[gender];
+  const hip =
+    seat.seatStyle === 'stool' ? STOOL_HIP_ANCHOR[gender] : SIT_HIP_ANCHOR[gender];
   const hipXFrac = flipped ? 1 - hip.x : hip.x;
   const hipYFrac = hip.y;
 
@@ -291,11 +298,12 @@ const pickSeatActivity = (
   for (const seat of ctx.seats) {
     const optionsForThisSeat: { seat: FloorSeat; anchorIdx: number; flipped: boolean }[] = [];
     const anchorIndices = shuffled(seat.anchors.map((_, idx) => idx));
-    const flipOrder =
-      seat.decorId === 'wood_bed_angled'
-        ? [Boolean(seat.flipped)]
-        : shuffled([false, true]);
     for (const anchorIdx of anchorIndices) {
+      const anchor = seat.anchors[anchorIdx];
+      const flipOrder =
+        anchor.forceFlip !== undefined
+          ? [anchor.forceFlip !== Boolean(seat.flipped)]
+          : shuffled([false, true]);
       for (const flipped of flipOrder) {
         if (computeSeatPlacement(seat, anchorIdx, ctx, flipped)) {
           optionsForThisSeat.push({ seat, anchorIdx, flipped });
@@ -557,7 +565,11 @@ export const PlayerFloorActivity: React.FC<{
               }}
             />
             <img
-              src={`/assets/sprites/player_${gender}_${activity.pose}.webp`}
+              src={`/assets/sprites/player_${gender}_${
+                placed.seat.seatStyle === 'stool'
+                  ? activity.pose.replace(/^sit_/, 'stool_')
+                  : activity.pose
+              }.webp`}
               alt={poseAlt}
               draggable={false}
               className="relative h-full w-auto max-w-none object-contain"

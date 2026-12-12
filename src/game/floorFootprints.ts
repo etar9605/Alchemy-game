@@ -220,13 +220,23 @@ export interface SeatAnchorPoint {
   x: number;
   /** Vertical seat surface plane inside the item's square box [0..1] where hips rest */
   y: number;
+  /**
+   * Optional forced horizontal flip for the seated character (relative to unflipped furniture;
+   * automatically inverted when the furniture piece itself is flipped) so the flat cloak tail
+   * always rests inward on the mattress/bench rather than sticking out into empty air.
+   */
+  forceFlip?: boolean;
 }
+
+export type SeatStyle = 'stool' | 'wide';
 
 export interface SeatLayoutSpec {
   /** One or more valid sitting spots on this piece (e.g. left/center/right cushion on a bench or bed) */
   anchors: SeatAnchorPoint[];
   /** Vertical floor line of the seat's front legs inside the item's square box [0..1] */
   floorY: number;
+  /** Narrow seats (stools & single chairs) use downward-draping cloak sprites; benches/beds use wide-surface sprites */
+  seatStyle?: SeatStyle;
   /** True for beds (sitting on the mattress edge rather than a chair/bench/stool) */
   isBed?: boolean;
 }
@@ -235,47 +245,54 @@ export const SEAT_LAYOUT: Record<string, SeatLayoutSpec> = {
   wood_chair: {
     anchors: [{ x: 0.49, y: 0.54 }],
     floorY: 0.97,
+    seatStyle: 'stool',
   },
   wood_bench: {
     anchors: [
-      { x: 0.36, y: 0.53 },
+      { x: 0.36, y: 0.53, forceFlip: true },
       { x: 0.51, y: 0.53 },
-      { x: 0.65, y: 0.53 },
+      { x: 0.65, y: 0.53, forceFlip: false },
     ],
     floorY: 0.85,
+    seatStyle: 'wide',
   },
   wood_stool: {
     anchors: [{ x: 0.5, y: 0.15 }],
     floorY: 0.96,
+    seatStyle: 'stool',
   },
   step_stool: {
-    anchors: [{ x: 0.5, y: 0.12 }],
+    anchors: [{ x: 0.5, y: 0.15 }],
     floorY: 0.96,
+    seatStyle: 'stool',
   },
   wood_bed: {
     anchors: [
-      { x: 0.32, y: 0.61 },
-      { x: 0.5, y: 0.61 },
-      { x: 0.68, y: 0.61 },
+      { x: 0.29, y: 0.63, forceFlip: true },
+      { x: 0.5, y: 0.63 },
+      { x: 0.71, y: 0.63, forceFlip: false },
     ],
     floorY: 0.92,
+    seatStyle: 'wide',
     isBed: true,
   },
   wood_bed_front: {
     anchors: [
-      { x: 0.32, y: 0.56 },
-      { x: 0.5, y: 0.56 },
-      { x: 0.68, y: 0.56 },
+      { x: 0.28, y: 0.58, forceFlip: true },
+      { x: 0.5, y: 0.58 },
+      { x: 0.72, y: 0.58, forceFlip: false },
     ],
     floorY: 0.91,
+    seatStyle: 'wide',
     isBed: true,
   },
   wood_bed_angled: {
     anchors: [
-      { x: 0.64, y: 0.48 },
-      { x: 0.46, y: 0.54 },
+      { x: 0.79, y: 0.43, forceFlip: false },
+      { x: 0.35, y: 0.58, forceFlip: true },
     ],
     floorY: 0.84,
+    seatStyle: 'wide',
     isBed: true,
   },
 };

@@ -1648,6 +1648,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
               zIndex: item.zOrder ?? decorZ(item.uid),
               anchors: seatSpec.anchors,
               floorY: seatSpec.floorY,
+              seatStyle: seatSpec.seatStyle,
               isBed: seatSpec.isBed,
             },
           ];
