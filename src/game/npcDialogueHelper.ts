@@ -8,6 +8,32 @@ import {
   TimePhase,
   formatNpcDialogue,
 } from '../types/game';
+import type { RomanceState } from './affection';
+import {
+  BOND_GREETINGS,
+  BOND_WORK_LINES,
+  FAREWELL_CLOSE_TAIL,
+  FAREWELL_FAR,
+  ROMANCE_FAREWELLS,
+  TALK_CLOSERS,
+  TALK_DEFLECT_FAR,
+  TALK_OPENER_FAR,
+  TALK_SOCIAL_FAR,
+  TEA_FAR,
+  firstSentence,
+  getBondStage,
+  getBondTone,
+  type BondStage,
+} from './npcBondLines';
+
+/** How close the player is to this NPC; without it lines read as "quen" (the original wording). */
+export interface BondInfo {
+  points: number;
+  romance?: RomanceState;
+}
+
+const stageOf = (npc: NpcDef, bond?: BondInfo): BondStage =>
+  bond ? getBondStage(npc.id, bond.points, bond.romance) : 'known';
 
 export type ConversationTopic =
   | 'smalltalk_work'
@@ -598,7 +624,17 @@ export function getContextualTimeRemark(
   scene: SceneId,
   day: number,
   playerGender: PlayerGender,
+  bond?: BondInfo,
 ): string {
+  const stage = stageOf(npc, bond);
+  if (stage !== 'known') {
+    const set = BOND_GREETINGS[npc.id];
+    // A stranger only greets; once close the NPC also shares a bit of their day (bond stories included).
+    if (stage === 'far') return formatNpcDialogue(set.far, playerGender, npc.id);
+    const greet = stage === 'romance' && set.romance ? set.romance : set.close;
+    const pool = [...(NPC_TALK_PROFILES[npc.id]?.workLines || []), ...BOND_WORK_LINES[npc.id]];
+    return formatNpcDialogue(`${greet} ${pickBySeed(pool, day)}`, playerGender, npc.id);
+  }
   const phaseNote =
     timePhase === 'MORNING'
       ? 'Sáng sớm không khí trong lành thật, trời còn vương chút sương mát.'
@@ -631,31 +667,56 @@ export function getScriptedTopicReply(
     hasVendorShop: boolean;
     scene: SceneId;
     variantOffset?: number;
+    bond?: BondInfo;
   },
 ): string {
   const profile = NPC_TALK_PROFILES[npc.id];
   const seed = opts.day + opts.scene.length + topic.length + (opts.variantOffset || 0);
+  const stage = stageOf(npc, opts.bond);
+  const tone = getBondTone(npc.id);
+  const isClose = stage === 'close' || stage === 'romance';
+  const closer = () => pickBySeed(TALK_CLOSERS[tone][stage === 'romance' ? 'romance' : 'close'], seed);
 
   let raw = '';
   if (topic === 'smalltalk_work') {
-    raw =
-      profile?.workLines && profile.workLines.length > 0
-        ? pickBySeed(profile.workLines, seed)
+    const bondLines = isClose ? BOND_WORK_LINES[npc.id] : [];
+    const pool = [...(profile?.workLines || []), ...bondLines];
+    const line =
+      pool.length > 0
+        ? pickBySeed(pool, seed)
         : `Dạo này công việc của {ta} ở Làng Sương cũng bận rộn nhưng vui lắm. Mỗi ngày được gặp bà con thân quen qua lại là thấy có thêm động lực rồi.`;
+    if (stage === 'far') {
+      // Open hearts chat anyway; ordinary folk let one sentence slip then change the subject;
+      // guarded folk keep to small talk and say nothing about themselves.
+      raw =
+        tone === 'warm'
+          ? `${pickBySeed(TALK_OPENER_FAR, seed)} ${line}`
+          : tone === 'neutral'
+            ? `${firstSentence(line)} ${pickBySeed(TALK_DEFLECT_FAR, seed)}`
+            : pickBySeed(TALK_SOCIAL_FAR, seed);
+    } else {
+      // Only a story they keep for friends gets the "I don't tell many people" line.
+      raw = bondLines.includes(line) ? `${line} ${closer()}` : line;
+    }
   } else if (topic === 'smalltalk_village') {
     raw =
       profile?.villageLines && profile.villageLines.length > 0
         ? pickBySeed(profile.villageLines, seed)
         : `Nghe mọi người ngoài Quảng Trường kể hôm nay có nhiều mẻ thảo mộc tươi mọc ở quanh Suối Ngọc và Rừng Sương lắm đấy!`;
+    if (stage === 'far' && tone === 'reserved') raw = firstSentence(raw);
   } else if (topic === 'smalltalk_tea') {
     const favName =
       npc.favoritePotions.length > 0 && POTIONS[npc.favoritePotions[0]]
         ? POTIONS[npc.favoritePotions[0]].name
         : 'trà thảo mộc';
-    raw =
-      profile?.teaLines && profile.teaLines.length > 0
-        ? `${pickBySeed(profile.teaLines, seed)} À, {ta} thích nhất là ${favName} đấy!`
-        : `Tách trà ấm này thơm quá! {Ta} đặc biệt thích hương vị dịu của ${favName}, uống vào là thấy thư thái cả buổi.`;
+    if (stage === 'far' && tone !== 'warm') {
+      raw = pickBySeed(TEA_FAR[tone], seed);
+    } else {
+      raw =
+        profile?.teaLines && profile.teaLines.length > 0
+          ? `${pickBySeed(profile.teaLines, seed)} À, {ta} thích nhất là ${favName} đấy!`
+          : `Tách trà ấm này thơm quá! {Ta} đặc biệt thích hương vị dịu của ${favName}, uống vào là thấy thư thái cả buổi.`;
+    }
   } else if (topic === 'smalltalk_lore') {
     const stories = getNpcAllStories(npc);
     const chosen = pickBySeed(stories, seed);
@@ -671,7 +732,10 @@ export function getScriptedTopicReply(
         : `Quanh Rừng Sương nhiều hoa rừng, rễ cây và quả mọng; Suối Ngọc thì nhiều hoa thủy sinh và khoáng thạch; còn vùng Hang Đá hay Đỉnh Tuyết giấu nhiều nguyên liệu hiếm lắm.`);
   } else {
     const farewellPool = profile?.farewells?.length ? profile.farewells : DEFAULT_FAREWELLS;
-    raw = pickBySeed(farewellPool, seed);
+    if (stage === 'far') raw = pickBySeed(FAREWELL_FAR[tone], seed);
+    else if (stage === 'romance' && ROMANCE_FAREWELLS[npc.id]) raw = ROMANCE_FAREWELLS[npc.id]!;
+    else if (isClose) raw = `${pickBySeed(farewellPool, seed)} ${pickBySeed(FAREWELL_CLOSE_TAIL[tone], seed)}`;
+    else raw = pickBySeed(farewellPool, seed);
   }
 
   return formatNpcDialogue(raw, opts.playerGender, npc.id);

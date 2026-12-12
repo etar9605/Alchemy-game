@@ -7,6 +7,7 @@ import { NPC_TALK_PROFILES } from '../src/game/npcDialogueHelper';
 import { NIGHT_EMERGENCY_DEFS } from '../src/game/nightEmergencies';
 import { GUILD_QUEST_DEFS } from '../src/game/guildQuests';
 import { allShopVisitLines } from '../src/game/shopVisit';
+import { BOND_GREETINGS, BOND_WORK_LINES, ROMANCE_FAREWELLS, allSharedBondLines } from '../src/game/npcBondLines';
 
 type Who = 'mc' | 'npc' | 'narr';
 interface Line { id: string; who: Who; speaker: string; text: string }
@@ -32,7 +33,23 @@ const ordered = [...ids.filter((id) => !NPCS[id].isUltraRare), ...ids.filter((id
 const sections: Section[] = ordered.map((id) => {
   const npc = NPCS[id];
   const groups: Group[] = [];
-  groups.push({ title: 'Lời chào', lines: [npcLine(`${id}.greeting`, npc.name, npc.greeting)] });
+  const bondGreet = BOND_GREETINGS[id];
+  groups.push({
+    title: 'Lời chào',
+    lines: [
+      npcLine(`${id}.bond.greeting.far`, `${npc.name} · xa`, bondGreet.far),
+      npcLine(`${id}.greeting`, `${npc.name} · quen`, npc.greeting),
+      npcLine(`${id}.bond.greeting.close`, `${npc.name} · thân`, bondGreet.close),
+      ...(bondGreet.romance ? [npcLine(`${id}.bond.greeting.romance`, `${npc.name} · hẹn hò`, bondGreet.romance)] : []),
+    ],
+  });
+  groups.push({
+    title: 'Chuyện riêng chỉ kể khi thân',
+    lines: BOND_WORK_LINES[id].map((t, i) => npcLine(`${id}.bond.work.${i}`, `${npc.name} · thân`, t)),
+  });
+  if (ROMANCE_FAREWELLS[id]) {
+    groups.push({ title: 'Tạm biệt khi hẹn hò', lines: [npcLine(`${id}.bond.farewell.romance`, `${npc.name} · hẹn hò`, ROMANCE_FAREWELLS[id]!)] });
+  }
 
   npc.stories.forEach((chapter, k) => {
     groups.push({ title: `Cốt truyện · Chương ${k + 1}`, lines: scriptLines(`${id}.stories.${k}`, chapter) });
@@ -150,6 +167,32 @@ sections.unshift({
   name: 'Khách ghé tiệm (chung)',
   role: 'Câu dùng chung cho mọi khách, chọn theo tính cách và độ thân thiết',
   groups: [...visitGroups].map(([title, lines]) => ({ title, lines })),
+});
+
+// Shared everyday lines by closeness and personality (docs/ke-hoach-thoai-than-thiet.md).
+const BOND_GROUPS: Record<string, string> = {
+  openerFar: 'Trò chuyện · xa · người cởi mở mở lời',
+  deflectFar: 'Trò chuyện · xa · người bình thường lỡ kể rồi lảng',
+  socialFar: 'Trò chuyện · xa · người kín đáo chỉ xã giao',
+  closer: 'Trò chuyện · câu kết khi thân và hẹn hò',
+  teaFar: 'Mời trà · xa',
+  farewellFar: 'Tạm biệt · xa',
+  farewellCloseTail: 'Tạm biệt · câu thêm khi thân',
+};
+const BOND_TAG: Record<string, string> = { ...TONE, close: 'thân', romance: 'hẹn hò' };
+const bondGroups = new Map<string, Line[]>();
+for (const l of allSharedBondLines()) {
+  const [head, ...rest] = l.key.split('.');
+  const title = BOND_GROUPS[head] ?? head;
+  const tags = rest.filter((t) => !/^\d+$/.test(t)).map((t) => BOND_TAG[t] ?? t).join(' · ');
+  if (!bondGroups.has(title)) bondGroups.set(title, []);
+  bondGroups.get(title)!.push({ id: `bond.${l.key}`, who: 'npc', speaker: `NPC${tags ? ` · ${tags}` : ''}`, text: l.text });
+}
+sections.unshift({
+  npcId: 'bond_shared',
+  name: 'Trò chuyện theo độ thân (chung)',
+  role: 'Câu dùng chung cho mọi NPC ngoài lúc mua thuốc, chọn theo tính cách và độ thân thiết',
+  groups: [...bondGroups].map(([title, lines]) => ({ title, lines })),
 });
 
 const total = sections.reduce((n, s) => n + s.groups.reduce((m, g) => m + g.lines.length, 0), 0);

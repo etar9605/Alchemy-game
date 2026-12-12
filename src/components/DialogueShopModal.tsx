@@ -174,6 +174,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
   onUpdateShelf,
   onQuickSellFromShelf,
 }) => {
+  const bondOf = (id: NpcId) => ({ points: npcHearts[id] || 0, romance: npcRomance[id] });
   const npcObj = mode === 'npc' && npcId ? NPCS[npcId] : null;
   const hasVendorGoods = Boolean(
     (npcObj?.shopGoods && npcObj.shopGoods.length > 0) || npcObj?.sellsFurniture,
@@ -274,6 +275,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
             hasVendorShop: hasVendorGoods,
             scene,
             variantOffset: topicTurnCount,
+            bond: bondOf(npc.id),
           });
         setStoryGoodbye(goodbye);
         if (leaveTimerRef.current !== null) window.clearTimeout(leaveTimerRef.current);
@@ -806,7 +808,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                       ? soldFeedback
                       : order
                         ? say(order.requestText)
-                        : getContextualTimeRemark(npc, timePhase, scene, day, playerGender)}
+                        : getContextualTimeRemark(npc, timePhase, scene, day, playerGender, bondOf(npc.id))}
                     ”
                   </p>
                   {order && !soldFeedback && (
@@ -1065,6 +1067,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                             hasVendorShop: hasVendorGoods,
                             scene,
                             variantOffset: topicTurnCount,
+                            bond: bondOf(npc.id),
                           }),
                         )
                       }
@@ -1083,6 +1086,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                             hasVendorShop: hasVendorGoods,
                             scene,
                             variantOffset: topicTurnCount,
+                            bond: bondOf(npc.id),
                           }),
                         )
                       }
@@ -1101,6 +1105,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                             hasVendorShop: hasVendorGoods,
                             scene,
                             variantOffset: topicTurnCount,
+                            bond: bondOf(npc.id),
                           }),
                         )
                       }
@@ -1119,6 +1124,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                             hasVendorShop: hasVendorGoods,
                             scene,
                             variantOffset: topicTurnCount,
+                            bond: bondOf(npc.id),
                           }),
                         )
                       }
