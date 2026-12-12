@@ -129,7 +129,7 @@ export const DECOR_FOOTPRINT: Record<string, [number, number, number, number]> =
   hat_cauldron: [0.123, 0.0, 0.877, 1.0],
   levitation_sphere: [0.131, 0.0, 0.869, 1.0],
   wood_bed: [0.005, 0.085, 0.995, 0.92],
-  wood_bed_front: [0.0, 0.081, 1.0, 0.919],
+  wood_bed_front: [0.006, 0.085, 0.994, 0.914],
   wood_bed_angled: [0.0, 0.147, 1.0, 0.853],
 };
 export const CAULDRON_FOOTPRINT: [number, number, number, number] = [0.061, 0.079, 0.943, 0.921];
@@ -297,13 +297,14 @@ export const SEAT_LAYOUT: Record<string, SeatLayoutSpec> = {
   },
 };
 
-export type BedSleepPoseStyle = 'straight' | 'angled_side';
+export type BedSleepPoseStyle = 'straight' | 'side' | 'angled_side';
 
 export const getBedSleepSpriteSrc = (
   gender: 'female' | 'male',
   style: BedSleepPoseStyle,
 ): string => {
   if (style === 'angled_side') return `/assets/sprites/player_${gender}_sleep_angled_side.webp`;
+  if (style === 'side') return `/assets/sprites/player_${gender}_sleep_side.webp`;
   return `/assets/sprites/player_${gender}_sleeping.webp`;
 };
 
@@ -333,26 +334,32 @@ export interface BedSleepLayout {
  */
 export const BED_SLEEP_LAYOUT: Record<string, BedSleepLayout> = {
   // wood_bed (634x640): symmetric front-facing bed, pillow centered (~49%, 25.5%), footboard top ~71.2%
+  // Two poses per gender: on the back, or curled on the side. The MC turns over between them while asleep.
   wood_bed: {
     poses: {
       female: [
-        { style: 'straight', topPct: 14.2, leftPct: 49.0, heightPct: 55.5, rotateDeg: 0, flipWithBed: true, clipBottomPct: 71.2 },
+        { style: 'straight', topPct: 17.0, leftPct: 46.0, heightPct: 50.0, rotateDeg: 0, flipWithBed: true, clipBottomPct: 71.2 },
+        { style: 'side', topPct: 17.5, leftPct: 49.0, heightPct: 49.0, rotateDeg: 0, flipWithBed: true, clipBottomPct: 71.2 },
       ],
       male: [
-        { style: 'straight', topPct: 15.6, leftPct: 49.0, heightPct: 53.5, rotateDeg: 0, flipWithBed: true, clipBottomPct: 71.2 },
+        { style: 'straight', topPct: 17.5, leftPct: 47.0, heightPct: 48.0, rotateDeg: 0, flipWithBed: true, clipBottomPct: 71.2 },
+        { style: 'side', topPct: 17.5, leftPct: 46.0, heightPct: 49.0, rotateDeg: 0, flipWithBed: true, clipBottomPct: 71.2 },
       ],
     },
     zzzTopPct: 6,
     zzzRightPct: 16,
   },
-  // wood_bed_front (836x701): front-facing bed with horizontal headboard & pillow (~62.5%, 24%), footboard top ~65.5%
+  // wood_bed_front (1035x870): front-facing bed seen a little from above, pillow (~61%, 25%),
+  // mattress narrows toward the headboard and leans right, footboard top ~65.5%
   wood_bed_front: {
     poses: {
       female: [
-        { style: 'straight', topPct: 12.2, leftPct: 59.5, heightPct: 53.5, rotateDeg: 3, flipWithBed: true, clipBottomPct: 65.5 },
+        { style: 'straight', topPct: 15.5, leftPct: 56.5, heightPct: 49.0, rotateDeg: 10, flipWithBed: true, clipBottomPct: 65.5 },
+        { style: 'side', topPct: 16.0, leftPct: 50.0, heightPct: 48.0, rotateDeg: 8, flipWithBed: true, clipBottomPct: 65.5 },
       ],
       male: [
-        { style: 'straight', topPct: 14.0, leftPct: 59.5, heightPct: 51.5, rotateDeg: 3, flipWithBed: true, clipBottomPct: 65.5 },
+        { style: 'straight', topPct: 16.0, leftPct: 50.0, heightPct: 46.0, rotateDeg: 10, flipWithBed: true, clipBottomPct: 65.5 },
+        { style: 'side', topPct: 16.0, leftPct: 46.0, heightPct: 48.0, rotateDeg: 8, flipWithBed: true, clipBottomPct: 65.5 },
       ],
     },
     zzzTopPct: 8,
