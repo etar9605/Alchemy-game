@@ -664,7 +664,8 @@ export const PlayerFloorActivity: React.FC<{
 
   return (
     <div ref={boxRef} className="pointer-events-none absolute inset-0">
-      <AnimatePresence mode="wait">{renderContent}</AnimatePresence>
+      {/* Cross-fade: the new pose fades in while the old one fades out, so the keeper never blinks out. */}
+      <AnimatePresence>{renderContent}</AnimatePresence>
     </div>
   );
 };
