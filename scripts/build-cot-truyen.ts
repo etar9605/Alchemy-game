@@ -171,8 +171,14 @@ const html = `<!DOCTYPE html>
 <script>
 const DATA = ${data};
 const KEY = 'cot-truyen-edits-v1';
+// Opened straight from disk this still works in Chrome, Edge and Firefox; if a browser blocks
+// storage, editing and download keep working and the header says edits won't survive a reload.
+let canSave = true;
 let edits = {};
-try { edits = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { edits = {}; }
+try { edits = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { edits = {}; canSave = false; }
+function saveEdits() {
+  try { localStorage.setItem(KEY, JSON.stringify(edits)); } catch { canSave = false; renderNav(); }
+}
 const original = {};
 const content = document.getElementById('content');
 const nav = document.getElementById('nav');
@@ -189,7 +195,9 @@ function renderNav() {
     nav.appendChild(a);
   }
   const all = Object.keys(edits).length;
-  document.getElementById('stat').textContent = all ? all + ' dòng đã sửa' : 'Chưa sửa dòng nào';
+  document.getElementById('stat').textContent =
+    (all ? all + ' dòng đã sửa' : 'Chưa sửa dòng nào') +
+    (canSave ? '' : ' · Trình duyệt chặn lưu: nhớ bấm Tải bản đã sửa trước khi đóng');
 }
 
 for (const sec of DATA) {
@@ -211,7 +219,7 @@ for (const sec of DATA) {
         const v = t.textContent;
         if (v === original[l.id]) delete edits[l.id]; else edits[l.id] = v;
         row.classList.toggle('edited', l.id in edits);
-        localStorage.setItem(KEY, JSON.stringify(edits));
+        saveEdits();
         renderNav();
       });
       row.appendChild(t);
@@ -250,7 +258,9 @@ document.getElementById('download').addEventListener('click', () => {
 document.getElementById('reset').addEventListener('click', () => {
   if (!Object.keys(edits).length) return;
   if (!confirm('Xoá toàn bộ ' + Object.keys(edits).length + ' chỉnh sửa và trả về câu thoại gốc?')) return;
-  edits = {}; localStorage.removeItem(KEY); location.reload();
+  edits = {};
+  try { localStorage.removeItem(KEY); } catch {}
+  location.reload();
 });
 </script>
 </body>
