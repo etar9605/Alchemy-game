@@ -353,6 +353,7 @@ function parseSave(raw: string | null): SaveData | null {
 interface DailySchedule {
   visitors: NpcId[];
   orders: Record<NpcId, number | null>;
+  rarePresent: NpcId[];
 }
 
 /**
@@ -360,11 +361,12 @@ interface DailySchedule {
  * - Not every day brings potion customers (some quiet days have 0–1 visitors, normal days 2–4).
  * - Even among visiting NPCs or villagers in the plaza, only some actually need a potion today;
  *   others simply stop by to chat or trade materials from their stalls.
+ * - Ultra-rare mysterious travelers (Ayinviel, Illiasviel) have a very slim daily appearance chance (~3.5%).
  */
 function generateDailySchedule(isFirstDay = false): DailySchedule {
   const allIds = Object.keys(NPCS) as NpcId[];
-  // Keep Receptionist Thảo Chi stationed at the Guild House desk so entering the Guild always greets her first
-  const visitorPool = allIds.filter((id) => id !== 'thao_chi');
+  // Keep Receptionist Thảo Chi stationed at the Guild House desk and exclude ultra-rare travelers from regular pool
+  const visitorPool = allIds.filter((id) => id !== 'thao_chi' && !NPCS[id].isUltraRare);
   const shuffled = [...visitorPool].sort(() => Math.random() - 0.5);
 
   let visitorCount: number;
@@ -380,12 +382,34 @@ function generateDailySchedule(isFirstDay = false): DailySchedule {
   }
 
   const visitors: NpcId[] = shuffled.slice(0, visitorCount);
+
+  // Roll ultra-rare travelers (~3.5% each on days after Day 1, max 1 ultra-rare per day)
+  const rarePresent: NpcId[] = [];
+  if (!isFirstDay) {
+    const ultraRarePool = allIds.filter((id) => NPCS[id].isUltraRare);
+    const shuffledRare = [...ultraRarePool].sort(() => Math.random() - 0.5);
+    for (const rareId of shuffledRare) {
+      if (Math.random() < 0.035) {
+        rarePresent.push(rareId);
+        // 45% chance the rare traveler visits the shop directly; otherwise appears at their outdoor hangout
+        if (Math.random() < 0.45) {
+          visitors.push(rareId);
+        }
+        break;
+      }
+    }
+  }
+
   const orders = {} as Record<NpcId, number | null>;
 
   allIds.forEach((id) => {
+    if (NPCS[id].isUltraRare && !rarePresent.includes(id)) {
+      orders[id] = null;
+      return;
+    }
     const isShopVisitor = visitors.includes(id);
     // Only ~55% of shop visitors & ~25% of plaza villagers need to buy a potion today
-    const buyChance = isShopVisitor ? 0.55 : 0.25;
+    const buyChance = NPCS[id].isUltraRare ? 0.7 : isShopVisitor ? 0.55 : 0.25;
     if (Math.random() < buyChance) {
       orders[id] = Math.floor(Math.random() * NPCS[id].orders.length);
     } else {
@@ -399,7 +423,7 @@ function generateDailySchedule(isFirstDay = false): DailySchedule {
     orders[first] = 0;
   }
 
-  return { visitors, orders };
+  return { visitors, orders, rarePresent };
 }
 
 export default function App() {
@@ -412,6 +436,7 @@ export default function App() {
   const [scene, setScene] = useState<SceneId>('shop');
   const [initialSchedule] = useState<DailySchedule>(() => generateDailySchedule(true));
   const [dailyShopVisitors, setDailyShopVisitors] = useState<NpcId[]>(initialSchedule.visitors);
+  const [rarePresentNpcs, setRarePresentNpcs] = useState<NpcId[]>(initialSchedule.rarePresent);
   const [npcOrders, setNpcOrders] = useState<Record<NpcId, number | null>>(initialSchedule.orders);
   const [activeNpcId, setActiveNpcId] = useState<NpcId | null>(
     initialSchedule.visitors[0] || null,
@@ -609,24 +634,29 @@ export default function App() {
       setHarvestedSpotIds([]);
       setHarvestedDecorSpotIds([]);
       setDailyShopVisitors(schedule.visitors);
+      setRarePresentNpcs(schedule.rarePresent);
       setNpcOrders(schedule.orders);
       setDepartedNpcs([]);
       setDepartedOutdoorNpcs([]);
       setActiveNpcId(schedule.visitors[0] || null);
       setSave((prev) => ({ ...prev, day: prev.day + 1 }));
 
+      const rareNotice =
+        schedule.rarePresent.length > 0
+          ? ` ✦ Lời đồn hiếm gặp: Hình như ${NPCS[schedule.rarePresent[0]].name} vừa xuất hiện quanh Làng Sương hôm nay!`
+          : '';
       const buyerCount = schedule.visitors.filter((id) => schedule.orders[id] !== null).length;
       if (schedule.visitors.length === 0) {
         showToast(
-          `${isAuto ? 'Trời đã sang' : 'Bình minh'} Ngày ${nextDayNum} (07:00)! Tiệm mở cửa — hôm nay tiệm yên tĩnh, chưa có khách ghé mua thuốc.`,
+          `${isAuto ? 'Trời đã sang' : 'Bình minh'} Ngày ${nextDayNum} (07:00)! Tiệm mở cửa — hôm nay tiệm yên tĩnh, chưa có khách ghé mua thuốc.${rareNotice}`,
         );
       } else if (buyerCount === 0) {
         showToast(
-          `${isAuto ? 'Trời đã sang' : 'Bình minh'} Ngày ${nextDayNum} (07:00)! Tiệm mở cửa — có ${schedule.visitors.length} dân làng ghé tiệm trò chuyện.`,
+          `${isAuto ? 'Trời đã sang' : 'Bình minh'} Ngày ${nextDayNum} (07:00)! Tiệm mở cửa — có ${schedule.visitors.length} dân làng ghé tiệm trò chuyện.${rareNotice}`,
         );
       } else {
         showToast(
-          `${isAuto ? 'Trời đã sang' : 'Bình minh'} Ngày ${nextDayNum} (07:00)! Tiệm mở cửa — có ${schedule.visitors.length} khách ghé tiệm (${buyerCount} khách cần mua thuốc).`,
+          `${isAuto ? 'Trời đã sang' : 'Bình minh'} Ngày ${nextDayNum} (07:00)! Tiệm mở cửa — có ${schedule.visitors.length} khách ghé tiệm (${buyerCount} khách cần mua thuốc).${rareNotice}`,
         );
       }
     },
@@ -862,6 +892,7 @@ export default function App() {
       musicEnabled: false,
     });
     setDailyShopVisitors(schedule.visitors);
+    setRarePresentNpcs(schedule.rarePresent);
     setNpcOrders(schedule.orders);
     setHarvestedSpotIds([]);
     setHarvestedDecorSpotIds([]);
@@ -1945,6 +1976,7 @@ export default function App() {
         const availablePlaza = (Object.keys(NPCS) as NpcId[]).filter(
           (id) =>
             NPCS[id].homeScene !== 'guild' &&
+            (!NPCS[id].isUltraRare || rarePresentNpcs.includes(id)) &&
             !waitingInShop.includes(id) &&
             !departedOutdoorNpcs.includes(id),
         );
@@ -1968,6 +2000,7 @@ export default function App() {
       isDecoratingShop,
       isResting,
       maybeTriggerOutdoorEncounter,
+      rarePresentNpcs,
     ],
   );
 
@@ -2004,6 +2037,7 @@ export default function App() {
       decorForageSpots={decorForageSpots}
       activeNpcId={activeNpcId}
       dailyShopVisitors={dailyShopVisitors}
+      rarePresentNpcs={rarePresentNpcs}
       departedNpcs={departedNpcs}
       departedOutdoorNpcs={departedOutdoorNpcs}
       npcHearts={save.npcHearts}
@@ -2204,6 +2238,7 @@ export default function App() {
                 <NpcDirectoryPanel
                   activeNpcId={activeNpcId}
                   dailyShopVisitors={isShopOpenNow ? dailyShopVisitors : []}
+                  rarePresentNpcs={rarePresentNpcs}
                   departedNpcs={departedNpcs}
                   npcHearts={save.npcHearts}
                   npcStoryIndex={save.npcStoryIndex}

@@ -506,6 +506,82 @@ const NPC_TALK_PROFILES: Partial<Record<NpcId, NpcSmallTalkProfile>> = {
       'Chúc {ban} pha được thật nhiều lọ thuốc Thượng Phẩm! Có việc cần đến phép thuật cứ ghé Hội gọi anh!',
     ],
   },
+  ayinviel: {
+    workLines: [
+      'Đêm qua {ta} ngồi trên mỏm đá nhìn dòng tinh tú dịch chuyển phía trên thung lũng. Màn sương quanh đây dày đặc đến lạ — cứ như có ai cố tình giấu nơi này vậy.',
+      'Viên tinh thể trong chiếc đèn lồng nhỏ của {ta} vừa đổi sang ánh tím nhạt gần Hang Tinh Thể. Chắc sắp có một mạch ma lực nhỏ trỗi dậy.',
+    ],
+    villageLines: [
+      'Dân làng ở đây ít hỏi han chuyện quá khứ người lạ, điều đó khiến {ta} thấy dễ thở hơn mấy thành phố ồn ào nhiều.',
+      'Cô Lyra ngoài Quảng Trường có cặp mắt nhìn sao khá sắc sảo… dù {ta} vẫn giữ khoảng cách để khỏi gây phiền phức cho cô ấy.',
+    ],
+    teaLines: [
+      '…Ấm bất ngờ đấy. {Ban} bỏ thêm chút bạc hà và hoa đêm đúng không? Uống vào đầu óc dịu hẳn tiếng ồn của luồng ma lực.',
+      'Hiếm có ai mời {ta} một tách trà nóng mà không nhìn cặp sừng trên đầu với ánh mắt dè chừng. Cảm ơn {ban}.',
+    ],
+    tipLine: 'Trong Hang Tinh Thể và Đầm Lầy Sương vào buổi tối hay lộ ra bột tinh vân và thảo mộc ánh trăng. Nhưng đừng đi quá sâu khi đèn lồng sắp tắt.',
+    farewells: [
+      'Màn sương sắp chuyển canh rồi, {ta} không nên nán lại một chỗ quá lâu. Bảo trọng nhé, {ban}.',
+      'Khi nào sương đêm gọi tên, biết đâu chúng ta lại tình cờ gặp lại. Tạm biệt.',
+    ],
+  },
+  illiasviel: {
+    workLines: [
+      '{Ta} vừa tra lại lớp dầu chống gỉ cho bao kiếm và chỉnh dây đeo giáp vai trước khi tiếp tục hành trình qua rặng núi.',
+      'Ngựa của {ta} vừa được buộc nghỉ dưới bóng thông ngoài bìa làng; không khí ở đây yên bình đến mức suýt khiến người ta quên mất tiếng chiến trường.',
+    ],
+    villageLines: [
+      'Đội trưởng Garen và chú Thiết Hùng trong Hội đều là những chiến binh dày dạn. Nhìn họ giữ nếp sinh hoạt ở đây làm {ta} thấy yên tâm.',
+      'Cô bé Linnea lúc nãy còn chạy tới buộc một cành hoa nhỏ vào yên ngựa của {ta}… thật là một đứa trẻ can đảm và hiền lành.',
+    ],
+    teaLines: [
+      'Cảm ơn {ban}. Sau những ngày dài chỉ uống nước tuyết tan bên lửa trại, một chén trà thảo mộc ấm thế này thật sự quý giá.',
+      'Tiệm thuốc của {ban} có sự tĩnh lặng rất lạ — ngồi ở đây một lát giống như được đặt thanh kiếm xuống khỏi vai vậy.',
+    ],
+    tipLine: 'Trên Đỉnh Tuyết Sương và trong Hang Quặng Cổ nhiều gió lạnh và đá nhọn, nhưng cũng là nơi sinh trưởng những dược liệu hồi phục mạnh nhất.',
+    farewells: [
+      '{Ta} phải tiếp tục lên đường trước khi dấu vết trên đèo bị tuyết xóa mất. Chúc tiệm thuốc của {ban} luôn bình yên.',
+      'Cảm ơn chén trà ấm và lòng tốt của {ban}. Hữu duyên thiên lý sẽ còn gặp lại.',
+    ],
+  },
+  ba_loc: {
+    workLines: [
+      'Sáng giờ bác mới khui thêm hai bao tải hạt điều rang và bó ớt đỏ khô chở từ cao nguyên nắng gió về, mùi thơm dậy cả một góc Quảng Trường!',
+      'Bánh xe gỗ bên phải hơi kêu cọt kẹt sau chặng đèo đá hôm qua, lát bác nhờ bác Bá Tùng tra thêm chút nhựa thông cho trơn tru.',
+    ],
+    villageLines: [
+      'Làng Sương nhìn nhỏ nhắn thế thôi chứ đồ thủ công với thuốc chữa bệnh ở đây chất lượng lắm! Đoàn khách buôn nào ngang qua cũng hỏi thăm.',
+      'Bác mới chia cho bác Lục Điền ít hạt mắc-ca giống mới xem có trồng hợp khí hậu vườn nắng bên này không.',
+    ],
+    teaLines: [
+      'Khà khà, trà cháu pha có vị hậu ngọt êm ru! Thêm một nhúm đinh hương hay gừng khô nữa là uống suốt cả chặng đường gió rét chẳng ngán!',
+      'Đi khắp nơi uống đủ thứ trà gia vị đậm đặc, về đây uống tách trà thanh tao của cháu mới thấy lòng nhẹ tênh!',
+    ],
+    tipLine: 'Ớt đỏ, đinh hương, nhục đậu khấu, vani đen hay các loại hạt béo phương Nam thì rừng quanh đây không mọc đâu, cháu cứ ghé xe hàng của bác ở Quảng Trường mà lựa!',
+    farewells: [
+      'Thôi bác quay lại trông xe hàng kẻo bà con ra Quảng Trường hỏi mua gia vị! Lúc nào thiếu đồ lạ cứ ới bác nhé!',
+      'Bác đi kiểm lại sổ hàng chuyến kế tiếp đây. Cháu buôn may bán đắt nha haha!',
+    ],
+  },
+  brorin: {
+    workLines: [
+      'Sáng nay chú vừa đánh dấu thêm ba ngách thông hơi mới trong Hang Quặng Cổ vào tấm bản đồ da dê, tránh chỗ đá bở cho đám trẻ trong Hội đỡ sập hầm.',
+      'Cái đèn lồng đồng này theo chú xuống tận tầng đá sâu nhất quê nhà, đổ thêm ít dầu thông là soi rõ từng thớ thạch anh luôn!',
+    ],
+    villageLines: [
+      'Thằng nhóc Lancel hồi sáng đòi cầm thử chiếc cuốc chim của chú, mới nhấc lên đã xuýt xoa nặng quá trời haha!',
+      'Bác Gorm rèn thép chuẩn mực lắm, vừa hàn lại cho chú móc treo đèn bên hông ba lô chắc nịch.',
+    ],
+    teaLines: [
+      'Khà! Ngụm trà nóng trôi xuống bụng làm tan hết cái lạnh ẩm trong xương khớp sau mấy tiếng chui hang đá!',
+      'Chú ít khi khen đồ uống ngọt, nhưng trà thảo mộc nhà cháu có mùi đất rừng rất thật, uống vào tỉnh táo mà không gắt!',
+    ],
+    tipLine: 'Khoáng thạch, quặng sắt, hổ phách với hóa thạch cổ toàn giấu mình ở tầng đá sâu trong Hang Quặng và Hang Tinh Thể. Nhớ mang đèn sáng và thuốc ấm người trước khi xuống!',
+    farewells: [
+      'Thôi chú vác ba lô về sảnh Hội xem bảng ủy thác với cô Thảo Chi đây. Cháu giữ lửa vạc cho đều nhé!',
+      'Khi nào có chuyến khảo sát hang đá nào hóc búa, cứ gọi chú một tiếng là xong ngay!',
+    ],
+  },
 };
 
 export function getNpcAllStories(npc: NpcDef): NpcStoryLine[][] {

@@ -333,42 +333,42 @@ export interface BedSleepLayout {
  * and front-facing blankets tuck cleanly behind the horizontal wooden footboard rail.
  */
 export const BED_SLEEP_LAYOUT: Record<string, BedSleepLayout> = {
-  // wood_bed (634x640): symmetric front-facing bed, pillow centered (~49%, 25.5%), footboard top ~71.4%
+  // wood_bed (634x640): symmetric front-facing bed, pillow centered (~49%, 25.5%), footboard top ~71.2%
   wood_bed: {
     poses: {
       female: [
-        { style: 'straight', topPct: 8.0, leftPct: 49, heightPct: 75, rotateDeg: 0, flipWithBed: true, clipBottomPct: 71.4 },
+        { style: 'straight', topPct: 14.2, leftPct: 49.0, heightPct: 55.5, rotateDeg: 0, flipWithBed: true, clipBottomPct: 71.2 },
       ],
       male: [
-        { style: 'straight', topPct: 17.3, leftPct: 49, heightPct: 60.5, rotateDeg: 0, flipWithBed: true, clipBottomPct: 71.4 },
+        { style: 'straight', topPct: 15.6, leftPct: 49.0, heightPct: 53.5, rotateDeg: 0, flipWithBed: true, clipBottomPct: 71.2 },
       ],
     },
     zzzTopPct: 6,
     zzzRightPct: 16,
   },
-  // wood_bed_front (836x701): front-facing bed with slight 3/4 shift, pillow (~62%, 24.5%), footboard top ~65.5%
+  // wood_bed_front (836x701): front-facing bed with slight 3/4 shift, pillow (~62.5%, 24%), footboard top ~65.5%
   wood_bed_front: {
     poses: {
       female: [
-        { style: 'straight', topPct: 6.2, leftPct: 57.2, heightPct: 72, rotateDeg: 13, flipWithBed: true, clipBottomPct: 65.5 },
+        { style: 'straight', topPct: 12.0, leftPct: 57.3, heightPct: 53.5, rotateDeg: 14, flipWithBed: true, clipBottomPct: 65.5 },
       ],
       male: [
-        { style: 'straight', topPct: 15.5, leftPct: 57.2, heightPct: 59, rotateDeg: 13, flipWithBed: true, clipBottomPct: 65.5 },
+        { style: 'straight', topPct: 13.8, leftPct: 57.2, heightPct: 51.5, rotateDeg: 14, flipWithBed: true, clipBottomPct: 65.5 },
       ],
     },
     zzzTopPct: 8,
     zzzRightPct: 14,
   },
-  // wood_bed_angled (918x649): diagonal bed, pillow upper-right (~72.5%, 28.8%), footboard lower-left top ~64%
+  // wood_bed_angled (918x649): diagonal bed, pillow upper-right (~72%, 28%), footboard lower-left top ~64%
   wood_bed_angled: {
     poses: {
       female: [
-        { style: 'angled_back', topPct: 18.8, leftPct: 52.4, heightPct: 49, rotateDeg: 5, flipWithBed: true },
-        { style: 'angled_side', topPct: 20.0, leftPct: 53.8, heightPct: 45.5, rotateDeg: 4, flipWithBed: true },
+        { style: 'angled_back', topPct: 20.2, leftPct: 55.2, heightPct: 43.0, rotateDeg: 4.5, flipWithBed: true },
+        { style: 'angled_side', topPct: 20.6, leftPct: 58.2, heightPct: 38.5, rotateDeg: -1.5, flipWithBed: true },
       ],
       male: [
-        { style: 'angled_back', topPct: 19.0, leftPct: 50.8, heightPct: 49, rotateDeg: 5.5, flipWithBed: true },
-        { style: 'angled_side', topPct: 19.2, leftPct: 52.8, heightPct: 47, rotateDeg: 4, flipWithBed: true },
+        { style: 'angled_back', topPct: 20.2, leftPct: 53.5, heightPct: 44.0, rotateDeg: 5.0, flipWithBed: true },
+        { style: 'angled_side', topPct: 20.4, leftPct: 57.2, heightPct: 39.5, rotateDeg: -1.0, flipWithBed: true },
       ],
     },
     zzzTopPct: 12,

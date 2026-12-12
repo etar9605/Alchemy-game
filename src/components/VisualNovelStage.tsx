@@ -177,6 +177,10 @@ const NPC_SPRITE_HEIGHT: Record<string, number> = {
   npc_axe_warrior: 1.16,
   npc_rogue_twinblade: 1.04,
   npc_young_mage: 1.06,
+  npc_ayinviel: 1.03,
+  npc_illiasviel: 1.08,
+  npc_travel_merchant: 1.12,
+  npc_dwarf_adventurer: 0.84,
 };
 // Width / height of each NPC sprite file, so the portrait gets enough room beside the box.
 const NPC_SPRITE_ASPECT: Record<string, number> = {
@@ -205,6 +209,10 @@ const NPC_SPRITE_ASPECT: Record<string, number> = {
   npc_axe_warrior: 0.645,
   npc_rogue_twinblade: 0.523,
   npc_young_mage: 0.473,
+  npc_ayinviel: 0.543,
+  npc_illiasviel: 0.422,
+  npc_travel_merchant: 0.601,
+  npc_dwarf_adventurer: 0.612,
 };
 const spriteKey = (src?: string) => src?.split('/').pop()?.replace(/\.\w+$/, '') ?? '';
 const npcHeightFactor = (src?: string) => (src ? NPC_SPRITE_HEIGHT[spriteKey(src)] ?? 1.08 : 1);
@@ -231,6 +239,7 @@ interface VisualNovelStageProps {
   decorForageSpots?: DecorForageSpot[];
   activeNpcId: NpcId | null;
   dailyShopVisitors: NpcId[];
+  rarePresentNpcs?: NpcId[];
   departedNpcs: NpcId[];
   departedOutdoorNpcs: NpcId[];
   npcHearts: Record<NpcId, number>;
@@ -288,6 +297,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
   decorForageSpots = [],
   activeNpcId,
   dailyShopVisitors,
+  rarePresentNpcs = [],
   departedNpcs,
   departedOutdoorNpcs,
   npcHearts,
@@ -383,26 +393,28 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
     [dailyShopVisitors, departedNpcs, isNightClosed],
   );
 
-  // Exclude NPCs currently waiting inside the shop so they are never cloned into the plaza or guild
+  // Exclude NPCs currently waiting inside the shop and keep ultra-rare NPCs hidden unless rolled for today
   const guildNpcIds = useMemo(
     () =>
       (Object.keys(NPCS) as NpcId[]).filter(
         (id) =>
           NPCS[id].homeScene === 'guild' &&
+          (!NPCS[id].isUltraRare || rarePresentNpcs.includes(id)) &&
           !waitingShopVisitors.includes(id) &&
           !departedOutdoorNpcs.includes(id),
       ),
-    [waitingShopVisitors, departedOutdoorNpcs],
+    [waitingShopVisitors, departedOutdoorNpcs, rarePresentNpcs],
   );
   const plazaNpcIds = useMemo(
     () =>
       (Object.keys(NPCS) as NpcId[]).filter(
         (id) =>
           NPCS[id].homeScene !== 'guild' &&
+          (!NPCS[id].isUltraRare || rarePresentNpcs.includes(id)) &&
           !waitingShopVisitors.includes(id) &&
           !departedOutdoorNpcs.includes(id),
       ),
-    [waitingShopVisitors, departedOutdoorNpcs],
+    [waitingShopVisitors, departedOutdoorNpcs, rarePresentNpcs],
   );
 
   const emergencyDef = activeNightEmergency
@@ -416,12 +428,14 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
       : scene === 'guild'
         ? activeNpcId &&
           NPCS[activeNpcId]?.homeScene === 'guild' &&
+          (!NPCS[activeNpcId]?.isUltraRare || rarePresentNpcs.includes(activeNpcId)) &&
           !waitingShopVisitors.includes(activeNpcId)
           ? activeNpcId
           : null
         : scene === 'plaza'
           ? activeNpcId &&
             NPCS[activeNpcId]?.homeScene !== 'guild' &&
+            (!NPCS[activeNpcId]?.isUltraRare || rarePresentNpcs.includes(activeNpcId)) &&
             !waitingShopVisitors.includes(activeNpcId)
             ? activeNpcId
             : null
@@ -1498,7 +1512,10 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                       {currentLine ? currentLine.speaker : npc.name}
                     </span>
                     {!isPlayerSpeakingLine && (
-                      <span className="text-[11px] text-[#6d5a47]">{npc.role}</span>
+                      <span className="text-[11px] text-[#6d5a47]">
+                        {npc.role}
+                        {npc.isUltraRare ? ' · Hiếm gặp' : ''}
+                      </span>
                     )}
                     <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#b91c1c] tabular-nums">
                       <Heart className="w-3.5 h-3.5 fill-current" />

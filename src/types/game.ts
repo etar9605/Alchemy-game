@@ -596,7 +596,11 @@ export type NpcId =
   | 'nguyet_linh'
   | 'thiet_hung'
   | 'to_tam'
-  | 'minh_khoi';
+  | 'minh_khoi'
+  | 'ayinviel'
+  | 'illiasviel'
+  | 'ba_loc'
+  | 'brorin';
 
 export type AcquisitionTier = 'easy' | 'medium' | 'rare' | 'npc_shop';
 
@@ -826,6 +830,7 @@ export interface NpcDef {
   orders: NpcOrder[];
   homePos: { x: number; z: number };
   homeScene?: 'plaza' | 'guild';
+  isUltraRare?: boolean;
   shopTitle?: string;
   shopIntro?: string;
   shopGoods?: NpcShopGood[];
@@ -8180,6 +8185,231 @@ export const NPCS: Record<NpcId, NpcDef> = {
       },
     ],
   },
+  ayinviel: {
+    id: 'ayinviel',
+    name: 'Ayinviel',
+    role: 'Thiếu Niên Tiefling Bí Ẩn',
+    spriteKey: 'npc_ayinviel',
+    emblemImg: '/assets/sprites/crys_twin_crystal.webp',
+    emblemName: 'Mảnh Tinh Thể Bóng Đêm',
+    portraitImg: '/assets/sprites/npc_ayinviel.webp',
+    favoritePotions: ['astral_nebula_philter', 'moonlight_mana', 'starlight_elixir', 'midnight_prism_elixir'],
+    greeting: 'À… đừng nhìn cặp sừng trên đầu {ta} lâu quá. Ngửi thấy mùi tinh dầu đêm từ vạc đồng của {ban}, {ta} mới tiện đường tạt qua đây một lát thôi.',
+    homePos: { x: 19.5, z: -3.5 },
+    homeScene: 'plaza',
+    isUltraRare: true,
+    stories: [
+      [
+        { speaker: 'Ayinviel', text: 'Dân ở các thành lớn hay gọi dòng máu như {ta} là hậu duệ bóng đêm, nhưng thật ra phần lớn thời gian {ta} chỉ lang thang tìm những khe nứt tinh tú sót lại.' },
+        { speaker: 'Ayinviel', text: 'Ngôi làng sương mù này có lớp màn linh khí kỳ lạ lắm — nó che giấu tiệm của {ban} khỏi mắt mấy kẻ săn cổ vật ở phương Nam.' },
+        { speaker: 'Bạn', text: 'Cậu đến từ một nơi rất xa sao? Trông bộ áo choàng đó không giống trang phục vùng này.' },
+        { speaker: 'Ayinviel', text: 'Càng ít người biết {ta} đi qua đâu thì càng tốt. Nhưng nếu {ban} cần hỏi về bột tinh vân hay hoa đêm, {ta} sẽ nhớ mặt {ban}.' },
+      ],
+      [
+        { speaker: 'Ayinviel', text: 'Đừng tưởng mấy mỏm pha lê trong hang sâu chỉ là đá vô tri. Có những mảnh giữ lại tiếng vọng ký ức từ hàng trăm năm trước.' },
+        { speaker: 'Ayinviel', text: '{Ta} mang theo chiếc đèn tinh thể xanh này để đo độ lệch của bóng đêm — hễ nó đổi sang sắc tím là {ta} phải lên đường ngay trước bình minh.' },
+      ],
+      [
+        { speaker: 'Ayinviel', text: 'Lạ thật… bình thường các lò giả kim luôn có mùi khét lưu huỳnh rất gắt, nhưng vạc nhà {ban} lại ấm mùi bạc hà và hoa cúc.' },
+        { speaker: 'Ayinviel', text: 'Có lẽ vì thế mà linh hồn của cánh rừng quanh đây mới chịu mở đường cho tiệm thuốc nhỏ này.' },
+      ],
+      [
+        { speaker: 'Ayinviel', text: 'Hẹn ngày khác khi sương đêm phủ dày trở lại, biết đâu {ta} lại ghé qua xem {ban} đã pha được lọ thuốc màu tinh tú nào chưa.' },
+        { speaker: 'Ayinviel', text: 'Nếu ngoài ngõ nghe tiếng chuông gió khẽ rung lúc không có gió, cứ coi như {ta} vừa đi ngang chào {ban} vậy.' },
+      ],
+    ],
+    orders: [
+      {
+        requestText: 'Dòng ma lực đêm nay hơi nhiễu loạn, {ta} cần một lọ Tinh Chất Tinh Vân hoặc Thuốc Ánh Trăng để ổn định ấn ký. {Ban} có sẵn chứ?',
+        acceptedPotions: ['astral_nebula_philter', 'moonlight_mana', 'starlight_elixir', 'midnight_prism_elixir'],
+        rewardBonus: 42,
+        thankYouText: 'Thuần khiết đến bất ngờ… Tay nghề của {ban} không tầm thường chút nào. Cầm lấy chút lộ phí này đi.',
+      },
+    ],
+  },
+  illiasviel: {
+    id: 'illiasviel',
+    name: 'Illiasviel',
+    role: 'Nữ Hiệp Sĩ Vô Danh',
+    spriteKey: 'npc_illiasviel',
+    emblemImg: '/assets/sprites/sword.webp',
+    emblemName: 'Trường Kiếm Bạc Thầm Lặng',
+    portraitImg: '/assets/sprites/npc_illiasviel.webp',
+    favoritePotions: ['sacred_panacea', 'lionheart_potion', 'starvine_healing_draught', 'eight_knight_bastion_tonic'],
+    greeting: '…Chào nhà giả kim. Đừng hỏi tên quân đoàn trên tấm giáp bạc này — {ta} chỉ dừng chân nghỉ ngựa bên bìa làng một khắc rồi lại đi.',
+    homePos: { x: 17.5, z: -2.5 },
+    homeScene: 'guild',
+    isUltraRare: true,
+    stories: [
+      [
+        { speaker: 'Illiasviel', text: 'Bộ giáp này từng theo {ta} qua ba mùa đông trên rặng núi tuyết phía Bắc. Vết chém ở vai trái là kỷ niệm của một lời thề chưa kịp hoàn thành.' },
+        { speaker: 'Illiasviel', text: '{Ta} không còn phụng sự lâu đài nào nữa, chỉ đi tìm dấu vết của người bạn đồng hành cũ mất tích gần vùng sương cổ.' },
+        { speaker: 'Bạn', text: 'Chị có muốn nghỉ lại quán trọ vài hôm không? Đi đường dài một mình nặng giáp thế này vất vả lắm.' },
+        { speaker: 'Illiasviel', text: 'Cảm ơn ý tốt của {ban}. Người mang giáp quen ngủ dưới tán thông hơn nệm êm… nhưng mùi thảo dược trong tiệm {ban} khiến lòng nhẹ đi đôi chút.' },
+      ],
+      [
+        { speaker: 'Illiasviel', text: 'Đội trưởng Garen ở cổng làng có ánh mắt rất giống một sĩ quan tiền tuyến năm xưa. Ông ấy giữ bình yên cho nơi này rất tốt.' },
+        { speaker: 'Illiasviel', text: 'Mong rằng lưỡi kiếm của {ta} sẽ không bao giờ phải kéo những người dân hiền hòa ở Làng Sương vào sóng gió ngoài kia.' },
+      ],
+      [
+        { speaker: 'Illiasviel', text: 'Trên Đỉnh Tuyết Sương, gió rét cắt da nhưng lại có những đóa sen băng nở nguyên vẹn dưới lớp tuyết dày.' },
+        { speaker: 'Illiasviel', text: 'Cũng giống như lời hứa — càng lạnh lẽo và cô độc, người giữ lời càng không được phép gục ngã.' },
+      ],
+      [
+        { speaker: 'Illiasviel', text: 'Rất hiếm khi {ta} quay lại cùng một thị trấn hai lần. Nếu gặp lại giữa màn sương, nghĩa là con đường của {ban} và {ta} vẫn còn duyên giao nhau.' },
+        { speaker: 'Illiasviel', text: 'Hãy bảo trọng, nhà giả kim trẻ. Có một tiệm thuốc sáng đèn thế này là phước lành của cả thung lũng.' },
+      ],
+    ],
+    orders: [
+      {
+        requestText: 'Vết thương cũ từ rặng băng giá lại nhức khi trời trở gió. Tiệm {ban} có Thánh Dược Thần Kỳ hay Thuốc Sư Tử Tâm không?',
+        acceptedPotions: ['sacred_panacea', 'lionheart_potion', 'starvine_healing_draught', 'eight_knight_bastion_tonic'],
+        rewardBonus: 45,
+        thankYouText: 'Dược lực rất ấm và vững… Đa tạ {ban}. Ơn này {ta} xin ghi nhớ.',
+      },
+    ],
+  },
+  ba_loc: {
+    id: 'ba_loc',
+    name: 'Bá Lộc',
+    role: 'Thương Nhân Du Hành Phương Xa',
+    spriteKey: 'npc_travel_merchant',
+    emblemImg: '/assets/sprites/pouch.webp',
+    emblemName: 'Túi Gia Vị Lạc Đà',
+    portraitImg: '/assets/sprites/npc_travel_merchant.webp',
+    favoritePotions: ['winter_spice_caravan', 'roasted_nut_caravan_stamina', 'crimson_chili_spice_tonic', 'cinnamon_honey_cordial'],
+    greeting: 'Haha! Nghe mùi quế hồi thơm lừng bay ra tận cổng làng là {ta} biết ngay tiệm thuốc trứ danh đây rồi! Đoàn xe hàng phương xa của {ta} mới về nhiều gia vị lạ lắm!',
+    homePos: { x: 14.5, z: -2.0 },
+    homeScene: 'plaza',
+    shopTitle: 'Xe Hàng Gia Vị & Đặc Sản Phương Xa',
+    shopIntro: 'Bá Lộc dong xe ngựa qua sa mạc, cảng biển và cao nguyên để gom về những loại hạt bùi, gia vị cay nồng và tinh thể sa mạc hiếm gặp!',
+    shopGoods: [
+      {
+        id: 'baloc_chili',
+        title: 'Ớt Đỏ Khô Cao Nguyên (×2)',
+        cost: 34,
+        iconImg: '/assets/sprites/spice_chili.webp',
+        description: 'Những trái ớt đỏ rực phơi nắng giòn thơm, giữ nhiệt cực tốt cho thuốc sưởi ấm.',
+        harvestNote: 'Hàng đoàn buôn phương Nam — không mọc ở rừng lạnh quanh làng.',
+        rewards: [{ herbId: 'crimson_chili', amount: 2 }],
+      },
+      {
+        id: 'baloc_clove_nutmeg',
+        title: 'Gói Đinh Hương & Nhục Đậu Khấu (×2)',
+        cost: 38,
+        iconImg: '/assets/sprites/spice_clove.webp',
+        description: 'Hai thứ gia vị cổ điển của các đoàn buôn biển, dậy mùi thơm nồng quyến rũ.',
+        harvestNote: 'Thu mua trực tiếp từ tàu hàng viễn dương ngoài cảng xa.',
+        rewards: [
+          { herbId: 'aromatic_clove', amount: 1 },
+          { herbId: 'whole_nutmeg', amount: 1 },
+        ],
+      },
+      {
+        id: 'baloc_vanilla',
+        title: 'Quả Vani Đen Ướp Hương (×2)',
+        cost: 42,
+        iconImg: '/assets/sprites/spice_vanilla.webp',
+        description: 'Vani chín mọng phơi ủ kỹ trong hộp gỗ tuyết tùng, mùi ngọt thanh sang trọng.',
+        harvestNote: 'Đặc sản rừng mưa nhiệt đới do đoàn thương nhân chở về.',
+        rewards: [{ herbId: 'vanilla_pod', amount: 2 }],
+      },
+      {
+        id: 'baloc_exotic_nuts',
+        title: 'Hộp Hạt Bùi Viễn Xứ (Macadamia, Điều, Dẻ Cười)',
+        cost: 46,
+        iconImg: '/assets/sprites/seed_macadamia.webp',
+        description: 'Tuyển chọn hạt béo giòn từ những ốc đảo nắng ấm, rất hợp nấu thuốc hồi thể lực.',
+        harvestNote: 'Đặc sản chỉ bán trên xe hàng du hành của Bá Lộc.',
+        rewards: [
+          { herbId: 'macadamia_nut', amount: 1 },
+          { herbId: 'cashew_nut', amount: 1 },
+          { herbId: 'pistachio_nut', amount: 1 },
+        ],
+      },
+      {
+        id: 'baloc_desert_crystal',
+        title: 'Đá Hoa Hồng Sa Mạc & Hổ Phách Khối',
+        cost: 58,
+        iconImg: '/assets/sprites/crys_desert_rose.webp',
+        description: 'Khoáng thạch kết tinh từ cát nóng sa mạc và nhựa cây hóa thạch lâu năm.',
+        harvestNote: 'Kỳ vật hiếm mà đoàn lữ hành trao đổi được qua đèo cát.',
+        rewards: [
+          { herbId: 'desert_rose', amount: 1 },
+          { herbId: 'amber_cube', amount: 1 },
+        ],
+      },
+    ],
+    stories: [
+      [
+        { speaker: 'Bá Lộc', text: 'Chiếc áo choàng nâu này đã đi qua bảy vương quốc, còn cái bụng tròn của {ta} là minh chứng cho việc thử sạch đặc sản mọi vùng đất!' },
+        { speaker: 'Bá Lộc', text: 'Dù đi tới cảng lớn hay kinh đô tráng lệ, {ta} vẫn mê nhất những mẻ thuốc gia vị ấm nồng của Làng Sương.' },
+        { speaker: 'Bạn', text: 'Đoàn xe của chú chở nhiều hạt và gia vị lạ thật đấy, bảo quản đường dài chắc kỳ công lắm?' },
+        { speaker: 'Bá Lộc', text: 'Bí quyết nằm ở mấy hũ gốm kín hơi và gói hút ẩm thảo mộc đó cháu! Hễ cần thứ gì từ phương xa, cứ chạy ra Quảng Trường tìm xe hàng của {ta}!' },
+      ],
+      [
+        { speaker: 'Bá Lộc', text: 'Một lần qua đèo gió tuyết, xe hàng suýt lật xuống hố sâu. May sao có chú lùn Brorin đang khảo sát đá gần đó vác xà beng ra đỡ bánh xe giúp.' },
+        { speaker: 'Bá Lộc', text: 'Sau bữa đó hai chú cháu kết nghĩa bạn đường luôn, tới giờ gặp ở Làng Sương vẫn chia nhau bình trà gừng nóng!' },
+      ],
+      [
+        { speaker: 'Bá Lộc', text: 'Đừng coi thường mấy hạt điều hay hạt dẻ cười nhỏ xíu! Trong những chuyến đi xuyên sa mạc, nắm hạt rang và ngụm thuốc ấm giữ mạng cho cả đoàn đấy.' },
+        { speaker: 'Bá Lộc', text: '{Ta} đang đặt lão Bá Tùng đóng thêm một ngăn tủ kéo hương liệu ngay trên thùng xe để hàng lúc nào cũng thơm nức.' },
+      ],
+      [
+        { speaker: 'Bá Lộc', text: 'Khách quen ở kinh đô dặn {ta} lần sau quay lại phải mang theo mấy lọ Mật Quế Mật Ong từ Làng Sương. Cháu làm khéo tay thế này, {ta} tin sớm muộn tiệm cháu nổi tiếng khắp cõi!' },
+        { speaker: 'Bá Lộc', text: 'Làm ăn là phải vui vẻ xởi lởi mới có lộc, đúng không cháu haha!' },
+      ],
+    ],
+    orders: [
+      {
+        requestText: 'Chiều nay gió đèo thổi lạnh quá, {ta} thèm một lọ thuốc cay ấm giữ sức chạy xe hàng. Cháu có Trà Gia Vị Mùa Đông hay Thuốc Hạt Rang Hồi Sức không?',
+        acceptedPotions: ['winter_spice_caravan', 'roasted_nut_caravan_stamina', 'crimson_chili_spice_tonic', 'cinnamon_honey_cordial'],
+        rewardBonus: 24,
+        thankYouText: 'Khà khà, uống vào ấm từ đầu tới gót chân luôn! Cháu đúng là tay pha chế vàng của Làng Sương!',
+      },
+    ],
+  },
+  brorin: {
+    id: 'brorin',
+    name: 'Brorin',
+    role: 'Mạo Hiểm Giả Người Lùn',
+    spriteKey: 'npc_dwarf_adventurer',
+    emblemImg: '/assets/sprites/lantern.webp',
+    emblemName: 'Đèn Lồng Khảo Khoáng Cổ',
+    portraitImg: '/assets/sprites/npc_dwarf_adventurer.webp',
+    favoritePotions: ['deep_cave_mineral_brew', 'hearthfire_tonic', 'spiced_ginger_elixir', 'iron_coal_blacksmith_draught'],
+    greeting: 'Hừm! Chiếc đèn lồng cổ trên tay {ta} không nói dối đâu — trong tiệm nhỏ này cất đầy khoáng thạch xịn đúng không, nhà giả kim?',
+    homePos: { x: 18.0, z: -3.0 },
+    homeScene: 'guild',
+    stories: [
+      [
+        { speaker: 'Brorin', text: '{Ta} xuất thân từ gia tộc thợ mỏ Thiết Căn ở dãy núi cực Bắc, nhưng chán cảnh suốt ngày cãi cọ chia vàng trong cung điện đá nên vác ba lô đi lang thang.' },
+        { speaker: 'Brorin', text: 'Từ khi ghé Hội Mạo Hiểm Giả Làng Sương, {ta} mê tít hệ thống Hang Quặng Cổ và Hang Tinh Thể ở đây — mạch đá còn nguyên sơ lắm!' },
+        { speaker: 'Bạn', text: 'Chiếc ba lô sau lưng chú nặng thế mà chú đi xuyên hang núi suốt ngày không mệt ạ?' },
+        { speaker: 'Brorin', text: 'Haha! Xương cốt Người Lùn đúc bằng đá hoa cương mà! Chỉ cần tối về có ngụm thuốc gừng nóng với ánh lửa lò sưởi là sáng mai lại khỏe như vâm!' },
+      ],
+      [
+        { speaker: 'Brorin', text: 'Ông thợ rèn Gorm ngoài làng nhìn vậy mà hiểu cực sâu về thép nguội. Hai ông cháu {ta} hay ngồi bàn chuyện luyện quặng tới khuya mới chịu về.' },
+        { speaker: 'Brorin', text: 'Còn anh chàng Bram thì leo dây giỏi thật, nhưng đọc vân đá cổ để tránh sập hầm thì vẫn phải hỏi kinh nghiệm của {ta}!' },
+      ],
+      [
+        { speaker: 'Brorin', text: 'Trong túi áo khoác dày này {ta} luôn giữ vài viên đá mài, bản đồ vẽ bằng phấn trắng và một mảnh hóa thạch ốc ammonite làm bùa may mắn.' },
+        { speaker: 'Brorin', text: 'Ở dưới lòng đất tối đen, chỉ cần ngọn đèn lồng trên tay còn cháy đều và đồng đội không bỏ nhau, đường nào rồi cũng thông ra ánh sáng.' },
+      ],
+      [
+        { speaker: 'Brorin', text: 'Lúc nào {ban} treo ủy thác vào Hang Quặng hoặc Đỉnh Tuyết mà thiếu người dò đường, cứ gọi tên {ta} ở sảnh Hội!' },
+        { speaker: 'Brorin', text: 'Người Lùn có thể chân ngắn hơn người ta một chút, nhưng bước chân trên vách đá trơn chưa bao giờ trượt một phân nào đâu!' },
+      ],
+    ],
+    orders: [
+      {
+        requestText: 'Sáng giờ chui sâu trong mạch quặng ẩm lạnh quá. Cháu có Dược Hang Sâu Khoáng Thạch hay Thuốc Lửa Ấm không, bán cho {ta} một lọ ấm bụng nào!',
+        acceptedPotions: ['deep_cave_mineral_brew', 'hearthfire_tonic', 'spiced_ginger_elixir', 'iron_coal_blacksmith_draught'],
+        rewardBonus: 23,
+        thankYouText: 'Khà! Ngon và ấm hơn cả rượu lúa mạch quê nhà nữa! Đa tạ cháu nhé!',
+      },
+    ],
+  },
 };
 
 type AddressWord = string | [string, string];
@@ -8214,6 +8444,10 @@ export const NPC_ADDRESS: Record<NpcId, { ta: AddressWord; ban: AddressWord; xun
   thiet_hung: { ta: 'chú', ban: 'cháu', xung: 'cháu', goi: 'chú' },
   to_tam: { ta: 'chị', ban: 'em', xung: 'em', goi: 'chị' },
   minh_khoi: { ta: 'anh', ban: 'em', xung: 'em', goi: 'anh' },
+  ayinviel: { ta: 'tôi', ban: 'bạn', xung: 'mình', goi: 'cậu' },
+  illiasviel: { ta: 'ta', ban: 'bạn', xung: 'tôi', goi: 'cô' },
+  ba_loc: { ta: 'bác', ban: 'cháu', xung: 'cháu', goi: 'bác' },
+  brorin: { ta: 'ta', ban: 'cháu', xung: 'cháu', goi: 'chú' },
 };
 
 const DEFAULT_ADDRESS = { ta: 'tôi', ban: 'bạn', xung: 'mình', goi: 'bạn' } as const;
@@ -8963,6 +9197,10 @@ export const INITIAL_SAVE: SaveData = {
     thiet_hung: 0,
     to_tam: 0,
     minh_khoi: 0,
+    ayinviel: 0,
+    illiasviel: 0,
+    ba_loc: 0,
+    brorin: 0,
   },
   npcStoryDay: {},
   npcStoryIndex: {
@@ -8991,6 +9229,10 @@ export const INITIAL_SAVE: SaveData = {
     thiet_hung: 0,
     to_tam: 0,
     minh_khoi: 0,
+    ayinviel: 0,
+    illiasviel: 0,
+    ba_loc: 0,
+    brorin: 0,
   },
   upgrades: [],
   shopDecor: DEFAULT_SHOP_DECOR,

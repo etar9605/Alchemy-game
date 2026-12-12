@@ -212,6 +212,34 @@ export const NPC_COMMISSION_PROFILES: Record<NpcId, NpcCommissionProfile> = {
     soloComfortBiomes: ['cavern', 'marsh'],
     specialtyNote: 'Dò trường ma lực tinh thể; món cấp cao thường rủ thêm đồng đội.',
   },
+  ayinviel: {
+    preferredBiomes: ['cavern', 'marsh', 'frost_peak'],
+    preferredSubTypes: ['mineral', 'flower', 'fungi'],
+    soloMaxTier: 'rare',
+    soloComfortBiomes: ['cavern', 'marsh', 'frost_peak'],
+    specialtyNote: 'Thông thạo khe nứt linh khí, bụi tinh tú và kỳ thảo bóng đêm.',
+  },
+  illiasviel: {
+    preferredBiomes: ['frost_peak', 'mine', 'cavern', 'forest'],
+    preferredSubTypes: ['mineral', 'flower', 'plant', 'root'],
+    soloMaxTier: 'rare',
+    soloComfortBiomes: ['frost_peak', 'mine', 'cavern', 'forest'],
+    specialtyNote: 'Chiến binh cô độc chinh phục đỉnh băng giá và hang sâu hiểm trở.',
+  },
+  ba_loc: {
+    preferredBiomes: ['harbor', 'orchard', 'meadow'],
+    preferredSubTypes: ['spice', 'seed', 'fruit', 'mineral'],
+    soloMaxTier: 'medium',
+    soloComfortBiomes: ['harbor', 'orchard', 'meadow'],
+    specialtyNote: 'Thu gom gia vị viễn xứ, hạt béo, trái cây nắng và đá sa mạc.',
+  },
+  brorin: {
+    preferredBiomes: ['mine', 'cavern', 'frost_peak'],
+    preferredSubTypes: ['mineral', 'root', 'fungi', 'insect'],
+    soloMaxTier: 'rare',
+    soloComfortBiomes: ['mine', 'cavern', 'frost_peak'],
+    specialtyNote: 'Chuyên gia khảo khoáng tầng sâu, hổ phách và hóa thạch hang đá.',
+  },
 };
 
 /** Guaranteed biome-to-specialist list so every herb always maps to fitting gatherers. */
@@ -221,10 +249,10 @@ const BIOME_FALLBACK_GATHERERS: Record<GatheringSceneId, NpcId[]> = {
   meadow: ['da_huong', 'linnea', 'moc_lan', 'linh_lan', 'thao_chi'],
   orchard: ['huu_dien', 'luc_dien', 'ti_na', 'ba_tung', 'moc_lan'],
   marsh: ['phong_vu', 'nguyet_linh', 'to_tam', 'lyra', 'minh_khoi'],
-  mine: ['gorm', 'thiet_hung', 'garen', 'rowan', 'bram'],
-  cavern: ['bram', 'minh_khoi', 'lyra', 'gorm', 'thiet_hung'],
-  frost_peak: ['tuyet_lan', 'kael', 'bram', 'da_huong', 'lyra'],
-  harbor: ['to_tam', 'lao_thao', 'lyra', 'bram'],
+  mine: ['gorm', 'brorin', 'thiet_hung', 'garen', 'rowan'],
+  cavern: ['bram', 'brorin', 'minh_khoi', 'lyra', 'thiet_hung'],
+  frost_peak: ['tuyet_lan', 'kael', 'bram', 'brorin', 'da_huong'],
+  harbor: ['to_tam', 'lao_thao', 'ba_loc', 'lyra', 'bram'],
 };
 
 const ALL_NPC_IDS = Object.keys(NPCS) as NpcId[];
@@ -272,26 +300,30 @@ function getDirectAffinityScore(npcId: NpcId, herbId: HerbId): number {
   }
 
   // Guild & specialist flavor boosts
-  if (HERBS[herbId].category === 'arcane' && (npcId === 'lyra' || npcId === 'minh_khoi' || npcId === 'nguyet_linh')) {
+  if (HERBS[herbId].category === 'arcane' && (npcId === 'lyra' || npcId === 'minh_khoi' || npcId === 'nguyet_linh' || npcId === 'ayinviel')) {
     score += 2;
   }
-  if (biome === 'harbor' && (npcId === 'to_tam' || npcId === 'lao_thao')) {
+  if (biome === 'harbor' && (npcId === 'to_tam' || npcId === 'lao_thao' || npcId === 'ba_loc')) {
     score += 3;
   }
-  if (acq.tier === 'npc_shop' && (npcId === 'lao_thao' || acq.vendorNpcId === npcId)) {
+  if ((biome === 'mine' || biome === 'cavern') && npcId === 'brorin') {
+    score += 2;
+  }
+  if (acq.tier === 'npc_shop' && (npcId === 'lao_thao' || npcId === 'ba_loc' || acq.vendorNpcId === npcId)) {
     score += 4;
   }
 
   return score;
 }
 
-/** Returns ordered list of NPCs capable of accepting a gathering commission for this herb (2-4 NPCs). */
+/** Returns ordered list of regular NPCs capable of accepting a gathering commission for this herb (2-4 NPCs). */
 export function getGatherersForHerb(herbId: HerbId): NpcId[] {
   const biome = getIngredientMapScene(herbId);
-  const scored = ALL_NPC_IDS.map((npcId) => ({
-    npcId,
-    score: getDirectAffinityScore(npcId, herbId),
-  }))
+  const scored = ALL_NPC_IDS.filter((npcId) => !NPCS[npcId].isUltraRare)
+    .map((npcId) => ({
+      npcId,
+      score: getDirectAffinityScore(npcId, herbId),
+    }))
     .filter((entry) => entry.score >= 3)
     .sort((a, b) => b.score - a.score);
 
@@ -310,8 +342,11 @@ export function getGatherersForHerb(herbId: HerbId): NpcId[] {
 /** Returns all herbs that this specific NPC can be commissioned to gather. */
 export function getNpcCommissionCatalog(npcId: NpcId): HerbId[] {
   const allHerbs = Object.keys(HERBS) as HerbId[];
+  const isUltraRare = Boolean(NPCS[npcId].isUltraRare);
   return allHerbs
-    .filter((herbId) => getGatherersForHerb(herbId).includes(npcId))
+    .filter((herbId) =>
+      isUltraRare ? getDirectAffinityScore(npcId, herbId) >= 3 : getGatherersForHerb(herbId).includes(npcId),
+    )
     .sort((a, b) => {
       const repA = getHerbCommissionReputation(a);
       const repB = getHerbCommissionReputation(b);
