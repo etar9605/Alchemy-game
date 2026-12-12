@@ -1,6 +1,6 @@
 # Kế hoạch: Lời thoại NPC đổi sắc thái theo mức thân thiết và tính cách
 
-> Trạng thái: **bản nháp, chờ duyệt (13/12/2026)**. Chưa sửa code. Các câu thoại mẫu là bản nháp, bạn sửa thoải mái.
+> Trạng thái: **đã làm xong (13/12/2026)**, theo các quyết định ở mục 6. Câu thoại nằm trong `src/game/npcBondLines.ts`, kiểm tra bằng `npx tsx scripts/check-thoai-than-thiet.ts`.
 > Mã xưng hô giữ như cũ: lời NPC dùng `{ta}` (NPC tự xưng), `{ban}` (gọi MC), `{gái|trai}` / `{chị|anh}` theo giới tính MC. Viết hoa chữ đầu (`{Ta}`, `{Ban}`) khi đứng đầu câu.
 
 ---
@@ -147,9 +147,9 @@ Kiểm tra trước khi xong: `npx tsc --noEmit --noUnusedLocals --noUnusedParam
 
 ---
 
-## 6. Câu hỏi chờ bạn quyết
+## 6. Quyết định đã chốt
 
-1. **Ngưỡng ba mức**: dùng lại đúng ngưỡng của khách ghé tiệm (xa dưới 150, thân từ 580) cho thống nhất, hay muốn mức thân bắt đầu sớm hơn, từ Thân thiết 420?
-2. **Lời chào**: viết riêng 3 bản cho từng NPC như mục 3.2 (khoảng 70 câu mới), hay chỉ dùng bảng câu chung theo tính cách cho nhanh?
-3. **Trò chuyện ở mức xa**: người kín đáo và bình thường chỉ nói câu đầu của đoạn, như vậy có hợp không, hay vẫn nói cả đoạn mà chỉ đổi câu mở và câu kết?
-4. **Câu chuyện chỉ kể khi thân**: có thêm 29 câu này không? Thêm thì người chơi có lý do để làm thân, nhưng mình phải viết thêm.
+1. **Ngưỡng ba mức**: giữ như cũ, dùng đúng ngưỡng của khách ghé tiệm (xa dưới 150, thân từ 580).
+2. **Lời chào**: viết riêng cho từng NPC: 29 câu lúc xa, 29 câu lúc thân, 13 câu lúc hẹn hò. Mức quen giữ câu cũ.
+3. **Trò chuyện ở mức xa**: người nồng hậu vẫn kể cả đoạn. Người bình thường lỡ miệng nói câu đầu rồi chuyển chủ đề ngay. Người kín đáo hầu như không kể chuyện mình, chỉ nói vài câu xã giao.
+4. **Câu chuyện chỉ kể khi thân**: có, thêm nhiều nhất có thể: mỗi NPC 3 chuyện (87 câu), chỉ nghe được ở mức thân và hẹn hò. Thêm 13 câu tạm biệt riêng khi hẹn hò.

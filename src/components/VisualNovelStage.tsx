@@ -650,6 +650,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
   const romanceBlocked = Boolean(romancePartner && romancePartner !== currentNpcId);
   const toldStoryToday = currentNpcId ? npcStoryDay[currentNpcId] === day : false;
   const say = (text: string) => formatNpcDialogue(text, playerGender, currentNpcId ?? undefined);
+  const bondOf = (id: NpcId) => ({ points: npcHearts[id] || 0, romance: npcRomance[id] });
 
   const remainingShopCustomers = dailyShopVisitors.filter((id) => !departedNpcs.includes(id));
 
@@ -746,6 +747,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
           hasVendorShop,
           scene,
           variantOffset: topicTurnOffset + 1,
+          bond: bondOf(npc.id),
         });
       scheduleDeparture(
         tellerId,
@@ -792,6 +794,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
       hasVendorShop,
       scene,
       variantOffset: nextOffset,
+      bond: bondOf(npc.id),
     });
 
     if (kind === 'farewell') {
@@ -916,6 +919,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
               hasVendorShop,
               scene,
               variantOffset: topicTurnOffset + 1,
+              bond: bondOf(npc.id),
             }),
         `${npc.name} cảm ơn rồi rời tiệm.`,
       );
@@ -1186,7 +1190,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
             : scene === 'guild' && currentNpcId === 'thao_chi' && npc
               ? say(npc.greeting)
               : npc
-                ? getContextualTimeRemark(npc, timePhase, scene, day, playerGender)
+                ? getContextualTimeRemark(npc, timePhase, scene, day, playerGender, bondOf(npc.id))
                 : '';
 
   return (
