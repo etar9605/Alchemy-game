@@ -130,7 +130,7 @@ export const DECOR_FOOTPRINT: Record<string, [number, number, number, number]> =
   levitation_sphere: [0.131, 0.0, 0.869, 1.0],
   wood_bed: [0.005, 0.085, 0.995, 0.92],
   wood_bed_front: [0.006, 0.085, 0.994, 0.914],
-  wood_bed_angled: [0.0, 0.147, 1.0, 0.853],
+  wood_bed_angled: [0.0, 0.167, 1.0, 0.833],
 };
 export const CAULDRON_FOOTPRINT: [number, number, number, number] = [0.061, 0.079, 0.943, 0.921];
 
@@ -288,10 +288,10 @@ export const SEAT_LAYOUT: Record<string, SeatLayoutSpec> = {
   },
   wood_bed_angled: {
     anchors: [
-      { x: 0.78, y: 0.44, forceFlip: false },
-      { x: 0.34, y: 0.57, forceFlip: true },
+      { x: 0.78, y: 0.43, forceFlip: false },
+      { x: 0.33, y: 0.54, forceFlip: true },
     ],
-    floorY: 0.84,
+    floorY: 0.82,
     seatStyle: 'bed',
     isBed: true,
   },
@@ -368,14 +368,14 @@ export const BED_SLEEP_LAYOUT: Record<string, BedSleepLayout> = {
     zzzTopPct: 8,
     zzzRightPct: 14,
   },
-  // wood_bed_angled (918x649): diagonal bed, pillow upper-right (~72%, 28%), footboard lower-left top ~64%
+  // wood_bed_angled (967x644): diagonal bed, drawn ~3° steeper than the old art; pillow upper-right, footboard lower-left
   wood_bed_angled: {
     poses: {
       female: [
-        { style: 'angled_side', topPct: 19.8, leftPct: 60.5, heightPct: 33.5, rotateDeg: 3.0, flipWithBed: true },
+        { style: 'angled_side', topPct: 18.5, leftPct: 60.8, heightPct: 33.3, rotateDeg: 6.1, flipWithBed: true },
       ],
       male: [
-        { style: 'angled_side', topPct: 19.8, leftPct: 59.8, heightPct: 34.5, rotateDeg: 3.5, flipWithBed: true },
+        { style: 'angled_side', topPct: 18.5, leftPct: 60.1, heightPct: 34.2, rotateDeg: 6.6, flipWithBed: true },
       ],
     },
     zzzTopPct: 12,
