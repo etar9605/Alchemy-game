@@ -20,6 +20,7 @@ import {
   HerbId,
   INITIAL_SAVE,
   NPCS,
+  NpcGatheringCommission,
   NpcId,
   POTION_QUALITY_META,
   PlacedShopItem,
@@ -46,6 +47,7 @@ import {
   normalizePotionQuality,
 } from './types/game';
 import { soundEngine } from './game/audio';
+import { isCommissionDelivered } from './game/npcCommissions';
 import { getAllScheduledDecorSpots, getAllScheduledSpots } from './game/forecast';
 import {
   GUILD_QUEST_DEFS,
@@ -102,7 +104,7 @@ type ActiveModal =
   | { type: 'none' }
   | { type: 'alchemy' }
   | { type: 'counter' }
-  | { type: 'npc'; npcId: NpcId; initialTab?: 'order' | 'shop' | 'story' }
+  | { type: 'npc'; npcId: NpcId; initialTab?: 'order' | 'shop' | 'story' | 'gather'; initialHerbId?: HerbId }
   | { type: 'grimoire'; tab: GrimoireTabId }
   | { type: 'guild'; focusQuestId?: GuildQuestId; initialTab?: 'mine' | 'village' };
 
@@ -325,6 +327,21 @@ function parseSave(raw: string | null): SaveData | null {
           : {},
       completedNightEmergencies: Array.isArray(parsed.completedNightEmergencies)
         ? parsed.completedNightEmergencies.filter((id): id is string => typeof id === 'string')
+        : [],
+      npcGatheringCommissions: Array.isArray(parsed.npcGatheringCommissions)
+        ? parsed.npcGatheringCommissions.filter(
+            (c): c is NpcGatheringCommission =>
+              Boolean(
+                c &&
+                  typeof c.id === 'string' &&
+                  c.npcId in NPCS &&
+                  c.herbId in HERBS &&
+                  typeof c.amount === 'number' &&
+                  c.amount > 0 &&
+                  typeof c.dueDay === 'number' &&
+                  typeof c.dueMinute === 'number',
+              ),
+          )
         : [],
       musicEnabled: parsed.musicEnabled === true,
     };
@@ -645,6 +662,52 @@ export default function App() {
     }, 1000);
     return () => window.clearInterval(id);
   }, [gamePhase, advanceToNextDay, showToast]);
+
+  // Auto-deliver completed NPC gathering commissions when in-game time reaches dueDay/dueMinute
+  useEffect(() => {
+    if (gamePhase !== 'PLAYING') return;
+    const pending = saveRef.current.npcGatheringCommissions || [];
+    if (pending.length === 0) return;
+
+    const ready = pending.filter((c) => isCommissionDelivered(c, save.day, clockMinute));
+    if (ready.length === 0) return;
+
+    const readyIds = new Set(ready.map((c) => c.id));
+    soundEngine.playForage();
+    setSave((prev) => {
+      const currentList = prev.npcGatheringCommissions || [];
+      const toDeliver = currentList.filter((c) => readyIds.has(c.id));
+      if (toDeliver.length === 0) return prev;
+
+      const nextHerbs = { ...prev.herbs };
+      const nextChecks = { ...(prev.notebookChecks || {}) };
+      for (const c of toDeliver) {
+        nextHerbs[c.herbId] = (nextHerbs[c.herbId] || 0) + c.amount;
+        for (const k of Object.keys(nextChecks)) {
+          if (k.endsWith(`:${c.herbId}`) && nextChecks[k] === false) {
+            delete nextChecks[k];
+          }
+        }
+      }
+
+      return {
+        ...prev,
+        herbs: nextHerbs,
+        notebookChecks: nextChecks,
+        npcGatheringCommissions: currentList.filter((c) => !readyIds.has(c.id)),
+      };
+    });
+
+    const summary = ready
+      .map((c) => {
+        const who = c.partnerNpcId
+          ? `${NPCS[c.npcId].name} & ${NPCS[c.partnerNpcId].name}`
+          : NPCS[c.npcId].name;
+        return `${who} giao +${c.amount} ${HERBS[c.herbId].name}`;
+      })
+      .join(' · ');
+    showToast(`Thu thập hoàn tất! ${summary} vào túi giả kim.`);
+  }, [clockMinute, gamePhase, save.day, showToast]);
 
   // Late-Night Emergency Story Event trigger (after-hours exception during 19:00 – 07:00)
   useEffect(() => {
@@ -1194,6 +1257,83 @@ export default function App() {
       setModal({ type: 'npc', npcId, initialTab: 'shop' });
     },
     [dailyShopVisitors, departedNpcs, isShopOpenNow],
+  );
+
+  const handleOpenNpcGather = useCallback(
+    (npcId: NpcId, herbId?: HerbId) => {
+      soundEngine.playTalk();
+      setIsDecoratingShop(false);
+      const isWaitingInShop =
+        isShopOpenNow && dailyShopVisitors.includes(npcId) && !departedNpcs.includes(npcId);
+      const targetLoc: SceneId = isWaitingInShop
+        ? 'shop'
+        : NPCS[npcId]?.homeScene === 'guild'
+          ? 'guild'
+          : 'plaza';
+      if (!isWaitingInShop) {
+        setDepartedOutdoorNpcs((prev) => prev.filter((id) => id !== npcId));
+      }
+      setScene(targetLoc);
+      setActiveNpcId(npcId);
+      setModal({ type: 'npc', npcId, initialTab: 'gather', initialHerbId: herbId });
+    },
+    [dailyShopVisitors, departedNpcs, isShopOpenNow],
+  );
+
+  const handleCreateNpcCommission = useCallback(
+    (params: {
+      npcId: NpcId;
+      partnerNpcId?: NpcId;
+      herbId: HerbId;
+      amount: number;
+      paidGold: number;
+      dueDay: number;
+      dueMinute: number;
+      etaLabel: string;
+      generousPay: boolean;
+    }) => {
+      const current = saveRef.current;
+      if (current.gold < params.paidGold) return;
+      soundEngine.playCoin();
+
+      const newCommission: NpcGatheringCommission = {
+        id: `comm_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        npcId: params.npcId,
+        ...(params.partnerNpcId ? { partnerNpcId: params.partnerNpcId } : {}),
+        herbId: params.herbId,
+        amount: params.amount,
+        paidGold: params.paidGold,
+        createdDay: current.day,
+        createdMinute: clockMinute,
+        dueDay: params.dueDay,
+        dueMinute: params.dueMinute,
+      };
+
+      setSave((prev) => {
+        if (prev.gold < params.paidGold) return prev;
+        const nextHearts = {
+          ...prev.npcHearts,
+          [params.npcId]: (prev.npcHearts[params.npcId] || 0) + 1,
+        };
+        if (params.partnerNpcId && params.generousPay) {
+          nextHearts[params.partnerNpcId] = (prev.npcHearts[params.partnerNpcId] || 0) + 1;
+        }
+        return {
+          ...prev,
+          gold: prev.gold - params.paidGold,
+          npcHearts: nextHearts,
+          npcGatheringCommissions: [...(prev.npcGatheringCommissions || []), newCommission],
+        };
+      });
+
+      const who = params.partnerNpcId
+        ? `${NPCS[params.npcId].name} & ${NPCS[params.partnerNpcId].name}`
+        : NPCS[params.npcId].name;
+      showToast(
+        `Đã nhờ ${who} đi thu thập ${params.amount} ${HERBS[params.herbId].name} (-${params.paidGold} Vàng · Giao: ${params.etaLabel})`,
+      );
+    },
+    [clockMinute, showToast],
   );
 
   const handleNpcLeaveScene = useCallback(
@@ -1918,6 +2058,7 @@ export default function App() {
         soundEngine.playTalk();
         setModal({ type: 'npc', npcId, initialTab });
       }}
+      reputation={save.reputation}
       onAdvanceStory={handleAdvanceStory}
       onOpenGuildHouse={(focusQuestId, initialTab) => {
         soundEngine.playTalk();
@@ -2067,6 +2208,7 @@ export default function App() {
                   npcHearts={save.npcHearts}
                   npcStoryIndex={save.npcStoryIndex}
                   npcOrders={npcOrders}
+                  reputation={save.reputation}
                   onMeetNpc={(npcId, loc) => {
                     if (isDecoratingShop) setIsDecoratingShop(false);
                     const isWaitingInShop =
@@ -2161,11 +2303,14 @@ export default function App() {
           mode={modal.type}
           npcId={modal.type === 'npc' ? modal.npcId : undefined}
           initialNpcTab={modal.type === 'npc' ? modal.initialTab : undefined}
+          initialGatherHerbId={modal.type === 'npc' ? modal.initialHerbId : undefined}
           day={save.day}
+          clockMinute={clockMinute}
           scene={scene}
           timePhase={timePhase}
           playerGender={save.gender}
           gold={save.gold}
+          reputation={save.reputation}
           herbs={save.herbs}
           emptyVials={save.emptyVials}
           emptyVialsByType={save.emptyVialsByType}
@@ -2178,10 +2323,12 @@ export default function App() {
           npcStoryIndex={save.npcStoryIndex}
           npcStoryDay={save.npcStoryDay || {}}
           npcActiveOrders={npcOrders}
+          npcGatheringCommissions={save.npcGatheringCommissions || []}
           onClose={() => setModal({ type: 'none' })}
           onSellPotionToNpc={handleSellPotionToNpc}
           onBuyNpcGood={handleBuyNpcGood}
           onBuyDecor={handleBuyDecor}
+          onCreateNpcCommission={handleCreateNpcCommission}
           onAdvanceStory={handleAdvanceStory}
           onNpcLeaveScene={handleNpcLeaveScene}
           onRewardHeart={handleRewardHeart}
@@ -2202,11 +2349,13 @@ export default function App() {
           timePhase={timePhase}
           playerGender={save.gender}
           gold={save.gold}
+          reputation={save.reputation}
           herbs={save.herbs}
           discoveredPotions={ALL_RECIPE_IDS}
           upgrades={save.upgrades}
           onBuyUpgrade={handleBuyUpgrade}
           onGoToNpcVendor={handleGoToNpcVendor}
+          onOpenNpcGather={handleOpenNpcGather}
           onGoToScene={(nextScene) => {
             soundEngine.playTalk();
             if (isDecoratingShop && nextScene !== 'shop') {

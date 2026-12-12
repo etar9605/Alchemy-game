@@ -37,13 +37,18 @@ import {
   getIngredientSubType,
 } from '../types/game';
 import { TIME_PHASE_VI, getHerbForecast } from '../game/forecast';
+import {
+  evaluateNpcCommission,
+  getGatherersForHerb,
+  getHerbCommissionReputation,
+} from '../game/npcCommissions';
 import { HerbIconSVG, PotionBottleSVG } from './PotionSVG';
 import { soundEngine } from '../game/audio';
 
 const WITCH_BELONGINGS = [
   {
     name: 'Mũ Phù Thủy Bạc',
-    img: '/assets/sprites/witch_hat_silver.webp',
+    img: '/assets/sprites/witch_hat.webp',
     tag: 'Trang phục',
     note: 'Chiếc mũ dạ rộng vành quấn dải băng nâu cài trâm đồng, che nắng che sương mỗi sớm vào rừng.',
   },
@@ -185,11 +190,13 @@ interface GrimoireModalProps {
   timePhase: TimePhase;
   playerGender: PlayerGender;
   gold: number;
+  reputation?: number;
   herbs: Record<HerbId, number>;
   discoveredPotions: PotionId[];
   upgrades: UpgradeId[];
   onBuyUpgrade: (id: UpgradeId) => void;
   onGoToNpcVendor?: (npcId: NpcId) => void;
+  onOpenNpcGather?: (npcId: NpcId, herbId?: HerbId) => void;
   onGoToScene?: (scene: SceneId) => void;
   onClose: () => void;
 }
@@ -200,10 +207,12 @@ export const GrimoireModal: React.FC<GrimoireModalProps> = ({
   timePhase,
   playerGender,
   gold,
+  reputation = 0,
   herbs,
   upgrades,
   onBuyUpgrade,
   onGoToNpcVendor,
+  onOpenNpcGather,
   onGoToScene,
   onClose,
 }) => {
@@ -618,6 +627,9 @@ export const GrimoireModal: React.FC<GrimoireModalProps> = ({
                   const h = HERBS[id];
                   const guide = getIngredientGuide(id);
                   const vendorNpc = guide.vendorNpcId ? NPCS[guide.vendorNpcId] : null;
+                  const gatherers = getGatherersForHerb(id);
+                  const reqRep = getHerbCommissionReputation(id);
+                  const gatherUnlocked = reputation >= reqRep;
                   return (
                     <div
                       key={id}
@@ -659,6 +671,65 @@ export const GrimoireModal: React.FC<GrimoireModalProps> = ({
                             <li key={sIdx}>{step}</li>
                           ))}
                         </ol>
+
+                        <div className="mt-2.5 rounded-lg border border-[#e5d8c3] bg-[#f7f0e2] px-3 py-2 text-[11px]">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-bold text-[#47382b]">Nhờ NPC thu thập:</span>
+                            <span
+                              className={`font-semibold tabular-nums ${
+                                gatherUnlocked ? 'text-[#166534]' : 'text-[#9a3412]'
+                              }`}
+                            >
+                              {gatherUnlocked
+                                ? `Đã mở (≥ ${reqRep} Uy tín)`
+                                : `Cần ${reqRep} Uy tín (hiện có ${reputation})`}
+                            </span>
+                          </div>
+                          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                            {gatherers.map((gNpcId) => {
+                              const gNpc = NPCS[gNpcId];
+                              const quote = evaluateNpcCommission({
+                                npcId: gNpcId,
+                                herbId: id,
+                                amount: 1,
+                                reputation,
+                                npcHearts: 0,
+                                currentDay: day,
+                                currentClockMinute: 420,
+                              });
+                              const pName = quote.partnerNpcId
+                                ? NPCS[quote.partnerNpcId].name
+                                : null;
+                              return gatherUnlocked && onOpenNpcGather ? (
+                                <button
+                                  key={gNpcId}
+                                  type="button"
+                                  onClick={() => onOpenNpcGather(gNpcId, id)}
+                                  className="inline-flex items-center gap-1 rounded-md border border-[#cbb99b] bg-white px-2 py-0.5 text-[11px] font-semibold text-[#2c221a] hover:border-[#5d4677] hover:bg-[#f4effa] transition-colors cursor-pointer"
+                                  title={
+                                    pName
+                                      ? `Nhờ ${gNpc.name} (sẽ rủ thêm ${pName}) · ~${quote.totalGold} Vàng`
+                                      : `Nhờ ${gNpc.name} · ~${quote.totalGold} Vàng`
+                                  }
+                                >
+                                  <span>{gNpc.name}</span>
+                                  {pName && (
+                                    <span className="text-[10px] text-[#5d4677]">(+{pName})</span>
+                                  )}
+                                </button>
+                              ) : (
+                                <span
+                                  key={gNpcId}
+                                  className="inline-flex items-center gap-1 rounded-md border border-[#e5d8c3] bg-white/75 px-2 py-0.5 text-[11px] text-[#6d5a47]"
+                                >
+                                  {!gatherUnlocked && <Lock className="w-2.5 h-2.5" />}
+                                  <span>{gNpc.name}</span>
+                                  {pName && <span className="text-[10px]">(+{pName})</span>}
+                                </span>
+                              );
+                            })}
+                          </div>
+                        </div>
                       </div>
 
                       <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -707,6 +778,9 @@ export const GrimoireModal: React.FC<GrimoireModalProps> = ({
                   const h = HERBS[id];
                   const guide = getIngredientGuide(id);
                   const vendorNpc = guide.vendorNpcId ? NPCS[guide.vendorNpcId] : null;
+                  const gatherers = getGatherersForHerb(id);
+                  const reqRep = getHerbCommissionReputation(id);
+                  const gatherUnlocked = reputation >= reqRep;
                   return (
                     <div
                       key={id}
@@ -733,6 +807,20 @@ export const GrimoireModal: React.FC<GrimoireModalProps> = ({
                         <p className="text-xs text-[#5c4938] mt-1.5 leading-relaxed">
                           {h.description}
                         </p>
+                        <div className="mt-2 rounded-lg bg-[#faf6ee] border border-[#efe5d5] px-2.5 py-1.5 text-[11px] text-[#47382b]">
+                          <div className="flex flex-wrap items-center justify-between gap-1">
+                            <span className="font-semibold">Nhờ thu thập:</span>
+                            <span
+                              className={`text-[10px] font-semibold tabular-nums ${
+                                gatherUnlocked ? 'text-[#166534]' : 'text-[#9a3412]'
+                              }`}
+                            >
+                              {gatherUnlocked
+                                ? `${gatherers.map((nid) => NPCS[nid].name).join(', ')}`
+                                : `Cần ${reqRep} Uy tín (${gatherers.map((nid) => NPCS[nid].name).join(', ')})`}
+                            </span>
+                          </div>
+                        </div>
                         <div className="mt-2 flex flex-wrap items-center gap-2">
                           <button
                             type="button"
@@ -742,6 +830,15 @@ export const GrimoireModal: React.FC<GrimoireModalProps> = ({
                             <Compass className="w-3 h-3" />
                             Xem cách kiếm
                           </button>
+                          {gatherUnlocked && onOpenNpcGather && gatherers[0] && (
+                            <button
+                              type="button"
+                              onClick={() => onOpenNpcGather(gatherers[0], id)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-[#bfa98a] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#2c221a] hover:bg-[#f3ead8] transition-colors cursor-pointer"
+                            >
+                              Nhờ {NPCS[gatherers[0]].name}
+                            </button>
+                          )}
                           {vendorNpc && onGoToNpcVendor && (
                             <button
                               type="button"

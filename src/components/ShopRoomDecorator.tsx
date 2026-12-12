@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowDownToLine,
+  ArrowLeft,
+  ArrowRight,
   ArrowUp,
   ArrowUpToLine,
   Check,
@@ -19,6 +21,7 @@ import {
   RefreshCw,
   RotateCcw,
   RotateCw,
+  Search,
   Shirt,
   Sparkles,
   Trash2,
@@ -196,6 +199,14 @@ function clamp(v: number, min: number, max: number) {
   return Math.max(min, Math.min(max, v));
 }
 
+function normalizeSearchText(text: string): string {
+  return text
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd');
+}
+
 function normalizeAngle(deg: number): number {
   const a = ((((deg + 180) % 360) + 360) % 360) - 180;
   return a === -180 ? 180 : a;
@@ -304,30 +315,6 @@ const SelectionHandles: React.FC<SelectionHandlesProps> = ({
   );
 };
 
-interface LockedBadgeProps {
-  label: string;
-  rotation: number;
-  onUnlock: () => void;
-}
-
-const LockedBadge: React.FC<LockedBadgeProps> = ({ label, rotation, onUnlock }) => (
-  <button
-    type="button"
-    onPointerDown={(e) => e.stopPropagation()}
-    onClick={(e) => {
-      e.stopPropagation();
-      onUnlock();
-    }}
-    style={rotation ? { transform: `rotate(${-rotation}deg)` } : undefined}
-    className="group/lock pointer-events-auto absolute top-1 right-1 z-30 w-6 h-6 rounded-full border border-[#fbbf24] bg-[#2c221a]/90 text-[#fbbf24] shadow-md flex items-center justify-center cursor-pointer hover:bg-[#b45309] hover:text-white hover:scale-110 transition-all"
-    title={`${label} đang khóa — Nhấn để mở khóa`}
-    aria-label={`Mở khóa ${label}`}
-  >
-    <Lock className="w-3 h-3 group-hover/lock:hidden" />
-    <Unlock className="w-3 h-3 hidden group-hover/lock:block" />
-  </button>
-);
-
 export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
   items,
   ownedDecor,
@@ -374,8 +361,12 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
   const [isTrayCollapsed, setIsTrayCollapsed] = useState<boolean>(false);
   const [showLockedMenu, setShowLockedMenu] = useState<boolean>(false);
   const [showLayersPanel, setShowLayersPanel] = useState<boolean>(false);
+  const [layerSearch, setLayerSearch] = useState<string>('');
   const [dragLayerKey, setDragLayerKey] = useState<string | null>(null);
   const [dragOverLayerKey, setDragOverLayerKey] = useState<string | null>(null);
+  const layerListRef = useRef<HTMLDivElement | null>(null);
+  const layerRowRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const selectOriginRef = useRef<'canvas' | 'panel' | 'other'>('other');
   const [editingRackUid, setEditingRackUid] = useState<string | null>(null);
   const [activeRackPart, setActiveRackPart] = useState<CoatRackPart>('cloak');
   const [dragRackPart, setDragRackPart] = useState<{
@@ -474,10 +465,12 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
       setDragNew(null);
       setShowLockedMenu(false);
       setShowLayersPanel(false);
+      setLayerSearch('');
       setDragLayerKey(null);
       setDragOverLayerKey(null);
       setEditingRackUid(null);
       setDragRackPart(null);
+      selectOriginRef.current = 'other';
     } else {
       setInspectedPotionUid(null);
     }
@@ -554,6 +547,8 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
           [field]: {
             ...prev,
             ...patch,
+            xPct: clamp(Math.round((patch.xPct ?? prev.xPct) * 10) / 10, -120, 120),
+            yPct: clamp(Math.round((patch.yPct ?? prev.yPct) * 10) / 10, -120, 120),
             scale: clamp(
               Math.round((patch.scale ?? prev.scale) * 100) / 100,
               0.4,
@@ -915,6 +910,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
     if (!isEditing || isTargetLocked(target)) return;
     e.stopPropagation();
     setShowLockedMenu(false);
+    selectOriginRef.current = 'canvas';
     setSelected(target);
     const rect = stageRef.current?.getBoundingClientRect();
     if (!rect) return;
@@ -937,6 +933,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
     if (!isEditing || isTargetLocked(target)) return;
     e.stopPropagation();
     e.preventDefault();
+    selectOriginRef.current = 'canvas';
     setSelected(target);
     const rect = stageRef.current?.getBoundingClientRect();
     if (!rect) return;
@@ -967,6 +964,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
     if (!isEditing || isTargetLocked(target)) return;
     e.stopPropagation();
     e.preventDefault();
+    selectOriginRef.current = 'canvas';
     setSelected(target);
     const rect = stageRef.current?.getBoundingClientRect();
     if (!rect) return;
@@ -990,6 +988,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
     const x = 22 + ((count * 13) % 56);
     const y = 28 + ((count * 9) % 38);
     onChangeItems([...items, { uid, decorId: def.id, xPercent: x, yPercent: y, scale: 1 }]);
+    selectOriginRef.current = 'canvas';
     setSelected({ kind: 'decor', uid });
   };
 
@@ -1002,6 +1001,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
       ...placedPotions,
       { potionUid: item.uid, xPercent: x, yPercent: y, scale: 1 },
     ]);
+    selectOriginRef.current = 'canvas';
     setSelected({ kind: 'potion', potionUid: item.uid });
   };
 
@@ -1372,6 +1372,27 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
   const canMoveLayerDown = selectedLayerRank > 0;
   const canMoveLayerUp = selectedLayerRank >= 0 && selectedLayerRank < totalLayers - 1;
 
+  // Auto-scroll Layers panel to the unlocked object clicked inside the room space
+  useEffect(() => {
+    if (!isEditing || !showLayersPanel || !selectedLayerKey || !selected) return;
+    if (selectOriginRef.current !== 'canvas') return;
+    selectOriginRef.current = 'other';
+    if (isTargetLockedFromRefs(selected)) return;
+
+    const entry = layerEntries.find((e) => e.key === selectedLayerKey);
+    const q = normalizeSearchText(layerSearch.trim());
+    if (q && entry && !normalizeSearchText(entry.label).includes(q)) {
+      setLayerSearch('');
+    }
+    const rafId = window.requestAnimationFrame(() => {
+      layerRowRefs.current[selectedLayerKey]?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center',
+      });
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [isEditing, showLayersPanel, selectedLayerKey]);
+
   const applyLayerMove = (fromIdx: number, toIdx: number) => {
     const n = layerEntries.length;
     if (n < 2 || fromIdx < 0 || fromIdx >= n || toIdx < 0 || toIdx >= n || fromIdx === toIdx) return;
@@ -1514,36 +1535,62 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
         const sizePx = Math.round(def.defaultSizePx * DECOR_SIZE_MULT * item.scale);
         const rotation = item.rotation ?? 0;
 
+        const isEditingThisRack = isEditing && editingRackUid === item.uid && !isLocked;
+        const showRackClothes =
+          (showFoldedNightClothes && item.uid === coatRackUid) ||
+          (isEditing && item.decorId === 'coat_rack' && (isEditingThisRack || (isSelected && !isLocked)));
+
         return (
           <div
             key={item.uid}
-            onPointerDown={(e) =>
-              startDrag(e, { kind: 'decor', uid: item.uid }, item.xPercent, item.yPercent)
-            }
+            onPointerDown={(e) => {
+              if (isEditingThisRack) {
+                e.stopPropagation();
+                return;
+              }
+              startDrag(e, { kind: 'decor', uid: item.uid }, item.xPercent, item.yPercent);
+            }}
+            onDoubleClick={(e) => {
+              if (isEditing && !isLocked && item.decorId === 'coat_rack') {
+                e.stopPropagation();
+                setEditingRackUid(item.uid);
+              }
+            }}
             style={{
               left: `${item.xPercent}%`,
               top: `${item.yPercent}%`,
               width: `${sizePx}px`,
               height: `${sizePx}px`,
               transform: rotation ? `rotate(${rotation}deg)` : undefined,
-              zIndex: isDragging ? DRAG_Z : (item.zOrder ?? decorZ(item.uid)),
+              zIndex:
+                isDragging || isEditingThisRack
+                  ? DRAG_Z
+                  : (item.zOrder ?? decorZ(item.uid)),
             }}
             className={`absolute -translate-x-1/2 -translate-y-1/2 select-none ${
               isEditing && !isLocked
-                ? 'touch-none cursor-grab active:cursor-grabbing pointer-events-auto rounded-lg'
+                ? `touch-none pointer-events-auto rounded-lg ${
+                    isEditingThisRack ? 'cursor-default' : 'cursor-grab active:cursor-grabbing'
+                  }`
                 : 'pointer-events-none rounded-lg'
             } ${
               isSelected && isLocked
                 ? 'outline-2 outline-dashed outline-[#f59e0b]/85'
                 : isSelected
                   ? 'ring-2 ring-inset ring-[#5d4677] bg-[#fbf6ec]/20'
-                  : isEditing && isLocked
-                    ? 'outline-1 outline-dashed outline-[#f59e0b]/40'
-                    : isEditing
-                      ? 'hover:ring-1 hover:ring-inset hover:ring-[#b45309]/70'
-                      : ''
+                  : isEditing && !isLocked
+                    ? 'hover:ring-1 hover:ring-inset hover:ring-[#b45309]/70'
+                    : ''
             } ${isBusy ? 'opacity-92' : ''}`}
-            title={isEditing ? (isLocked ? `${def.name} (đã khóa)` : `Kéo để di chuyển ${def.name}`) : def.name}
+            title={
+              isEditing
+                ? isLocked
+                  ? def.name
+                  : item.decorId === 'coat_rack'
+                    ? `${def.name} — Nhấn đúp hoặc bấm "Chỉnh mũ & áo treo" để xếp đồ treo`
+                    : `Kéo để di chuyển ${def.name}`
+                : def.name
+            }
           >
             <div
               className={`relative w-full h-full ${
@@ -1577,8 +1624,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                 draggable={false}
               />
               {/* Hanging cloak & witch hat on the standing wooden coat rack (night display & edit preview) */}
-              {((showFoldedNightClothes && item.uid === coatRackUid) ||
-                (isEditing && editingRackUid === item.uid)) && (
+              {showRackClothes && (
                 <div
                   className="pointer-events-none absolute inset-0"
                   style={item.flipped ? { transform: 'scaleX(-1)' } : undefined}
@@ -1586,13 +1632,31 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                   {(['cloak', 'hat'] as const).map((part) => {
                     const meta = COAT_RACK_PART_META[part];
                     const acc = item[meta.field] ?? DEFAULT_RACK_ACCESSORY;
-                    const isPartEditing = isEditing && editingRackUid === item.uid;
+                    const isPartEditing = isEditingThisRack;
                     const isPartActive = isPartEditing && activeRackPart === part;
                     return (
                       <div
                         key={part}
                         onPointerDown={(e) => {
-                          if (!isPartEditing) return;
+                          if (!isEditing || isLocked || !isSelected) return;
+                          if (!isPartEditing) {
+                            e.stopPropagation();
+                            e.preventDefault();
+                            setEditingRackUid(item.uid);
+                            setActiveRackPart(part);
+                            setDragRackPart({
+                              rackUid: item.uid,
+                              part,
+                              startClientX: e.clientX,
+                              startClientY: e.clientY,
+                              startXPct: acc.xPct,
+                              startYPct: acc.yPct,
+                              rackSizePx: Math.max(24, sizePx),
+                              rackRotationDeg: rotation,
+                              rackFlipped: Boolean(item.flipped),
+                            });
+                            return;
+                          }
                           e.stopPropagation();
                           e.preventDefault();
                           setActiveRackPart(part);
@@ -1621,15 +1685,19 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                           isPartEditing
                             ? `pointer-events-auto touch-none cursor-grab active:cursor-grabbing rounded-md ${
                                 isPartActive
-                                  ? 'outline-2 outline-dashed outline-[#fbbf24] bg-[#fbbf24]/12 z-20'
-                                  : 'outline-1 outline-dashed outline-white/55 hover:outline-[#fbbf24]/85 z-10'
+                                  ? 'outline-2 outline-dashed outline-[#fbbf24] bg-[#fbbf24]/15 z-30'
+                                  : 'outline-1 outline-dashed outline-white/60 hover:outline-[#fbbf24]/85 z-20'
                               }`
-                            : 'pointer-events-none'
+                            : isEditing && isSelected && !isLocked
+                              ? 'pointer-events-auto touch-none cursor-pointer z-20 opacity-85 hover:opacity-100 hover:outline-1 hover:outline-dashed hover:outline-[#fbbf24]/80 rounded-md'
+                              : 'pointer-events-none'
                         }`}
                         title={
                           isPartEditing
                             ? `Kéo để đặt vị trí ${meta.label.toLowerCase()} khi ngủ`
-                            : undefined
+                            : isEditing && isSelected && !isLocked
+                              ? `Nhấn hoặc kéo để chỉnh vị trí ${meta.label.toLowerCase()} treo khi ngủ`
+                              : undefined
                         }
                       >
                         <img
@@ -1683,7 +1751,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                       className="w-[78%] h-auto object-contain drop-shadow-[0_3px_4px_rgba(24,16,10,0.34)]"
                     />
                     <img
-                      src="/assets/sprites/witch_hat_silver.webp"
+                      src="/assets/sprites/witch_hat.webp"
                       alt="Mũ phù thủy đặt gọn bên cạnh"
                       referrerPolicy="no-referrer"
                       draggable={false}
@@ -1758,14 +1826,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                   );
                 })()}
             </div>
-            {isEditing && isLocked && (
-              <LockedBadge
-                label={def.name}
-                rotation={rotation}
-                onUnlock={() => setTargetLocked({ kind: 'decor', uid: item.uid }, false, true)}
-              />
-            )}
-            {isSelected && !isLocked && (
+            {isSelected && !isLocked && !isEditingThisRack && (
               <SelectionHandles
                 rotation={rotation}
                 scale={item.scale}
@@ -1874,11 +1935,9 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                   ? 'outline-2 outline-dashed outline-[#f59e0b]/85'
                   : isSelected
                     ? 'ring-2 ring-inset ring-[#5d4677] bg-[#fbf6ec]/25'
-                    : isEditing && isLocked
-                      ? 'outline-1 outline-dashed outline-[#f59e0b]/45'
-                      : isEditing
-                        ? 'hover:ring-1 hover:ring-inset hover:ring-[#b45309]/70'
-                        : ''
+                    : isEditing && !isLocked
+                      ? 'hover:ring-1 hover:ring-inset hover:ring-[#b45309]/70'
+                      : ''
               }`}
             >
               <div
@@ -1896,15 +1955,6 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                   size={sizePx}
                 />
               </div>
-              {isEditing && isLocked && (
-                <LockedBadge
-                  label={`Thuốc: ${disp.name}`}
-                  rotation={rotation}
-                  onUnlock={() =>
-                    setTargetLocked({ kind: 'potion', potionUid: pp.potionUid }, false, true)
-                  }
-                />
-              )}
               {isSelected && !isLocked && (
                 <SelectionHandles
                   rotation={rotation}
@@ -2020,16 +2070,14 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                 ? 'outline-2 outline-dashed outline-[#f59e0b]/85'
                 : isCauldronSelected
                   ? 'ring-2 ring-inset ring-[#c2410c] bg-[#fff7ed]/25'
-                  : isEditing && isCauldronLocked
-                    ? 'outline-1 outline-dashed outline-[#f59e0b]/40'
-                    : isEditing
-                      ? 'hover:ring-1 hover:ring-inset hover:ring-[#c2410c]/75'
-                      : ''
+                  : isEditing && !isCauldronLocked
+                    ? 'hover:ring-1 hover:ring-inset hover:ring-[#c2410c]/75'
+                    : ''
             } ${isCauldronBusy ? 'opacity-92' : ''}`}
             title={
               isEditing
                 ? isCauldronLocked
-                  ? 'Vạc Giả Kim (đã khóa)'
+                  ? 'Vạc Giả Kim'
                   : 'Kéo để di chuyển Vạc Giả Kim'
                 : 'Nhấn để mở Vạc Giả Kim (B)'
             }
@@ -2046,13 +2094,6 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
               }`}
               draggable={false}
             />
-            {isEditing && isCauldronLocked && (
-              <LockedBadge
-                label="Vạc Giả Kim"
-                rotation={cauldronRotation}
-                onUnlock={() => setTargetLocked({ kind: 'cauldron' }, false, true)}
-              />
-            )}
             {isCauldronSelected && !isCauldronLocked && (
               <SelectionHandles
                 rotation={cauldronRotation}
@@ -2183,13 +2224,13 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                 ? 'outline-2 outline-dashed outline-[#f59e0b]/85'
                 : isPlayerSelected
                   ? 'ring-2 ring-inset ring-[#5d4677] bg-[#fbf6ec]/20'
-                  : isPlayerLocked
-                    ? 'outline-1 outline-dashed outline-[#f59e0b]/40'
-                    : 'hover:ring-1 hover:ring-inset hover:ring-[#5d4677]/75'
+                  : !isPlayerLocked
+                    ? 'hover:ring-1 hover:ring-inset hover:ring-[#5d4677]/75'
+                    : ''
             } ${isPlayerBusy ? 'opacity-92' : ''}`}
             title={
               isPlayerLocked
-                ? 'Nhân Vật Chính (đã khóa)'
+                ? 'Nhân Vật Chính'
                 : 'Kéo để đặt vị trí Nhân Vật Chính trong tiệm'
             }
           >
@@ -2214,13 +2255,6 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
               className="relative h-full w-auto object-contain"
               draggable={false}
             />
-            {isPlayerLocked && (
-              <LockedBadge
-                label={playerGender === 'male' ? 'Nam Phù Thủy' : 'Nữ Phù Thủy'}
-                rotation={playerRotation}
-                onUnlock={() => setTargetLocked({ kind: 'player' }, false, true)}
-              />
-            )}
             {isPlayerSelected && !isPlayerLocked && (
               <SelectionHandles
                 rotation={playerRotation}
@@ -2409,6 +2443,61 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                       >
                         <RotateCw className="w-3.5 h-3.5" />
                       </button>
+                      <span className="text-white/25 mx-0.5">|</span>
+                      <div className="inline-flex items-center gap-0.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateRackAccessory(selected.uid, activeRackPart, {
+                              xPct: acc.xPct - 2,
+                            })
+                          }
+                          className="rounded-md bg-white/10 p-1 hover:bg-white/20 cursor-pointer"
+                          title="Dịch sang trái"
+                          aria-label="Dịch sang trái"
+                        >
+                          <ArrowLeft className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateRackAccessory(selected.uid, activeRackPart, {
+                              yPct: acc.yPct - 2,
+                            })
+                          }
+                          className="rounded-md bg-white/10 p-1 hover:bg-white/20 cursor-pointer"
+                          title="Dịch lên trên"
+                          aria-label="Dịch lên trên"
+                        >
+                          <ArrowUp className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateRackAccessory(selected.uid, activeRackPart, {
+                              yPct: acc.yPct + 2,
+                            })
+                          }
+                          className="rounded-md bg-white/10 p-1 hover:bg-white/20 cursor-pointer"
+                          title="Dịch xuống dưới"
+                          aria-label="Dịch xuống dưới"
+                        >
+                          <ArrowDown className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateRackAccessory(selected.uid, activeRackPart, {
+                              xPct: acc.xPct + 2,
+                            })
+                          }
+                          className="rounded-md bg-white/10 p-1 hover:bg-white/20 cursor-pointer"
+                          title="Dịch sang phải"
+                          aria-label="Dịch sang phải"
+                        >
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                       <span className="text-white/25 mx-0.5">|</span>
                       <button
                         type="button"
@@ -2664,159 +2753,206 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                   <X className="w-3.5 h-3.5" />
                 </button>
               </div>
+              <div className="px-2 py-1.5 border-b border-white/15">
+                <div className="relative flex items-center">
+                  <Search className="pointer-events-none absolute left-2 w-3.5 h-3.5 text-[#e5d8c3]/75" />
+                  <input
+                    type="text"
+                    value={layerSearch}
+                    onChange={(e) => setLayerSearch(e.target.value)}
+                    placeholder="Tìm đồ vật theo tên..."
+                    aria-label="Tìm đồ vật trong danh sách lớp"
+                    className="w-full rounded-lg border border-white/20 bg-black/30 pl-7 pr-6 py-1 text-[11px] text-[#fbf6ec] placeholder:text-[#e5d8c3]/60 focus:border-[#fcd34d]/70 focus:outline-none"
+                  />
+                  {layerSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setLayerSearch('')}
+                      className="absolute right-1.5 rounded p-0.5 text-[#e5d8c3]/75 hover:text-white cursor-pointer"
+                      aria-label="Xóa tìm kiếm"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
+              </div>
               <div className="px-2.5 py-1 text-[10px] text-[#e5d8c3]/80 border-b border-white/10">
                 Trên cùng ở phía trước · Kéo thả hoặc bấm mũi tên
               </div>
-              <div className="flex-1 overflow-y-auto p-1 flex flex-col gap-0.5 [scrollbar-color:rgba(229,216,195,0.45)_transparent] [scrollbar-width:thin]">
-                {[...layerEntries].reverse().map((entry, revIdx) => {
-                  const origIdx = totalLayers - 1 - revIdx;
-                  const isRowSelected = selectedLayerKey === entry.key;
-                  const isDragOver = dragOverLayerKey === entry.key && dragLayerKey !== entry.key;
-                  const dragFromIdx = dragLayerKey
-                    ? layerEntries.findIndex((e) => e.key === dragLayerKey)
-                    : -1;
-                  const dropAbove = dragFromIdx >= 0 && dragFromIdx < origIdx;
+              <div
+                ref={layerListRef}
+                className="flex-1 overflow-y-auto p-1 flex flex-col gap-0.5 [scrollbar-color:rgba(229,216,195,0.45)_transparent] [scrollbar-width:thin]"
+              >
+                {(() => {
+                  const normalizedQ = normalizeSearchText(layerSearch.trim());
+                  const displayRows = [...layerEntries]
+                    .map((entry, origIdx) => ({ entry, origIdx }))
+                    .reverse()
+                    .filter(({ entry }) =>
+                      !normalizedQ || normalizeSearchText(entry.label).includes(normalizedQ),
+                    );
 
-                  return (
-                    <div
-                      key={entry.key}
-                      draggable={!entry.locked}
-                      onDragStart={(e) => {
-                        if (entry.locked) {
-                          e.preventDefault();
-                          return;
-                        }
-                        setDragLayerKey(entry.key);
-                        e.dataTransfer.effectAllowed = 'move';
-                        e.dataTransfer.setData('text/plain', entry.key);
-                      }}
-                      onDragOver={(e) => {
-                        if (!dragLayerKey || dragLayerKey === entry.key) return;
-                        e.preventDefault();
-                        e.dataTransfer.dropEffect = 'move';
-                        setDragOverLayerKey(entry.key);
-                      }}
-                      onDragLeave={() => {
-                        setDragOverLayerKey((cur) => (cur === entry.key ? null : cur));
-                      }}
-                      onDrop={(e) => {
-                        e.preventDefault();
-                        if (dragLayerKey && dragLayerKey !== entry.key) {
-                          const from = layerEntries.findIndex((item) => item.key === dragLayerKey);
-                          if (from >= 0) applyLayerMove(from, origIdx);
-                        }
-                        setDragLayerKey(null);
-                        setDragOverLayerKey(null);
-                      }}
-                      onDragEnd={() => {
-                        setDragLayerKey(null);
-                        setDragOverLayerKey(null);
-                      }}
-                      onClick={() => setSelected(entry.target)}
-                      className={`group flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-[11px] select-none transition-colors ${
-                        entry.locked ? 'cursor-pointer' : 'cursor-pointer'
-                      } ${
-                        isRowSelected
-                          ? entry.locked
-                            ? 'bg-[#92400e]/68 ring-1 ring-[#fbbf24]/80'
-                            : 'bg-[#5d4677]/82 ring-1 ring-[#d8b4fe]/75'
-                          : 'hover:bg-white/12'
-                      } ${dragLayerKey === entry.key ? 'opacity-45' : ''} ${
-                        isDragOver
-                          ? dropAbove
-                            ? 'border-t-2 border-[#fbbf24]'
-                            : 'border-b-2 border-[#fbbf24]'
-                          : ''
-                      }`}
-                      title={
-                        entry.locked
-                          ? `${entry.label} (Lớp ${origIdx + 1}/${totalLayers} · Đã khóa)`
-                          : `${entry.label} (Lớp ${origIdx + 1}/${totalLayers}) — Nhấn để chọn, kéo để đổi lớp`
-                      }
-                    >
-                      <GripVertical
-                        className={`w-3 h-3 shrink-0 ${
-                          entry.locked
-                            ? 'text-white/15'
-                            : 'text-white/40 group-hover:text-white/75 cursor-grab active:cursor-grabbing'
-                        }`}
-                      />
-                      <div className="w-7 h-7 shrink-0 rounded-md bg-white/12 border border-white/15 flex items-center justify-center overflow-hidden p-0.5">
-                        {entry.thumb.kind === 'img' ? (
-                          <img
-                            src={entry.thumb.src}
-                            alt={entry.label}
-                            referrerPolicy="no-referrer"
-                            className="w-full h-full object-contain"
-                            draggable={false}
-                          />
-                        ) : (
-                          (() => {
-                            const d = getPotionDisplay(entry.thumb.potion);
-                            return (
-                              <PotionBottleSVG
-                                vial={entry.thumb.potion.vial}
-                                liquidColor={d.liquidColor}
-                                highlightColor={d.liquidHighlight}
-                                quality={entry.thumb.potion.quality}
-                                size={22}
-                              />
-                            );
-                          })()
-                        )}
+                  if (displayRows.length === 0) {
+                    return (
+                      <div className="px-2 py-6 text-center text-[11px] text-[#e5d8c3]/75">
+                        Không tìm thấy đồ vật nào khớp "{layerSearch.trim()}".
                       </div>
-                      <div className="min-w-0 flex-1 leading-tight">
-                        <div className="truncate font-medium text-[#fbf6ec]">{entry.label}</div>
-                        <div className="text-[9px] text-[#e5d8c3]/75 tabular-nums flex items-center gap-1">
-                          <span>Lớp {origIdx + 1}</span>
-                          {entry.locked && <span className="text-[#fcd34d] font-semibold">· Khóa</span>}
+                    );
+                  }
+
+                  return displayRows.map(({ entry, origIdx }) => {
+                    const isRowSelected = selectedLayerKey === entry.key;
+                    const isDragOver = dragOverLayerKey === entry.key && dragLayerKey !== entry.key;
+                    const dragFromIdx = dragLayerKey
+                      ? layerEntries.findIndex((e) => e.key === dragLayerKey)
+                      : -1;
+                    const dropAbove = dragFromIdx >= 0 && dragFromIdx < origIdx;
+
+                    return (
+                      <div
+                        key={entry.key}
+                        ref={(el) => {
+                          layerRowRefs.current[entry.key] = el;
+                        }}
+                        draggable={!entry.locked}
+                        onDragStart={(e) => {
+                          if (entry.locked) {
+                            e.preventDefault();
+                            return;
+                          }
+                          setDragLayerKey(entry.key);
+                          e.dataTransfer.effectAllowed = 'move';
+                          e.dataTransfer.setData('text/plain', entry.key);
+                        }}
+                        onDragOver={(e) => {
+                          if (!dragLayerKey || dragLayerKey === entry.key) return;
+                          e.preventDefault();
+                          e.dataTransfer.dropEffect = 'move';
+                          setDragOverLayerKey(entry.key);
+                        }}
+                        onDragLeave={() => {
+                          setDragOverLayerKey((cur) => (cur === entry.key ? null : cur));
+                        }}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          if (dragLayerKey && dragLayerKey !== entry.key) {
+                            const from = layerEntries.findIndex((item) => item.key === dragLayerKey);
+                            if (from >= 0) applyLayerMove(from, origIdx);
+                          }
+                          setDragLayerKey(null);
+                          setDragOverLayerKey(null);
+                        }}
+                        onDragEnd={() => {
+                          setDragLayerKey(null);
+                          setDragOverLayerKey(null);
+                        }}
+                        onClick={() => {
+                          selectOriginRef.current = 'panel';
+                          setSelected(entry.target);
+                        }}
+                        className={`group flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-[11px] select-none transition-colors cursor-pointer ${
+                          isRowSelected
+                            ? entry.locked
+                              ? 'bg-[#92400e]/68 ring-1 ring-[#fbbf24]/80'
+                              : 'bg-[#5d4677]/82 ring-1 ring-[#d8b4fe]/75'
+                            : 'hover:bg-white/12'
+                        } ${dragLayerKey === entry.key ? 'opacity-45' : ''} ${
+                          isDragOver
+                            ? dropAbove
+                              ? 'border-t-2 border-[#fbbf24]'
+                              : 'border-b-2 border-[#fbbf24]'
+                            : ''
+                        }`}
+                        title={
+                          entry.locked
+                            ? `${entry.label} (Lớp ${origIdx + 1}/${totalLayers} · Đã khóa)`
+                            : `${entry.label} (Lớp ${origIdx + 1}/${totalLayers}) — Nhấn để chọn, kéo để đổi lớp`
+                        }
+                      >
+                        <GripVertical
+                          className={`w-3 h-3 shrink-0 ${
+                            entry.locked
+                              ? 'text-white/15'
+                              : 'text-white/40 group-hover:text-white/75 cursor-grab active:cursor-grabbing'
+                          }`}
+                        />
+                        <div className="w-7 h-7 shrink-0 rounded-md bg-white/12 border border-white/15 flex items-center justify-center overflow-hidden p-0.5">
+                          {entry.thumb.kind === 'img' ? (
+                            <img
+                              src={entry.thumb.src}
+                              alt={entry.label}
+                              referrerPolicy="no-referrer"
+                              className="w-full h-full object-contain"
+                              draggable={false}
+                            />
+                          ) : (
+                            (() => {
+                              const d = getPotionDisplay(entry.thumb.potion);
+                              return (
+                                <PotionBottleSVG
+                                  vial={entry.thumb.potion.vial}
+                                  liquidColor={d.liquidColor}
+                                  highlightColor={d.liquidHighlight}
+                                  quality={entry.thumb.potion.quality}
+                                  size={22}
+                                />
+                              );
+                            })()
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1 leading-tight">
+                          <div className="truncate font-medium text-[#fbf6ec]">{entry.label}</div>
+                          <div className="text-[9px] text-[#e5d8c3]/75 tabular-nums flex items-center gap-1">
+                            <span>Lớp {origIdx + 1}</span>
+                            {entry.locked && <span className="text-[#fcd34d] font-semibold">· Khóa</span>}
+                          </div>
+                        </div>
+                        <div
+                          className="shrink-0 flex items-center gap-0.5"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <button
+                            type="button"
+                            disabled={entry.locked || origIdx >= totalLayers - 1}
+                            onClick={() => applyLayerMove(origIdx, origIdx + 1)}
+                            className="rounded p-0.5 text-[#fbf6ec]/85 hover:bg-white/20 disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer"
+                            title="Đưa lên 1 lớp"
+                            aria-label={`Đưa ${entry.label} lên 1 lớp`}
+                          >
+                            <ChevronUp className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={entry.locked || origIdx <= 0}
+                            onClick={() => applyLayerMove(origIdx, origIdx - 1)}
+                            className="rounded p-0.5 text-[#fbf6ec]/85 hover:bg-white/20 disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer"
+                            title="Đưa xuống 1 lớp"
+                            aria-label={`Đưa ${entry.label} xuống 1 lớp`}
+                          >
+                            <ChevronDown className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setTargetLocked(entry.target, !entry.locked, false)}
+                            className={`rounded p-0.5 cursor-pointer transition-colors ${
+                              entry.locked
+                                ? 'text-[#fbbf24] hover:bg-[#b45309]/70 hover:text-white'
+                                : 'text-white/45 hover:bg-white/15 hover:text-white'
+                            }`}
+                            title={entry.locked ? 'Mở khóa vị trí' : 'Khóa vị trí'}
+                            aria-label={entry.locked ? `Mở khóa ${entry.label}` : `Khóa ${entry.label}`}
+                          >
+                            {entry.locked ? (
+                              <Lock className="w-3 h-3" />
+                            ) : (
+                              <Unlock className="w-3 h-3" />
+                            )}
+                          </button>
                         </div>
                       </div>
-                      <div
-                        className="shrink-0 flex items-center gap-0.5"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <button
-                          type="button"
-                          disabled={entry.locked || origIdx >= totalLayers - 1}
-                          onClick={() => applyLayerMove(origIdx, origIdx + 1)}
-                          className="rounded p-0.5 text-[#fbf6ec]/85 hover:bg-white/20 disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer"
-                          title="Đưa lên 1 lớp"
-                          aria-label={`Đưa ${entry.label} lên 1 lớp`}
-                        >
-                          <ChevronUp className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          disabled={entry.locked || origIdx <= 0}
-                          onClick={() => applyLayerMove(origIdx, origIdx - 1)}
-                          className="rounded p-0.5 text-[#fbf6ec]/85 hover:bg-white/20 disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer"
-                          title="Đưa xuống 1 lớp"
-                          aria-label={`Đưa ${entry.label} xuống 1 lớp`}
-                        >
-                          <ChevronDown className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setTargetLocked(entry.target, !entry.locked, false)}
-                          className={`rounded p-0.5 cursor-pointer transition-colors ${
-                            entry.locked
-                              ? 'text-[#fbbf24] hover:bg-[#b45309]/70 hover:text-white'
-                              : 'text-white/45 hover:bg-white/15 hover:text-white'
-                          }`}
-                          title={entry.locked ? 'Mở khóa vị trí' : 'Khóa vị trí'}
-                          aria-label={entry.locked ? `Mở khóa ${entry.label}` : `Khóa ${entry.label}`}
-                        >
-                          {entry.locked ? (
-                            <Lock className="w-3 h-3" />
-                          ) : (
-                            <Unlock className="w-3 h-3" />
-                          )}
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
+                    );
+                  });
+                })()}
               </div>
             </aside>
           )}

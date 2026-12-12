@@ -1,24 +1,31 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
+  ArrowLeft,
   Check,
+  Clock,
   Coins,
+  Compass,
   Flame,
   FlaskConical,
   Hammer,
   Heart,
+  Lock,
   MessageCircle,
   ScrollText,
   Search,
   ShoppingBag,
   Sparkles,
   Store,
+  Users,
   X,
 } from 'lucide-react';
 import {
+  GATHERING_SCENES_META,
   HERBS,
   HerbId,
   NPCS,
+  NpcGatheringCommission,
   NpcId,
   POTIONS,
   POTION_QUALITY_META,
@@ -33,9 +40,21 @@ import {
   VialShapeId,
   formatNpcDialogue,
   getDecorVendorNpcId,
+  getIngredientMapScene,
+  getIngredientSubType,
   getPotionDisplay,
+  INGREDIENT_SUBTYPE_META,
   normalizePotionQuality,
 } from '../types/game';
+import {
+  MIN_COMMISSION_REPUTATION,
+  NPC_COMMISSION_PROFILES,
+  buildCommissionDialogue,
+  evaluateNpcCommission,
+  getHerbCommissionReputation,
+  getNpcCommissionCatalog,
+} from '../game/npcCommissions';
+import { formatDayRelativeTime } from '../game/timeSystem';
 import {
   getContextualTimeRemark,
   getNpcAllStories,
@@ -47,12 +66,15 @@ import { soundEngine } from '../game/audio';
 interface DialogueShopModalProps {
   mode: 'npc' | 'counter';
   npcId?: NpcId;
-  initialNpcTab?: 'order' | 'shop' | 'story';
+  initialNpcTab?: 'order' | 'shop' | 'story' | 'gather';
+  initialGatherHerbId?: HerbId;
   day: number;
+  clockMinute?: number;
   scene: SceneId;
   timePhase: TimePhase;
   playerGender: PlayerGender;
   gold: number;
+  reputation?: number;
   herbs: Record<HerbId, number>;
   emptyVials: number;
   emptyVialsByType?: Record<VialShapeId, number>;
@@ -65,10 +87,22 @@ interface DialogueShopModalProps {
   npcStoryIndex: Record<NpcId, number>;
   npcStoryDay: Partial<Record<NpcId, number>>;
   npcActiveOrders: Record<NpcId, number | null>;
+  npcGatheringCommissions?: NpcGatheringCommission[];
   onClose: () => void;
   onSellPotionToNpc: (npcId: NpcId, potionUid: string) => void;
   onBuyNpcGood: (npcId: NpcId, goodId: string) => void;
   onBuyDecor: (decorId: string) => void;
+  onCreateNpcCommission?: (params: {
+    npcId: NpcId;
+    partnerNpcId?: NpcId;
+    herbId: HerbId;
+    amount: number;
+    paidGold: number;
+    dueDay: number;
+    dueMinute: number;
+    etaLabel: string;
+    generousPay: boolean;
+  }) => void;
   onAdvanceStory: (npcId: NpcId) => void;
   onNpcLeaveScene: (npcId: NpcId, leaveScene: SceneId, toastNote?: string) => void;
   onRewardHeart: (npcId: NpcId, delta: number) => void;
@@ -81,11 +115,14 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
   mode,
   npcId,
   initialNpcTab,
+  initialGatherHerbId,
   day,
+  clockMinute = 420,
   scene,
   timePhase,
   playerGender,
   gold,
+  reputation = 0,
   herbs,
   emptyVials,
   emptyVialsByType,
@@ -98,10 +135,12 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
   npcStoryIndex,
   npcStoryDay,
   npcActiveOrders,
+  npcGatheringCommissions = [],
   onClose,
   onSellPotionToNpc,
   onBuyNpcGood,
   onBuyDecor,
+  onCreateNpcCommission,
   onAdvanceStory,
   onNpcLeaveScene,
   onRewardHeart,
@@ -115,15 +154,28 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
   );
   const hasActiveOrder = mode === 'npc' && npcId ? npcActiveOrders[npcId] !== null : false;
 
-  const defaultTab: 'order' | 'shop' | 'story' =
+  const defaultTab: 'order' | 'shop' | 'story' | 'gather' =
     initialNpcTab || (hasActiveOrder ? 'order' : hasVendorGoods ? 'shop' : 'story');
 
-  const [tab, setTab] = useState<'order' | 'shop' | 'story'>(defaultTab);
+  const [tab, setTab] = useState<'order' | 'shop' | 'story' | 'gather'>(defaultTab);
   const [storyStep, setStoryStep] = useState(0);
   const [soldFeedback, setSoldFeedback] = useState<string | null>(null);
   const [selectedShelfSlot, setSelectedShelfSlot] = useState<number>(0);
   const [furnitureCat, setFurnitureCat] = useState<'all' | 'furniture' | 'decor' | 'tool'>('all');
   const [furnitureSearch, setFurnitureSearch] = useState('');
+  const [gatherSearch, setGatherSearch] = useState('');
+  const [gatherFilter, setGatherFilter] = useState<'all' | 'unlocked' | 'solo' | 'duo'>('all');
+  const [selectedGatherHerb, setSelectedGatherHerb] = useState<HerbId | null>(
+    initialGatherHerbId || null,
+  );
+  const [gatherAmount, setGatherAmount] = useState<number>(2);
+  const [gatherDialogueStage, setGatherDialogueStage] = useState<'ask' | 'deal' | 'negotiated'>('ask');
+  const [gatherAcceptedNote, setGatherAcceptedNote] = useState<string | null>(null);
+
+  const gatherCatalog = useMemo(
+    () => (mode === 'npc' && npcId ? getNpcCommissionCatalog(npcId) : []),
+    [mode, npcId],
+  );
 
   // Scripted topic conversation log inside modal
   const [chatHistory, setChatHistory] = useState<{ role: 'player' | 'npc'; text: string }[]>([]);
@@ -354,6 +406,33 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
             >
               <MessageCircle className="w-3.5 h-3.5" />
               <span>Cốt Truyện &amp; Trò Chuyện</span>
+            </button>
+            <button
+              onClick={() => {
+                soundEngine.playTalk();
+                setTab('gather');
+              }}
+              className={`flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                tab === 'gather' ? 'bg-[#5d4677] text-white' : 'text-[#5c4938] hover:bg-[#e5d8c3]'
+              }`}
+            >
+              {reputation < MIN_COMMISSION_REPUTATION ? (
+                <Lock className="w-3.5 h-3.5" />
+              ) : (
+                <Compass className="w-3.5 h-3.5" />
+              )}
+              <span>Nhờ Thu Thập</span>
+              {npcGatheringCommissions.filter(
+                (c) => c.npcId === npcId || c.partnerNpcId === npcId,
+              ).length > 0 && (
+                <span className="ml-0.5 rounded bg-white/25 px-1 text-[10px] tabular-nums">
+                  {
+                    npcGatheringCommissions.filter(
+                      (c) => c.npcId === npcId || c.partnerNpcId === npcId,
+                    ).length
+                  }
+                </span>
+              )}
             </button>
           </div>
 
@@ -979,6 +1058,531 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                 </div>
               </div>
             )}
+
+            {tab === 'gather' && (() => {
+              const npcProfile = NPC_COMMISSION_PROFILES[npcId];
+              const npcPending = npcGatheringCommissions.filter(
+                (c) => c.npcId === npcId || c.partnerNpcId === npcId,
+              );
+              const canCommissionAny = reputation >= MIN_COMMISSION_REPUTATION;
+
+              const activeQuote = selectedGatherHerb
+                ? evaluateNpcCommission({
+                    npcId,
+                    herbId: selectedGatherHerb,
+                    amount: gatherAmount,
+                    reputation,
+                    npcHearts: hearts,
+                    currentDay: day,
+                    currentClockMinute: clockMinute,
+                  })
+                : null;
+              const activeDialogue = activeQuote
+                ? buildCommissionDialogue(activeQuote, playerGender)
+                : null;
+              const partnerNpc = activeQuote?.partnerNpcId
+                ? NPCS[activeQuote.partnerNpcId]
+                : null;
+              const finalNegotiatedPay = activeQuote
+                ? activeQuote.canAcceptDirectDiscount
+                  ? activeQuote.negotiatedGold
+                  : activeQuote.counterOfferGold
+                : 0;
+
+              const q = gatherSearch.trim().toLowerCase();
+              const filteredGatherHerbs = gatherCatalog.filter((hId) => {
+                const herb = HERBS[hId];
+                const reqRep = getHerbCommissionReputation(hId);
+                const quoteSample = evaluateNpcCommission({
+                  npcId,
+                  herbId: hId,
+                  amount: 1,
+                  reputation,
+                  npcHearts: hearts,
+                  currentDay: day,
+                  currentClockMinute: clockMinute,
+                });
+                if (gatherFilter === 'unlocked' && reputation < reqRep) return false;
+                if (gatherFilter === 'solo' && quoteSample.requiresPartner) return false;
+                if (gatherFilter === 'duo' && !quoteSample.requiresPartner) return false;
+                if (!q) return true;
+                const sceneName = GATHERING_SCENES_META[getIngredientMapScene(hId)].name.toLowerCase();
+                return (
+                  herb.name.toLowerCase().includes(q) ||
+                  sceneName.includes(q) ||
+                  (quoteSample.partnerNpcId &&
+                    NPCS[quoteSample.partnerNpcId].name.toLowerCase().includes(q))
+                );
+              });
+
+              return (
+                <div className="space-y-4">
+                  {/* NPC Gathering Specialty Summary */}
+                  <div className="rounded-xl border border-[#dfd1ba] bg-[#f7f0e2] p-4 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="font-display text-sm font-bold text-[#2c221a]">
+                        Khả Năng Thu Thập Của {npc.name}
+                      </div>
+                      <span className="text-xs font-semibold text-[#5d4677] tabular-nums">
+                        Uy tín hiện có: {reputation}
+                      </span>
+                    </div>
+                    <p className="text-xs text-[#5c4938] leading-relaxed">
+                      {npcProfile.specialtyNote} Những món hiếm hoặc vượt địa bàn quen thuộc,{' '}
+                      {npc.name} sẽ chủ động rủ thêm đồng đội phù hợp và bàn bạc mức thù lao trước khi lên đường.
+                    </p>
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[#6d5a47]">
+                      <span>Địa bàn quen:</span>
+                      <span className="font-semibold text-[#47382b]">
+                        {npcProfile.preferredBiomes
+                          .map((b) => GATHERING_SCENES_META[b].shortLabel)
+                          .join(' · ')}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Active Commissions with this NPC */}
+                  {npcPending.length > 0 && (
+                    <div className="rounded-xl border border-[#cde5d5] bg-[#edf7f0] p-3.5 space-y-2">
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-[#166534]">
+                        <Clock className="w-3.5 h-3.5" />
+                        Đang Thực Hiện ({npcPending.length})
+                      </div>
+                      <div className="space-y-1.5">
+                        {npcPending.map((c) => {
+                          const h = HERBS[c.herbId];
+                          const partner = c.partnerNpcId ? NPCS[c.partnerNpcId] : null;
+                          const etaTxt =
+                            c.dueDay === day
+                              ? `Hôm nay ${formatDayRelativeTime(c.dueMinute)}`
+                              : `Ngày ${c.dueDay} · ${formatDayRelativeTime(c.dueMinute)}`;
+                          return (
+                            <div
+                              key={c.id}
+                              className="flex items-center justify-between gap-2 rounded-lg border border-[#cde5d5] bg-white px-3 py-1.5 text-xs"
+                            >
+                              <div className="flex items-center gap-2 min-w-0">
+                                <HerbIconSVG herbId={c.herbId} size={22} />
+                                <span className="font-semibold text-[#2c221a] truncate">
+                                  +{c.amount} {h.name}
+                                </span>
+                                {partner && (
+                                  <span className="text-[11px] text-[#5d4677] truncate">
+                                    (cùng {partner.name})
+                                  </span>
+                                )}
+                              </div>
+                              <span className="text-[11px] font-semibold text-[#166534] tabular-nums shrink-0">
+                                Giao: {etaTxt}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Reputation Lock Notice */}
+                  {!canCommissionAny && (
+                    <div className="rounded-xl border border-[#e5c39c] bg-[#fff7ed] p-4 flex items-start gap-3">
+                      <Lock className="w-5 h-5 text-[#b45309] shrink-0 mt-0.5" />
+                      <div className="text-xs text-[#78350f] leading-relaxed">
+                        <div className="font-bold text-[#9a3412]">
+                          Cần đạt tối thiểu {MIN_COMMISSION_REPUTATION} Uy tín (hiện có {reputation})
+                        </div>
+                        <p className="mt-0.5">
+                          Hãy bán thuốc cho dân làng hoặc hoàn thành đơn ở quầy để nâng Uy tín tiệm. Sau khi mở khóa, vật phẩm càng quý hiếm sẽ yêu cầu mức Uy tín cao hơn.
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Accepted Confirmation Feedback */}
+                  {gatherAcceptedNote && (
+                    <div className="rounded-xl border border-[#cde5d5] bg-[#edf7f0] p-4 flex items-center justify-between gap-3">
+                      <div className="flex items-start gap-2.5 text-xs text-[#14532d] leading-relaxed">
+                        <Check className="w-4 h-4 text-[#166534] shrink-0 mt-0.5" />
+                        <span>{gatherAcceptedNote}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setGatherAcceptedNote(null)}
+                        className="rounded-lg border border-[#cde5d5] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#166534] hover:bg-[#dcfce7] shrink-0 cursor-pointer"
+                      >
+                        Nhờ thêm
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Interactive Dialogue & Deal Negotiation View */}
+                  {selectedGatherHerb && activeQuote && activeDialogue ? (
+                    <div className="rounded-xl border border-[#cbb99b] bg-white p-4 space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#efe5d5] pb-3">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            soundEngine.playTalk();
+                            setSelectedGatherHerb(null);
+                            setGatherDialogueStage('ask');
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#dfd1ba] bg-[#f7f0e2] px-2.5 py-1 text-xs font-semibold text-[#47382b] hover:bg-[#e5d8c3] cursor-pointer whitespace-nowrap"
+                        >
+                          <ArrowLeft className="w-3.5 h-3.5" />
+                          Chọn món khác
+                        </button>
+
+                        <div className="flex items-center gap-2">
+                          <HerbIconSVG herbId={selectedGatherHerb} size={28} />
+                          <div>
+                            <div className="text-xs font-bold text-[#2c221a]">
+                              {HERBS[selectedGatherHerb].name}
+                            </div>
+                            <div className="text-[11px] text-[#6d5a47]">
+                              {GATHERING_SCENES_META[getIngredientMapScene(selectedGatherHerb)].name} · Đang có {herbs[selectedGatherHerb] || 0}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 text-xs">
+                          <span className="text-[#6d5a47] font-medium">Số lượng:</span>
+                          {[1, 2, 3, 4, 5].map((qty) => (
+                            <button
+                              key={qty}
+                              type="button"
+                              onClick={() => {
+                                soundEngine.playTalk();
+                                setGatherAmount(qty);
+                                if (gatherDialogueStage === 'negotiated') {
+                                  setGatherDialogueStage('deal');
+                                }
+                              }}
+                              className={`w-6 h-6 rounded-md text-xs font-bold tabular-nums transition-colors cursor-pointer ${
+                                gatherAmount === qty
+                                  ? 'bg-[#5d4677] text-white'
+                                  : 'bg-[#f3ead8] text-[#47382b] hover:bg-[#e5d8c3]'
+                              }`}
+                            >
+                              {qty}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {!activeQuote.unlocked ? (
+                        <div className="rounded-xl border border-[#e5c39c] bg-[#fff7ed] p-4 text-xs text-[#78350f] space-y-1.5">
+                          <div className="font-bold flex items-center gap-1.5 text-[#9a3412]">
+                            <Lock className="w-4 h-4" />
+                            Chưa đủ Uy tín để nhờ thu thập {HERBS[selectedGatherHerb].name}
+                          </div>
+                          <p>
+                            Món này cần <strong>{activeQuote.requiredReputation} Uy tín</strong> (bạn đang có{' '}
+                            <strong>{reputation}</strong>). Hãy bán thêm thuốc hoặc hoàn thành ủy thác để tăng Uy tín tiệm nhé!
+                          </p>
+                        </div>
+                      ) : (
+                        <div className="space-y-3">
+                          {/* Step 1: Player's polite request */}
+                          <div className="rounded-xl bg-[#5d4677] px-3.5 py-2.5 text-xs leading-relaxed text-white">
+                            <div className="text-[10px] font-semibold opacity-80 mb-0.5">
+                              Lời nhờ của bạn
+                            </div>
+                            “{activeDialogue.playerRequestLine}”
+                          </div>
+
+                          {gatherDialogueStage === 'ask' ? (
+                            <div className="flex justify-end pt-1">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  soundEngine.playTalk();
+                                  setGatherDialogueStage('deal');
+                                }}
+                                className="inline-flex items-center gap-1.5 rounded-xl bg-[#5d4677] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4a3761] transition-colors cursor-pointer whitespace-nowrap"
+                              >
+                                <MessageCircle className="w-3.5 h-3.5" />
+                                Nghe {npc.name} trả lời &amp; bàn thù lao
+                              </button>
+                            </div>
+                          ) : (
+                            <>
+                              {/* Primary NPC reply */}
+                              <div className="flex items-start gap-2.5 rounded-xl border border-[#dfd1ba] bg-[#faf6ee] p-3">
+                                <img
+                                  src={portraitUrl}
+                                  alt={npc.name}
+                                  referrerPolicy="no-referrer"
+                                  className="npc-cameo w-10 h-10 shrink-0"
+                                  draggable={false}
+                                />
+                                <div className="text-xs leading-relaxed text-[#2c221a]">
+                                  <div className="text-[11px] font-bold text-[#b45309] mb-0.5">
+                                    {npc.name}
+                                  </div>
+                                  “{activeDialogue.primaryReplyLine}”
+                                </div>
+                              </div>
+
+                              {/* Co-op Partner NPC negotiation bubble if too difficult alone */}
+                              {activeQuote.requiresPartner && partnerNpc && activeDialogue.partnerReplyLine && (
+                                <div className="flex items-start gap-2.5 rounded-xl border border-[#d8ccf2] bg-[#f7f4ff] p-3">
+                                  <img
+                                    src={partnerNpc.portraitImg || '/assets/sprites/npc_lyra.webp'}
+                                    alt={partnerNpc.name}
+                                    referrerPolicy="no-referrer"
+                                    className="npc-cameo w-10 h-10 shrink-0"
+                                    draggable={false}
+                                  />
+                                  <div className="text-xs leading-relaxed text-[#2c221a]">
+                                    <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#5d4677] mb-0.5">
+                                      <Users className="w-3.5 h-3.5" />
+                                      {partnerNpc.name} ({partnerNpc.role}) tham gia hỗ trợ
+                                    </div>
+                                    “{activeDialogue.partnerReplyLine}”
+                                  </div>
+                                </div>
+                              )}
+
+                              {/* Price breakdown & Deal summary */}
+                              <div className="rounded-xl border border-[#dfd1ba] bg-[#f7f0e2] p-3 space-y-2">
+                                <p className="text-xs text-[#47382b] leading-relaxed">
+                                  {gatherDialogueStage === 'negotiated'
+                                    ? activeQuote.canAcceptDirectDiscount
+                                      ? activeDialogue.acceptNegotiateLine
+                                      : activeDialogue.counterNegotiateLine
+                                    : activeDialogue.dealSummaryLine}
+                                </p>
+                                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[#5c4938] tabular-nums">
+                                  <span>
+                                    Công {npc.name}: <strong>{activeQuote.baseTotalGold} Vàng</strong>
+                                  </span>
+                                  {activeQuote.requiresPartner && partnerNpc && (
+                                    <span>
+                                      Hỗ trợ {partnerNpc.name}:{' '}
+                                      <strong>+{activeQuote.partnerExtraTotalGold} Vàng</strong>
+                                    </span>
+                                  )}
+                                  <span>
+                                    Giao dự kiến: <strong>{activeQuote.etaLabel}</strong>
+                                  </span>
+                                </div>
+                              </div>
+
+                              {/* Deal Buttons */}
+                              <div className="flex flex-wrap items-center gap-2 pt-1">
+                                {gatherDialogueStage === 'deal' ? (
+                                  <>
+                                    <button
+                                      type="button"
+                                      disabled={gold < activeQuote.totalGold || !onCreateNpcCommission}
+                                      onClick={() => {
+                                        onCreateNpcCommission?.({
+                                          npcId,
+                                          partnerNpcId: activeQuote.partnerNpcId,
+                                          herbId: selectedGatherHerb,
+                                          amount: activeQuote.amount,
+                                          paidGold: activeQuote.totalGold,
+                                          dueDay: activeQuote.dueDay,
+                                          dueMinute: activeQuote.dueMinute,
+                                          etaLabel: activeQuote.etaLabel,
+                                          generousPay: true,
+                                        });
+                                        setGatherAcceptedNote(
+                                          partnerNpc
+                                            ? `${npc.name} và ${partnerNpc.name} đã vui vẻ nhận lời thu thập ${activeQuote.amount} ${HERBS[selectedGatherHerb].name} (giao: ${activeQuote.etaLabel}).`
+                                            : `${npc.name} đã lên đường tìm ${activeQuote.amount} ${HERBS[selectedGatherHerb].name} (giao: ${activeQuote.etaLabel}).`,
+                                        );
+                                        setSelectedGatherHerb(null);
+                                        setGatherDialogueStage('ask');
+                                      }}
+                                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#5d4677] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4a3761] disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap tabular-nums"
+                                    >
+                                      <Coins className="w-3.5 h-3.5" />
+                                      Chốt mức {activeQuote.totalGold} Vàng
+                                    </button>
+                                    {finalNegotiatedPay < activeQuote.totalGold && (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          soundEngine.playTalk();
+                                          setGatherDialogueStage('negotiated');
+                                        }}
+                                        className="inline-flex items-center gap-1.5 rounded-xl border border-[#bfa98a] bg-white px-3.5 py-2 text-xs font-semibold text-[#2c221a] hover:bg-[#f3ead8] transition-colors cursor-pointer whitespace-nowrap tabular-nums"
+                                      >
+                                        <MessageCircle className="w-3.5 h-3.5" />
+                                        Thương lượng giảm thù lao
+                                      </button>
+                                    )}
+                                  </>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    disabled={gold < finalNegotiatedPay || !onCreateNpcCommission}
+                                    onClick={() => {
+                                      onCreateNpcCommission?.({
+                                        npcId,
+                                        partnerNpcId: activeQuote.partnerNpcId,
+                                        herbId: selectedGatherHerb,
+                                        amount: activeQuote.amount,
+                                        paidGold: finalNegotiatedPay,
+                                        dueDay: activeQuote.dueDay,
+                                        dueMinute: activeQuote.dueMinute,
+                                        etaLabel: activeQuote.etaLabel,
+                                        generousPay: false,
+                                      });
+                                      setGatherAcceptedNote(
+                                        partnerNpc
+                                          ? `Hai bên thống nhất mức ${finalNegotiatedPay} Vàng! ${npc.name} & ${partnerNpc.name} sẽ giao ${activeQuote.amount} ${HERBS[selectedGatherHerb].name} vào ${activeQuote.etaLabel}.`
+                                          : `Thương lượng thành công (${finalNegotiatedPay} Vàng)! ${npc.name} sẽ giao ${activeQuote.amount} ${HERBS[selectedGatherHerb].name} vào ${activeQuote.etaLabel}.`,
+                                      );
+                                      setSelectedGatherHerb(null);
+                                      setGatherDialogueStage('ask');
+                                    }}
+                                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#5d4677] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4a3761] disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap tabular-nums"
+                                  >
+                                    <Check className="w-3.5 h-3.5" />
+                                    Đồng ý chốt {finalNegotiatedPay} Vàng
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    soundEngine.playTalk();
+                                    setSelectedGatherHerb(null);
+                                    setGatherDialogueStage('ask');
+                                  }}
+                                  className="rounded-xl border border-[#dfd1ba] bg-[#f3ead8] px-3 py-2 text-xs font-semibold text-[#5c4938] hover:bg-[#e5d8c3] cursor-pointer whitespace-nowrap"
+                                >
+                                  Thôi, để dịp khác
+                                </button>
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    /* Ingredient Selection Catalog for this NPC */
+                    <div className="space-y-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <div className="relative flex-1 min-w-[180px]">
+                          <Search className="w-3.5 h-3.5 text-[#7c6955] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                          <input
+                            type="text"
+                            value={gatherSearch}
+                            onChange={(e) => setGatherSearch(e.target.value)}
+                            placeholder={`Tìm trong ${gatherCatalog.length} nguyên liệu ${npc.name} thu được...`}
+                            className="w-full rounded-lg border border-[#dfd1ba] bg-white pl-8 pr-2.5 py-1.5 text-xs text-[#2c221a] placeholder:text-[#9c8770] focus:outline-none focus:border-[#5d4677]"
+                          />
+                        </div>
+                        <div className="inline-flex rounded-lg border border-[#dfd1ba] bg-[#f3ead8] p-0.5 text-[11px] font-semibold">
+                          {(
+                            [
+                              { id: 'all', label: 'Tất cả' },
+                              { id: 'unlocked', label: 'Đã mở' },
+                              { id: 'solo', label: 'Đi một mình' },
+                              { id: 'duo', label: 'Đi cùng đồng đội' },
+                            ] as const
+                          ).map((f) => (
+                            <button
+                              key={f.id}
+                              type="button"
+                              onClick={() => setGatherFilter(f.id)}
+                              className={`rounded-md px-2.5 py-1 transition-colors cursor-pointer whitespace-nowrap ${
+                                gatherFilter === f.id
+                                  ? 'bg-[#5d4677] text-white'
+                                  : 'text-[#5c4938] hover:bg-[#e5d8c3]'
+                              }`}
+                            >
+                              {f.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {filteredGatherHerbs.length === 0 ? (
+                        <div className="rounded-xl border border-dashed border-[#cbb99b] bg-[#f7f0e2] p-5 text-center text-xs text-[#6d5a47]">
+                          Không có nguyên liệu nào khớp với bộ lọc hiện tại.
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[340px] overflow-y-auto pr-1">
+                          {filteredGatherHerbs.map((hId) => {
+                            const h = HERBS[hId];
+                            const quote = evaluateNpcCommission({
+                              npcId,
+                              herbId: hId,
+                              amount: 1,
+                              reputation,
+                              npcHearts: hearts,
+                              currentDay: day,
+                              currentClockMinute: clockMinute,
+                            });
+                            const subLabel =
+                              INGREDIENT_SUBTYPE_META.find((m) => m.id === getIngredientSubType(hId))
+                                ?.label || 'Nguyên liệu';
+                            const biomeLabel =
+                              GATHERING_SCENES_META[getIngredientMapScene(hId)].shortLabel;
+                            const partnerName = quote.partnerNpcId
+                              ? NPCS[quote.partnerNpcId].name
+                              : null;
+
+                            return (
+                              <button
+                                key={hId}
+                                type="button"
+                                onClick={() => {
+                                  soundEngine.playTalk();
+                                  setGatherAcceptedNote(null);
+                                  setSelectedGatherHerb(hId);
+                                  setGatherDialogueStage('ask');
+                                }}
+                                className={`flex items-start gap-2.5 rounded-xl border p-3 text-left transition-colors cursor-pointer ${
+                                  quote.unlocked
+                                    ? 'border-[#dfd1ba] bg-white hover:border-[#5d4677] hover:bg-[#f8f5fc]'
+                                    : 'border-[#e5d8c3] bg-[#f7f2e8] opacity-80 hover:border-[#c9b18f]'
+                                }`}
+                              >
+                                <HerbIconSVG herbId={hId} size={36} />
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center justify-between gap-1.5">
+                                    <span className="text-xs font-bold text-[#2c221a] truncate">
+                                      {h.name}
+                                    </span>
+                                    {quote.unlocked ? (
+                                      <span className="text-[11px] font-bold text-[#b45309] tabular-nums shrink-0">
+                                        {quote.totalGold}g/1
+                                      </span>
+                                    ) : (
+                                      <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-[#9a3412] tabular-nums shrink-0">
+                                        <Lock className="w-3 h-3" />
+                                        {quote.requiredReputation} UT
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="mt-0.5 text-[11px] text-[#6d5a47] truncate">
+                                    {subLabel} · {biomeLabel} · Túi: {herbs[hId] || 0}
+                                  </div>
+                                  <div className="mt-1 text-[10px] font-semibold">
+                                    {partnerName ? (
+                                      <span className="text-[#5d4677]">
+                                        Rủ thêm {partnerName} (+{quote.partnerExtraPerUnit}g/p)
+                                      </span>
+                                    ) : (
+                                      <span className="text-[#166534]">
+                                        {npc.name} tự đi thu thập
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
           </div>
         </motion.div>
       </motion.div>

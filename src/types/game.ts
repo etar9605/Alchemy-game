@@ -937,6 +937,19 @@ export interface PlacedShopPotion {
   locked?: boolean;
 }
 
+export interface NpcGatheringCommission {
+  id: string;
+  npcId: NpcId;
+  partnerNpcId?: NpcId;
+  herbId: HerbId;
+  amount: number;
+  paidGold: number;
+  createdDay: number;
+  createdMinute: number;
+  dueDay: number;
+  dueMinute: number;
+}
+
 export interface SaveData {
   gender: PlayerGender;
   day: number;
@@ -967,6 +980,7 @@ export interface SaveData {
   guildQuests?: Partial<Record<GuildQuestId, GuildQuestState>>;
   completedNightEmergencies?: string[];
   completedVillagePostings?: Record<string, number>;
+  npcGatheringCommissions?: NpcGatheringCommission[];
   /** Background music toggle persisted per player save (defaults to false / OFF). */
   musicEnabled?: boolean;
 }
@@ -8554,7 +8568,7 @@ export const SHOP_DECOR_CATALOG: ShopDecorDef[] = [
   { id: 'broom', name: 'Chổi Cỏ Phù Thủy', img: '/assets/sprites/broom.webp', category: 'tool', defaultSizePx: 82, price: 28 },
   { id: 'mirror', name: 'Gương Bạc Cổ Điển', img: '/assets/sprites/mirror.webp', category: 'decor', defaultSizePx: 56, price: 32 },
   { id: 'scroll', name: 'Cuộn Giấy Công Thức', img: '/assets/sprites/scroll.webp', category: 'tool', defaultSizePx: 56, price: 20 },
-  { id: 'witch_hat', name: 'Mũ Phù Thủy Bạc', img: '/assets/sprites/witch_hat_silver.webp', category: 'gear', defaultSizePx: 68, price: 0, starterOwned: true },
+  { id: 'witch_hat', name: 'Mũ Phù Thủy Bạc', img: '/assets/sprites/witch_hat.webp', category: 'gear', defaultSizePx: 68, price: 0, starterOwned: true },
   { id: 'satchel', name: 'Túi Da Đeo Hông', img: '/assets/sprites/satchel.webp', category: 'gear', defaultSizePx: 62, price: 30, vendorNpcId: 'lao_thao' },
   { id: 'boots', name: 'Ủng Da Đi Rừng', img: '/assets/sprites/boots.webp', category: 'gear', defaultSizePx: 62, price: 28, vendorNpcId: 'lao_thao' },
   { id: 'cloak', name: 'Áo Choàng Sao Gấp Gọn', img: '/assets/sprites/cloak.webp', category: 'gear', defaultSizePx: 64, price: 0, starterOwned: true },
@@ -9005,5 +9019,6 @@ export const INITIAL_SAVE: SaveData = {
   guildQuests: {},
   completedNightEmergencies: [],
   completedVillagePostings: {},
+  npcGatheringCommissions: [],
   musicEnabled: false,
 };

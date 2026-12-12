@@ -7,8 +7,10 @@ import {
   ChevronDown,
   ChevronRight,
   ChevronUp,
+  Compass,
   Flame,
   Heart,
+  Lock,
   LogOut,
   MessageCircle,
   ScrollText,
@@ -43,6 +45,7 @@ import {
   getIngredientAcquisition,
   getPotionDisplay,
 } from '../types/game';
+import { MIN_COMMISSION_REPUTATION } from '../game/npcCommissions';
 import {
   GUILD_QUEST_DEFS,
   GUILD_QUEST_ORDER,
@@ -255,7 +258,8 @@ interface VisualNovelStageProps {
   onOpenForecast: () => void;
   onOpenNpcDirectory: () => void;
   onOpenBrew: () => void;
-  onOpenNpcShopModal: (npcId: NpcId, initialTab?: 'order' | 'shop' | 'story') => void;
+  onOpenNpcShopModal: (npcId: NpcId, initialTab?: 'order' | 'shop' | 'story' | 'gather') => void;
+  reputation?: number;
   onAdvanceStory: (npcId: NpcId) => void;
   onOpenGuildHouse?: (focusQuestId?: GuildQuestId, initialTab?: 'mine' | 'village') => void;
   onCheckContractStatus?: (questId: GuildQuestId) => { accepted: boolean; message: string };
@@ -312,6 +316,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
   onOpenNpcDirectory,
   onOpenBrew,
   onOpenNpcShopModal,
+  reputation = 0,
   onAdvanceStory,
   onOpenGuildHouse,
   onCheckContractStatus,
@@ -1794,6 +1799,23 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                             Bán Thuốc
                           </button>
                         )}
+                        <button
+                          type="button"
+                          onClick={() => onOpenNpcShopModal(currentNpcId, 'gather')}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-[#bfa98a] bg-white px-3 py-1.5 text-xs font-semibold text-[#2c221a] hover:bg-[#f3ead8] transition-colors cursor-pointer whitespace-nowrap"
+                          title={
+                            reputation < MIN_COMMISSION_REPUTATION
+                              ? `Cần ${MIN_COMMISSION_REPUTATION} Uy tín để mở khóa nhờ thu thập`
+                              : `Nhờ ${NPCS[currentNpcId].name} đi thu thập nguyên liệu`
+                          }
+                        >
+                          {reputation < MIN_COMMISSION_REPUTATION ? (
+                            <Lock className="w-3.5 h-3.5 text-[#9a3412]" />
+                          ) : (
+                            <Compass className="w-3.5 h-3.5 text-[#0f766e]" />
+                          )}
+                          Nhờ Thu Thập
+                        </button>
                         <button
                           type="button"
                           onClick={() => setVnMode('reply')}

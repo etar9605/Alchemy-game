@@ -2,7 +2,9 @@ import React, { useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   BookOpen,
+  Compass,
   Heart,
+  Lock,
   MapPin,
   Search,
   ShoppingBag,
@@ -11,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { NPCS, NpcId, POTIONS } from '../types/game';
+import { MIN_COMMISSION_REPUTATION } from '../game/npcCommissions';
 import { soundEngine } from '../game/audio';
 
 interface NpcDirectoryPanelProps {
@@ -20,8 +23,9 @@ interface NpcDirectoryPanelProps {
   npcHearts: Record<NpcId, number>;
   npcStoryIndex: Record<NpcId, number>;
   npcOrders: Record<NpcId, number | null>;
+  reputation?: number;
   onMeetNpc: (npcId: NpcId, scene: 'shop' | 'plaza' | 'guild') => void;
-  onOpenNpcShop: (npcId: NpcId, tab: 'shop' | 'order' | 'story') => void;
+  onOpenNpcShop: (npcId: NpcId, tab: 'shop' | 'order' | 'story' | 'gather') => void;
   onClose: () => void;
 }
 
@@ -32,6 +36,7 @@ export const NpcDirectoryPanel: React.FC<NpcDirectoryPanelProps> = ({
   npcHearts,
   npcStoryIndex,
   npcOrders,
+  reputation = 0,
   onMeetNpc,
   onOpenNpcShop,
   onClose,
@@ -290,6 +295,28 @@ export const NpcDirectoryPanel: React.FC<NpcDirectoryPanelProps> = ({
                       Giao Thuốc
                     </button>
                   )}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playTalk();
+                      onOpenNpcShop(v.id, 'gather');
+                      onClose();
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#bfa98a] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#2c221a] hover:bg-[#f3ead8] transition-colors cursor-pointer"
+                    title={
+                      reputation < MIN_COMMISSION_REPUTATION
+                        ? `Cần ${MIN_COMMISSION_REPUTATION} Uy tín để nhờ thu thập`
+                        : `Nhờ ${v.name} đi thu thập nguyên liệu`
+                    }
+                  >
+                    {reputation < MIN_COMMISSION_REPUTATION ? (
+                      <Lock className="w-3 h-3 text-[#9a3412]" />
+                    ) : (
+                      <Compass className="w-3 h-3 text-[#0f766e]" />
+                    )}
+                    Nhờ thu
+                  </button>
 
                   <button
                     type="button"
