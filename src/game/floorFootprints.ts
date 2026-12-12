@@ -297,13 +297,14 @@ export const SEAT_LAYOUT: Record<string, SeatLayoutSpec> = {
   },
 };
 
-export type BedSleepPoseStyle = 'straight' | 'side' | 'angled_side';
+export type BedSleepPoseStyle = 'straight' | 'side' | 'angled_side' | 'angled_back';
 
 export const getBedSleepSpriteSrc = (
   gender: 'female' | 'male',
   style: BedSleepPoseStyle,
 ): string => {
   if (style === 'angled_side') return `/assets/sprites/player_${gender}_sleep_angled_side.webp`;
+  if (style === 'angled_back') return `/assets/sprites/player_${gender}_sleep_angled_back.webp`;
   if (style === 'side') return `/assets/sprites/player_${gender}_sleep_side.webp`;
   return `/assets/sprites/player_${gender}_sleeping.webp`;
 };
@@ -368,14 +369,17 @@ export const BED_SLEEP_LAYOUT: Record<string, BedSleepLayout> = {
     zzzTopPct: 8,
     zzzRightPct: 14,
   },
-  // wood_bed_angled (967x644): diagonal bed, drawn ~3° steeper than the old art; pillow upper-right, footboard lower-left
+  // wood_bed_angled (967x644): diagonal bed, pillow upper-right (~71%, 30%), mattress top ends ~56% at the foot.
+  // The angled sleep art is drawn for this view: no tilt, head on the pillow, feet on the mattress; turns over side <-> back.
   wood_bed_angled: {
     poses: {
       female: [
-        { style: 'angled_side', topPct: 18.5, leftPct: 60.8, heightPct: 33.3, rotateDeg: 6.1, flipWithBed: true },
+        { style: 'angled_side', topPct: 23.2, leftPct: 59.4, heightPct: 33.1, rotateDeg: 0, flipWithBed: true },
+        { style: 'angled_back', topPct: 24.3, leftPct: 53.1, heightPct: 32.5, rotateDeg: 0, flipWithBed: true },
       ],
       male: [
-        { style: 'angled_side', topPct: 18.5, leftPct: 60.1, heightPct: 34.2, rotateDeg: 6.6, flipWithBed: true },
+        { style: 'angled_side', topPct: 21.9, leftPct: 60.0, heightPct: 34.1, rotateDeg: 0, flipWithBed: true },
+        { style: 'angled_back', topPct: 24.6, leftPct: 55.5, heightPct: 34.8, rotateDeg: 0, flipWithBed: true },
       ],
     },
     zzzTopPct: 12,
