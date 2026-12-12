@@ -6,11 +6,12 @@ import { HEART_SCENES } from '../src/game/heartScenes';
 import { NPC_TALK_PROFILES } from '../src/game/npcDialogueHelper';
 import { NIGHT_EMERGENCY_DEFS } from '../src/game/nightEmergencies';
 import { GUILD_QUEST_DEFS } from '../src/game/guildQuests';
+import { allShopVisitLines } from '../src/game/shopVisit';
 
 type Who = 'mc' | 'npc' | 'narr';
 interface Line { id: string; who: Who; speaker: string; text: string }
 interface Group { title: string; lines: Line[] }
-interface Section { npcId: NpcId; name: string; role: string; groups: Group[] }
+interface Section { npcId: string; name: string; role: string; groups: Group[] }
 
 const isMc = (speaker: string) => speaker.startsWith('Bạn');
 
@@ -109,6 +110,46 @@ const sections: Section[] = ordered.map((id) => {
   }
 
   return { npcId: id, name: npc.name, role: npc.role, groups };
+});
+
+// Shared customer-visit lines (docs/ke-hoach-khach-ghe-tiem.md): one table for all NPCs,
+// picked by personality (cởi mở / bình thường / kín đáo) and closeness (xa / quen / thân).
+const VISIT_GROUPS: [string, string][] = [
+  ['mc', 'Lời MC khi khách còn chờ mua'],
+  ['replyA', 'Khách đáp "hết thuốc"'],
+  ['replyB', 'Khách đáp "thiếu nguyên liệu"'],
+  ['promiseArrival', 'Hôm sau quay lại theo lời hẹn'],
+  ['promiseKept', 'Hôm sau quay lại theo lời hẹn'],
+  ['promiseBroken', 'Hôm sau quay lại theo lời hẹn'],
+  ['replyC', 'Khách đáp "đang bận"'],
+  ['replyD', 'Khách đáp khi chỉ được chào, không giải thích'],
+  ['clue', 'Khách nhận ra lời "hết thuốc"'],
+  ['caught', 'Khách nhận ra lời "hết thuốc"'],
+  ['wrongKind', 'Bán sai loại'],
+  ['nudge', 'Trò chuyện lâu không mua'],
+  ['patienceOut', 'Trò chuyện lâu không mua'],
+  ['waitBrew', 'Chờ pha thuốc'],
+  ['brewReady', 'Chờ pha thuốc'],
+  ['brewNotYet', 'Chờ pha thuốc'],
+  ['brewGiveUp', 'Chờ pha thuốc'],
+  ['override', 'Câu riêng của từng NPC'],
+];
+const TONE: Record<string, string> = { warm: 'cởi mở', neutral: 'bình thường', reserved: 'kín đáo' };
+const BAND: Record<string, string> = { far: 'xa', known: 'quen', close: 'thân' };
+const visitGroups = new Map<string, Line[]>();
+for (const l of allShopVisitLines()) {
+  const [head, ...rest] = l.key.split('.');
+  const title = VISIT_GROUPS.find(([k]) => k === head)?.[1] ?? 'Tình huống khác';
+  const tags = rest.map((t) => TONE[t] ?? BAND[t] ?? (t in NPCS ? NPCS[t as NpcId].name : t)).join(' · ');
+  const speaker = l.who === 'mc' ? 'MC' : `Khách${tags ? ` · ${tags}` : ''}`;
+  if (!visitGroups.has(title)) visitGroups.set(title, []);
+  visitGroups.get(title)!.push({ id: `shop_visit.${l.key}`, who: l.who, speaker, text: l.text });
+}
+sections.unshift({
+  npcId: 'shop_visit',
+  name: 'Khách ghé tiệm (chung)',
+  role: 'Câu dùng chung cho mọi khách, chọn theo tính cách và độ thân thiết',
+  groups: [...visitGroups].map(([title, lines]) => ({ title, lines })),
 });
 
 const total = sections.reduce((n, s) => n + s.groups.reduce((m, g) => m + g.lines.length, 0), 0);
