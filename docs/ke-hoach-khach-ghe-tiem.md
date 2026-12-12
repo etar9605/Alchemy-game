@@ -1,6 +1,6 @@
 # Kế hoạch: Khách ghé tiệm giao tiếp tự nhiên hơn
 
-> Trạng thái: **kế hoạch, chưa sửa code.** 4 câu hỏi ở mục 8 đã được chốt (ngày 13/12/2026) và áp vào toàn bộ kế hoạch. Các câu thoại là bản nháp, bạn sửa thoải mái.
+> Trạng thái: **đã làm đủ 11 bước (13/12/2026)**, test: `npx tsx scripts/check-shop-visit.ts`. 4 câu hỏi ở mục 8 đã được chốt (ngày 13/12/2026) và áp vào toàn bộ kế hoạch. Các câu thoại là bản nháp, bạn sửa thoải mái.
 > Mã xưng hô giữ theo game: trong lời NPC dùng `{ta}` (NPC tự xưng), `{ban}` (gọi nhân vật chính); trong lời MC dùng `{xung}` (MC tự xưng), `{goi}` (gọi NPC), `{ạ}`. Viết hoa chữ đầu (`{Ta}`, `{Ban}`…) khi đứng đầu câu.
 
 ---
