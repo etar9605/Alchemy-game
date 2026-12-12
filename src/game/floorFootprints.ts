@@ -370,16 +370,17 @@ export const BED_SLEEP_LAYOUT: Record<string, BedSleepLayout> = {
     zzzRightPct: 14,
   },
   // wood_bed_angled (967x644): diagonal bed, pillow upper-right (~71%, 30%), mattress top ends ~56% at the foot.
-  // The angled sleep art is drawn for this view: no tilt, head on the pillow, feet on the mattress; turns over side <-> back.
+  // Body runs along the bed (head on the pillow ~71,28.5 toward the foot ~46,49), feet stay well inside the mattress;
+  // side poses tilt ~11° (a full tilt lifts the blanket off the bed), the MC is the same size in both poses.
   wood_bed_angled: {
     poses: {
       female: [
-        { style: 'angled_side', topPct: 23.2, leftPct: 59.4, heightPct: 33.1, rotateDeg: 0, flipWithBed: true },
-        { style: 'angled_back', topPct: 24.3, leftPct: 53.1, heightPct: 32.5, rotateDeg: 0, flipWithBed: true },
+        { style: 'angled_side', topPct: 20.8, leftPct: 58.8, heightPct: 35.3, rotateDeg: 10.5, flipWithBed: true },
+        { style: 'angled_back', topPct: 25.0, leftPct: 57.4, heightPct: 28.0, rotateDeg: -0.7, flipWithBed: true },
       ],
       male: [
-        { style: 'angled_side', topPct: 21.9, leftPct: 60.0, heightPct: 34.1, rotateDeg: 0, flipWithBed: true },
-        { style: 'angled_back', topPct: 24.6, leftPct: 55.5, heightPct: 34.8, rotateDeg: 0, flipWithBed: true },
+        { style: 'angled_side', topPct: 19.0, leftPct: 59.1, heightPct: 37.1, rotateDeg: 11.8, flipWithBed: true },
+        { style: 'angled_back', topPct: 24.2, leftPct: 58.7, heightPct: 29.3, rotateDeg: 5.1, flipWithBed: true },
       ],
     },
     zzzTopPct: 12,
