@@ -335,31 +335,33 @@ export interface BedSleepLayout {
 export const BED_SLEEP_LAYOUT: Record<string, BedSleepLayout> = {
   // wood_bed (634x640): symmetric front-facing bed, pillow centered (~49%, 25.5%), footboard top ~71.2%
   // Two poses per gender: on the back, or curled on the side. The MC turns over between them while asleep.
+  // Every pose puts the head in the middle of the pillow and keeps the feet on the mattress top (above ~60%).
   wood_bed: {
     poses: {
       female: [
-        { style: 'straight', topPct: 17.0, leftPct: 46.0, heightPct: 50.0, rotateDeg: 0, flipWithBed: true, clipBottomPct: 71.2 },
-        { style: 'side', topPct: 17.5, leftPct: 49.0, heightPct: 49.0, rotateDeg: 0, flipWithBed: true, clipBottomPct: 71.2 },
+        { style: 'straight', topPct: 20.5, leftPct: 48.0, heightPct: 39.2, rotateDeg: -19.1, flipWithBed: true, clipBottomPct: 71.2 },
+        { style: 'side', topPct: 21.8, leftPct: 39.5, heightPct: 38.6, rotateDeg: -4.0, flipWithBed: true, clipBottomPct: 71.2 },
       ],
       male: [
-        { style: 'straight', topPct: 17.5, leftPct: 47.0, heightPct: 48.0, rotateDeg: 0, flipWithBed: true, clipBottomPct: 71.2 },
-        { style: 'side', topPct: 17.5, leftPct: 46.0, heightPct: 49.0, rotateDeg: 0, flipWithBed: true, clipBottomPct: 71.2 },
+        { style: 'straight', topPct: 19.7, leftPct: 45.7, heightPct: 40.9, rotateDeg: -15.4, flipWithBed: true, clipBottomPct: 71.2 },
+        { style: 'side', topPct: 20.4, leftPct: 39.4, heightPct: 40.0, rotateDeg: -4.0, flipWithBed: true, clipBottomPct: 71.2 },
       ],
     },
     zzzTopPct: 6,
     zzzRightPct: 16,
   },
-  // wood_bed_front (1035x870): front-facing bed seen a little from above, pillow (~61%, 25%),
-  // mattress narrows toward the headboard and leans right, footboard top ~65.5%
+  // wood_bed_front (1035x870): front-facing bed seen a little from above, pillow (~60%, 25%),
+  // mattress narrows toward the headboard and leans right, mattress top ends ~57%, footboard top ~65.5%.
+  // Feet stop at ~56% so they never hang over the mattress edge.
   wood_bed_front: {
     poses: {
       female: [
-        { style: 'straight', topPct: 15.5, leftPct: 56.5, heightPct: 49.0, rotateDeg: 10, flipWithBed: true, clipBottomPct: 65.5 },
-        { style: 'side', topPct: 16.0, leftPct: 50.0, heightPct: 48.0, rotateDeg: 8, flipWithBed: true, clipBottomPct: 65.5 },
+        { style: 'straight', topPct: 19.3, leftPct: 56.4, heightPct: 36.8, rotateDeg: -5.1, flipWithBed: true, clipBottomPct: 65.5 },
+        { style: 'side', topPct: 21.2, leftPct: 51.8, heightPct: 35.2, rotateDeg: -4.0, flipWithBed: true, clipBottomPct: 65.5 },
       ],
       male: [
-        { style: 'straight', topPct: 16.0, leftPct: 50.0, heightPct: 46.0, rotateDeg: 10, flipWithBed: true, clipBottomPct: 65.5 },
-        { style: 'side', topPct: 16.0, leftPct: 46.0, heightPct: 48.0, rotateDeg: 8, flipWithBed: true, clipBottomPct: 65.5 },
+        { style: 'straight', topPct: 18.1, leftPct: 54.2, heightPct: 38.5, rotateDeg: -1.4, flipWithBed: true, clipBottomPct: 65.5 },
+        { style: 'side', topPct: 19.9, leftPct: 51.7, heightPct: 36.5, rotateDeg: -4.0, flipWithBed: true, clipBottomPct: 65.5 },
       ],
     },
     zzzTopPct: 8,
