@@ -297,7 +297,19 @@ export const SEAT_LAYOUT: Record<string, SeatLayoutSpec> = {
   },
 };
 
+export type BedSleepPoseStyle = 'straight' | 'angled_back' | 'angled_side';
+
+export const getBedSleepSpriteSrc = (
+  gender: 'female' | 'male',
+  style: BedSleepPoseStyle,
+): string => {
+  if (style === 'angled_back') return `/assets/sprites/player_${gender}_sleep_angled_back.webp`;
+  if (style === 'angled_side') return `/assets/sprites/player_${gender}_sleep_angled_side.webp`;
+  return `/assets/sprites/player_${gender}_sleeping.webp`;
+};
+
 export interface BedSleepPoseSpec {
+  style: BedSleepPoseStyle;
   topPct: number;
   leftPct: number;
   heightPct: number;
@@ -305,60 +317,59 @@ export interface BedSleepPoseSpec {
   rotateDeg?: number;
   /** Whether sprite artwork is natively aligned with the unflipped bed angle */
   flipWithBed?: boolean;
+  /** Optional bottom clip line (% of the square bed wrapper) so the blanket tucks behind the wooden footboard rail */
+  clipBottomPct?: number;
 }
 
 export interface BedSleepLayout {
-  allowStraight: boolean;
-  straight: Record<'female' | 'male', BedSleepPoseSpec>;
-  side: Record<'female' | 'male', BedSleepPoseSpec>;
+  poses: Record<'female' | 'male', BedSleepPoseSpec[]>;
   zzzTopPct: number;
   zzzRightPct: number;
 }
 
 /**
- * Pixel-verified sleeping placements inside each bed's mattress bounds.
- * Heads rest centered on the pillow and bodies rotate to follow each bed's perspective
- * while staying strictly above the wooden footboard.
+ * Pixel-verified sleeping placements inside each bed's square `object-contain` wrapper.
+ * Heads rest centered in the pillow indent, bodies follow each bed's perspective axis,
+ * and front-facing blankets tuck cleanly behind the horizontal wooden footboard rail.
  */
 export const BED_SLEEP_LAYOUT: Record<string, BedSleepLayout> = {
-  // wood_bed: symmetric bed, pillow centered (~49%, 24%), footboard top ~71.5%
+  // wood_bed (634x640): symmetric front-facing bed, pillow centered (~49%, 25.5%), footboard top ~71.4%
   wood_bed: {
-    allowStraight: true,
-    straight: {
-      female: { topPct: 11, leftPct: 49, heightPct: 60, rotateDeg: 0 },
-      male: { topPct: 17, leftPct: 49, heightPct: 53, rotateDeg: 0 },
-    },
-    side: {
-      female: { topPct: 18, leftPct: 52, heightPct: 50, rotateDeg: -5 },
-      male: { topPct: 19, leftPct: 48, heightPct: 47, rotateDeg: -18 },
+    poses: {
+      female: [
+        { style: 'straight', topPct: 8.0, leftPct: 49, heightPct: 75, rotateDeg: 0, flipWithBed: true, clipBottomPct: 71.4 },
+      ],
+      male: [
+        { style: 'straight', topPct: 17.3, leftPct: 49, heightPct: 60.5, rotateDeg: 0, flipWithBed: true, clipBottomPct: 71.4 },
+      ],
     },
     zzzTopPct: 6,
     zzzRightPct: 16,
   },
-  // wood_bed_front: slight 3/4 tilt, pillow centered right of middle (~62%, 24%), footboard top ~66%
+  // wood_bed_front (836x701): front-facing bed with slight 3/4 shift, pillow (~62%, 24.5%), footboard top ~65.5%
   wood_bed_front: {
-    allowStraight: true,
-    straight: {
-      female: { topPct: 10, leftPct: 59, heightPct: 55, rotateDeg: 10, flipWithBed: true },
-      male: { topPct: 16, leftPct: 59, heightPct: 48, rotateDeg: 10, flipWithBed: true },
-    },
-    side: {
-      female: { topPct: 16, leftPct: 61, heightPct: 48, rotateDeg: 6, flipWithBed: true },
-      male: { topPct: 18, leftPct: 56, heightPct: 45, rotateDeg: -8, flipWithBed: true },
+    poses: {
+      female: [
+        { style: 'straight', topPct: 6.2, leftPct: 57.2, heightPct: 72, rotateDeg: 13, flipWithBed: true, clipBottomPct: 65.5 },
+      ],
+      male: [
+        { style: 'straight', topPct: 15.5, leftPct: 57.2, heightPct: 59, rotateDeg: 13, flipWithBed: true, clipBottomPct: 65.5 },
+      ],
     },
     zzzTopPct: 8,
     zzzRightPct: 14,
   },
-  // wood_bed_angled: diagonal bed, pillow upper-right (~72%, 29%), footboard lower-left top ~63.4%
+  // wood_bed_angled (918x649): diagonal bed, pillow upper-right (~72.5%, 28.8%), footboard lower-left top ~64%
   wood_bed_angled: {
-    allowStraight: false,
-    straight: {
-      female: { topPct: 20, leftPct: 61.5, heightPct: 44, rotateDeg: 36, flipWithBed: true },
-      male: { topPct: 20, leftPct: 60, heightPct: 41, rotateDeg: 20, flipWithBed: true },
-    },
-    side: {
-      female: { topPct: 20, leftPct: 61.5, heightPct: 44, rotateDeg: 36, flipWithBed: true },
-      male: { topPct: 20, leftPct: 60, heightPct: 41, rotateDeg: 20, flipWithBed: true },
+    poses: {
+      female: [
+        { style: 'angled_back', topPct: 18.8, leftPct: 52.4, heightPct: 49, rotateDeg: 5, flipWithBed: true },
+        { style: 'angled_side', topPct: 20.0, leftPct: 53.8, heightPct: 45.5, rotateDeg: 4, flipWithBed: true },
+      ],
+      male: [
+        { style: 'angled_back', topPct: 19.0, leftPct: 50.8, heightPct: 49, rotateDeg: 5.5, flipWithBed: true },
+        { style: 'angled_side', topPct: 19.2, leftPct: 52.8, heightPct: 47, rotateDeg: 4, flipWithBed: true },
+      ],
     },
     zzzTopPct: 12,
     zzzRightPct: 14,

@@ -55,6 +55,7 @@ import {
 } from './PlayerFloorActivity';
 import {
   BED_SLEEP_LAYOUT,
+  getBedSleepSpriteSrc,
   CAULDRON_FOOTPRINT,
   DECOR_FOOTPRINT,
   NON_FLOOR_DECOR_IDS,
@@ -388,22 +389,13 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
     rackRotationDeg: number;
     rackFlipped: boolean;
   } | null>(null);
-  const [sleepPoseVariant, setSleepPoseVariant] = useState<{
-    style: 'straight' | 'side';
-    mirrored: boolean;
-  }>(() => ({
-    style: Math.random() < 0.5 ? 'side' : 'straight',
-    mirrored: Math.random() < 0.5,
-  }));
+  const [sleepPoseIndex, setSleepPoseIndex] = useState<number>(() => (Math.random() < 0.5 ? 0 : 1));
 
-  // Gently turn over in sleep every ~35s while sleeping
+  // Gently turn over in sleep every ~35s on beds that have multiple sleeping poses
   useEffect(() => {
     if (playerRestState !== 'sleeping') return;
     const timer = window.setInterval(() => {
-      setSleepPoseVariant((prev) => ({
-        style: prev.style === 'straight' ? 'side' : Math.random() < 0.55 ? 'straight' : 'side',
-        mirrored: Math.random() < 0.5,
-      }));
+      setSleepPoseIndex((prev) => prev + 1);
     }, 35_000);
     return () => window.clearInterval(timer);
   }, [playerRestState]);
@@ -1713,42 +1705,44 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                 (() => {
                   const g: 'female' | 'male' = playerGender === 'male' ? 'male' : 'female';
                   const bedLayout = BED_SLEEP_LAYOUT[item.decorId] ?? BED_SLEEP_LAYOUT.wood_bed;
-                  const useSide = !bedLayout.allowStraight || sleepPoseVariant.style === 'side';
-                  const spec = useSide ? bedLayout.side[g] : bedLayout.straight[g];
-                  const spriteSrc = useSide
-                    ? `/assets/sprites/player_${g}_sleep_side.webp`
-                    : `/assets/sprites/player_${g}_sleeping.webp`;
-                  const isMirrored = spec.flipWithBed
-                    ? Boolean(item.flipped)
-                    : useSide
-                      ? Boolean(sleepPoseVariant.mirrored)
-                      : Boolean(item.flipped);
-                  const mirrorCoords = spec.flipWithBed ? Boolean(item.flipped) : isMirrored;
-                  const leftPct = mirrorCoords ? 100 - spec.leftPct : spec.leftPct;
+                  const poseList = bedLayout.poses[g];
+                  const spec = poseList[sleepPoseIndex % poseList.length];
+                  const spriteSrc = getBedSleepSpriteSrc(g, spec.style);
+                  const isMirrored = Boolean(spec.flipWithBed && item.flipped);
+                  const leftPct = isMirrored ? 100 - spec.leftPct : spec.leftPct;
                   const baseRotate = spec.rotateDeg ?? 0;
-                  const rotateDeg = mirrorCoords ? -baseRotate : baseRotate;
-                  const zzzOnLeft = Boolean(spec.flipWithBed && item.flipped);
+                  const rotateDeg = isMirrored ? -baseRotate : baseRotate;
+                  const zzzOnLeft = isMirrored && item.decorId !== 'wood_bed';
+                  const clipStyle =
+                    spec.clipBottomPct != null
+                      ? { clipPath: `inset(0 0 ${100 - spec.clipBottomPct}% 0)` }
+                      : undefined;
 
                   return (
                     <>
-                      <img
-                        src={spriteSrc}
-                        alt={
-                          g === 'male'
-                            ? 'Nam Phù Thủy đang ngủ say trên giường gỗ'
-                            : 'Nữ Phù Thủy đang ngủ say trên giường gỗ'
-                        }
-                        referrerPolicy="no-referrer"
-                        draggable={false}
-                        style={{
-                          top: `${spec.topPct}%`,
-                          left: `${leftPct}%`,
-                          height: `${spec.heightPct}%`,
-                          transformOrigin: 'center center',
-                          transform: `translateX(-50%)${rotateDeg ? ` rotate(${rotateDeg}deg)` : ''}${isMirrored ? ' scaleX(-1)' : ''}`,
-                        }}
-                        className="pointer-events-none absolute w-auto max-w-none object-contain drop-shadow-[0_3px_5px_rgba(24,16,10,0.28)]"
-                      />
+                      <div
+                        className="pointer-events-none absolute inset-0"
+                        style={clipStyle}
+                      >
+                        <img
+                          src={spriteSrc}
+                          alt={
+                            g === 'male'
+                              ? 'Nam Phù Thủy đang ngủ say trên giường gỗ'
+                              : 'Nữ Phù Thủy đang ngủ say trên giường gỗ'
+                          }
+                          referrerPolicy="no-referrer"
+                          draggable={false}
+                          style={{
+                            top: `${spec.topPct}%`,
+                            left: `${leftPct}%`,
+                            height: `${spec.heightPct}%`,
+                            transformOrigin: 'center center',
+                            transform: `translateX(-50%)${rotateDeg ? ` rotate(${rotateDeg}deg)` : ''}${isMirrored ? ' scaleX(-1)' : ''}`,
+                          }}
+                          className="pointer-events-none absolute w-auto max-w-none object-contain drop-shadow-[0_3px_5px_rgba(24,16,10,0.28)]"
+                        />
+                      </div>
                       <span
                         aria-hidden="true"
                         style={
