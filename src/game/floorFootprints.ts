@@ -215,11 +215,16 @@ export function getFloorOccupyTopFrac(decorId?: string): number {
   return 0.24;
 }
 
-export interface SeatLayoutSpec {
+export interface SeatAnchorPoint {
   /** Horizontal hip center inside the item's square box [0..1] when unflipped */
-  anchorX: number;
-  /** Vertical seat cushion plane inside the item's square box [0..1] where hips rest */
-  anchorY: number;
+  x: number;
+  /** Vertical seat surface plane inside the item's square box [0..1] where hips rest */
+  y: number;
+}
+
+export interface SeatLayoutSpec {
+  /** One or more valid sitting spots on this piece (e.g. left/center/right cushion on a bench or bed) */
+  anchors: SeatAnchorPoint[];
   /** Vertical floor line of the seat's front legs inside the item's square box [0..1] */
   floorY: number;
   /** True for beds (sitting on the mattress edge rather than a chair/bench/stool) */
@@ -227,13 +232,52 @@ export interface SeatLayoutSpec {
 }
 
 export const SEAT_LAYOUT: Record<string, SeatLayoutSpec> = {
-  wood_chair: { anchorX: 0.49, anchorY: 0.55, floorY: 0.98 },
-  wood_bench: { anchorX: 0.37, anchorY: 0.52, floorY: 0.86 },
-  wood_stool: { anchorX: 0.5, anchorY: 0.17, floorY: 0.96 },
-  step_stool: { anchorX: 0.5, anchorY: 0.34, floorY: 0.96 },
-  wood_bed: { anchorX: 0.5, anchorY: 0.62, floorY: 0.92, isBed: true },
-  wood_bed_front: { anchorX: 0.5, anchorY: 0.57, floorY: 0.91, isBed: true },
-  wood_bed_angled: { anchorX: 0.63, anchorY: 0.49, floorY: 0.84, isBed: true },
+  wood_chair: {
+    anchors: [{ x: 0.49, y: 0.54 }],
+    floorY: 0.97,
+  },
+  wood_bench: {
+    anchors: [
+      { x: 0.36, y: 0.53 },
+      { x: 0.51, y: 0.53 },
+      { x: 0.65, y: 0.53 },
+    ],
+    floorY: 0.85,
+  },
+  wood_stool: {
+    anchors: [{ x: 0.5, y: 0.15 }],
+    floorY: 0.96,
+  },
+  step_stool: {
+    anchors: [{ x: 0.5, y: 0.12 }],
+    floorY: 0.96,
+  },
+  wood_bed: {
+    anchors: [
+      { x: 0.32, y: 0.61 },
+      { x: 0.5, y: 0.61 },
+      { x: 0.68, y: 0.61 },
+    ],
+    floorY: 0.92,
+    isBed: true,
+  },
+  wood_bed_front: {
+    anchors: [
+      { x: 0.32, y: 0.56 },
+      { x: 0.5, y: 0.56 },
+      { x: 0.68, y: 0.56 },
+    ],
+    floorY: 0.91,
+    isBed: true,
+  },
+  wood_bed_angled: {
+    anchors: [
+      { x: 0.64, y: 0.48 },
+      { x: 0.46, y: 0.54 },
+    ],
+    floorY: 0.84,
+    isBed: true,
+  },
 };
 
 export interface BedSleepPoseSpec {

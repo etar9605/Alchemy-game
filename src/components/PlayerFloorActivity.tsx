@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { PlayerGender } from '../types/game';
 import {
   KEEPER_FEET_EXTENT,
+  SeatAnchorPoint,
   getFloorOccupyTopFrac,
 } from '../game/floorFootprints';
 import { PlayerRestState } from '../game/timeSystem';
@@ -61,8 +62,7 @@ export interface FloorSeat {
   scale: number;
   flipped?: boolean;
   zIndex: number;
-  anchorX: number;
-  anchorY: number;
+  anchors: SeatAnchorPoint[];
   floorY: number;
   isBed?: boolean;
 }
@@ -80,10 +80,10 @@ const FULL_HEIGHT_PCT = 0.64;
 const SWAP_MIN_MS = 9500;
 const SWAP_RANGE_MS = 5000;
 
-// Exact measured hip-to-seat contact anchor inside the trimmed sitting sprites
+// Pixel-verified hip-to-seat underside contact point inside the trimmed sitting sprites
 const SIT_HIP_ANCHOR: Record<'female' | 'male', { x: number; y: number }> = {
-  female: { x: 0.56, y: 0.72 },
-  male: { x: 0.49, y: 0.69 },
+  female: { x: 0.5, y: 0.645 },
+  male: { x: 0.52, y: 0.66 },
 };
 
 // Sitting character is ~80% of standing height (bent thighs shorten vertical height while keeping head/torso 1:1)
@@ -104,6 +104,7 @@ type Activity =
       mode: 'sit';
       pose: SitPose;
       seatUid: string;
+      anchorIdx: number;
       flipped: boolean;
     };
 
@@ -202,26 +203,29 @@ interface ComputedSeatPlacement {
 
 const computeSeatPlacement = (
   seat: FloorSeat,
+  anchorIdx: number,
   ctx: FloorContext,
   flipped: boolean,
 ): ComputedSeatPlacement | null => {
   const { w, h, gender, obstacles } = ctx;
   if (w <= 0 || h <= 0) return null;
+  const anchor = seat.anchors[anchorIdx];
+  if (!anchor) return null;
 
   // Reject seats scaled to unrealistic tiny or giant extremes
-  if (seat.scale < 0.55 || seat.scale > 2.2) return null;
+  if (seat.scale < 0.55 || seat.scale > 2.4) return null;
 
   const boxL = (seat.xPercent / 100) * w - seat.sizePx / 2;
   const boxT = (seat.yPercent / 100) * h - seat.sizePx / 2;
-  const ax = seat.flipped ? 1 - seat.anchorX : seat.anchorX;
+  const ax = seat.flipped ? 1 - anchor.x : anchor.x;
   const seatPxX = boxL + ax * seat.sizePx;
-  const seatPxY = boxT + seat.anchorY * seat.sizePx;
+  const seatPxY = boxT + anchor.y * seat.sizePx;
   const seatFloorPxY = boxT + seat.floorY * seat.sizePx;
 
-  // Must actually sit on the floor area and be clearly inside the viewport
+  // Must actually rest on the floor zone and have the seat cushion clearly inside the visible room
   if (seatFloorPxY < h * FLOOR_LINE) return null;
-  if (seatPxX < w * 0.08 || seatPxX > w * 0.92) return null;
-  if (seatPxY < h * 0.34 || seatPxY > h * 0.92) return null;
+  if (seatPxX < w * 0.06 || seatPxX > w * 0.94) return null;
+  if (seatPxY < h * 0.3 || seatPxY > h * 0.89) return null;
 
   const seatFloorPct = clamp((seatFloorPxY / h) * 100, 74, 96);
   const standingH = Math.min(FULL_HEIGHT_MAX_PX, h * FULL_HEIGHT_PCT) * spotDepth(seatFloorPct);
@@ -234,28 +238,29 @@ const computeSeatPlacement = (
   const headTopPxY = seatPxY - hipYFrac * sitH;
   const bootBottomPxY = seatPxY + (1 - hipYFrac) * sitH;
 
-  if (headTopPxY < 6 || bootBottomPxY > h * 0.995) return null;
+  // Allow foreground beds/benches where boots reach slightly past the very bottom border
+  if (headTopPxY < -12 || bootBottomPxY > h * 1.12) return null;
 
-  // Ensure no OTHER floor furniture sits right on top of this seat cushion or blocks the seated legs
-  const legL = seatPxX - 0.13 * sitH;
-  const legR = seatPxX + 0.13 * sitH;
+  // Ensure no OTHER floor furniture sits directly on top of this cushion or blocks the seated legs
+  const legL = seatPxX - 0.11 * sitH;
+  const legR = seatPxX + 0.11 * sitH;
   for (const o of obstacles) {
     if (o.uid === seat.uid) continue;
     const { oL, oT, oR, oB, occTop } = getObstacleBox(o, w, h);
     if (oB < h * FLOOR_LINE) continue;
 
-    // Obstacle covering the cushion itself
-    const cushionHitX = seatPxX >= oL - 6 && seatPxX <= oR + 6;
+    // Obstacle covering the exact cushion spot itself
+    const cushionHitX = seatPxX >= oL - 4 && seatPxX <= oR + 4;
     const cushionHitY = seatPxY >= oT && seatPxY <= oB;
-    if (cushionHitX && cushionHitY && oB >= seatFloorPxY - 14) {
+    if (cushionHitX && cushionHitY && oB >= seatFloorPxY - 12) {
       return null;
     }
 
-    // Foreground obstacle colliding with the dangling legs/boots in front of the seat
-    if (oB > seatFloorPxY - 6) {
+    // Foreground obstacle heavily overlapping the seated legs/boots directly in front of this cushion
+    if (oB > seatFloorPxY - 4) {
       const legOvX = Math.min(legR, oR) - Math.max(legL, oL);
-      const legOvY = Math.min(bootBottomPxY, oB) - Math.max(seatPxY + 6, occTop);
-      if (legOvX > 10 && legOvY > 10) {
+      const legOvY = Math.min(bootBottomPxY, oB) - Math.max(seatPxY + 10, occTop);
+      if (legOvX > 18 && legOvY > 18) {
         return null;
       }
     }
@@ -281,27 +286,38 @@ const pickSeatActivity = (
 ): Activity | null => {
   if (ctx.seats.length === 0 || ctx.w <= 0 || ctx.h <= 0) return null;
 
-  const validOptions: { seat: FloorSeat; flipped: boolean }[] = [];
+  // Group valid cushion options per seat piece so EVERY seat (chair, bench, stool, bed) gets an equal fair chance!
+  const perSeatOptions: { seat: FloorSeat; anchorIdx: number; flipped: boolean }[][] = [];
   for (const seat of ctx.seats) {
+    const optionsForThisSeat: { seat: FloorSeat; anchorIdx: number; flipped: boolean }[] = [];
+    const anchorIndices = shuffled(seat.anchors.map((_, idx) => idx));
     const flipOrder =
       seat.decorId === 'wood_bed_angled'
         ? [Boolean(seat.flipped)]
         : shuffled([false, true]);
-    for (const flipped of flipOrder) {
-      if (computeSeatPlacement(seat, ctx, flipped)) {
-        validOptions.push({ seat, flipped });
-        break;
+    for (const anchorIdx of anchorIndices) {
+      for (const flipped of flipOrder) {
+        if (computeSeatPlacement(seat, anchorIdx, ctx, flipped)) {
+          optionsForThisSeat.push({ seat, anchorIdx, flipped });
+          break;
+        }
       }
+    }
+    if (optionsForThisSeat.length > 0) {
+      perSeatOptions.push(optionsForThisSeat);
     }
   }
 
-  if (validOptions.length === 0) return null;
+  if (perSeatOptions.length === 0) return null;
 
-  // Prefer dedicated chairs/benches/stools over bed edge when both exist
-  const chairSeats = validOptions.filter((opt) => !opt.seat.isBed);
-  const seatPool =
-    chairSeats.length > 0 && Math.random() < 0.78 ? chairSeats : validOptions;
-  const chosenSeat = seatPool[Math.floor(Math.random() * seatPool.length)];
+  // Prefer switching to a different seat piece if multiple seats are available
+  const prevSeatUid = prev?.mode === 'sit' ? prev.seatUid : null;
+  const freshSeats =
+    prevSeatUid && perSeatOptions.length > 1
+      ? perSeatOptions.filter((opts) => opts[0].seat.uid !== prevSeatUid)
+      : perSeatOptions;
+  const seatGroup = freshSeats[Math.floor(Math.random() * freshSeats.length)];
+  const chosenOption = seatGroup[Math.floor(Math.random() * seatGroup.length)];
 
   const prevSitPose = prev?.mode === 'sit' ? prev.pose : null;
   const poseChoices = sitPool.filter((p) => p !== prevSitPose);
@@ -314,8 +330,9 @@ const pickSeatActivity = (
     id,
     mode: 'sit',
     pose: chosenPose,
-    seatUid: chosenSeat.seat.uid,
-    flipped: chosenSeat.flipped,
+    seatUid: chosenOption.seat.uid,
+    anchorIdx: chosenOption.anchorIdx,
+    flipped: chosenOption.flipped,
   };
 };
 
@@ -479,7 +496,10 @@ export const PlayerFloorActivity: React.FC<{
       }
     } else {
       const targetSeat = seats.find((s) => s.uid === activity.seatUid);
-      if (!targetSeat || !computeSeatPlacement(targetSeat, ctxRef.current, activity.flipped)) {
+      if (
+        !targetSeat ||
+        !computeSeatPlacement(targetSeat, activity.anchorIdx, ctxRef.current, activity.flipped)
+      ) {
         setActivity((prev) => nextActivity(prev, ctxRef.current));
       }
     }
@@ -508,7 +528,9 @@ export const PlayerFloorActivity: React.FC<{
   if (box.w > 0 && box.h > 0) {
     if (activity.mode === 'sit') {
       const targetSeat = seats.find((s) => s.uid === activity.seatUid);
-      const placed = targetSeat ? computeSeatPlacement(targetSeat, ctx, activity.flipped) : null;
+      const placed = targetSeat
+        ? computeSeatPlacement(targetSeat, activity.anchorIdx, ctx, activity.flipped)
+        : null;
       if (placed) {
         renderContent = (
           <motion.div
