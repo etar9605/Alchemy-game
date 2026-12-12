@@ -1,0 +1,74 @@
+// At bedtime (when no coat rack is placed) the keeper's folded cloak and witch hat rest on a
+// small stool that appears on an empty patch of floor right beside the bed.
+
+export const NIGHT_STOOL_SRC = '/assets/sprites/decor_stool_night_clothes.webp';
+/** Width / height of the stool sprite (250x349). */
+export const NIGHT_STOOL_ASPECT = 250 / 349;
+/** Sprite height in px at bed scale 1 (the stool itself is about as tall as the Ghế Đẩu Gỗ). */
+export const NIGHT_STOOL_BASE_HEIGHT_PX = 175;
+/** Bottom share of the sprite that is the legs standing on the floor. */
+const STOOL_FLOOR_BAND = 0.22;
+const PAD = 6;
+
+export interface FloorRect {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+export interface NightStoolSpot {
+  /** Stool centre x, in stage px. */
+  cx: number;
+  /** Where the stool legs touch the floor, in stage px. */
+  bottom: number;
+  /** True when the stool stands left of the bed. */
+  leftOfBed: boolean;
+}
+
+/**
+ * Picks an empty floor spot next to the bed for the clothes stool.
+ * `bed` is the bed's opaque area; `obstacles` are the floor bands other pieces stand on
+ * (the bed's own band may be included). All values are stage px.
+ * Tries spots beside the bed first (closest first, right then left), then the bed's front corners.
+ * Returns null when nothing near the bed is free.
+ */
+export function pickNightStoolSpot(opts: {
+  bed: FloorRect;
+  obstacles: FloorRect[];
+  stoolW: number;
+  stoolH: number;
+  stageW: number;
+  stageH: number;
+  floorLineY: number;
+}): NightStoolSpot | null {
+  const { bed, obstacles, stoolW: w, stoolH: h, stageW, stageH, floorLineY } = opts;
+  if (stageW <= 0 || stageH <= 0 || w <= 0 || h <= 0) return null;
+  const bedH = bed.bottom - bed.top;
+  const band = STOOL_FLOOR_BAND * h;
+
+  const fits = (cx: number, bottom: number) => {
+    const l = cx - w / 2;
+    const r = cx + w / 2;
+    if (l < 4 || r > stageW - 4) return false;
+    if (bottom > stageH - 2 || bottom - h < 0) return false;
+    if (bottom - band < floorLineY) return false;
+    return obstacles.every(
+      (o) => r + PAD <= o.left || l - PAD >= o.right || bottom + PAD <= o.top || bottom - band - PAD >= o.bottom,
+    );
+  };
+
+  const candidates: NightStoolSpot[] = [];
+  for (const gap of [8, 24, 48, 80]) {
+    for (const dy of [-0.08 * bedH, 0, -0.18 * bedH, 0.05 * stageH]) {
+      candidates.push({ cx: bed.right + gap + w / 2, bottom: bed.bottom + dy, leftOfBed: false });
+      candidates.push({ cx: bed.left - gap - w / 2, bottom: bed.bottom + dy, leftOfBed: true });
+    }
+  }
+  // In front of the bed's foot corners.
+  for (const ahead of [band + PAD + 4, band + PAD + 30]) {
+    candidates.push({ cx: bed.right - w / 2, bottom: bed.bottom + ahead, leftOfBed: false });
+    candidates.push({ cx: bed.left + w / 2, bottom: bed.bottom + ahead, leftOfBed: true });
+  }
+  return candidates.find((c) => fits(c.cx, c.bottom)) ?? null;
+}

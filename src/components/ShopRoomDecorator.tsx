@@ -66,7 +66,14 @@ import {
   DECOR_FOOTPRINT,
   NON_FLOOR_DECOR_IDS,
   SEAT_LAYOUT,
+  getFloorOccupyTopFrac,
 } from '../game/floorFootprints';
+import {
+  NIGHT_STOOL_ASPECT,
+  NIGHT_STOOL_BASE_HEIGHT_PX,
+  NIGHT_STOOL_SRC,
+  pickNightStoolSpot,
+} from '../game/nightClothesStool';
 import { CAULDRON_BASE_SIZE_PX, DECOR_SIZE_MULT, POTION_BASE_SIZE_PX } from '../game/potionSlots';
 import { PlayerRestState } from '../game/timeSystem';
 
@@ -113,100 +120,10 @@ const PLAYER_BASE_HEIGHT_PX = 391; // scales with DECOR_SIZE_MULT so seats and b
 const MIN_SCALE = 0.2;
 const MAX_SCALE = 3.5;
 
-const CLOTHES_SURFACE_PRIORITY = [
-  'wood_table',
-  'wood_chair',
-  'wood_bench',
-  'wood_stool',
-  'wood_cabinet',
-  'herb_drawer_chest',
-  'linen_chest',
-  'wall_plank',
-  'double_rack',
-  'glass_cabinet',
-  'tall_bookcase',
-  'wood_crate',
-] as const;
-
-const CLOTHES_SURFACE_ANCHORS: Record<
-  string,
-  { topPct: number; leftPct: number; widthPct: number }
-> = {
-  wood_table: { topPct: 22, leftPct: 54, widthPct: 46 },
-  wood_chair: { topPct: 44, leftPct: 50, widthPct: 46 },
-  wood_bench: { topPct: 35, leftPct: 52, widthPct: 42 },
-  wood_stool: { topPct: 18, leftPct: 50, widthPct: 56 },
-  wood_cabinet: { topPct: 11, leftPct: 50, widthPct: 42 },
-  herb_drawer_chest: { topPct: 15, leftPct: 50, widthPct: 44 },
-  linen_chest: { topPct: 25, leftPct: 50, widthPct: 46 },
-  wall_plank: { topPct: 18, leftPct: 50, widthPct: 42 },
-  glass_cabinet: { topPct: 10, leftPct: 50, widthPct: 40 },
-  tall_bookcase: { topPct: 9, leftPct: 50, widthPct: 38 },
-  wood_crate: { topPct: 20, leftPct: 50, widthPct: 48 },
-};
-
-const SEAT_DECOR_IDS = new Set(['wood_chair', 'wood_bench', 'wood_stool']);
-const surfaceCache = new Map<string, { topPct: number; leftPct: number; widthPct: number }>();
-
-/**
- * Finds the top face of a piece from its sprite alpha, in % of the square object-contain box:
- * the first row nearly as wide as the widest one (seats: the widest row below the backrest).
- */
-async function measureSurface(src: string, isSeat: boolean) {
-  const cached = surfaceCache.get(src);
-  if (cached) return cached;
-  const img = new Image();
-  img.src = src;
-  await img.decode();
-  const N = 100;
-  const c = document.createElement('canvas');
-  c.width = N;
-  c.height = N;
-  const g = c.getContext('2d');
-  if (!g) return null;
-  const k = Math.min(N / img.width, N / img.height);
-  g.drawImage(img, (N - img.width * k) / 2, (N - img.height * k) / 2, img.width * k, img.height * k);
-  const data = g.getImageData(0, 0, N, N).data;
-  const spans: { n: number; l: number; r: number }[] = [];
-  for (let y = 0; y < N; y++) {
-    let l = -1;
-    let rr = -1;
-    let n = 0;
-    for (let x = 0; x < N; x++) {
-      if (data[(y * N + x) * 4 + 3] > 128) {
-        n++;
-        if (l < 0) l = x;
-        rr = x;
-      }
-    }
-    spans.push({ n, l, r: rr });
-  }
-  const top = spans.findIndex((sp) => sp.n > 0);
-  const max = Math.max(...spans.map((sp) => sp.n));
-  let row = -1;
-  if (isSeat) {
-    let best = -1;
-    for (let y = top + Math.round((N - top) * 0.3); y < N; y++) {
-      if (spans[y].n > best) {
-        best = spans[y].n;
-        row = y;
-      }
-    }
-  } else {
-    row = spans.findIndex((sp) => sp.n >= max * 0.75);
-  }
-  if (row < 0) return null;
-  const sp = spans[row];
-  const out = { topPct: row + 2, leftPct: (sp.l + sp.r) / 2, widthPct: Math.min(46, sp.r - sp.l) };
-  surfaceCache.set(src, out);
-  return out;
-}
-
-type CoatRackPart = 'cloak' | 'hat' | 'folded';
-const PART_FIELD: Record<CoatRackPart, 'coatRackCloak' | 'coatRackHat' | 'foldedClothes'> = {
+type CoatRackPart = 'cloak' | 'hat';
+const PART_FIELD: Record<CoatRackPart, 'coatRackCloak' | 'coatRackHat'> = {
   cloak: 'coatRackCloak',
   hat: 'coatRackHat',
-  folded: 'foldedClothes',
 };
 
 const DEFAULT_RACK_ACCESSORY: CoatRackAccessoryPlacement = {
@@ -1501,37 +1418,6 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
   const firstBedUid = items.find((it) => isBedDecorId(it.decorId))?.uid ?? null;
   const hasPlacedBed = Boolean(firstBedUid);
   const coatRackUid = items.find((it) => it.decorId === 'coat_rack')?.uid ?? null;
-  const clothesSurfaceItem = coatRackUid
-    ? null
-    : (() => {
-        for (const decorId of CLOTHES_SURFACE_PRIORITY) {
-          const found = items.find((it) => it.decorId === decorId);
-          if (found) return found;
-        }
-        return null;
-      })();
-  const clothesSurfaceUid = coatRackUid ? null : (clothesSurfaceItem?.uid ?? firstBedUid);
-  const clothesSurfaceDecorId = clothesSurfaceItem?.decorId ?? null;
-  const [measuredSurface, setMeasuredSurface] = useState<{
-    decorId: string;
-    topPct: number;
-    leftPct: number;
-    widthPct: number;
-  } | null>(null);
-  useEffect(() => {
-    const def = clothesSurfaceDecorId ? SHOP_DECOR_CATALOG.find((d) => d.id === clothesSurfaceDecorId) : null;
-    if (!def || !clothesSurfaceDecorId) return;
-    let alive = true;
-    measureSurface(def.img, SEAT_DECOR_IDS.has(def.id))
-      .then((m) => {
-        if (alive && m) setMeasuredSurface({ decorId: def.id, ...m });
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, [clothesSurfaceDecorId]);
-
   // Resolve currently selected target metadata for top toolbar
   const selectedMeta = (() => {
     if (!selected) return null;
@@ -1550,7 +1436,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
         floating: Boolean(it.floating),
         locked: Boolean(it.locked),
         canCycleBedAngle: isBedDecorId(it.decorId),
-        canEditRackClothes: it.decorId === 'coat_rack' || it.uid === clothesSurfaceUid,
+        canEditRackClothes: it.decorId === 'coat_rack',
       };
     }
     if (selected.kind === 'potion') {
@@ -2092,6 +1978,59 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
           }}
         />
       )}
+      {/* 0. At bedtime (no coat rack placed) the folded cloak and hat rest on a stool that appears
+          on an empty patch of floor right beside the bed. */}
+      {showFoldedNightClothes &&
+        !coatRackUid &&
+        firstBedUid &&
+        stageW > 0 &&
+        stageH > 0 &&
+        (() => {
+          const bedItem = items.find((it) => it.uid === firstBedUid);
+          const bedPiece = pieces.find((p) => p.key === firstBedUid);
+          if (!bedItem || !bedPiece) return null;
+          const stoolH = NIGHT_STOOL_BASE_HEIGHT_PX * bedItem.scale;
+          const stoolW = stoolH * NIGHT_STOOL_ASPECT;
+          const floorBands = [
+            ...items.flatMap((item) => {
+              if (item.floating || NON_FLOOR_DECOR_IDS.has(item.decorId)) return [];
+              const p = pieces.find((q) => q.key === item.uid);
+              if (!p || supportOf(item.uid, p.cx, p.bottom)) return [];
+              const occTop = p.top + getFloorOccupyTopFrac(item.decorId) * (p.bottom - p.top);
+              return [{ left: p.left, right: p.right, top: occTop, bottom: p.bottom }];
+            }),
+            ...pieces
+              .filter((p) => p.key === '__cauldron')
+              .map((p) => ({ left: p.left, right: p.right, top: p.top + 0.24 * (p.bottom - p.top), bottom: p.bottom })),
+          ];
+          const spot = pickNightStoolSpot({
+            bed: bedPiece,
+            obstacles: floorBands,
+            stoolW,
+            stoolH,
+            stageW,
+            stageH,
+            floorLineY: FLOOR_LINE * stageH,
+          });
+          if (!spot) return null;
+          return (
+            <img
+              src={NIGHT_STOOL_SRC}
+              alt="Ghế đẩu với áo choàng gấp và mũ phù thủy"
+              referrerPolicy="no-referrer"
+              draggable={false}
+              style={{
+                left: `${spot.cx - stoolW / 2}px`,
+                top: `${spot.bottom - stoolH}px`,
+                width: `${stoolW}px`,
+                height: `${stoolH}px`,
+                zIndex: floorDepthZ((spot.bottom / stageH) * 100),
+                transform: spot.leftOfBed ? 'scaleX(-1)' : undefined,
+              }}
+              className="pointer-events-none absolute select-none object-contain drop-shadow-[0_4px_6px_rgba(24,16,10,0.3)]"
+            />
+          );
+        })()}
       {/* 1. Placed Room Decor & Furniture Items — 1:1 exact dimensions in Edit & Play modes */}
       {items.map((item) => {
         const def = DECOR_MAP[item.decorId];
@@ -2309,91 +2248,6 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                   })}
                 </div>
               )}
-              {/* Folded cloak & witch hat resting neatly on chair/table when no coat rack is placed */}
-              {item.uid === clothesSurfaceUid &&
-                (showFoldedNightClothes || (isEditing && !isLocked && (isSelected || isEditingThisRack))) &&
-                (() => {
-                const fallback = CLOTHES_SURFACE_ANCHORS[item.decorId] ?? {
-                  topPct: 68,
-                  leftPct: 24,
-                  widthPct: 36,
-                };
-                const measured =
-                  measuredSurface?.decorId === item.decorId ? measuredSurface : null;
-                const anchor = measured ?? fallback;
-                const anchorLeft = measured && item.flipped ? 100 - anchor.leftPct : anchor.leftPct;
-                // The player's own adjustment, saved on the piece (offsets in % of its box).
-                const acc = item.foldedClothes ?? DEFAULT_RACK_ACCESSORY;
-                const canGrab = isEditing && !isLocked && isSelected;
-                return (
-                  <div
-                    aria-hidden={!canGrab}
-                    onPointerDown={(e) => {
-                      if (!canGrab) return;
-                      e.stopPropagation();
-                      e.preventDefault();
-                      pendingBeforeSnapshotRef.current = captureCurrentSnapshot();
-                      setActiveRackPart('folded');
-                      setEditingRackUid(item.uid);
-                      setDragRackPart({
-                        rackUid: item.uid,
-                        part: 'folded',
-                        startClientX: e.clientX,
-                        startClientY: e.clientY,
-                        startXPct: acc.xPct,
-                        startYPct: acc.yPct,
-                        rackSizePx: Math.max(24, sizePx),
-                        rackRotationDeg: rotation,
-                        rackFlipped: Boolean(item.flipped),
-                      });
-                    }}
-                    style={{
-                      top: `${anchor.topPct + acc.yPct}%`,
-                      left: `${anchorLeft + (item.flipped ? -acc.xPct : acc.xPct)}%`,
-                      width: `${anchor.widthPct}%`,
-                      zIndex: 5,
-                      transform: `translate(-50%, ${measured ? '-100%' : '-50%'})${
-                        acc.rotation ? ` rotate(${acc.rotation}deg)` : ''
-                      }${acc.scale !== 1 ? ` scale(${acc.scale})` : ''}`,
-                      transformOrigin: '50% 100%',
-                    }}
-                    // measured anchors mark the top face: the clothes sit on it, drawn above the piece
-                    className={`absolute flex items-end justify-center ${
-                      canGrab
-                        ? `pointer-events-auto touch-none cursor-grab active:cursor-grabbing rounded-md ${
-                            isEditingThisRack
-                              ? 'outline-2 outline-dashed outline-[#fbbf24] bg-[#fbbf24]/15'
-                              : 'opacity-85 hover:outline-1 hover:outline-dashed hover:outline-[#fbbf24]/80'
-                          }`
-                        : 'pointer-events-none'
-                    }`}
-                    title={canGrab ? 'Kéo để chỉnh chỗ đặt áo choàng & mũ khi ngủ' : undefined}
-                  >
-                    <img
-                      src="/assets/sprites/cloak.webp"
-                      alt="Áo choàng phù thủy đã gấp gọn"
-                      referrerPolicy="no-referrer"
-                      draggable={false}
-                      style={{
-                        transform: 'rotate(-2deg)',
-                      }}
-                      className="w-[78%] h-auto object-contain drop-shadow-[0_3px_4px_rgba(24,16,10,0.34)]"
-                    />
-                    <img
-                      src="/assets/sprites/witch_hat.webp"
-                      alt="Mũ phù thủy đặt gọn bên cạnh"
-                      referrerPolicy="no-referrer"
-                      draggable={false}
-                      style={{
-                        marginLeft: '-48%',
-                        marginBottom: '16%',
-                        transform: 'rotate(4deg)',
-                      }}
-                      className="w-[56%] h-auto object-contain drop-shadow-[0_4px_5px_rgba(24,16,10,0.36)]"
-                    />
-                  </div>
-                );
-              })()}
               {/* Protagonist sleeping under blanket inside the bed mattress (aligned to pillow & above footboard) */}
               {!isEditing &&
                 !hideFloorPlayer &&
@@ -3087,16 +2941,14 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
               ) : selected.kind === 'decor' && editingRackUid === selected.uid ? (
                 (() => {
                   const rackItem = items.find((i) => i.uid === selected.uid);
-                  const isFolded = activeRackPart === 'folded';
-                  const partLabel = isFolded ? 'Đồ gấp' : COAT_RACK_PART_META[activeRackPart].label;
+                  const partLabel = COAT_RACK_PART_META[activeRackPart].label;
                   const acc = rackItem?.[PART_FIELD[activeRackPart]] ?? DEFAULT_RACK_ACCESSORY;
                   return (
                     <div className="pointer-events-auto inline-flex flex-wrap items-center justify-center gap-1.5 rounded-xl border border-[#fbbf24]/70 bg-[#2c221a]/88 backdrop-blur-[3px] px-3 py-1.5 text-[#fbf6ec] shadow-lg text-xs">
                       <span className="inline-flex items-center gap-1 font-semibold text-[#fcd34d] mr-0.5 whitespace-nowrap">
                         <Shirt className="w-3.5 h-3.5" />
-                        {isFolded ? 'Đồ gấp khi ngủ:' : 'Treo khi ngủ:'}
+                        Treo khi ngủ:
                       </span>
-                      {!isFolded && (
                       <div className="inline-flex rounded-[5px] bg-white/10 p-0.5 text-[11px] font-semibold">
                         {(['cloak', 'hat'] as const).map((part) => (
                           <button
@@ -3113,7 +2965,6 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                           </button>
                         ))}
                       </div>
-                      )}
                       <span className="text-white/25 mx-0.5">|</span>
                       <button
                         type="button"
@@ -3257,7 +3108,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                         type="button"
                         onClick={() => resetRackAccessories(selected.uid)}
                         className="inline-flex items-center gap-1 rounded-[5px] bg-white/10 px-2 py-1 text-[11px] font-semibold text-[#fbf6ec] hover:bg-white/20 cursor-pointer whitespace-nowrap"
-                        title={isFolded ? 'Đưa đồ gấp về vị trí tự tính' : 'Đưa mũ và áo choàng treo về vị trí mặc định'}
+                        title="Đưa mũ và áo choàng treo về vị trí mặc định"
                       >
                         <RotateCcw className="w-3 h-3" />
                         Mặc định
@@ -3268,7 +3119,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                         className="inline-flex items-center gap-1 rounded-[5px] bg-[#5d4677] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#4a3761] cursor-pointer whitespace-nowrap"
                       >
                         <Check className="w-3.5 h-3.5" />
-                        {isFolded ? 'Xong' : 'Xong treo'}
+                        Xong treo
                       </button>
                     </div>
                   );
@@ -3362,14 +3213,14 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                     <button
                       type="button"
                       onClick={() => {
-                        setActiveRackPart(selected.uid === clothesSurfaceUid ? 'folded' : 'cloak');
+                        setActiveRackPart('cloak');
                         setEditingRackUid(selected.uid);
                       }}
                       className="inline-flex items-center gap-1 rounded-[5px] bg-[#b45309]/90 px-2 py-1 text-[11px] font-semibold text-white hover:bg-[#92400e] cursor-pointer whitespace-nowrap"
                       title="Kéo chỉnh vị trí mũ phù thủy và áo choàng treo trên giá khi nhân vật ngủ"
                     >
                       <Shirt className="w-3.5 h-3.5" />
-                      <span>{selected.uid === clothesSurfaceUid ? 'Chỉnh đồ gấp khi ngủ' : 'Chỉnh mũ & áo treo'}</span>
+                      <span>Chỉnh mũ & áo treo</span>
                     </button>
                   )}
                 {selectedMeta.canCycleBedAngle && (
