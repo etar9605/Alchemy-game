@@ -24,6 +24,11 @@ export function affectionGain(npcId: NpcId, base: number, rng: () => number = Ma
   return Math.max(1, Math.min(MAX_GAIN_PER_EVENT, Math.round(raw)));
 }
 
+/** Points lost for brushing someone off: guarded NPCs take it harder. Always 1..3. */
+export function affectionLoss(npcId: NpcId, base: number): number {
+  return Math.max(1, Math.min(3, Math.round(base / (NPC_WARMTH[npcId] ?? 1))));
+}
+
 const QUALITY_BONUS: Record<PotionQuality, number> = { common: 0, uncommon: 0, fine: 1, epic: 1, legendary: 2 };
 
 /** Night emergencies: the harder the potion you brought, the more it means to them. */

@@ -1,0 +1,92 @@
+// Self-check for the customer-visit rules (docs/ke-hoach-khach-ghe-tiem.md). Run: npx tsx scripts/check-shop-visit.ts
+import assert from 'node:assert/strict';
+import { NPCS, type NpcId, type PotionItem } from '../src/types/game';
+import {
+  allShopVisitLines,
+  applyPromisedVisits,
+  findLieClue,
+  resolveFarewell,
+  type FarewellChoice,
+} from '../src/game/shopVisit';
+
+const ids = Object.keys(NPCS) as NpcId[];
+
+// Every line exists and only uses known tokens.
+for (const l of allShopVisitLines()) {
+  assert.ok(l.text.trim().length > 0, `empty line ${l.key}`);
+  for (const tok of l.text.match(/\{[^}]*\}/g) ?? []) {
+    assert.match(tok, /^\{(ta|Ta|ban|Ban|xung|Xung|goi|Goi|ạ|[^{}|]+\|[^{}|]+)\}$/, `${l.key}: bad token ${tok}`);
+  }
+}
+
+// Only D ever lowers affection, by 1..3; everything else is 0.
+for (const npcId of ids) {
+  for (const points of [0, 200, 700]) {
+    for (const isRomance of [false, true]) {
+      for (const onPromise of [false, true]) {
+        for (const c of ['A', 'B', 'C', 'D'] as FarewellChoice[]) {
+          const r = resolveFarewell(c, { npcId, points, isRomance, onPromise, forgiveD: false });
+          assert.ok(r.line, `${npcId} ${c} has a line`);
+          if (c === 'D') {
+            assert.ok(r.affectionDelta <= 0 && r.affectionDelta >= -3, `${npcId} D delta ${r.affectionDelta}`);
+          } else {
+            assert.equal(r.affectionDelta, 0, `${npcId} ${c} must not change affection`);
+          }
+        }
+      }
+    }
+  }
+  assert.equal(resolveFarewell('D', { npcId, points: 0, isRomance: false, onPromise: false, forgiveD: true }).affectionDelta, 0);
+}
+assert.equal(resolveFarewell('D', { npcId: 'gorm', points: 0, isRomance: false, onPromise: false, forgiveD: false }).affectionDelta, -3);
+assert.equal(resolveFarewell('D', { npcId: 'rowan', points: 0, isRomance: false, onPromise: false, forgiveD: false }).affectionDelta, -2);
+assert.equal(resolveFarewell('D', { npcId: 'rowan', points: 700, isRomance: false, onPromise: false, forgiveD: false }).affectionDelta, -1);
+assert.equal(resolveFarewell('D', { npcId: 'ba_may', points: 0, isRomance: false, onPromise: false, forgiveD: false }).affectionDelta, 0);
+// B makes a promise once; B again on the promised visit drops the order instead.
+assert.equal(resolveFarewell('B', { npcId: 'rowan', points: 0, isRomance: false, onPromise: false, forgiveD: false }).promise, 'create');
+const again = resolveFarewell('B', { npcId: 'rowan', points: 0, isRomance: false, onPromise: true, forgiveD: false });
+assert.equal(again.promise, 'clear');
+assert.equal(again.clearOrder, true);
+
+// Lie clues: only what the customer can see, only bottles of the asked kind still owned.
+const pot = (uid: string, potionId: PotionItem['potionId']) => ({ uid, potionId }) as PotionItem;
+const base = {
+  npcId: 'rowan' as NpcId,
+  acceptedPotions: ['ruby_vitality'] as PotionItem['potionId'][],
+  potions: [pot('a', 'ruby_vitality'), pot('b', 'moonlight_mana')],
+  shelfPotionIds: [null, null] as (string | null)[],
+  placedPotions: [] as { potionUid: string }[],
+  brewedUids: [] as string[],
+  inShop: true,
+};
+const clue = (over: Partial<typeof base>) => findLieClue({ ...base, ...over } as Parameters<typeof findLieClue>[0]);
+assert.equal(clue({}), null, 'only in the bag: invisible');
+assert.deepEqual(clue({ shelfPotionIds: ['a', null] }), { kind: 'counter', certain: true });
+assert.deepEqual(clue({ brewedUids: ['a'] }), { kind: 'brewed', certain: true });
+assert.deepEqual(clue({ placedPotions: [{ potionUid: 'a' }] }), { kind: 'room', certain: false });
+assert.deepEqual(clue({ npcId: 'lao_thao', placedPotions: [{ potionUid: 'a' }] }), { kind: 'room', certain: true });
+assert.equal(clue({ shelfPotionIds: ['b', null] }), null, 'other kind on the counter');
+assert.equal(clue({ brewedUids: ['b'] }), null, 'brewed another kind');
+assert.equal(clue({ potions: [pot('b', 'moonlight_mana')], shelfPotionIds: ['a', null], brewedUids: ['a'], placedPotions: [{ potionUid: 'a' }] }), null, 'last bottle sold: sold out is true');
+assert.equal(clue({ shelfPotionIds: ['a', null], inShop: false }), null, 'outside the shop nothing shows');
+assert.deepEqual(clue({ shelfPotionIds: ['a', null], placedPotions: [{ potionUid: 'a' }] }), { kind: 'counter', certain: true }, 'strongest clue wins');
+
+// Promises: next day with the same order, moved while busy, gone after 3 days.
+const sched = { visitors: ['gorm'] as NpcId[], orders: { rowan: null } as Record<NpcId, number | null>, rarePresent: [] as NpcId[] };
+let r = applyPromisedVisits(sched, { rowan: { orderIdx: 2, fromDay: 5, tries: 1 } }, 6, () => true);
+assert.deepEqual(r.schedule.visitors, ['gorm', 'rowan']);
+assert.equal(r.schedule.orders.rowan, 2);
+assert.ok(r.promises.rowan);
+r = applyPromisedVisits(sched, { rowan: { orderIdx: 2, fromDay: 5, tries: 1 } }, 6, () => false);
+assert.deepEqual(r.schedule.visitors, ['gorm'], 'busy: not today');
+assert.ok(r.promises.rowan, 'busy: kept for a later day');
+r = applyPromisedVisits(sched, { rowan: { orderIdx: 2, fromDay: 5, tries: 1 } }, 9, () => true);
+assert.equal(r.promises.rowan, undefined, 'expired after 3 days');
+assert.deepEqual(r.schedule.visitors, ['gorm']);
+r = applyPromisedVisits(sched, { rowan: { orderIdx: 2, fromDay: 6, tries: 1 } }, 6, () => true);
+assert.deepEqual(r.schedule.visitors, ['gorm'], 'made today: comes tomorrow');
+assert.ok(r.promises.rowan);
+r = applyPromisedVisits(sched, { illiasviel: { orderIdx: 0, fromDay: 5, tries: 1 } }, 6);
+assert.ok(r.schedule.visitors.includes('illiasviel') && r.schedule.rarePresent.includes('illiasviel'), 'ultra-rare keeps a promise');
+
+console.log('shop visit self-check OK');
