@@ -21,7 +21,8 @@ import { PlayerRestState } from '../game/timeSystem';
  * - sleeping (bedtime–07:00): hides here when a bed is placed; otherwise stays in cloak & hat and sleeps seated on any placed chair
  */
 const AWAKE_STAND_POSES = ['broom', 'book', 'open', 'wave', 'potion', 'spell', 'herbs', 'read'] as const;
-const SIT_POSES = ['sit_read', 'sit_herbs', 'sit_rest'] as const;
+const SIT_POSES = ['sit_read', 'sit_herbs', 'sit_rest', 'sit_idle'] as const;
+const STANDARD_SIT_POSES = ['sit_read', 'sit_herbs', 'sit_rest'] as const;
 const SLEEPY_STAND_POSES = ['sleepy_home', 'sleepy_cloak'] as const;
 
 type StandPose = (typeof AWAKE_STAND_POSES)[number] | (typeof SLEEPY_STAND_POSES)[number];
@@ -90,6 +91,10 @@ const SIT_HIP_ANCHOR: Record<'female' | 'male', { x: number; y: number }> = {
 const STOOL_HIP_ANCHOR: Record<'female' | 'male', { x: number; y: number }> = {
   female: { x: 0.44, y: 0.65 },
   male: { x: 0.57, y: 0.64 },
+};
+const BED_HIP_ANCHOR: Record<'female' | 'male', { x: number; y: number }> = {
+  female: { x: 0.47, y: 0.665 },
+  male: { x: 0.49, y: 0.675 },
 };
 
 // Sitting character is ~80% of standing height (bent thighs shorten vertical height while keeping head/torso 1:1)
@@ -238,7 +243,11 @@ const computeSeatPlacement = (
   const sitH = standingH * SIT_HEIGHT_RATIO;
 
   const hip =
-    seat.seatStyle === 'stool' ? STOOL_HIP_ANCHOR[gender] : SIT_HIP_ANCHOR[gender];
+    seat.seatStyle === 'bed'
+      ? BED_HIP_ANCHOR[gender]
+      : seat.seatStyle === 'stool'
+        ? STOOL_HIP_ANCHOR[gender]
+        : SIT_HIP_ANCHOR[gender];
   const hipXFrac = flipped ? 1 - hip.x : hip.x;
   const hipYFrac = hip.y;
 
@@ -327,12 +336,17 @@ const pickSeatActivity = (
   const seatGroup = freshSeats[Math.floor(Math.random() * freshSeats.length)];
   const chosenOption = seatGroup[Math.floor(Math.random() * seatGroup.length)];
 
+  const eligiblePoses =
+    chosenOption.seat.seatStyle === 'bed'
+      ? sitPool
+      : sitPool.filter((p) => (STANDARD_SIT_POSES as readonly string[]).includes(p));
+  const pool = eligiblePoses.length > 0 ? eligiblePoses : sitPool;
   const prevSitPose = prev?.mode === 'sit' ? prev.pose : null;
-  const poseChoices = sitPool.filter((p) => p !== prevSitPose);
+  const poseChoices = pool.filter((p) => p !== prevSitPose);
   const chosenPose =
     poseChoices.length > 0
       ? poseChoices[Math.floor(Math.random() * poseChoices.length)]
-      : sitPool[0];
+      : pool[0];
 
   return {
     id,
@@ -531,6 +545,7 @@ export const PlayerFloorActivity: React.FC<{
     const who = gender === 'male' ? 'Nam Phù Thủy' : 'Nữ Phù Thủy';
     if (activity.mode === 'sit') {
       if (poseStage === 'sleeping_chair') return `${who} đang ngủ gật trên ghế trong trang phục phù thủy`;
+      if (activity.pose === 'sit_idle') return `${who} đang ngồi thư giãn trên mép giường`;
       if (activity.pose === 'sit_read') return `${who} đang ngồi đọc sách chờ khách`;
       if (activity.pose === 'sit_herbs') return `${who} đang ngồi nhặt thảo dược`;
       return `${who} đang ngồi nhắm mắt nghỉ ngơi`;
@@ -575,11 +590,14 @@ export const PlayerFloorActivity: React.FC<{
               }}
             />
             <img
-              src={`/assets/sprites/player_${gender}_${
-                placed.seat.seatStyle === 'stool'
-                  ? activity.pose.replace(/^sit_/, 'stool_')
-                  : activity.pose
-              }.webp`}
+              src={`/assets/sprites/player_${gender}_${activity.pose.replace(
+                /^sit_/,
+                placed.seat.seatStyle === 'bed'
+                  ? 'bed_'
+                  : placed.seat.seatStyle === 'stool'
+                    ? 'stool_'
+                    : 'sit_',
+              )}.webp`}
               alt={poseAlt}
               draggable={false}
               className="relative h-full w-auto max-w-none object-contain"
