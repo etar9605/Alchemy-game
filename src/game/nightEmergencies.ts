@@ -29,7 +29,6 @@ export interface NightEmergencyDef {
   acceptedPotions: PotionId[];
   rewardGoldBonus: number;
   rewardReputation: number;
-  rewardHearts: number;
   secondaryHeartNpcId?: NpcId;
   rewardHerbs: { herbId: HerbId; amount: number }[];
   resolvedDialogue: string;
@@ -74,7 +73,6 @@ export const NIGHT_EMERGENCY_DEFS: Record<NightEmergencyId, NightEmergencyDef> =
     acceptedPotions: ['forest_antidote', 'ruby_vitality', 'sacred_panacea', 'nacre_purifier'],
     rewardGoldBonus: 55,
     rewardReputation: 4,
-    rewardHearts: 3,
     rewardHerbs: [
       { herbId: 'glowfern', amount: 2 },
       { herbId: 'night_orchid', amount: 2 },
@@ -122,7 +120,6 @@ export const NIGHT_EMERGENCY_DEFS: Record<NightEmergencyId, NightEmergencyDef> =
     ],
     rewardGoldBonus: 48,
     rewardReputation: 4,
-    rewardHearts: 3,
     secondaryHeartNpcId: 'linnea',
     rewardHerbs: [
       { herbId: 'chamomile', amount: 3 },
@@ -171,7 +168,6 @@ export const NIGHT_EMERGENCY_DEFS: Record<NightEmergencyId, NightEmergencyDef> =
     ],
     rewardGoldBonus: 62,
     rewardReputation: 4,
-    rewardHearts: 3,
     rewardHerbs: [
       { herbId: 'frost_lotus', amount: 2 },
       { herbId: 'ice_crystal', amount: 2 },
@@ -219,7 +215,6 @@ export const NIGHT_EMERGENCY_DEFS: Record<NightEmergencyId, NightEmergencyDef> =
     ],
     rewardGoldBonus: 58,
     rewardReputation: 4,
-    rewardHearts: 3,
     rewardHerbs: [
       { herbId: 'iron_ore', amount: 2 },
       { herbId: 'pyrite_cluster', amount: 2 },

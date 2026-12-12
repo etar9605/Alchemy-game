@@ -85,7 +85,6 @@ interface ShopRoomDecoratorProps {
   playerPlacement: ShopEntityPlacement;
   cauldronPlacement: ShopEntityPlacement;
   isEditing: boolean;
-  isPanoramic: boolean;
   hideFloorPlayer?: boolean;
   hasLevitationRelic?: boolean;
   playerRestState?: PlayerRestState;
@@ -108,7 +107,7 @@ const DECOR_MAP: Record<string, ShopDecorDef> = Object.fromEntries(
   SHOP_DECOR_CATALOG.map((d) => [d.id, d]),
 );
 
-const PLAYER_BASE_HEIGHT_PX = 313; // shrunk with the decor (0.6x) so seats and beds still fit
+const PLAYER_BASE_HEIGHT_PX = 391; // scales with DECOR_SIZE_MULT so seats and beds still fit
 // Furniture is drawn 2x its catalog size so it matches the larger characters.
 
 const MIN_SCALE = 0.2;
@@ -123,6 +122,7 @@ const CLOTHES_SURFACE_PRIORITY = [
   'herb_drawer_chest',
   'linen_chest',
   'wall_plank',
+  'double_rack',
   'glass_cabinet',
   'tall_bookcase',
   'wood_crate',
@@ -145,7 +145,69 @@ const CLOTHES_SURFACE_ANCHORS: Record<
   wood_crate: { topPct: 20, leftPct: 50, widthPct: 48 },
 };
 
-type CoatRackPart = 'cloak' | 'hat';
+const SEAT_DECOR_IDS = new Set(['wood_chair', 'wood_bench', 'wood_stool']);
+const surfaceCache = new Map<string, { topPct: number; leftPct: number; widthPct: number }>();
+
+/**
+ * Finds the top face of a piece from its sprite alpha, in % of the square object-contain box:
+ * the first row nearly as wide as the widest one (seats: the widest row below the backrest).
+ */
+async function measureSurface(src: string, isSeat: boolean) {
+  const cached = surfaceCache.get(src);
+  if (cached) return cached;
+  const img = new Image();
+  img.src = src;
+  await img.decode();
+  const N = 100;
+  const c = document.createElement('canvas');
+  c.width = N;
+  c.height = N;
+  const g = c.getContext('2d');
+  if (!g) return null;
+  const k = Math.min(N / img.width, N / img.height);
+  g.drawImage(img, (N - img.width * k) / 2, (N - img.height * k) / 2, img.width * k, img.height * k);
+  const data = g.getImageData(0, 0, N, N).data;
+  const spans: { n: number; l: number; r: number }[] = [];
+  for (let y = 0; y < N; y++) {
+    let l = -1;
+    let rr = -1;
+    let n = 0;
+    for (let x = 0; x < N; x++) {
+      if (data[(y * N + x) * 4 + 3] > 128) {
+        n++;
+        if (l < 0) l = x;
+        rr = x;
+      }
+    }
+    spans.push({ n, l, r: rr });
+  }
+  const top = spans.findIndex((sp) => sp.n > 0);
+  const max = Math.max(...spans.map((sp) => sp.n));
+  let row = -1;
+  if (isSeat) {
+    let best = -1;
+    for (let y = top + Math.round((N - top) * 0.3); y < N; y++) {
+      if (spans[y].n > best) {
+        best = spans[y].n;
+        row = y;
+      }
+    }
+  } else {
+    row = spans.findIndex((sp) => sp.n >= max * 0.75);
+  }
+  if (row < 0) return null;
+  const sp = spans[row];
+  const out = { topPct: row + 2, leftPct: (sp.l + sp.r) / 2, widthPct: Math.min(46, sp.r - sp.l) };
+  surfaceCache.set(src, out);
+  return out;
+}
+
+type CoatRackPart = 'cloak' | 'hat' | 'folded';
+const PART_FIELD: Record<CoatRackPart, 'coatRackCloak' | 'coatRackHat' | 'foldedClothes'> = {
+  cloak: 'coatRackCloak',
+  hat: 'coatRackHat',
+  folded: 'foldedClothes',
+};
 
 const DEFAULT_RACK_ACCESSORY: CoatRackAccessoryPlacement = {
   xPct: 0,
@@ -156,7 +218,7 @@ const DEFAULT_RACK_ACCESSORY: CoatRackAccessoryPlacement = {
 
 // Tight opaque trim bounds / direct placements inside a square object-contain rack box (%).
 const COAT_RACK_PART_META: Record<
-  CoatRackPart,
+  'cloak' | 'hat',
   {
     field: 'coatRackCloak' | 'coatRackHat';
     src: string;
@@ -204,6 +266,9 @@ type SelectionTarget =
   | { kind: 'player' }
   | { kind: 'cauldron' };
 
+const selKey = (t: SelectionTarget) =>
+  t.kind === 'decor' ? `decor:${t.uid}` : t.kind === 'potion' ? `potion:${t.potionUid}` : t.kind;
+
 interface RoomArrangeSnapshot {
   items: PlacedShopItem[];
   placedPotions: PlacedShopPotion[];
@@ -224,6 +289,7 @@ function cloneArrangeSnapshot(
       ...it,
       coatRackCloak: it.coatRackCloak ? { ...it.coatRackCloak } : undefined,
       coatRackHat: it.coatRackHat ? { ...it.coatRackHat } : undefined,
+      foldedClothes: it.foldedClothes ? { ...it.foldedClothes } : undefined,
     })),
     placedPotions: placedPotions.map((pp) => ({ ...pp })),
     playerPlacement: { ...playerPlacement },
@@ -282,7 +348,8 @@ function snapshotsEqual(a: RoomArrangeSnapshot, b: RoomArrangeSnapshot): boolean
       Boolean(x.floating) !== Boolean(y.floating) ||
       Boolean(x.locked) !== Boolean(y.locked) ||
       !sameRackAcc(x.coatRackCloak, y.coatRackCloak) ||
-      !sameRackAcc(x.coatRackHat, y.coatRackHat)
+      !sameRackAcc(x.coatRackHat, y.coatRackHat) ||
+      !sameRackAcc(x.foldedClothes, y.foldedClothes)
     ) {
       return false;
     }
@@ -435,7 +502,6 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
   playerPlacement,
   cauldronPlacement,
   isEditing,
-  isPanoramic,
   hideFloorPlayer = false,
   hasLevitationRelic = false,
   playerRestState = 'awake',
@@ -468,6 +534,18 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
     return () => ro.disconnect();
   }, []);
   const [selected, setSelected] = useState<SelectionTarget | null>(null);
+  // Multi-selection from dragging a box over empty floor (decor items & potions only).
+  const [multiSel, setMultiSel] = useState<SelectionTarget[]>([]);
+  const multiKeys = new Set(multiSel.map(selKey));
+  // Marquee box in stage percent coordinates.
+  const [marquee, setMarquee] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(
+    null,
+  );
+  const [groupDrag, setGroupDrag] = useState<{
+    startClientX: number;
+    startClientY: number;
+    starts: Record<string, { x: number; y: number }>;
+  } | null>(null);
   const [inspectedPotionUid, setInspectedPotionUid] = useState<string | null>(null);
   const [trayTab, setTrayTab] = useState<
     'all' | 'furniture' | 'decor' | 'tool' | 'gear' | 'potions'
@@ -624,6 +702,8 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
     onChangePlacedPotions(snap.placedPotions);
     onChangePlayerPlacement(snap.playerPlacement);
     onChangeCauldronPlacement(snap.cauldronPlacement);
+    setMultiSel([]);
+    setGroupDrag(null);
     setSelected((cur) => {
       if (!cur) return null;
       if (cur.kind === 'decor') {
@@ -666,6 +746,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
   handleUndoRef.current = handleUndo;
   const handleRedoRef = useRef(handleRedo);
   handleRedoRef.current = handleRedo;
+  const deleteKeyRef = useRef<() => void>(() => {});
 
   const maxYPercent = isTrayCollapsed ? 92 : 84;
 
@@ -677,6 +758,9 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
   useEffect(() => {
     if (!isEditing) {
       setSelected(null);
+      setMultiSel([]);
+      setMarquee(null);
+      setGroupDrag(null);
       setDragTarget(null);
       setResizeTarget(null);
       setRotateTarget(null);
@@ -712,6 +796,15 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
           target.isContentEditable ||
           (target.tagName === 'INPUT' && (target as HTMLInputElement).type !== 'range'))
       ) {
+        return;
+      }
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        e.preventDefault();
+        deleteKeyRef.current();
+        return;
+      }
+      if (e.key === 'Escape') {
+        setMultiSel([]);
         return;
       }
       if ((e.ctrlKey || e.metaKey) && !e.altKey) {
@@ -751,7 +844,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
 
   useEffect(() => {
     if (!dragRackPart) return;
-    const field = COAT_RACK_PART_META[dragRackPart.part].field;
+    const field = PART_FIELD[dragRackPart.part];
     const rad = (-dragRackPart.rackRotationDeg * Math.PI) / 180;
     const cos = Math.cos(rad);
     const sin = Math.sin(rad);
@@ -802,7 +895,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
     skipUndo = false,
   ) => {
     if (!skipUndo) pushUndoSnapshot();
-    const field = COAT_RACK_PART_META[part].field;
+    const field = PART_FIELD[part];
     onChangeItems(
       items.map((it) => {
         if (it.uid !== rackUid) return it;
@@ -828,13 +921,13 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
 
   const resetRackAccessories = (rackUid: string) => {
     const rackItem = items.find((it) => it.uid === rackUid);
-    if (rackItem && (rackItem.coatRackCloak || rackItem.coatRackHat)) {
+    if (rackItem && (rackItem.coatRackCloak || rackItem.coatRackHat || rackItem.foldedClothes)) {
       pushUndoSnapshot();
     }
     onChangeItems(
       items.map((it) =>
         it.uid === rackUid
-          ? { ...it, coatRackCloak: undefined, coatRackHat: undefined }
+          ? { ...it, coatRackCloak: undefined, coatRackHat: undefined, foldedClothes: undefined }
           : it,
       ),
     );
@@ -1196,6 +1289,21 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
     e.stopPropagation();
     setShowLockedMenu(false);
     selectOriginRef.current = 'canvas';
+    if (multiKeys.has(selKey(target))) {
+      // Grabbed one of the box-selected items: move the whole group together.
+      const starts: Record<string, { x: number; y: number }> = {};
+      for (const it of items) {
+        if (multiKeys.has(`decor:${it.uid}`)) starts[`decor:${it.uid}`] = { x: it.xPercent, y: it.yPercent };
+      }
+      for (const pp of placedPotions) {
+        if (multiKeys.has(`potion:${pp.potionUid}`))
+          starts[`potion:${pp.potionUid}`] = { x: pp.xPercent, y: pp.yPercent };
+      }
+      pendingBeforeSnapshotRef.current = captureCurrentSnapshot();
+      setGroupDrag({ startClientX: e.clientX, startClientY: e.clientY, starts });
+      return;
+    }
+    setMultiSel([]);
     setSelected(target);
     const rect = stageRef.current?.getBoundingClientRect();
     if (!rect) return;
@@ -1208,6 +1316,101 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
       offsetY: e.clientY - centerY,
     });
   };
+
+  const toStagePct = (clientX: number, clientY: number) => {
+    const rect = stageRef.current?.getBoundingClientRect();
+    if (!rect || rect.width === 0 || rect.height === 0) return { x: 0, y: 0 };
+    return {
+      x: ((clientX - rect.left) / rect.width) * 100,
+      y: ((clientY - rect.top) / rect.height) * 100,
+    };
+  };
+
+  // Marquee box: grow while dragging, then select every unlocked item whose center is inside.
+  const marqueeRef = useRef(marquee);
+  marqueeRef.current = marquee;
+  const marqueeActive = marquee !== null;
+  useEffect(() => {
+    if (!marqueeActive) return;
+    const onMove = (e: PointerEvent) => {
+      const p = toStagePct(e.clientX, e.clientY);
+      setMarquee((m) => (m ? { ...m, x1: p.x, y1: p.y } : m));
+    };
+    const onUp = (e: PointerEvent) => {
+      setMarquee(null);
+      const m0 = marqueeRef.current;
+      if (!m0) return;
+      const end = toStagePct(e.clientX, e.clientY);
+      const m = { ...m0, x1: end.x, y1: end.y };
+      {
+        const [xa, xb] = [Math.min(m.x0, m.x1), Math.max(m.x0, m.x1)];
+        const [ya, yb] = [Math.min(m.y0, m.y1), Math.max(m.y0, m.y1)];
+        if (xb - xa < 0.5 && yb - ya < 0.5) return; // plain click, not a box
+        const inside = (x: number, y: number) => x >= xa && x <= xb && y >= ya && y <= yb;
+        const picked: SelectionTarget[] = [
+          ...itemsRef.current
+            .filter((it) => !it.locked && DECOR_MAP[it.decorId] && inside(it.xPercent, it.yPercent))
+            .map((it) => ({ kind: 'decor' as const, uid: it.uid })),
+          ...placedPotionsRef.current
+            .filter((pp) => !pp.locked && inside(pp.xPercent, pp.yPercent))
+            .map((pp) => ({ kind: 'potion' as const, potionUid: pp.potionUid })),
+        ];
+        if (picked.length === 1) {
+          setSelected(picked[0]);
+          setMultiSel([]);
+        } else {
+          setMultiSel(picked);
+        }
+      }
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+    };
+  }, [marqueeActive]);
+
+  // Group move: shift every selected item by the same pointer delta.
+  useEffect(() => {
+    if (!groupDrag) return;
+    const onMove = (e: PointerEvent) => {
+      const rect = stageRef.current?.getBoundingClientRect();
+      if (!rect || rect.width === 0 || rect.height === 0) return;
+      const dx = ((e.clientX - groupDrag.startClientX) / rect.width) * 100;
+      const dy = ((e.clientY - groupDrag.startClientY) / rect.height) * 100;
+      const move = (s: { x: number; y: number }) => ({
+        xPercent: Math.round(clamp(s.x + dx, -5, 105) * 10) / 10,
+        yPercent: Math.round(clamp(s.y + dy, -5, 105) * 10) / 10,
+      });
+      onChangeItems(
+        itemsRef.current.map((it) => {
+          const s = groupDrag.starts[`decor:${it.uid}`];
+          return s ? { ...it, ...move(s) } : it;
+        }),
+      );
+      onChangePlacedPotions(
+        placedPotionsRef.current.map((pp) => {
+          const s = groupDrag.starts[`potion:${pp.potionUid}`];
+          return s ? { ...pp, ...move(s) } : pp;
+        }),
+      );
+    };
+    const onUp = () => {
+      commitPendingBeforeSnapshot();
+      setGroupDrag(null);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+    };
+  }, [groupDrag, onChangeItems, onChangePlacedPotions]);
 
   const startResize = (
     e: React.PointerEvent,
@@ -1295,6 +1498,40 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
     setSelected({ kind: 'potion', potionUid: item.uid });
   };
 
+  const firstBedUid = items.find((it) => isBedDecorId(it.decorId))?.uid ?? null;
+  const hasPlacedBed = Boolean(firstBedUid);
+  const coatRackUid = items.find((it) => it.decorId === 'coat_rack')?.uid ?? null;
+  const clothesSurfaceItem = coatRackUid
+    ? null
+    : (() => {
+        for (const decorId of CLOTHES_SURFACE_PRIORITY) {
+          const found = items.find((it) => it.decorId === decorId);
+          if (found) return found;
+        }
+        return null;
+      })();
+  const clothesSurfaceUid = coatRackUid ? null : (clothesSurfaceItem?.uid ?? firstBedUid);
+  const clothesSurfaceDecorId = clothesSurfaceItem?.decorId ?? null;
+  const [measuredSurface, setMeasuredSurface] = useState<{
+    decorId: string;
+    topPct: number;
+    leftPct: number;
+    widthPct: number;
+  } | null>(null);
+  useEffect(() => {
+    const def = clothesSurfaceDecorId ? SHOP_DECOR_CATALOG.find((d) => d.id === clothesSurfaceDecorId) : null;
+    if (!def || !clothesSurfaceDecorId) return;
+    let alive = true;
+    measureSurface(def.img, SEAT_DECOR_IDS.has(def.id))
+      .then((m) => {
+        if (alive && m) setMeasuredSurface({ decorId: def.id, ...m });
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [clothesSurfaceDecorId]);
+
   // Resolve currently selected target metadata for top toolbar
   const selectedMeta = (() => {
     if (!selected) return null;
@@ -1313,7 +1550,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
         floating: Boolean(it.floating),
         locked: Boolean(it.locked),
         canCycleBedAngle: isBedDecorId(it.decorId),
-        canEditRackClothes: it.decorId === 'coat_rack',
+        canEditRackClothes: it.decorId === 'coat_rack' || it.uid === clothesSurfaceUid,
       };
     }
     if (selected.kind === 'potion') {
@@ -1441,6 +1678,28 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
     }
   };
 
+  // Marquee multi-selection: delete or lock every selected decor item & potion at once.
+  const removeMultiSelected = () => {
+    if (multiSel.length === 0) return;
+    const decorUids = new Set(multiSel.flatMap((t) => (t.kind === 'decor' ? [t.uid] : [])));
+    const potionUids = new Set(multiSel.flatMap((t) => (t.kind === 'potion' ? [t.potionUid] : [])));
+    pushUndoSnapshot();
+    onChangeItems(items.filter((i) => i.locked || !decorUids.has(i.uid)));
+    onChangePlacedPotions(placedPotions.filter((p) => p.locked || !potionUids.has(p.potionUid)));
+    setMultiSel([]);
+  };
+
+  const lockMultiSelected = () => {
+    if (multiSel.length === 0) return;
+    const keys = new Set(multiSel.map(selKey));
+    pushUndoSnapshot();
+    onChangeItems(items.map((i) => (keys.has(`decor:${i.uid}`) ? { ...i, locked: true } : i)));
+    onChangePlacedPotions(
+      placedPotions.map((p) => (keys.has(`potion:${p.potionUid}`) ? { ...p, locked: true } : p)),
+    );
+    setMultiSel([]);
+  };
+
   const removeSelected = () => {
     if (!selected || isTargetLocked(selected)) return;
     pushUndoSnapshot();
@@ -1451,6 +1710,10 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
       onChangePlacedPotions(placedPotions.filter((p) => p.potionUid !== selected.potionUid));
       setSelected(null);
     }
+  };
+  deleteKeyRef.current = () => {
+    if (multiSel.length > 0) removeMultiSelected();
+    else if (selected?.kind === 'decor' || selected?.kind === 'potion') removeSelected();
   };
 
   const ownedCatalogDefs = SHOP_DECOR_CATALOG.filter((d) => (ownedDecor[d.id] || 0) > 0);
@@ -1470,19 +1733,6 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
     if (ownedA !== ownedB) return ownedB - ownedA;
     return a.price - b.price;
   });
-  const firstBedUid = items.find((it) => isBedDecorId(it.decorId))?.uid ?? null;
-  const hasPlacedBed = Boolean(firstBedUid);
-  const coatRackUid = items.find((it) => it.decorId === 'coat_rack')?.uid ?? null;
-  const clothesSurfaceItem = coatRackUid
-    ? null
-    : (() => {
-        for (const decorId of CLOTHES_SURFACE_PRIORITY) {
-          const found = items.find((it) => it.decorId === decorId);
-          if (found) return found;
-        }
-        return null;
-      })();
-  const clothesSurfaceUid = coatRackUid ? null : (clothesSurfaceItem?.uid ?? firstBedUid);
   // Only undress hat & cloak when the player actually has a bed placed in the shop.
   const showFoldedNightClothes =
     !isEditing &&
@@ -1817,7 +2067,10 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
         if (e.target === e.currentTarget) {
           if (isEditing) {
             setSelected(null);
+            setMultiSel([]);
             setShowLockedMenu(false);
+            const p = toStagePct(e.clientX, e.clientY);
+            setMarquee({ x0: p.x, y0: p.y, x1: p.x, y1: p.y });
           } else {
             setInspectedPotionUid(null);
           }
@@ -1827,6 +2080,18 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
         isEditing ? 'z-20 pointer-events-auto' : 'z-[8] pointer-events-none'
       }`}
     >
+      {marquee && (
+        <div
+          className="absolute pointer-events-none border border-dashed border-[#c4b5fd] bg-[#7c3aed]/15 rounded-[3px]"
+          style={{
+            left: `${Math.min(marquee.x0, marquee.x1)}%`,
+            top: `${Math.min(marquee.y0, marquee.y1)}%`,
+            width: `${Math.abs(marquee.x1 - marquee.x0)}%`,
+            height: `${Math.abs(marquee.y1 - marquee.y0)}%`,
+            zIndex: DRAG_Z + 2,
+          }}
+        />
+      )}
       {/* 1. Placed Room Decor & Furniture Items — 1:1 exact dimensions in Edit & Play modes */}
       {items.map((item) => {
         const def = DECOR_MAP[item.decorId];
@@ -1852,6 +2117,33 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
         const showRackClothes =
           (showFoldedNightClothes && item.uid === coatRackUid) ||
           (isEditing && item.decorId === 'coat_rack' && (isEditingThisRack || (isSelected && !isLocked)));
+
+        // Selection frame hugs the sprite's opaque pixels instead of its whole square box.
+        let fp = flipFootprint(DECOR_FOOTPRINT[item.decorId], item.flipped) ?? [0, 0, 1, 1];
+        if (item.decorId === 'coat_rack') {
+          // Grow the frame to cover the hanging cloak & hat (their boxes are in % of the rack box).
+          let [l, t, r, b] = fp;
+          for (const part of ['cloak', 'hat'] as const) {
+            const meta = COAT_RACK_PART_META[part];
+            const acc = item[meta.field] ?? DEFAULT_RACK_ACCESSORY;
+            const cx = (meta.cx + acc.xPct) / 100;
+            const cy = (meta.cy + acc.yPct) / 100;
+            const hw = (meta.w * acc.scale) / 200;
+            const hh = (meta.h * acc.scale) / 200;
+            const [pl, pr] = item.flipped ? [1 - cx - hw, 1 - cx + hw] : [cx - hw, cx + hw];
+            l = Math.min(l, pl);
+            r = Math.max(r, pr);
+            t = Math.min(t, cy - hh);
+            b = Math.max(b, cy + hh);
+          }
+          fp = [l, t, r, b];
+        }
+        const frameStyle = {
+          left: `${fp[0] * 100}%`,
+          top: `${fp[1] * 100}%`,
+          width: `${(fp[2] - fp[0]) * 100}%`,
+          height: `${(fp[3] - fp[1]) * 100}%`,
+        };
 
         return (
           <div
@@ -1880,21 +2172,9 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                   ? DRAG_Z
                   : (item.zOrder ?? decorZ(item.uid)),
             }}
-            className={`absolute -translate-x-1/2 -translate-y-1/2 select-none ${
-              isEditing && !isLocked
-                ? `touch-none pointer-events-auto rounded-lg ${
-                    isEditingThisRack ? 'cursor-default' : 'cursor-grab active:cursor-grabbing'
-                  }`
-                : 'pointer-events-none rounded-lg'
-            } ${
-              isSelected && isLocked
-                ? 'outline-2 outline-dashed outline-[#f59e0b]/85'
-                : isSelected
-                  ? 'ring-2 ring-inset ring-[#5d4677] bg-[#fbf6ec]/20'
-                  : isEditing && !isLocked
-                    ? 'hover:ring-1 hover:ring-inset hover:ring-[#b45309]/70'
-                    : ''
-            } ${isBusy ? 'opacity-92' : ''}`}
+            className={`absolute -translate-x-1/2 -translate-y-1/2 select-none pointer-events-none ${
+              isBusy ? 'opacity-92' : ''
+            }`}
             title={
               isEditing
                 ? isLocked
@@ -2030,22 +2310,64 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                 </div>
               )}
               {/* Folded cloak & witch hat resting neatly on chair/table when no coat rack is placed */}
-              {showFoldedNightClothes && item.uid === clothesSurfaceUid && (() => {
-                const anchor = CLOTHES_SURFACE_ANCHORS[item.decorId] ?? {
+              {item.uid === clothesSurfaceUid &&
+                (showFoldedNightClothes || (isEditing && !isLocked && (isSelected || isEditingThisRack))) &&
+                (() => {
+                const fallback = CLOTHES_SURFACE_ANCHORS[item.decorId] ?? {
                   topPct: 68,
                   leftPct: 24,
                   widthPct: 36,
                 };
+                const measured =
+                  measuredSurface?.decorId === item.decorId ? measuredSurface : null;
+                const anchor = measured ?? fallback;
+                const anchorLeft = measured && item.flipped ? 100 - anchor.leftPct : anchor.leftPct;
+                // The player's own adjustment, saved on the piece (offsets in % of its box).
+                const acc = item.foldedClothes ?? DEFAULT_RACK_ACCESSORY;
+                const canGrab = isEditing && !isLocked && isSelected;
                 return (
                   <div
-                    aria-hidden="true"
-                    style={{
-                      top: `${anchor.topPct}%`,
-                      left: `${anchor.leftPct}%`,
-                      width: `${anchor.widthPct}%`,
+                    aria-hidden={!canGrab}
+                    onPointerDown={(e) => {
+                      if (!canGrab) return;
+                      e.stopPropagation();
+                      e.preventDefault();
+                      pendingBeforeSnapshotRef.current = captureCurrentSnapshot();
+                      setActiveRackPart('folded');
+                      setEditingRackUid(item.uid);
+                      setDragRackPart({
+                        rackUid: item.uid,
+                        part: 'folded',
+                        startClientX: e.clientX,
+                        startClientY: e.clientY,
+                        startXPct: acc.xPct,
+                        startYPct: acc.yPct,
+                        rackSizePx: Math.max(24, sizePx),
+                        rackRotationDeg: rotation,
+                        rackFlipped: Boolean(item.flipped),
+                      });
                     }}
-                    className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 flex items-end justify-center"
-                    title="Áo choàng đã gấp gọn & mũ phù thủy cởi ra trước khi ngủ"
+                    style={{
+                      top: `${anchor.topPct + acc.yPct}%`,
+                      left: `${anchorLeft + (item.flipped ? -acc.xPct : acc.xPct)}%`,
+                      width: `${anchor.widthPct}%`,
+                      zIndex: 5,
+                      transform: `translate(-50%, ${measured ? '-100%' : '-50%'})${
+                        acc.rotation ? ` rotate(${acc.rotation}deg)` : ''
+                      }${acc.scale !== 1 ? ` scale(${acc.scale})` : ''}`,
+                      transformOrigin: '50% 100%',
+                    }}
+                    // measured anchors mark the top face: the clothes sit on it, drawn above the piece
+                    className={`absolute flex items-end justify-center ${
+                      canGrab
+                        ? `pointer-events-auto touch-none cursor-grab active:cursor-grabbing rounded-md ${
+                            isEditingThisRack
+                              ? 'outline-2 outline-dashed outline-[#fbbf24] bg-[#fbbf24]/15'
+                              : 'opacity-85 hover:outline-1 hover:outline-dashed hover:outline-[#fbbf24]/80'
+                          }`
+                        : 'pointer-events-none'
+                    }`}
+                    title={canGrab ? 'Kéo để chỉnh chỗ đặt áo choàng & mũ khi ngủ' : undefined}
                   >
                     <img
                       src="/assets/sprites/cloak.webp"
@@ -2133,6 +2455,24 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                   );
                 })()}
             </div>
+            <div
+              style={frameStyle}
+              className={`absolute rounded-[5px] ${
+                isEditing && !isLocked
+                  ? `touch-none pointer-events-auto ${
+                      isEditingThisRack ? 'cursor-default' : 'cursor-grab active:cursor-grabbing'
+                    }`
+                  : 'pointer-events-none'
+              } ${
+                isSelected && isLocked
+                  ? 'outline-2 outline-dashed outline-[#f59e0b]/85'
+                  : isSelected || (isEditing && multiKeys.has(`decor:${item.uid}`))
+                    ? 'ring-2 ring-[#5d4677] bg-[#fbf6ec]/20'
+                    : isEditing && !isLocked
+                      ? 'hover:ring-1 hover:ring-[#b45309]/70'
+                      : ''
+              }`}
+            >
             {isSelected && !isLocked && !isEditingThisRack && (
               <SelectionHandles
                 rotation={rotation}
@@ -2159,6 +2499,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                 }
               />
             )}
+            </div>
           </div>
         );
       })}
@@ -2240,7 +2581,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
               className={`relative w-full h-full flex items-center justify-center rounded-lg ${
                 isSelected && isLocked
                   ? 'outline-2 outline-dashed outline-[#f59e0b]/85'
-                  : isSelected
+                  : isSelected || (isEditing && multiKeys.has(`potion:${pp.potionUid}`))
                     ? 'ring-2 ring-inset ring-[#5d4677] bg-[#fbf6ec]/25'
                     : isEditing && !isLocked
                       ? 'hover:ring-1 hover:ring-inset hover:ring-[#b45309]/70'
@@ -2690,6 +3031,40 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                 )}
               </div>
             )}
+            {multiSel.length > 1 && (
+              <div className="absolute top-3 inset-x-0 flex justify-center px-3 pointer-events-none z-[9000]">
+                <div className="pointer-events-auto inline-flex items-center gap-1.5 rounded-xl border border-[#7c5c3c] bg-[#2c221a]/82 backdrop-blur-[3px] px-3 py-1.5 text-[#fbf6ec] shadow-lg text-xs">
+                  <span className="font-semibold mr-1">Đã chọn {multiSel.length} đồ vật</span>
+                  <span className="text-white/25 mx-0.5">|</span>
+                  <button
+                    type="button"
+                    onClick={lockMultiSelected}
+                    className="inline-flex items-center gap-1 rounded-[5px] bg-white/10 px-2 py-1 text-[11px] font-semibold hover:bg-[#b45309]/85 cursor-pointer whitespace-nowrap"
+                    title="Khóa vị trí tất cả đồ đã chọn"
+                  >
+                    <Lock className="w-3.5 h-3.5" />
+                    <span>Khóa</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={removeMultiSelected}
+                    className="inline-flex items-center gap-1 rounded-[5px] bg-[#b91c1c]/85 px-2 py-1 text-[11px] font-semibold hover:bg-[#991b1b] cursor-pointer whitespace-nowrap"
+                    title="Cất tất cả vào kho (Delete)"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Cất vào kho</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMultiSel([])}
+                    className="rounded-[5px] bg-white/10 px-2 py-1 text-[11px] font-semibold hover:bg-white/20 cursor-pointer whitespace-nowrap"
+                    title="Bỏ chọn (Esc)"
+                  >
+                    Bỏ chọn
+                  </button>
+                </div>
+              </div>
+            )}
             {selected && selectedMeta && (
             <div className="absolute top-3 inset-x-0 flex flex-col items-center px-3 pointer-events-none z-[9000]">
               {selectedMeta.locked ? (
@@ -2702,7 +3077,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                   <button
                     type="button"
                     onClick={() => setTargetLocked(selected, false, true)}
-                    className="inline-flex items-center gap-1 rounded-md bg-[#d97706] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#b45309] cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-1 rounded-[5px] bg-[#d97706] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#b45309] cursor-pointer whitespace-nowrap"
                     title="Mở khóa để tiếp tục chỉnh sửa"
                   >
                     <Unlock className="w-3.5 h-3.5" />
@@ -2712,15 +3087,17 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
               ) : selected.kind === 'decor' && editingRackUid === selected.uid ? (
                 (() => {
                   const rackItem = items.find((i) => i.uid === selected.uid);
-                  const partMeta = COAT_RACK_PART_META[activeRackPart];
-                  const acc = rackItem?.[partMeta.field] ?? DEFAULT_RACK_ACCESSORY;
+                  const isFolded = activeRackPart === 'folded';
+                  const partLabel = isFolded ? 'Đồ gấp' : COAT_RACK_PART_META[activeRackPart].label;
+                  const acc = rackItem?.[PART_FIELD[activeRackPart]] ?? DEFAULT_RACK_ACCESSORY;
                   return (
                     <div className="pointer-events-auto inline-flex flex-wrap items-center justify-center gap-1.5 rounded-xl border border-[#fbbf24]/70 bg-[#2c221a]/88 backdrop-blur-[3px] px-3 py-1.5 text-[#fbf6ec] shadow-lg text-xs">
                       <span className="inline-flex items-center gap-1 font-semibold text-[#fcd34d] mr-0.5 whitespace-nowrap">
                         <Shirt className="w-3.5 h-3.5" />
-                        Treo khi ngủ:
+                        {isFolded ? 'Đồ gấp khi ngủ:' : 'Treo khi ngủ:'}
                       </span>
-                      <div className="inline-flex rounded-md bg-white/10 p-0.5 text-[11px] font-semibold">
+                      {!isFolded && (
+                      <div className="inline-flex rounded-[5px] bg-white/10 p-0.5 text-[11px] font-semibold">
                         {(['cloak', 'hat'] as const).map((part) => (
                           <button
                             key={part}
@@ -2736,13 +3113,14 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                           </button>
                         ))}
                       </div>
+                      )}
                       <span className="text-white/25 mx-0.5">|</span>
                       <button
                         type="button"
                         onClick={() =>
                           updateRackAccessory(selected.uid, activeRackPart, { scale: acc.scale - 0.1 })
                         }
-                        className="rounded-md bg-white/10 p-1 hover:bg-white/20 cursor-pointer"
+                        className="rounded-[5px] bg-white/10 p-1 hover:bg-white/20 cursor-pointer"
                         title="Thu nhỏ"
                       >
                         <Minus className="w-3.5 h-3.5" />
@@ -2769,7 +3147,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                           )
                         }
                         className="w-20 sm:w-24 accent-[#f59e0b] cursor-pointer"
-                        aria-label={`Kích thước ${partMeta.label}`}
+                        aria-label={`Kích thước ${partLabel}`}
                       />
                       <span className="tabular-nums text-[11px] w-9 text-center font-semibold">
                         {Math.round(acc.scale * 100)}%
@@ -2779,7 +3157,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                         onClick={() =>
                           updateRackAccessory(selected.uid, activeRackPart, { scale: acc.scale + 0.1 })
                         }
-                        className="rounded-md bg-white/10 p-1 hover:bg-white/20 cursor-pointer"
+                        className="rounded-[5px] bg-white/10 p-1 hover:bg-white/20 cursor-pointer"
                         title="Phóng to"
                       >
                         <Plus className="w-3.5 h-3.5" />
@@ -2792,7 +3170,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                             rotation: (acc.rotation ?? 0) - 10,
                           })
                         }
-                        className="rounded-md bg-white/10 p-1 hover:bg-white/20 cursor-pointer"
+                        className="rounded-[5px] bg-white/10 p-1 hover:bg-white/20 cursor-pointer"
                         title="Xoay trái 10°"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
@@ -2802,7 +3180,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                         onClick={() =>
                           updateRackAccessory(selected.uid, activeRackPart, { rotation: 0 })
                         }
-                        className="rounded-md bg-white/10 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums hover:bg-white/20 cursor-pointer min-w-[34px] text-center"
+                        className="rounded-[5px] bg-white/10 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums hover:bg-white/20 cursor-pointer min-w-[34px] text-center"
                         title="Đặt lại góc xoay về 0°"
                       >
                         {Math.round(acc.rotation ?? 0)}°
@@ -2814,7 +3192,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                             rotation: (acc.rotation ?? 0) + 10,
                           })
                         }
-                        className="rounded-md bg-white/10 p-1 hover:bg-white/20 cursor-pointer"
+                        className="rounded-[5px] bg-white/10 p-1 hover:bg-white/20 cursor-pointer"
                         title="Xoay phải 10°"
                       >
                         <RotateCw className="w-3.5 h-3.5" />
@@ -2828,7 +3206,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                               xPct: acc.xPct - 2,
                             })
                           }
-                          className="rounded-md bg-white/10 p-1 hover:bg-white/20 cursor-pointer"
+                          className="rounded-[5px] bg-white/10 p-1 hover:bg-white/20 cursor-pointer"
                           title="Dịch sang trái"
                           aria-label="Dịch sang trái"
                         >
@@ -2841,7 +3219,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                               yPct: acc.yPct - 2,
                             })
                           }
-                          className="rounded-md bg-white/10 p-1 hover:bg-white/20 cursor-pointer"
+                          className="rounded-[5px] bg-white/10 p-1 hover:bg-white/20 cursor-pointer"
                           title="Dịch lên trên"
                           aria-label="Dịch lên trên"
                         >
@@ -2854,7 +3232,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                               yPct: acc.yPct + 2,
                             })
                           }
-                          className="rounded-md bg-white/10 p-1 hover:bg-white/20 cursor-pointer"
+                          className="rounded-[5px] bg-white/10 p-1 hover:bg-white/20 cursor-pointer"
                           title="Dịch xuống dưới"
                           aria-label="Dịch xuống dưới"
                         >
@@ -2867,7 +3245,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                               xPct: acc.xPct + 2,
                             })
                           }
-                          className="rounded-md bg-white/10 p-1 hover:bg-white/20 cursor-pointer"
+                          className="rounded-[5px] bg-white/10 p-1 hover:bg-white/20 cursor-pointer"
                           title="Dịch sang phải"
                           aria-label="Dịch sang phải"
                         >
@@ -2878,8 +3256,8 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                       <button
                         type="button"
                         onClick={() => resetRackAccessories(selected.uid)}
-                        className="inline-flex items-center gap-1 rounded-md bg-white/10 px-2 py-1 text-[11px] font-semibold text-[#fbf6ec] hover:bg-white/20 cursor-pointer whitespace-nowrap"
-                        title="Đưa mũ và áo choàng treo về vị trí mặc định"
+                        className="inline-flex items-center gap-1 rounded-[5px] bg-white/10 px-2 py-1 text-[11px] font-semibold text-[#fbf6ec] hover:bg-white/20 cursor-pointer whitespace-nowrap"
+                        title={isFolded ? 'Đưa đồ gấp về vị trí tự tính' : 'Đưa mũ và áo choàng treo về vị trí mặc định'}
                       >
                         <RotateCcw className="w-3 h-3" />
                         Mặc định
@@ -2887,10 +3265,10 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                       <button
                         type="button"
                         onClick={() => setEditingRackUid(null)}
-                        className="inline-flex items-center gap-1 rounded-md bg-[#5d4677] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#4a3761] cursor-pointer whitespace-nowrap"
+                        className="inline-flex items-center gap-1 rounded-[5px] bg-[#5d4677] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#4a3761] cursor-pointer whitespace-nowrap"
                       >
                         <Check className="w-3.5 h-3.5" />
-                        Xong treo
+                        {isFolded ? 'Xong' : 'Xong treo'}
                       </button>
                     </div>
                   );
@@ -2903,7 +3281,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                 <button
                   type="button"
                   onClick={() => setSelectedScale(selectedMeta.scale - 0.15)}
-                  className="rounded-md bg-white/10 p-1 hover:bg-white/20 cursor-pointer"
+                  className="rounded-[5px] bg-white/10 p-1 hover:bg-white/20 cursor-pointer"
                   title="Thu nhỏ"
                 >
                   <Minus className="w-3.5 h-3.5" />
@@ -2936,7 +3314,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                 <button
                   type="button"
                   onClick={() => setSelectedScale(selectedMeta.scale + 0.15)}
-                  className="rounded-md bg-white/10 p-1 hover:bg-white/20 cursor-pointer"
+                  className="rounded-[5px] bg-white/10 p-1 hover:bg-white/20 cursor-pointer"
                   title="Phóng to (lên tới 350%)"
                 >
                   <Plus className="w-3.5 h-3.5" />
@@ -2945,7 +3323,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                 <button
                   type="button"
                   onClick={() => setSelectedRotation(selectedMeta.rotation - 15)}
-                  className="rounded-md bg-white/10 p-1 hover:bg-white/20 cursor-pointer"
+                  className="rounded-[5px] bg-white/10 p-1 hover:bg-white/20 cursor-pointer"
                   title="Xoay ngược chiều kim đồng hồ 15°"
                   aria-label="Xoay trái 15 độ"
                 >
@@ -2954,7 +3332,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                 <button
                   type="button"
                   onClick={() => setSelectedRotation(0)}
-                  className="rounded-md bg-white/10 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums hover:bg-white/20 cursor-pointer min-w-[38px] text-center"
+                  className="rounded-[5px] bg-white/10 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums hover:bg-white/20 cursor-pointer min-w-[38px] text-center"
                   title="Nhấn để đặt lại góc xoay về 0°"
                 >
                   {Math.round(selectedMeta.rotation)}°
@@ -2962,7 +3340,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                 <button
                   type="button"
                   onClick={() => setSelectedRotation(selectedMeta.rotation + 15)}
-                  className="rounded-md bg-white/10 p-1 hover:bg-white/20 cursor-pointer"
+                  className="rounded-[5px] bg-white/10 p-1 hover:bg-white/20 cursor-pointer"
                   title="Xoay thuận chiều kim đồng hồ 15°"
                   aria-label="Xoay phải 15 độ"
                 >
@@ -2972,7 +3350,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                   <button
                     type="button"
                     onClick={flipSelected}
-                    className="inline-flex items-center gap-1 rounded-md bg-white/10 px-2 py-1 hover:bg-white/20 cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded-[5px] bg-white/10 px-2 py-1 hover:bg-white/20 cursor-pointer"
                     title="Lật ngang"
                   >
                     <FlipHorizontal2 className="w-3.5 h-3.5" />
@@ -2983,19 +3361,22 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                   selected.kind === 'decor' && (
                     <button
                       type="button"
-                      onClick={() => setEditingRackUid(selected.uid)}
-                      className="inline-flex items-center gap-1 rounded-md bg-[#b45309]/90 px-2 py-1 text-[11px] font-semibold text-white hover:bg-[#92400e] cursor-pointer whitespace-nowrap"
+                      onClick={() => {
+                        setActiveRackPart(selected.uid === clothesSurfaceUid ? 'folded' : 'cloak');
+                        setEditingRackUid(selected.uid);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-[5px] bg-[#b45309]/90 px-2 py-1 text-[11px] font-semibold text-white hover:bg-[#92400e] cursor-pointer whitespace-nowrap"
                       title="Kéo chỉnh vị trí mũ phù thủy và áo choàng treo trên giá khi nhân vật ngủ"
                     >
                       <Shirt className="w-3.5 h-3.5" />
-                      <span>Chỉnh mũ &amp; áo treo</span>
+                      <span>{selected.uid === clothesSurfaceUid ? 'Chỉnh đồ gấp khi ngủ' : 'Chỉnh mũ & áo treo'}</span>
                     </button>
                   )}
                 {selectedMeta.canCycleBedAngle && (
                   <button
                     type="button"
                     onClick={cycleSelectedBedAngle}
-                    className="inline-flex items-center gap-1 rounded-md bg-[#b45309]/85 px-2 py-1 text-[11px] font-semibold text-white hover:bg-[#92400e] cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-1 rounded-[5px] bg-[#b45309]/85 px-2 py-1 text-[11px] font-semibold text-white hover:bg-[#92400e] cursor-pointer whitespace-nowrap"
                     title="Đổi góc nhìn của giường (Chính diện / Góc nghiêng)"
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
@@ -3018,7 +3399,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                       type="button"
                       disabled={!canMoveLayerDown}
                       onClick={() => moveSelectedLayer('bottom')}
-                      className="rounded-md bg-white/10 p-1 hover:bg-white/20 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                      className="rounded-[5px] bg-white/10 p-1 hover:bg-white/20 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
                       title="Đưa xuống lớp dưới cùng"
                       aria-label="Đưa xuống lớp dưới cùng"
                     >
@@ -3028,7 +3409,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                       type="button"
                       disabled={!canMoveLayerDown}
                       onClick={() => moveSelectedLayer('down')}
-                      className="rounded-md bg-white/10 p-1 hover:bg-white/20 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                      className="rounded-[5px] bg-white/10 p-1 hover:bg-white/20 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
                       title="Xuống 1 lớp"
                       aria-label="Xuống 1 lớp"
                     >
@@ -3038,7 +3419,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                       type="button"
                       disabled={!canMoveLayerUp}
                       onClick={() => moveSelectedLayer('up')}
-                      className="rounded-md bg-white/10 p-1 hover:bg-white/20 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                      className="rounded-[5px] bg-white/10 p-1 hover:bg-white/20 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
                       title="Lên 1 lớp"
                       aria-label="Lên 1 lớp"
                     >
@@ -3048,7 +3429,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                       type="button"
                       disabled={!canMoveLayerUp}
                       onClick={() => moveSelectedLayer('top')}
-                      className="rounded-md bg-white/10 p-1 hover:bg-white/20 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                      className="rounded-[5px] bg-white/10 p-1 hover:bg-white/20 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
                       title="Đưa lên lớp trên cùng"
                       aria-label="Đưa lên lớp trên cùng"
                     >
@@ -3063,7 +3444,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                       type="button"
                       disabled={!hasLevitationRelic}
                       onClick={toggleSelectedFloating}
-                      className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold transition-colors whitespace-nowrap ${
+                      className={`inline-flex items-center gap-1 rounded-[5px] px-2 py-1 text-[11px] font-semibold transition-colors whitespace-nowrap ${
                         !hasLevitationRelic
                           ? 'bg-white/5 text-white/45 cursor-not-allowed'
                           : selectedMeta.floating
@@ -3087,7 +3468,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                 <button
                   type="button"
                   onClick={() => setTargetLocked(selected, true)}
-                  className="inline-flex items-center gap-1 rounded-md bg-white/10 px-2 py-1 text-[11px] font-semibold text-[#fbf6ec] hover:bg-[#b45309]/85 hover:text-white cursor-pointer whitespace-nowrap transition-colors"
+                  className="inline-flex items-center gap-1 rounded-[5px] bg-white/10 px-2 py-1 text-[11px] font-semibold text-[#fbf6ec] hover:bg-[#b45309]/85 hover:text-white cursor-pointer whitespace-nowrap transition-colors"
                   title="Khóa vị trí — không thể kéo hay chỉnh sửa cho đến khi mở khóa"
                 >
                   <Lock className="w-3.5 h-3.5" />
@@ -3097,7 +3478,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                   <button
                     type="button"
                     onClick={removeSelected}
-                    className="inline-flex items-center gap-1 rounded-md bg-[#b91c1c]/85 px-2 py-1 hover:bg-[#991b1b] cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded-[5px] bg-[#b91c1c]/85 px-2 py-1 hover:bg-[#991b1b] cursor-pointer"
                     title="Cất vào kho"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -3355,7 +3736,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                 </span>
 
                 {/* 2. Thanh lọc loại đồ */}
-                <div className="inline-flex flex-wrap rounded-lg border border-white/15 bg-black/25 p-0.5 text-[11px] font-semibold">
+                <div className="inline-flex flex-wrap rounded-[5px] border border-white/15 bg-black/25 p-0.5 text-[11px] font-semibold">
                   {(
                     [
                       { id: 'all', label: 'Tất cả' },
@@ -3373,7 +3754,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                         setTrayTab(c.id);
                         if (isTrayCollapsed) setIsTrayCollapsed(false);
                       }}
-                      className={`rounded-md px-2 py-0.5 transition-colors cursor-pointer whitespace-nowrap ${
+                      className={`rounded-[5px] px-2 py-0.5 transition-colors cursor-pointer whitespace-nowrap ${
                         trayTab === c.id
                           ? 'bg-[#5d4677] text-white shadow-xs'
                           : 'text-[#e5d8c3] hover:bg-white/15 hover:text-white'
@@ -3391,7 +3772,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                     onDoneEditing();
                     onGoToCarpenterShop();
                   }}
-                  className="inline-flex items-center gap-1 rounded-lg border border-[#c4b5fd]/35 bg-[#5d4677]/85 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#4a3761] transition-colors cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1 rounded-[5px] border border-[#c4b5fd]/35 bg-[#5d4677]/85 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#4a3761] transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <Hammer className="w-3 h-3" />
                   Mua thêm ở Tiệm Mộc
@@ -3401,7 +3782,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsTrayCollapsed((c) => !c)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-white/20 bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-[#fbf6ec] hover:bg-white/20 transition-colors cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1 rounded-[5px] border border-white/20 bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-[#fbf6ec] hover:bg-white/20 transition-colors cursor-pointer whitespace-nowrap"
                 >
                   {isTrayCollapsed ? (
                     <>
@@ -3417,7 +3798,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                 </button>
 
                 {/* 5. Undo / Redo */}
-                <div className="inline-flex items-stretch rounded-lg border border-white/20 bg-white/10 divide-x divide-white/15 overflow-hidden">
+                <div className="inline-flex items-stretch rounded-[5px] border border-white/20 bg-white/10 divide-x divide-white/15 overflow-hidden">
                   <button
                     type="button"
                     disabled={undoStack.length === 0}
@@ -3460,7 +3841,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                     if (!cauldronPlacement.locked) onChangeCauldronPlacement(DEFAULT_CAULDRON_PLACEMENT);
                     setSelected(null);
                   }}
-                  className="inline-flex items-center gap-1 rounded-lg border border-white/20 bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-[#fbf6ec] hover:bg-white/20 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1 rounded-[5px] border border-white/20 bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-[#fbf6ec] hover:bg-white/20 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap"
                   title={
                     playerPlacement.locked && cauldronPlacement.locked
                       ? 'Nhân vật chính và Vạc Giả Kim đều đang khóa'
@@ -3477,7 +3858,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                     <button
                       type="button"
                       onClick={() => setShowLockedMenu((open) => !open)}
-                      className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold cursor-pointer whitespace-nowrap transition-colors ${
+                      className={`inline-flex items-center gap-1 rounded-[5px] border px-2.5 py-1 text-[11px] font-semibold cursor-pointer whitespace-nowrap transition-colors ${
                         showLockedMenu
                           ? 'border-[#fbbf24] bg-[#b45309] text-white'
                           : 'border-[#fbbf24]/55 bg-[#b45309]/40 text-[#fde68a] hover:bg-[#b45309]/70 hover:text-white'
@@ -3500,7 +3881,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                             <button
                               type="button"
                               onClick={unlockAllTargets}
-                              className="inline-flex items-center gap-1 rounded-md bg-[#d97706] px-2 py-0.5 text-[10px] font-semibold text-white hover:bg-[#b45309] cursor-pointer"
+                              className="inline-flex items-center gap-1 rounded-[5px] bg-[#d97706] px-2 py-0.5 text-[10px] font-semibold text-white hover:bg-[#b45309] cursor-pointer"
                             >
                               <Unlock className="w-3 h-3" />
                               Mở khóa hết
@@ -3511,7 +3892,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                           {lockedEntries.map((entry) => (
                             <div
                               key={entry.key}
-                              className="flex items-center justify-between gap-2 rounded-lg bg-white/10 px-2 py-1"
+                              className="flex items-center justify-between gap-2 rounded-[5px] bg-white/10 px-2 py-1"
                             >
                               <span className="text-[11px] font-medium text-[#fbf6ec] truncate">
                                 {entry.label}
@@ -3519,7 +3900,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                               <button
                                 type="button"
                                 onClick={() => setTargetLocked(entry.target, false, true)}
-                                className="shrink-0 inline-flex items-center gap-1 rounded-md border border-[#fbbf24]/55 bg-[#b45309]/55 px-2 py-0.5 text-[10px] font-semibold text-[#fef3c7] hover:bg-[#d97706] cursor-pointer"
+                                className="shrink-0 inline-flex items-center gap-1 rounded-[5px] border border-[#fbbf24]/55 bg-[#b45309]/55 px-2 py-0.5 text-[10px] font-semibold text-[#fef3c7] hover:bg-[#d97706] cursor-pointer"
                               >
                                 <Unlock className="w-3 h-3" />
                                 Mở khóa
@@ -3536,7 +3917,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowLayersPanel((open) => !open)}
-                  className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold cursor-pointer whitespace-nowrap transition-colors ${
+                  className={`inline-flex items-center gap-1 rounded-[5px] border px-2.5 py-1 text-[11px] font-semibold cursor-pointer whitespace-nowrap transition-colors ${
                     showLayersPanel
                       ? 'border-[#d8b4fe]/70 bg-[#5d4677] text-white'
                       : 'border-white/20 bg-white/10 text-[#fbf6ec] hover:bg-white/20'
@@ -3551,7 +3932,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                 <button
                   type="button"
                   onClick={onDoneEditing}
-                  className="ml-auto inline-flex items-center gap-1 rounded-lg bg-[#5d4677] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#4a3761] shadow-sm cursor-pointer whitespace-nowrap"
+                  className="ml-auto inline-flex items-center gap-1 rounded-[5px] bg-[#5d4677] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#4a3761] shadow-sm cursor-pointer whitespace-nowrap"
                 >
                   <Check className="w-3.5 h-3.5" />
                   Xong

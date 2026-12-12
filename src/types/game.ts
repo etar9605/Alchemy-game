@@ -877,6 +877,8 @@ export interface PostedGuildContract {
   postedTimePhase?: TimePhase;
   acceptDay?: number;
   acceptMinute?: number;
+  /** Agreed face to face with the adventurer instead of posted on the guild board. */
+  direct?: boolean;
 }
 
 export interface GuildQuestState {
@@ -928,6 +930,8 @@ export interface PlacedShopItem {
   locked?: boolean;
   coatRackCloak?: CoatRackAccessoryPlacement;
   coatRackHat?: CoatRackAccessoryPlacement;
+  /** Player-adjusted offset of the folded cloak & hat resting on this piece at bedtime. */
+  foldedClothes?: CoatRackAccessoryPlacement;
   /** Side room the piece stands in; absent = the main shop room. */
   room?: Exclude<ShopRoomId, 'shop'>;
 }
@@ -984,7 +988,14 @@ export interface SaveData {
   shelfPotionIds: (string | null)[];
   placedPotions: PlacedShopPotion[];
   discoveredPotions: PotionId[];
+  /** Affection points per NPC, 0..1000 (see game/affection.ts). */
   npcHearts: Record<NpcId, number>;
+  /** 1000 once npcHearts holds points; older saves counted whole hearts. */
+  affectionScale?: number;
+  /** Outcome of each NPC's confession scene. */
+  npcRomance?: Partial<Record<NpcId, 'romance' | 'friend'>>;
+  /** Heart scenes already played per NPC. */
+  npcHeartScenes?: Partial<Record<NpcId, ('bond' | 'soul' | 'romance')[]>>;
   npcStoryIndex: Record<NpcId, number>;
   /** Day on which each NPC last told a story (one story per NPC per day). */
   npcStoryDay: Partial<Record<NpcId, number>>;
@@ -8787,7 +8798,7 @@ export const SHOP_DECOR_CATALOG: ShopDecorDef[] = [
   { id: 'wall_sconce', name: 'Giá Nến Gắn Tường', img: '/assets/sprites/decor_wall_sconce.webp', category: 'decor', defaultSizePx: 68, price: 22 },
   { id: 'hanging_herbs', name: 'Bó Lá Thơm Treo Khô', img: '/assets/sprites/decor_hanging_herbs.webp', category: 'decor', defaultSizePx: 86, price: 24 },
   { id: 'terracotta_jar', name: 'Bình Đất Nung Hai Quai', img: '/assets/sprites/decor_terracotta_jar.webp', category: 'decor', defaultSizePx: 96, price: 32 },
-  { id: 'ceramic_bowls', name: 'Chồng Bát Gốm Mộc', img: '/assets/sprites/decor_ceramic_bowls.webp', category: 'decor', defaultSizePx: 70, price: 20 },
+  { id: 'ceramic_bowls', name: 'Chồng Bát Gốm Mộc', img: '/assets/sprites/decor_ceramic_bowls.webp', category: 'tool', defaultSizePx: 70, price: 20 },
   { id: 'burlap_sack', name: 'Bao Tải Thảo Mộc', img: '/assets/sprites/decor_burlap_sack.webp', category: 'tool', defaultSizePx: 92, price: 24 },
   { id: 'wood_bucket', name: 'Xô Gỗ Đai Sắt', img: '/assets/sprites/decor_wood_bucket.webp', category: 'tool', defaultSizePx: 78, price: 22 },
   { id: 'brass_watering_can', name: 'Bình Tưới Cây Đồng', img: '/assets/sprites/decor_brass_watering_can.webp', category: 'tool', defaultSizePx: 80, price: 32 },
@@ -8806,7 +8817,7 @@ export const SHOP_DECOR_CATALOG: ShopDecorDef[] = [
   { id: 'iron_lantern', name: 'Đèn Lồng Sắt Treo', img: '/assets/sprites/decor_iron_lantern.webp', category: 'decor', defaultSizePx: 70, price: 28 },
   { id: 'hanging_sign', name: 'Biển Hiệu Gỗ Cổ Ngữ', img: '/assets/sprites/decor_hanging_sign.webp', category: 'decor', defaultSizePx: 88, price: 32 },
   { id: 'peg_rack', name: 'Giá Móc Gỗ Dây Thừng', img: '/assets/sprites/decor_peg_rack.webp', category: 'decor', defaultSizePx: 90, price: 24 },
-  { id: 'hemp_rope', name: 'Cuộn Dây Thừng Gai', img: '/assets/sprites/decor_hemp_rope.webp', category: 'tool', defaultSizePx: 64, price: 16 },
+  { id: 'hemp_rope', name: 'Cuộn Dây Thừng Gai', img: '/assets/sprites/decor_hemp_rope.webp', category: 'gear', defaultSizePx: 64, price: 16 },
   { id: 'herb_bundle', name: 'Bó Thảo Mộc Phơi Khô', img: '/assets/sprites/herb_bundle.webp', category: 'decor', defaultSizePx: 68, price: 18 },
   { id: 'lantern', name: 'Đèn Lồng Ấm Áp', img: '/assets/sprites/lantern.webp', category: 'decor', defaultSizePx: 66, price: 26 },
   { id: 'candle', name: 'Chân Nến Đồng', img: '/assets/sprites/candle.webp', category: 'decor', defaultSizePx: 56, price: 18 },
@@ -8816,7 +8827,7 @@ export const SHOP_DECOR_CATALOG: ShopDecorDef[] = [
   { id: 'hourglass', name: 'Đồng Hồ Cát Giả Kim', img: '/assets/sprites/hourglass.webp', category: 'tool', defaultSizePx: 56, price: 32 },
   { id: 'amethyst', name: 'Cụm Thạch Anh Tím', img: '/assets/sprites/amethyst.webp', category: 'decor', defaultSizePx: 58, price: 38, isMagical: true },
   { id: 'seed_jar', name: 'Lọ Hạt Giống Phát Sáng', img: '/assets/sprites/seed_jar.webp', category: 'decor', defaultSizePx: 54, price: 24, isMagical: true },
-  { id: 'clay_jug', name: 'Bình Gốm Nước Suối', img: '/assets/sprites/clay_jug.webp', category: 'decor', defaultSizePx: 60, price: 20 },
+  { id: 'clay_jug', name: 'Bình Gốm Nước Suối', img: '/assets/sprites/clay_jug.webp', category: 'tool', defaultSizePx: 60, price: 20 },
   { id: 'herb_bowl', name: 'Bát Gỗ Quả Mọng', img: '/assets/sprites/herb_bowl.webp', category: 'decor', defaultSizePx: 58, price: 22 },
   { id: 'basket', name: 'Giỏ Mây Phép Thuật', img: '/assets/sprites/basket.webp', category: 'gear', defaultSizePx: 68, price: 24, vendorNpcId: 'lyra' },
   { id: 'pouch', name: 'Túi Vải Thảo Dược', img: '/assets/sprites/pouch.webp', category: 'gear', defaultSizePx: 54, price: 18, vendorNpcId: 'lao_thao' },
@@ -8835,14 +8846,14 @@ export const SHOP_DECOR_CATALOG: ShopDecorDef[] = [
   { id: 'copper_samovar', name: 'Bình Samovar Đồng Đun Nước', img: '/assets/sprites/decor_copper_samovar.webp', category: 'tool', defaultSizePx: 96, price: 66 },
   { id: 'tiered_stand', name: 'Khay Gỗ Hai Tầng Trưng Bày', img: '/assets/sprites/decor_tiered_stand.webp', category: 'decor', defaultSizePx: 96, price: 48 },
   { id: 'cleaver_rack', name: 'Giá Treo Dao Thái Thảo Dược', img: '/assets/sprites/decor_cleaver_rack.webp', category: 'tool', defaultSizePx: 84, price: 38 },
-  { id: 'brass_compass', name: 'La Bàn Đồng Cổ', img: '/assets/sprites/decor_brass_compass.webp', category: 'decor', defaultSizePx: 66, price: 44 },
+  { id: 'brass_compass', name: 'La Bàn Đồng Cổ', img: '/assets/sprites/decor_brass_compass.webp', category: 'gear', defaultSizePx: 66, price: 44 },
   { id: 'bookends_row', name: 'Kệ Sách Chặn Gỗ Cổ Thư', img: '/assets/sprites/decor_bookends_row.webp', category: 'decor', defaultSizePx: 88, price: 40 },
   { id: 'vial_stamp_tray', name: 'Khay Lọ & Con Dấu Niêm Phong', img: '/assets/sprites/decor_vial_stamp_tray.webp', category: 'tool', defaultSizePx: 80, price: 42 },
   { id: 'star_chart_scroll', name: 'Cuộn Bản Đồ Tinh Tú Treo Tường', img: '/assets/sprites/decor_star_chart_scroll.webp', category: 'decor', defaultSizePx: 98, price: 54 },
   { id: 'moon_chalice', name: 'Chén Bạc Trăng Khuyết', img: '/assets/sprites/decor_moon_chalice.webp', category: 'decor', defaultSizePx: 70, price: 50, isMagical: true },
   { id: 'moon_windchime', name: 'Chuông Gió Trăng Sao Thảo Mộc', img: '/assets/sprites/decor_moon_windchime.webp', category: 'decor', defaultSizePx: 96, price: 46 },
   { id: 'book_lectern', name: 'Giá Đỡ Sổ Tay Bào Chế', img: '/assets/sprites/decor_book_lectern.webp', category: 'decor', defaultSizePx: 88, price: 44 },
-  { id: 'crystal_pendulum', name: 'Con Lắc Pha Lê Cảm Xạ', img: '/assets/sprites/decor_crystal_pendulum.webp', category: 'decor', defaultSizePx: 82, price: 58, isMagical: true },
+  { id: 'crystal_pendulum', name: 'Con Lắc Pha Lê Cảm Xạ', img: '/assets/sprites/decor_crystal_pendulum.webp', category: 'tool', defaultSizePx: 82, price: 58, isMagical: true },
   { id: 'double_rack', name: 'Kệ Gỗ Hai Tầng Treo Tường', img: '/assets/sprites/decor_double_rack.webp', category: 'furniture', defaultSizePx: 112, price: 46 },
   { id: 'butter_churn', name: 'Thùng Gỗ Khuấy Bơ & Thảo Mộc', img: '/assets/sprites/decor_butter_churn.webp', category: 'tool', defaultSizePx: 86, price: 38 },
   { id: 'book_red_moon', name: 'Sách Phép Bìa Đỏ', img: '/assets/sprites/decor_book_red_moon.webp', category: 'decor', defaultSizePx: 64, price: 22, isMagical: true },
@@ -8855,7 +8866,7 @@ export const SHOP_DECOR_CATALOG: ShopDecorDef[] = [
   { id: 'honey_jar', name: 'Hũ Mật Ong Rừng', img: '/assets/sprites/decor_honey_jar.webp', category: 'decor', defaultSizePx: 62, price: 26 },
   { id: 'vintage_scale', name: 'Cân Tiểu Ly Cổ Điển', img: '/assets/sprites/decor_vintage_scale.webp', category: 'tool', defaultSizePx: 68, price: 38 },
   { id: 'ribbon_scroll', name: 'Cuộn Giấy Buộc Nơ', img: '/assets/sprites/decor_ribbon_scroll.webp', category: 'tool', defaultSizePx: 62, price: 22 },
-  { id: 'brass_censer', name: 'Lư Xông Thảo Dược Đồng', img: '/assets/sprites/decor_brass_censer.webp', category: 'decor', defaultSizePx: 68, price: 44, isMagical: true },
+  { id: 'brass_censer', name: 'Lư Xông Thảo Dược Đồng', img: '/assets/sprites/decor_brass_censer.webp', category: 'tool', defaultSizePx: 68, price: 44, isMagical: true },
   { id: 'mushroom_terrarium', name: 'Lồng Kính Nấm Rừng', img: '/assets/sprites/decor_mushroom_terrarium.webp', category: 'decor', defaultSizePx: 76, price: 46 },
   { id: 'wood_hourglass', name: 'Đồng Hồ Cát Gỗ Cổ', img: '/assets/sprites/decor_wood_hourglass.webp', category: 'tool', defaultSizePx: 64, price: 34 },
   // Free-foraged botanical shop decor (not potion ingredients, not sold at carpenter)
@@ -9202,7 +9213,7 @@ export const INITIAL_SAVE: SaveData = {
     gorm: 0,
     ti_na: 0,
     linnea: 0,
-    ba_may: 1,
+    ba_may: 20,
     lyra: 0,
     bram: 0,
     aria: 0,
@@ -9228,6 +9239,7 @@ export const INITIAL_SAVE: SaveData = {
     ba_loc: 0,
     brorin: 0,
   },
+  affectionScale: 1000,
   npcStoryDay: {},
   npcStoryIndex: {
     rowan: 0,

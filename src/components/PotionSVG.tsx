@@ -9,12 +9,6 @@ import {
   normalizePotionQuality,
 } from '../types/game';
 
-export const VIAL_SPRITE_PATH: Record<VialShapeId, string> = {
-  round: '/assets/sprites/vial_round_red.webp',
-  teardrop: '/assets/sprites/vial_flask_blue.webp',
-  star: '/assets/sprites/vial_heart_red.webp',
-  gourd: '/assets/sprites/vial_tube_green.webp',
-};
 
 /** Exact painted watercolor vial per shape mapped to the 5 quality tiers */
 export const VIAL_QUALITY_SPRITES: Record<VialShapeId, Record<PotionQuality, string>> = {

@@ -9,7 +9,6 @@ import {
   Flame,
   FlaskConical,
   Hammer,
-  Heart,
   Lock,
   MessageCircle,
   ScrollText,
@@ -20,6 +19,15 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { AffectionBadge } from './AffectionBadge';
+import {
+  getNextNpcStory,
+  getRomancePartner,
+  type HeartSceneKind,
+  type RomanceState,
+  type StoryResult,
+} from '../game/affection';
+import { HEART_SCENES } from '../game/heartScenes';
 import {
   GATHERING_SCENES_META,
   HERBS,
@@ -50,6 +58,7 @@ import {
   MIN_COMMISSION_REPUTATION,
   NPC_COMMISSION_PROFILES,
   buildCommissionDialogue,
+  buildCommissionRefusalLine,
   evaluateNpcCommission,
   getHerbCommissionReputation,
   getNpcCommissionCatalog,
@@ -57,7 +66,6 @@ import {
 import { formatDayRelativeTime } from '../game/timeSystem';
 import {
   getContextualTimeRemark,
-  getNpcAllStories,
   getScriptedTopicReply,
 } from '../game/npcDialogueHelper';
 import { HerbIconSVG, PotionBottleSVG } from './PotionSVG';
@@ -86,6 +94,8 @@ interface DialogueShopModalProps {
   npcHearts: Record<NpcId, number>;
   npcStoryIndex: Record<NpcId, number>;
   npcStoryDay: Partial<Record<NpcId, number>>;
+  npcRomance: Partial<Record<NpcId, RomanceState>>;
+  npcHeartScenes: Partial<Record<NpcId, HeartSceneKind[]>>;
   npcActiveOrders: Record<NpcId, number | null>;
   npcGatheringCommissions?: NpcGatheringCommission[];
   onClose: () => void;
@@ -105,7 +115,7 @@ interface DialogueShopModalProps {
     etaLabel: string;
     generousPay: boolean;
   }) => void;
-  onAdvanceStory: (npcId: NpcId) => void;
+  onAdvanceStory: (npcId: NpcId, result?: StoryResult) => void;
   onNpcLeaveScene: (npcId: NpcId, leaveScene: SceneId, toastNote?: string) => void;
   onRewardHeart: (npcId: NpcId, delta: number) => void;
   onOpenBrew: () => void;
@@ -136,6 +146,8 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
   npcHearts,
   npcStoryIndex,
   npcStoryDay,
+  npcRomance,
+  npcHeartScenes,
   npcActiveOrders,
   npcGatheringCommissions = [],
   onClose,
@@ -163,7 +175,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
   const [storyStep, setStoryStep] = useState(0);
   const [soldFeedback, setSoldFeedback] = useState<string | null>(null);
   const [selectedShelfSlot, setSelectedShelfSlot] = useState<number>(0);
-  const [furnitureCat, setFurnitureCat] = useState<'all' | 'furniture' | 'decor' | 'tool'>('all');
+  const [furnitureCat, setFurnitureCat] = useState<'all' | 'furniture' | 'decor' | 'tool' | 'gear'>('all');
   const [furnitureSearch, setFurnitureSearch] = useState('');
   const [gatherSearch, setGatherSearch] = useState('');
   const [gatherFilter, setGatherFilter] = useState<'all' | 'unlocked' | 'solo' | 'duo'>('all');
@@ -196,12 +208,19 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
     const npc = NPCS[npcId];
     const orderIdx = npcActiveOrders[npcId];
     const order = orderIdx !== null ? npc.orders[orderIdx % npc.orders.length] : null;
-    const allStories = getNpcAllStories(npc);
-    const sIdx = (npcStoryIndex[npcId] || 0) % allStories.length;
-    const storyLines = allStories[sIdx];
     const toldStoryToday = npcStoryDay[npcId] === day;
     const say = (text: string) => formatNpcDialogue(text, playerGender, npcId);
     const hearts = npcHearts[npcId] || 0;
+    const nextStory = getNextNpcStory(npc, {
+      storyIndex: npcStoryIndex[npcId] || 0,
+      points: hearts,
+      romance: npcRomance,
+      seenScenes: npcHeartScenes,
+    });
+    const storyLines = nextStory.kind === 'locked' ? [] : nextStory.lines;
+    const isConfessionScene = nextStory.kind === 'scene' && nextStory.isConfession;
+    const romancePartner = getRomancePartner(npcRomance);
+    const romanceBlocked = Boolean(romancePartner && romancePartner !== npcId);
     const bonusGold =
       (upgrades.includes('forest_lanterns') ? 3 : 0) +
       (upgrades.includes('enchanted_broom') ? 4 : 0);
@@ -210,32 +229,40 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
       ? potions.some((p) => order.acceptedPotions.includes(p.potionId))
       : false;
 
-    const handleNextStory = () => {
+    const handleNextStory = (choice?: RomanceState) => {
       soundEngine.playTalk();
       if (storyStep + 1 < storyLines.length) {
         setStoryStep(storyStep + 1);
       } else {
+        if (isConfessionScene && !choice) return; // the player must answer first
         // One story per NPC per day: after it they say goodbye and go.
         setStoryStep(0);
-        onAdvanceStory(npcId);
+        onAdvanceStory(npcId, nextStory.kind === 'scene' ? { scene: nextStory.scene, choice } : undefined);
+        const set = HEART_SCENES[npcId];
+        const answer = choice
+          ? say((choice === 'romance' && !romanceBlocked ? set?.confessAccept : set?.confessFriend) || '')
+          : '';
         // A customer still waiting to buy stays until the purchase is done.
         if (order && !soldFeedback) {
           setStoryGoodbye(
-            say(
-              scene === 'shop'
-                ? 'Kể xong rồi, {ta} còn chờ mua thuốc nên chưa về đâu. Mua xong {ta} mới đi nhé!'
-                : 'Kể xong rồi đấy! À, {ta} vẫn đang cần mua lọ thuốc lúc nãy dặn {ban}, mua xong {ta} mới đi nhé!',
-            ),
+            answer ||
+              say(
+                scene === 'shop'
+                  ? 'Kể xong rồi, {ta} còn chờ mua thuốc nên chưa về đâu. Mua xong {ta} mới đi nhé!'
+                  : 'Kể xong rồi đấy! À, {ta} vẫn đang cần mua lọ thuốc lúc nãy dặn {ban}, mua xong {ta} mới đi nhé!',
+              ),
           );
           return;
         }
-        const goodbye = getScriptedTopicReply(npc, 'farewell', {
-          day,
-          playerGender,
-          hasVendorShop: hasVendorGoods,
-          scene,
-          variantOffset: topicTurnCount,
-        });
+        const goodbye =
+          answer ||
+          getScriptedTopicReply(npc, 'farewell', {
+            day,
+            playerGender,
+            hasVendorShop: hasVendorGoods,
+            scene,
+            variantOffset: topicTurnCount,
+          });
         setStoryGoodbye(goodbye);
         if (leaveTimerRef.current !== null) window.clearTimeout(leaveTimerRef.current);
         leaveTimerRef.current = window.setTimeout(() => {
@@ -337,10 +364,11 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                 <div className="flex items-center gap-2 text-xs text-[#6d5a47] mt-0.5">
                   <span>{npc.role}</span>
                   <span>·</span>
-                  <span className="inline-flex items-center gap-1 text-[#b91c1c] font-medium">
-                    <Heart className="w-3.5 h-3.5 fill-current" />
-                    <span className="tabular-nums">{hearts} Thân thiết</span>
-                  </span>
+                  <AffectionBadge
+                    points={hearts}
+                    romance={npcRomance[npcId]}
+                    className="text-[#b91c1c] font-medium"
+                  />
                 </div>
               </div>
             </div>
@@ -510,6 +538,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                           { id: 'furniture', label: 'Nội thất' },
                           { id: 'decor', label: 'Trang trí' },
                           { id: 'tool', label: 'Dụng cụ' },
+                          { id: 'gear', label: 'Hành trang' },
                         ] as const
                       ).map((c) => (
                         <button
@@ -816,7 +845,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                       </h4>
                       {potions.length === 0 ? (
                         <div className="rounded-xl border border-dashed border-[#cbb99b] bg-[#f6efe2] p-4 text-center text-xs text-[#6d5a47]">
-                          Túi hiện chưa có lọ thuốc nào. Bạn có thể báo hết thuốc / thiếu nguyên liệu bên dưới hoặc ra Vạc pha ngay!
+                          Túi chưa có lọ thuốc nào.
                         </div>
                       ) : (
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -919,21 +948,50 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                     <p className="text-sm leading-relaxed text-[#6d5a47]">
                       {say('Hôm nay {ta} kể chuyện cho {ban} nghe rồi. Mai {ban} ghé lại, {ta} kể tiếp nhé!')}
                     </p>
+                  ) : nextStory.kind === 'locked' ? (
+                    <p className="text-sm leading-relaxed text-[#6d5a47]">
+                      {say('Chuyện tiếp theo {ta} chỉ kể cho người thân thiết hơn thôi.')}
+                      <span className="block mt-1 text-[11px] text-[#9a3412]">
+                        Cần mốc {nextStory.needLabel} ({nextStory.need} thiện cảm, đang có {hearts})
+                      </span>
+                    </p>
                   ) : (
                     <>
+                      {nextStory.kind === 'scene' && (
+                        <div className="mb-1 text-[11px] font-semibold text-[#be185d]">♥ Kỷ niệm riêng</div>
+                      )}
                       <span className="text-xs font-semibold text-[#b45309]">
                         {storyLines[storyStep]?.speaker}
                       </span>
                       <p className="mt-1.5 text-sm leading-relaxed text-[#2c221a]">
                         “{say(storyLines[storyStep]?.text || '')}”
                       </p>
-                      <div className="mt-3 flex justify-end">
-                        <button
-                          onClick={handleNextStory}
-                          className="rounded-xl bg-[#5d4677] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#4a3761] transition-colors cursor-pointer"
-                        >
-                          {storyStep + 1 < storyLines.length ? 'Nghe tiếp' : 'Nghe xong (+1 Thân thiết)'}
-                        </button>
+                      <div className="mt-3 flex justify-end gap-2">
+                        {isConfessionScene && storyStep + 1 >= storyLines.length ? (
+                          <>
+                            <button
+                              onClick={() => handleNextStory('friend')}
+                              className="rounded-xl border border-[#bfa98a] bg-white px-4 py-1.5 text-xs font-semibold text-[#47382b] hover:bg-[#f3ead8] transition-colors cursor-pointer"
+                            >
+                              Giữ tình bạn
+                            </button>
+                            <button
+                              onClick={() => handleNextStory('romance')}
+                              disabled={romanceBlocked}
+                              title={romanceBlocked && romancePartner ? `Bạn đang hẹn hò với ${NPCS[romancePartner].name}` : undefined}
+                              className="rounded-xl bg-[#db2777] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#be185d] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                              ♥ Tỏ lòng
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            onClick={() => handleNextStory()}
+                            className="rounded-xl bg-[#5d4677] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#4a3761] transition-colors cursor-pointer"
+                          >
+                            {storyStep + 1 < storyLines.length ? 'Nghe tiếp' : 'Nghe xong (+1–2 thiện cảm)'}
+                          </button>
+                        )}
                       </div>
                     </>
                   )}
@@ -1067,7 +1125,6 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
               const npcPending = npcGatheringCommissions.filter(
                 (c) => c.npcId === npcId || c.partnerNpcId === npcId || c.brokerNpcId === npcId,
               );
-              const canCommissionAny = reputation >= MIN_COMMISSION_REPUTATION;
 
               const activeQuote = selectedGatherHerb
                 ? evaluateNpcCommission({
@@ -1198,21 +1255,6 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                     </div>
                   )}
 
-                  {/* Reputation Lock Notice */}
-                  {!canCommissionAny && (
-                    <div className="rounded-xl border border-[#e5c39c] bg-[#fff7ed] p-4 flex items-start gap-3">
-                      <Lock className="w-5 h-5 text-[#b45309] shrink-0 mt-0.5" />
-                      <div className="text-xs text-[#78350f] leading-relaxed">
-                        <div className="font-bold text-[#9a3412]">
-                          Cần đạt tối thiểu {MIN_COMMISSION_REPUTATION} Uy tín (hiện có {reputation})
-                        </div>
-                        <p className="mt-0.5">
-                          Hãy bán thuốc cho dân làng hoặc hoàn thành đơn ở quầy để nâng Uy tín tiệm. Sau khi mở khóa, vật phẩm càng quý hiếm sẽ yêu cầu mức Uy tín cao hơn.
-                        </p>
-                      </div>
-                    </div>
-                  )}
-
                   {/* Accepted Confirmation Feedback */}
                   {gatherAcceptedNote && (
                     <div className="rounded-xl border border-[#cde5d5] bg-[#edf7f0] p-4 flex items-center justify-between gap-3">
@@ -1285,15 +1327,43 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                       </div>
 
                       {!activeQuote.unlocked ? (
-                        <div className="rounded-xl border border-[#e5c39c] bg-[#fff7ed] p-4 text-xs text-[#78350f] space-y-1.5">
-                          <div className="font-bold flex items-center gap-1.5 text-[#9a3412]">
-                            <Lock className="w-4 h-4" />
-                            Chưa đủ Uy tín để nhờ thu thập {HERBS[selectedGatherHerb].name}
+                        <div className="space-y-3">
+                          <div className="rounded-xl bg-[#5d4677] px-3.5 py-2.5 text-xs leading-relaxed text-white">
+                            <div className="text-[10px] font-semibold opacity-80 mb-0.5">Lời nhờ của bạn</div>
+                            “{activeDialogue.playerRequestLine}”
                           </div>
-                          <p>
-                            Món này cần <strong>{activeQuote.requiredReputation} Uy tín</strong> (bạn đang có{' '}
-                            <strong>{reputation}</strong>). Hãy bán thêm thuốc hoặc hoàn thành ủy thác để tăng Uy tín tiệm nhé!
-                          </p>
+                          <div className="flex items-start gap-2.5 rounded-xl border border-[#e5c39c] bg-[#fff7ed] p-3">
+                            <img
+                              src={portraitUrl}
+                              alt={npc.name}
+                              referrerPolicy="no-referrer"
+                              className="npc-cameo w-10 h-10 shrink-0"
+                              draggable={false}
+                            />
+                            <div className="text-xs leading-relaxed text-[#2c221a]">
+                              <div className="text-[11px] font-bold text-[#9a3412] mb-0.5">
+                                {npc.name} từ chối
+                              </div>
+                              “{buildCommissionRefusalLine(activeQuote, playerGender, reputation)}”
+                              <div className="mt-1 text-[10px] text-[#9a3412]">
+                                Cần {activeQuote.requiredReputation} Uy tín (đang có {reputation})
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      ) : activeQuote.busyNpcId ? (
+                        <div className="flex items-start gap-2.5 rounded-xl border border-[#dfd1ba] bg-[#faf6ee] p-3">
+                          <img
+                            src={portraitUrl}
+                            alt={npc.name}
+                            referrerPolicy="no-referrer"
+                            className="npc-cameo w-10 h-10 shrink-0"
+                            draggable={false}
+                          />
+                          <div className="text-xs leading-relaxed text-[#2c221a]">
+                            <div className="text-[11px] font-bold text-[#b45309] mb-0.5">{npc.name}</div>
+                            “{say(`Giờ này chưa đi được đâu {ban}. ${activeQuote.busyReason || ''} Để lúc khác {ta} nhắn lại nhé.`)}”
+                          </div>
                         </div>
                       ) : (
                         <div className="space-y-3">
@@ -1687,7 +1757,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
         <div className="p-6 overflow-y-auto space-y-5">
           <div>
             <h3 className="text-sm font-semibold text-[#5c4938] mb-2.5">
-              Các ô trưng bày trước tiệm (Lọ thuốc đặt lên kệ sẽ hiển thị ngay trên Quầy Tiệm Thuốc 2D!)
+              Kệ trưng bày
             </h3>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {Array.from({ length: maxSlots }).map((_, idx) => {
@@ -1765,7 +1835,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
             </h3>
             {potions.length === 0 ? (
               <div className="rounded-xl border border-dashed border-[#cbb99b] bg-[#f6efe2] p-4 text-center text-xs text-[#6d5a47]">
-                Túi thuốc trống. Hãy ghé Vạc Giả Kim bên cạnh để chế thêm lọ thuốc mới!
+                Túi thuốc trống.
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { findPotionShelfSpot } from './game/potionSlots';
 import {
@@ -64,7 +64,8 @@ import {
   rollD100OutdoorEncounter,
 } from './game/guildQuests';
 import { VILLAGE_GUILD_POSTINGS } from './game/villageGuildBoard';
-import { isNpcAvailableAtClock } from './game/npcSchedules';
+import { getNpcScheduleStatus, isNpcAvailableAtClock } from './game/npcSchedules';
+import { buildDirectRequestDeal, isDirectRequestStage } from './game/guildDirectRequest';
 import {
   SHOP_CLOSE_MINUTE,
   SHOP_OPEN_MINUTE,
@@ -93,6 +94,15 @@ import { GuildHouseModal } from './components/GuildHouseModal';
 import { HerbalistNotebookPanel } from './components/HerbalistNotebookPanel';
 import { NpcDirectoryPanel } from './components/NpcDirectoryPanel';
 import { DecorForageSpot, ForageSpot, VisualNovelStage } from './components/VisualNovelStage';
+import {
+  AFFECTION_MAX,
+  HEART_POINTS,
+  affectionGain,
+  emergencyAffectionGain,
+  clampAffection,
+  getRomancePartner,
+  type StoryResult,
+} from './game/affection';
 
 const STORAGE_KEY = 'mistwood_witch_apothecary_v1';
 // While the shop is closed to rest manually, the day clock runs this many times slower.
@@ -292,12 +302,22 @@ function parseSave(raw: string | null): SaveData | null {
           ? Math.max(0, Math.floor(parsed.labelPaper))
           : INITIAL_SAVE.labelPaper,
       discoveredPotions: ALL_RECIPE_IDS,
-      npcHearts: {
-        ...INITIAL_SAVE.npcHearts,
-        // Linnea used to share one card with her brother: she starts with his hearts.
-        linnea: parsed.npcHearts?.ti_na ?? INITIAL_SAVE.npcHearts.linnea,
-        ...(parsed.npcHearts || {}),
-      },
+      npcHearts: (() => {
+        const stored: Partial<Record<NpcId, number>> = {
+          // Linnea used to share one card with her brother: she starts with his hearts.
+          ...(parsed.npcHearts?.ti_na !== undefined ? { linnea: parsed.npcHearts.ti_na } : {}),
+          ...(parsed.npcHearts || {}),
+        };
+        // Older saves counted whole hearts: move them onto the 0..1000 scale.
+        const factor = parsed.affectionScale === AFFECTION_MAX ? 1 : HEART_POINTS;
+        const scaled = Object.fromEntries(
+          Object.entries(stored).map(([id, v]) => [id, clampAffection((Number(v) || 0) * factor)]),
+        );
+        return { ...INITIAL_SAVE.npcHearts, ...scaled };
+      })(),
+      affectionScale: AFFECTION_MAX,
+      npcRomance: { ...(parsed.npcRomance || {}) },
+      npcHeartScenes: { ...(parsed.npcHeartScenes || {}) },
       npcStoryIndex: {
         ...INITIAL_SAVE.npcStoryIndex,
         ...(parsed.npcStoryIndex || {}),
@@ -647,8 +667,9 @@ export default function App() {
     (isAuto: boolean) => {
       const nextDayNum = dayRef.current + 1;
       const prevSave = saveRef.current;
-      const mealCost = 10 + Math.min(8, Math.floor(prevSave.reputation / 15));
-      const guardTax = 6 + Math.min(10, Math.floor(prevSave.reputation / 12));
+      // Flat daily cost: reputation only matters for gathering commissions.
+      const mealCost = 10;
+      const guardTax = 6;
       const totalLivingExpense = mealCost + guardTax;
       const actualPaid = Math.min(prevSave.gold, totalLivingExpense);
       const expenseSummary =
@@ -1046,7 +1067,8 @@ export default function App() {
 
       if (rolled.kind === 'wild') {
         const bountyStage = quests[rolled.event.bountyQuestId]?.stage || 'undiscovered';
-        if (bountyStage === 'undiscovered') {
+        // Seeing the danger again reopens a bounty that was already dealt with.
+        if (bountyStage === 'undiscovered' || bountyStage === 'completed') {
           setSave((prev) => ({
             ...prev,
             guildQuests: {
@@ -1212,7 +1234,7 @@ export default function App() {
       shelfPotionIds: prev.shelfPotionIds.map((id) => (id === potionUid ? null : id)),
       npcHearts: {
         ...prev.npcHearts,
-        [npcId]: (prev.npcHearts[npcId] || 0) + (isMatch ? 1 : 0),
+        [npcId]: clampAffection((prev.npcHearts[npcId] || 0) + (isMatch ? affectionGain(npcId, 3) : 0)),
       },
       totalSold: prev.totalSold + 1,
     }));
@@ -1362,8 +1384,23 @@ export default function App() {
     [save.gold, showToast],
   );
 
+  // NPCs keep their own hours: someone away or asleep cannot be visited, traded with or asked for favours.
+  const getNpcAwayReason = (npcId: NpcId): string | null => {
+    const inShopWaiting =
+      isShopOpenNow && dailyShopVisitors.includes(npcId) && !departedNpcs.includes(npcId);
+    const status = getNpcScheduleStatus(npcId, clockMinute, { rarePresentNpcs, inShopWaiting });
+    return status.available ? null : status.reasonText;
+  };
+  const npcAwayReasonRef = useRef(getNpcAwayReason);
+  npcAwayReasonRef.current = getNpcAwayReason;
+
   const handleGoToNpcVendor = useCallback(
     (npcId: NpcId) => {
+      const away = npcAwayReasonRef.current(npcId);
+      if (away) {
+        showToast(away);
+        return;
+      }
       soundEngine.playTalk();
       setIsDecoratingShop(false);
       const isWaitingInShop =
@@ -1380,11 +1417,16 @@ export default function App() {
       setActiveNpcId(npcId);
       setModal({ type: 'npc', npcId, initialTab: 'shop' });
     },
-    [dailyShopVisitors, departedNpcs, isShopOpenNow],
+    [dailyShopVisitors, departedNpcs, isShopOpenNow, showToast],
   );
 
   const handleOpenNpcGather = useCallback(
     (npcId: NpcId, herbId?: HerbId) => {
+      const away = npcAwayReasonRef.current(npcId);
+      if (away) {
+        showToast(away);
+        return;
+      }
       soundEngine.playTalk();
       setIsDecoratingShop(false);
       const isWaitingInShop =
@@ -1401,7 +1443,7 @@ export default function App() {
       setActiveNpcId(npcId);
       setModal({ type: 'npc', npcId, initialTab: 'gather', initialHerbId: herbId });
     },
-    [dailyShopVisitors, departedNpcs, isShopOpenNow],
+    [dailyShopVisitors, departedNpcs, isShopOpenNow, showToast],
   );
 
   const handleCreateNpcCommission = useCallback(
@@ -1442,13 +1484,13 @@ export default function App() {
         if (prev.gold < params.paidGold) return prev;
         const nextHearts = {
           ...prev.npcHearts,
-          [params.npcId]: (prev.npcHearts[params.npcId] || 0) + 1,
+          [params.npcId]: clampAffection((prev.npcHearts[params.npcId] || 0) + affectionGain(params.npcId, 2)),
         };
         if (params.brokerNpcId && params.brokerNpcId !== params.npcId) {
-          nextHearts[params.brokerNpcId] = (nextHearts[params.brokerNpcId] || 0) + 1;
+          nextHearts[params.brokerNpcId] = clampAffection((nextHearts[params.brokerNpcId] || 0) + affectionGain(params.brokerNpcId, 1));
         }
         if (params.partnerNpcId && params.generousPay) {
-          nextHearts[params.partnerNpcId] = (prev.npcHearts[params.partnerNpcId] || 0) + 1;
+          nextHearts[params.partnerNpcId] = clampAffection((prev.npcHearts[params.partnerNpcId] || 0) + affectionGain(params.partnerNpcId, 1));
         }
         return {
           ...prev,
@@ -1500,9 +1542,9 @@ export default function App() {
         }
         const nextHearts = { ...prev.npcHearts };
         if (qty > 0) {
-          nextHearts[found.npcId] = (nextHearts[found.npcId] || 0) + 1;
+          nextHearts[found.npcId] = clampAffection((nextHearts[found.npcId] || 0) + affectionGain(found.npcId, 2));
           if (found.partnerNpcId) {
-            nextHearts[found.partnerNpcId] = (nextHearts[found.partnerNpcId] || 0) + 1;
+            nextHearts[found.partnerNpcId] = clampAffection((nextHearts[found.partnerNpcId] || 0) + affectionGain(found.partnerNpcId, 1));
           }
         }
         return {
@@ -1559,26 +1601,47 @@ export default function App() {
       ...prev,
       npcHearts: {
         ...prev.npcHearts,
-        [npcId]: (prev.npcHearts[npcId] || 0) + delta,
+        [npcId]: clampAffection((prev.npcHearts[npcId] || 0) + affectionGain(npcId, delta)),
       },
     }));
   }, []);
 
-  const handleAdvanceStory = (npcId: NpcId) => {
+  const handleAdvanceStory = (npcId: NpcId, result: StoryResult = {}) => {
     soundEngine.playTalk();
-    setSave((prev) => ({
-      ...prev,
-      npcStoryIndex: {
-        ...prev.npcStoryIndex,
-        [npcId]: (prev.npcStoryIndex[npcId] || 0) + 1,
-      },
-      npcStoryDay: { ...(prev.npcStoryDay || {}), [npcId]: prev.day },
-      npcHearts: {
-        ...prev.npcHearts,
-        [npcId]: (prev.npcHearts[npcId] || 0) + 1,
-      },
-    }));
-    showToast(`Thân thiết với ${NPCS[npcId].name} đã tăng!`);
+    const { scene, choice } = result;
+    const gain = 1 + Math.floor(Math.random() * 2); // listening to a story: 1–2 points
+    setSave((prev) => {
+      const romance = { ...(prev.npcRomance || {}) };
+      // Only one partner at a time; a second "romance" pick is turned into friendship.
+      if (choice) {
+        const partner = getRomancePartner(romance);
+        romance[npcId] = choice === 'romance' && partner && partner !== npcId ? 'friend' : choice;
+      }
+      return {
+        ...prev,
+        // Heart scenes replace the day's story but do not move the chapter index.
+        npcStoryIndex: scene
+          ? prev.npcStoryIndex
+          : { ...prev.npcStoryIndex, [npcId]: (prev.npcStoryIndex[npcId] || 0) + 1 },
+        npcStoryDay: { ...(prev.npcStoryDay || {}), [npcId]: prev.day },
+        npcHeartScenes: scene
+          ? {
+              ...(prev.npcHeartScenes || {}),
+              [npcId]: [...((prev.npcHeartScenes || {})[npcId] || []), scene],
+            }
+          : prev.npcHeartScenes,
+        npcRomance: romance,
+        npcHearts: {
+          ...prev.npcHearts,
+          [npcId]: clampAffection((prev.npcHearts[npcId] || 0) + gain),
+        },
+      };
+    });
+    showToast(
+      choice === 'romance'
+        ? `Bạn và ${NPCS[npcId].name} đã bắt đầu hẹn hò ♥`
+        : `Thiện cảm với ${NPCS[npcId].name} +${gain}`,
+    );
   };
 
   const handleUpdateShelf = (slotIndex: number, potionUid: string | null) => {
@@ -1697,6 +1760,9 @@ export default function App() {
         soundEngine.playCoin();
       }
       const earnedGold = declineGold ? 0 : item.sellPrice + def.rewardGoldBonus;
+      // Bringing it for free means a little more to them.
+      const heartGain = Math.min(9, emergencyAffectionGain(def.npcId, item) + (declineGold ? 1 : 0));
+      const secondaryGain = def.secondaryHeartNpcId ? affectionGain(def.secondaryHeartNpcId, 2) : 0;
       const herbRewardParts: string[] = [];
 
       setSave((prev) => {
@@ -1706,11 +1772,11 @@ export default function App() {
         }
         const nextHearts = {
           ...prev.npcHearts,
-          [def.npcId]: (prev.npcHearts[def.npcId] || 0) + def.rewardHearts,
+          [def.npcId]: clampAffection((prev.npcHearts[def.npcId] || 0) + heartGain),
         };
         if (def.secondaryHeartNpcId) {
           nextHearts[def.secondaryHeartNpcId] =
-            (nextHearts[def.secondaryHeartNpcId] || 0) + 2;
+            clampAffection((nextHearts[def.secondaryHeartNpcId] || 0) + secondaryGain);
         }
         const prevDone = prev.completedNightEmergencies || [];
         return {
@@ -1740,8 +1806,8 @@ export default function App() {
       );
       showToast(
         declineGold
-          ? `Đã trao thuốc miễn phí (+${def.rewardReputation} Uy tín, +${def.rewardHearts}♥, quà cảm ơn: ${herbRewardParts.join(', ')})! ${NPCS[def.npcId].name}: “${closingSpeech}”`
-          : `Đã cứu nguy đêm khuya (+${earnedGold} Vàng, +${def.rewardReputation} Uy tín, ${herbRewardParts.join(', ')})! ${NPCS[def.npcId].name}: “${closingSpeech}”`,
+          ? `Đã trao thuốc miễn phí (+${def.rewardReputation} Uy tín, +${heartGain}♥, quà cảm ơn: ${herbRewardParts.join(', ')})! ${NPCS[def.npcId].name}: “${closingSpeech}”`
+          : `Đã cứu nguy đêm khuya (+${earnedGold} Vàng, +${def.rewardReputation} Uy tín, +${heartGain}♥, ${herbRewardParts.join(', ')})! ${NPCS[def.npcId].name}: “${closingSpeech}”`,
       );
     },
     [activeNightEmergency, save.gender, save.potions, showToast],
@@ -1759,7 +1825,7 @@ export default function App() {
         reputation: prev.reputation + 1,
         npcHearts: {
           ...prev.npcHearts,
-          [def.npcId]: (prev.npcHearts[def.npcId] || 0) + 1,
+          [def.npcId]: clampAffection((prev.npcHearts[def.npcId] || 0) + affectionGain(def.npcId, 1)),
         },
         completedNightEmergencies: prevDone.includes(def.id)
           ? prevDone
@@ -1814,15 +1880,6 @@ export default function App() {
         (id) => npcOrders[id] !== null && !departedNpcs.includes(id),
       ).length,
     [departedNpcs, npcOrders],
-  );
-
-  const hasGuildAlert = useMemo(
-    () =>
-      GUILD_QUEST_ORDER.some((id) => {
-        const st = save.guildQuests?.[id]?.stage;
-        return st === 'encountered' || st === 'posted' || st === 'accepted';
-      }),
-    [save.guildQuests],
   );
 
   const handlePostGuildContract = useCallback(
@@ -1910,6 +1967,66 @@ export default function App() {
       showToast(
         `Đã nhờ Thảo Chi niêm yết "${qDef.relicName}" (-${totalCost} Vàng gồm ${appeal.postingFeeGold}g phí bảng · Dự kiến có đội nhận: ${schedule.etaLabel})!`,
       );
+    },
+    [clockMinute, showToast, timePhase],
+  );
+
+  /** The player asked an adventurer in person: they take the job at once, no board posting or fee. */
+  const handleDirectQuestRequest = useCallback(
+    (questId: GuildQuestId, npcId: NpcId, potionUid: string | null): boolean => {
+      const current = saveRef.current;
+      if (!isDirectRequestStage(current.guildQuests?.[questId]?.stage)) return false;
+      const deal = buildDirectRequestDeal(questId, npcId, current.npcHearts[npcId] || 0, current.gender, clockMinute);
+      const potion = potionUid ? current.potions.find((p) => p.uid === potionUid) || null : null;
+      if (potion && !deal.requiredPotions.includes(potion.potionId)) return false;
+      const total = deal.gold + (potion ? 0 : deal.substituteGold);
+      if (current.gold < total) {
+        showToast(`Chưa đủ vàng: cần ${total} Vàng.`);
+        return false;
+      }
+      const qDef = GUILD_QUEST_DEFS[questId];
+      setSave((prev) => {
+        if (prev.gold < total || !isDirectRequestStage(prev.guildQuests?.[questId]?.stage)) return prev;
+        const dropPotion = potion?.uid;
+        return {
+          ...prev,
+          gold: prev.gold - total,
+          potions: dropPotion ? prev.potions.filter((p) => p.uid !== dropPotion) : prev.potions,
+          placedPotions: dropPotion
+            ? prev.placedPotions.filter((pp) => pp.potionUid !== dropPotion)
+            : prev.placedPotions,
+          shelfPotionIds: dropPotion
+            ? prev.shelfPotionIds.map((id) => (id === dropPotion ? null : id))
+            : prev.shelfPotionIds,
+          guildQuests: {
+            ...(prev.guildQuests || {}),
+            [questId]: {
+              ...(prev.guildQuests?.[questId] || {}),
+              stage: 'accepted',
+              contract: {
+                goldBounty: deal.gold,
+                postingFeeGold: 0,
+                potionSubstituteGold: potion ? 0 : deal.substituteGold,
+                potionUid: potion?.uid || '',
+                potionId: potion?.potionId || qDef.requiredPotions[0],
+                potionName: potion ? getPotionDisplay(potion).name : `Vàng bù thuốc (+${deal.substituteGold}g)`,
+                acceptedNpcId: npcId,
+                acceptedNpcIds: deal.party,
+                requestedPartySize: deal.party.length,
+                postedDay: prev.day,
+                postedMinute: clockMinute,
+                postedTimePhase: timePhase,
+                acceptDay: prev.day,
+                acceptMinute: clockMinute,
+                direct: true,
+              },
+            },
+          },
+        };
+      });
+      soundEngine.playCoin();
+      showToast(`${NPCS[npcId].name} đã nhận lời giúp (-${total} Vàng). Ghé Hội để bàn manh mối rồi lên đường.`);
+      return true;
     },
     [clockMinute, showToast, timePhase],
   );
@@ -2051,7 +2168,7 @@ export default function App() {
             : [contract?.acceptedNpcId || qDef.adventurerNpcId];
         const nextHearts = { ...prev.npcHearts };
         for (const mId of partyIds) {
-          nextHearts[mId] = (nextHearts[mId] || 0) + 2;
+          nextHearts[mId] = clampAffection((nextHearts[mId] || 0) + affectionGain(mId, 3));
         }
 
         const nextHerbs = { ...prev.herbs };
@@ -2142,6 +2259,7 @@ export default function App() {
       if (!potion) return;
 
       const poster = NPCS[posting.posterNpcId];
+      const heartGain = posting.rewardHearts > 0 ? affectionGain(posting.posterNpcId, posting.rewardHearts * 2) : 0;
       setSave((prev) => {
         if (prev.completedVillagePostings?.[postingId] === prev.day) return prev;
         if (!prev.potions.some((p) => p.uid === potionUid)) return prev;
@@ -2155,7 +2273,7 @@ export default function App() {
           npcHearts: {
             ...prev.npcHearts,
             [posting.posterNpcId]:
-              (prev.npcHearts[posting.posterNpcId] || 0) + posting.rewardHearts,
+              clampAffection((prev.npcHearts[posting.posterNpcId] || 0) + heartGain),
           },
           totalSold: prev.totalSold + 1,
           completedVillagePostings: {
@@ -2165,7 +2283,7 @@ export default function App() {
         };
       });
       showToast(
-        `Đã giao thuốc ủy thác cho ${poster.name} qua quầy Thảo Chi! (+${posting.rewardGold} Vàng, +${posting.rewardReputation} Uy tín, +${posting.rewardHearts}♥)`,
+        `Đã giao thuốc ủy thác cho ${poster.name} qua quầy Thảo Chi! (+${posting.rewardGold} Vàng, +${posting.rewardReputation} Uy tín, +${heartGain}♥)`,
       );
     },
     [showToast],
@@ -2280,6 +2398,8 @@ export default function App() {
       npcHearts={save.npcHearts}
       npcStoryIndex={save.npcStoryIndex}
       npcStoryDay={save.npcStoryDay || {}}
+          npcRomance={save.npcRomance || {}}
+          npcHeartScenes={save.npcHeartScenes || {}}
       npcOrders={npcOrders}
       isDecoratingShop={isDecoratingShop}
       isPanoramic={isPanoramic || gamePhase === 'TITLE_MENU'}
@@ -2336,6 +2456,7 @@ export default function App() {
         setModal({ type: 'guild', focusQuestId, initialTab });
       }}
       onCheckContractStatus={handleCheckContractStatus}
+      onDirectQuestRequest={handleDirectQuestRequest}
       isNightClosed={isNightClosed}
       clockMinute={clockMinute}
       isPlayerAsleep={isPlayerAsleep}
@@ -2386,7 +2507,6 @@ export default function App() {
           isDecoratingShop={isDecoratingShop}
           shopRoom={shopRoom}
           onSelectShopRoom={selectShopRoom}
-          hasGuildAlert={hasGuildAlert}
           onSelectScene={navigateScene}
           onTogglePanoramic={() => setIsPanoramic((p) => !p)}
           onToggleNpcDirectory={() => {
@@ -2498,7 +2618,7 @@ export default function App() {
                   rarePresentNpcs={rarePresentNpcs}
                   departedNpcs={departedNpcs}
                   npcHearts={save.npcHearts}
-                  npcStoryIndex={save.npcStoryIndex}
+                  npcRomance={save.npcRomance || {}}
                   npcOrders={npcOrders}
                   reputation={save.reputation}
                   onMeetNpc={(npcId, loc) => {
@@ -2614,6 +2734,8 @@ export default function App() {
           npcHearts={save.npcHearts}
           npcStoryIndex={save.npcStoryIndex}
           npcStoryDay={save.npcStoryDay || {}}
+          npcRomance={save.npcRomance || {}}
+          npcHeartScenes={save.npcHeartScenes || {}}
           npcActiveOrders={npcOrders}
           npcGatheringCommissions={save.npcGatheringCommissions || []}
           onClose={() => setModal({ type: 'none' })}
@@ -2716,6 +2838,12 @@ export default function App() {
               showToast(msg);
             }}
             onReturnToVillage={(suggestedNpcId) => {
+              const away = getNpcAwayReason(suggestedNpcId);
+              if (away) {
+                setActiveEncounter(null);
+                showToast(`${away} Manh mối đã được ghi nhớ, lúc khác hãy tìm lại.`);
+                return;
+              }
               const isWaitingInShop =
                 dailyShopVisitors.includes(suggestedNpcId) && !departedNpcs.includes(suggestedNpcId);
               const targetLoc: SceneId = isWaitingInShop
@@ -2732,10 +2860,10 @@ export default function App() {
               setActiveNpcId(suggestedNpcId);
               showToast(
                 targetLoc === 'guild'
-                  ? `Đã quay về Hội Mạo Hiểm Giả! Bạn có thể trò chuyện cùng ${NPCS[suggestedNpcId].name} hoặc gặp lễ tân Thảo Chi treo ủy thác.`
+                  ? `Đã về Hội Mạo Hiểm Giả. Bấm "Nhờ Giúp" để nhờ ${NPCS[suggestedNpcId].name}.`
                   : targetLoc === 'shop'
-                    ? `Đã quay về Tiệm Thuốc — ${NPCS[suggestedNpcId].name} đang chờ bạn ở quầy!`
-                    : `Đã quay về Quảng Trường Làng Sương! Bạn có thể trò chuyện cùng ${NPCS[suggestedNpcId].name} hoặc vào Hội Mạo Hiểm Giả.`,
+                    ? `Đã về Tiệm Thuốc. ${NPCS[suggestedNpcId].name} đang chờ ở quầy, bấm "Nhờ Giúp".`
+                    : `Đã về Quảng Trường. Bấm "Nhờ Giúp" để nhờ ${NPCS[suggestedNpcId].name}.`,
               );
             }}
             onGoToGuildHouse={(focusQuestId) => {

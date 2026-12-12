@@ -1,3 +1,5 @@
+import { FRIEND_DISCOUNT_MIN } from './affection';
+import { getNpcScheduleStatus } from './npcSchedules';
 import {
   GATHERING_SCENES_META,
   GatheringSceneId,
@@ -440,7 +442,7 @@ export function computeCommissionFailureChance(params: {
   if (hasPartner) {
     risk = Math.max(0, risk - 4);
   }
-  risk -= Math.min(5, Math.floor(npcHearts / 2));
+  risk -= Math.min(5, Math.floor(npcHearts / 100)); // affection points, 0..1000
   risk -= Math.min(4, Math.max(0, Math.floor((reputation - reqRep) / 4)));
 
   const clamped = Math.max(acq.tier === 'rare' ? 5 : 0, Math.min(34, Math.round(risk)));
@@ -464,6 +466,9 @@ export function computeCommissionFailureChance(params: {
 export interface CommissionQuote {
   npcId: NpcId;
   assignedNpcId: NpcId;
+  /** A gatherer or partner who is asleep or away right now, with why; the trip cannot start. */
+  busyNpcId?: NpcId;
+  busyReason?: string;
   brokerNpcId?: NpcId;
   isBrokeredByThaoChi: boolean;
   brokerFeeGold: number;
@@ -568,6 +573,10 @@ export function evaluateNpcCommission(params: {
   }
 
   const partnerNpcId = requiresPartner ? pickPartnerNpc(assignedNpcId, herbId) : undefined;
+  const busy = [assignedNpcId, partnerNpcId]
+    .filter((id): id is NpcId => Boolean(id) && id !== npcId)
+    .map((id) => ({ id, st: getNpcScheduleStatus(id, currentClockMinute) }))
+    .find((x) => !x.st.available);
 
   // Per-unit gold cost commensurate with difficulty & rarity
   let baseGoldPerUnit = 11;
@@ -593,7 +602,7 @@ export function evaluateNpcCommission(params: {
   const totalGold = baseTotalGold + partnerExtraTotalGold + brokerFeeGold;
 
   // Discount negotiation calculation
-  const canAcceptDirectDiscount = reputation >= requiredReputation + 4 || npcHearts >= 3;
+  const canAcceptDirectDiscount = reputation >= requiredReputation + 4 || npcHearts >= FRIEND_DISCOUNT_MIN;
   const negotiatedGold = Math.max(
     brokerFeeGold +
       baseTotalGold +
@@ -634,6 +643,8 @@ export function evaluateNpcCommission(params: {
     unlocked,
     requiresPartner,
     partnerNpcId,
+    busyNpcId: busy?.id,
+    busyReason: busy?.st.reasonText,
     difficultyReason,
     baseGoldPerUnit,
     partnerExtraPerUnit,
@@ -669,6 +680,33 @@ export interface CommissionDialogueScript {
   dealSummaryLine: string;
   acceptNegotiateLine: string;
   counterNegotiateLine: string;
+}
+
+/** What the NPC says when the shop's reputation is too low for this request. */
+export function buildCommissionRefusalLine(
+  quote: CommissionQuote,
+  gender: PlayerGender,
+  reputation: number,
+): string {
+  const herb = HERBS[quote.herbId];
+  const say = (t: string) => formatNpcDialogue(t, gender, quote.npcId);
+  if (quote.isBrokeredByThaoChi) {
+    return say(
+      `Hội chỉ nhận điều phối đơn ${herb.name} cho tiệm đã có tiếng trong làng thôi {ban} ạ. Tiệm mình cần thêm chút uy tín nữa thì {ta} mới dám cử người đi được.`,
+    );
+  }
+  const gap = quote.requiredReputation - reputation;
+  const lines =
+    gap <= 2
+      ? [
+          `${herb.name} hả... Không phải {ta} không muốn giúp, nhưng chuyến này nguy hiểm mà tiệm {ban} còn mới quá. Đợi tiệm có tiếng hơn chút nữa rồi {ta} nhận nhé.`,
+          `Chuyến này {ta} phải liều lắm đấy. Khi nào tiệm {ban} được làng biết đến nhiều hơn chút, {ta} nhận lời ngay.`,
+        ]
+      : [
+          `Xin lỗi {ban}, ${herb.name} không phải thứ {ta} liều mạng đi lấy cho một tiệm còn chưa ai biết tên. {Ta} không nhận đâu.`,
+          `Thôi, {ta} xin kiếu. Đi lấy ${herb.name} mà tiệm {ban} lại chưa có uy tín gì thì rủi ro quá.`,
+        ];
+  return say(lines[(herb.name.length + quote.npcId.length) % lines.length]);
 }
 
 export function buildCommissionDialogue(

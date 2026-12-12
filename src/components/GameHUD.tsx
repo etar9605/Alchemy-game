@@ -41,6 +41,17 @@ import {
 } from '../types/game';
 import { HerbIconSVG } from './PotionSVG';
 
+// Places reachable from the top bar; add a new room or village map by adding a row here.
+const SHOP_PLACES: { id: ShopRoomId; label: string; title: string }[] = [
+  { id: 'shop', label: 'Tiệm Thuốc', title: 'Tiệm Thuốc — Pha chế, bài trí & đón khách (07:00 – 19:00)' },
+  { id: 'tea_room', label: 'Phòng Trà', title: 'Phòng Trà — Góc lò sưởi tiếp khách' },
+  { id: 'bedroom', label: 'Phòng Ngủ', title: 'Phòng Ngủ — Nơi nghỉ ngơi của chủ tiệm' },
+];
+const VILLAGE_PLACES: { id: SceneId; label: string; title: string }[] = [
+  { id: 'plaza', label: 'Quảng Trường', title: 'Quảng Trường Làng — Gặp dân làng & sạp hàng' },
+  { id: 'guild', label: 'Hội Mạo Hiểm', title: 'Hội Mạo Hiểm Giả — Gặp lễ tân Thảo Chi, gửi & hỏi thăm ủy thác' },
+];
+
 interface GameHUDProps {
   day: number;
   timePhase: TimePhase;
@@ -61,7 +72,6 @@ interface GameHUDProps {
   musicOn: boolean;
   isPanoramic: boolean;
   isDecoratingShop: boolean;
-  hasGuildAlert?: boolean;
   shopRoom?: ShopRoomId;
   onSelectShopRoom?: (room: ShopRoomId) => void;
   onSelectScene: (scene: SceneId) => void;
@@ -109,7 +119,6 @@ export const GameHUD: React.FC<GameHUDProps> = ({
   musicOn,
   isPanoramic,
   isDecoratingShop,
-  hasGuildAlert = false,
   shopRoom = 'shop',
   onSelectShopRoom,
   onSelectScene,
@@ -133,21 +142,23 @@ export const GameHUD: React.FC<GameHUDProps> = ({
   const [satchelOpen, setSatchelOpen] = useState(false);
   const [mapMenuOpen, setMapMenuOpen] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const [placeMenu, setPlaceMenu] = useState<'shop' | 'village' | null>(null);
   const headerRef = useRef<HTMLElement | null>(null);
 
   // Close the map / satchel / more popovers when the player clicks anywhere outside the HUD
   useEffect(() => {
-    if (!satchelOpen && !mapMenuOpen && !moreMenuOpen) return;
+    if (!satchelOpen && !mapMenuOpen && !moreMenuOpen && !placeMenu) return;
     const handlePointerDown = (e: PointerEvent) => {
       if (headerRef.current && !headerRef.current.contains(e.target as Node)) {
         setSatchelOpen(false);
         setMapMenuOpen(false);
         setMoreMenuOpen(false);
+        setPlaceMenu(null);
       }
     };
     document.addEventListener('pointerdown', handlePointerDown);
     return () => document.removeEventListener('pointerdown', handlePointerDown);
-  }, [satchelOpen, mapMenuOpen, moreMenuOpen]);
+  }, [satchelOpen, mapMenuOpen, moreMenuOpen, placeMenu]);
 
   const PhaseIcon =
     timePhase === 'MORNING'
@@ -172,6 +183,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
   const totalNpcCount = Object.keys(NPCS).length;
 
   const closePopovers = () => {
+    setPlaceMenu(null);
     setSatchelOpen(false);
     setMapMenuOpen(false);
     setMoreMenuOpen(false);
@@ -269,103 +281,100 @@ export const GameHUD: React.FC<GameHUDProps> = ({
 
         {/* Group 3: Maps / Locations (flush 1px dividers, darker shade for active location) */}
         <div className="flex-auto min-w-0 inline-flex items-stretch h-8 gap-0.5">
-          <button
-            type="button"
-            onClick={() => {
-              closePopovers();
-              if (onSelectShopRoom) onSelectShopRoom('shop');
-              else onSelectScene('shop');
-            }}
-            className={`flex-1 min-w-0 rounded-[10px] relative inline-flex items-center justify-center px-[clamp(6px,0.7vw,10px)] text-[clamp(10.5px,0.86vw,12px)] transition-colors cursor-pointer whitespace-nowrap ${
-              scene === 'shop' && shopRoom === 'shop'
-                ? 'bg-[#c7aa7b] text-[#1f140b] font-bold hover:bg-[#be9f6d]'
-                : 'bg-transparent text-[#5a4532] font-semibold hover:bg-[#e3cfa9] hover:text-[#2c221a]'
-            }`}
-            title={
-              hasNightEmergency
-                ? 'Có người gõ cửa khẩn cấp ngoài tiệm thuốc!'
-                : 'Tiệm Thuốc — Pha chế, bài trí & đón khách (07:00 – 19:00)'
-            }
-          >
-            <span className="truncate">Tiệm Thuốc</span>
-            {hasNightEmergency && scene !== 'shop' && (
-              <span
-                aria-hidden="true"
-                className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[#dc2626] ring-2 ring-[#efe1c8] animate-pulse"
-              />
-            )}
-          </button>
-
-          {/* Side rooms of the shop, shown while inside it (like the guild beside the village) */}
-          {scene === 'shop' &&
-            onSelectShopRoom &&
-            (
-              [
-                ['tea_room', 'Phòng Trà', 'Phòng Trà — Góc lò sưởi tiếp khách'],
-                ['bedroom', 'Phòng Ngủ', 'Phòng Ngủ — Nơi nghỉ ngơi của chủ tiệm'],
-              ] as const
-            ).map(([room, label, title]) => (
-              <button
-                key={room}
-                type="button"
-                onClick={() => {
-                  closePopovers();
-                  onSelectShopRoom(room);
-                }}
-                className={`flex-1 min-w-0 rounded-[10px] inline-flex items-center justify-center px-[clamp(6px,0.7vw,10px)] text-[clamp(10.5px,0.86vw,12px)] transition-colors cursor-pointer whitespace-nowrap ${
-                  shopRoom === room
-                    ? 'bg-[#c7aa7b] text-[#1f140b] font-bold hover:bg-[#be9f6d]'
-                    : 'bg-transparent text-[#5a4532] font-semibold hover:bg-[#e3cfa9] hover:text-[#2c221a]'
-                }`}
-                title={title}
-              >
-                <span className="truncate">{label}</span>
-              </button>
-            ))}
-
-          <button
-            type="button"
-            onClick={() => {
-              closePopovers();
-              onSelectScene('plaza');
-            }}
-            className={`flex-1 min-w-0 rounded-[10px] inline-flex items-center justify-center px-[clamp(6px,0.7vw,10px)] text-[clamp(10.5px,0.86vw,12px)] transition-colors cursor-pointer whitespace-nowrap ${
-              scene === 'plaza'
-                ? 'bg-[#c7aa7b] text-[#1f140b] font-bold hover:bg-[#be9f6d]'
-                : 'bg-transparent text-[#5a4532] font-semibold hover:bg-[#e3cfa9] hover:text-[#2c221a]'
-            }`}
-            title="Quảng Trường Làng — Gặp dân làng & sạp hàng"
-          >
-            <span className="truncate">Làng Sương</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              closePopovers();
-              onSelectScene('guild');
-            }}
-            className={`flex-1 min-w-0 rounded-[10px] relative inline-flex items-center justify-center px-[clamp(6px,0.7vw,10px)] text-[clamp(10.5px,0.86vw,12px)] transition-colors cursor-pointer whitespace-nowrap ${
-              scene === 'guild'
-                ? 'bg-[#c7aa7b] text-[#1f140b] font-bold hover:bg-[#be9f6d]'
-                : 'bg-transparent text-[#5a4532] font-semibold hover:bg-[#e3cfa9] hover:text-[#2c221a]'
-            }`}
-            title="Hội Mạo Hiểm Giả — Gặp lễ tân Thảo Chi, gửi & hỏi thăm ủy thác"
-          >
-            <span className="truncate">Hội Mạo Hiểm</span>
-            {hasGuildAlert && (
-              <span
-                aria-hidden="true"
-                className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[#b45309] ring-2 ring-[#efe1c8]"
-              />
-            )}
-          </button>
+          {(
+            [
+              {
+                id: 'shop',
+                label: 'Tiệm Thuốc',
+                current: scene === 'shop' ? SHOP_PLACES.find((p) => p.id === shopRoom)?.label : undefined,
+                alert: hasNightEmergency && scene !== 'shop' ? 'bg-[#dc2626] animate-pulse' : null,
+                places: SHOP_PLACES.map((p) => ({
+                  ...p,
+                  active: scene === 'shop' && shopRoom === p.id,
+                  go: () => (onSelectShopRoom ? onSelectShopRoom(p.id) : onSelectScene('shop')),
+                })),
+              },
+              {
+                id: 'village',
+                label: 'Làng Sương',
+                current: VILLAGE_PLACES.find((p) => p.id === scene)?.label,
+                alert: null,
+                places: VILLAGE_PLACES.map((p) => ({
+                  ...p,
+                  active: scene === p.id,
+                  go: () => onSelectScene(p.id),
+                })),
+              },
+            ] as const
+          ).map((group) => {
+            const isOpen = placeMenu === group.id;
+            const isHere = group.places.some((p) => p.active);
+            return (
+              <div key={group.id} className="relative flex-1 min-w-0 flex">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSatchelOpen(false);
+                    setMapMenuOpen(false);
+                    setMoreMenuOpen(false);
+                    setPlaceMenu((cur) => (cur === group.id ? null : group.id));
+                  }}
+                  aria-haspopup="menu"
+                  aria-expanded={isOpen}
+                  className={`flex-1 min-w-0 rounded-[10px] relative inline-flex items-center justify-center gap-1 px-[clamp(6px,0.7vw,10px)] text-[clamp(10.5px,0.86vw,12px)] transition-colors cursor-pointer whitespace-nowrap ${
+                    isHere || isOpen
+                      ? 'bg-[#c7aa7b] text-[#1f140b] font-bold hover:bg-[#be9f6d]'
+                      : 'bg-transparent text-[#5a4532] font-semibold hover:bg-[#e3cfa9] hover:text-[#2c221a]'
+                  }`}
+                  title={`${group.label} — chọn khu vực`}
+                >
+                  <span className="truncate">{group.current ?? group.label}</span>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
+                  />
+                  {group.alert && (
+                    <span
+                      aria-hidden="true"
+                      className={`absolute top-1 right-1 w-2 h-2 rounded-full ring-2 ring-[#efe1c8] ${group.alert}`}
+                    />
+                  )}
+                </button>
+                {isOpen && (
+                  <div
+                    role="menu"
+                    className="absolute left-0 top-full mt-1.5 min-w-full w-max rounded-xl border border-[#8a6d4b] bg-[#fbf6ec]/98 p-1 shadow-2xl z-50 flex flex-col gap-0.5"
+                  >
+                    {group.places.map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          closePopovers();
+                          p.go();
+                        }}
+                        className={`text-left rounded-[5px] px-3 py-1.5 text-xs cursor-pointer whitespace-nowrap transition-colors ${
+                          p.active
+                            ? 'bg-[#c7aa7b] text-[#1f140b] font-bold'
+                            : 'text-[#5a4532] font-semibold hover:bg-[#e3cfa9] hover:text-[#2c221a]'
+                        }`}
+                        title={p.title}
+                      >
+                        {p.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
 
           <button
             type="button"
             onClick={() => {
               setSatchelOpen(false);
               setMoreMenuOpen(false);
+              setPlaceMenu(null);
               setMapMenuOpen((o) => !o);
             }}
             className={`flex-1 min-w-0 rounded-[10px] inline-flex items-center justify-center gap-1 px-[clamp(6px,0.7vw,10px)] text-[clamp(10.5px,0.86vw,12px)] transition-colors cursor-pointer whitespace-nowrap ${
@@ -373,11 +382,11 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                 ? 'bg-[#c7aa7b] text-[#1f140b] font-bold hover:bg-[#be9f6d]'
                 : 'bg-transparent text-[#5a4532] font-semibold hover:bg-[#e3cfa9] hover:text-[#2c221a]'
             }`}
-            title="Mở bản đồ 9 khu vực hái thuốc"
+            title="Mở bản đồ vùng thu thập"
           >
             <Compass className="w-3.5 h-3.5 shrink-0" />
             <span className="truncate max-w-[96px] xl:max-w-[120px]">
-              {activeGatherMeta ? activeGatherMeta.shortLabel : '9 Vùng Hái'}
+              {activeGatherMeta ? activeGatherMeta.shortLabel : 'Vùng Thu Thập'}
             </span>
             <ChevronDown
               className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 ${
@@ -427,7 +436,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               onOpenBrew();
             }}
             disabled={isDecoratingShop}
-            className="flex-1 min-w-0 rounded-[10px] inline-flex items-center justify-center gap-1 px-[clamp(6px,0.65vw,10px)] text-[clamp(10.5px,0.86vw,12px)] font-bold bg-[#dfd4ec] text-[#3a2554] hover:bg-[#c5b2db] hover:text-[#201133] disabled:opacity-45 transition-colors whitespace-nowrap cursor-pointer"
+            className="flex-1 min-w-0 rounded-[10px] inline-flex items-center justify-center gap-1 px-[clamp(6px,0.65vw,10px)] text-[clamp(10.5px,0.86vw,12px)] font-semibold bg-transparent text-[#463459] hover:bg-[#ddd1ea] hover:text-[#241635] disabled:opacity-45 transition-colors whitespace-nowrap cursor-pointer"
             title="Mở Vạc Pha Chế (B)"
           >
             <FlaskConical className="w-3.5 h-3.5 shrink-0" />
@@ -454,20 +463,14 @@ export const GameHUD: React.FC<GameHUDProps> = ({
           <button
             type="button"
             onClick={() => {
-              setMapMenuOpen(false);
-              setMoreMenuOpen(false);
-              setSatchelOpen((o) => !o);
+              closePopovers();
+              onOpenCounter();
             }}
-            className={`flex-1 min-w-0 rounded-[10px] inline-flex items-center justify-center gap-1 px-[clamp(6px,0.65vw,10px)] text-[clamp(10.5px,0.86vw,12px)] transition-colors whitespace-nowrap cursor-pointer ${
-              satchelOpen
-                ? 'bg-[#c5b2db] text-[#241635] font-bold hover:bg-[#b9a2d3]'
-                : 'bg-transparent text-[#463459] font-semibold hover:bg-[#ddd1ea] hover:text-[#241635]'
-            }`}
-            title="Xem nhanh túi đồ & nguyên liệu"
+            className="flex-1 min-w-0 rounded-[10px] inline-flex items-center justify-center gap-1 px-[clamp(6px,0.65vw,10px)] text-[clamp(10.5px,0.86vw,12px)] font-semibold bg-transparent text-[#463459] hover:bg-[#ddd1ea] hover:text-[#241635] transition-colors whitespace-nowrap cursor-pointer"
+            title="Quầy Trưng Bày Thuốc"
           >
-            <Backpack className="w-3.5 h-3.5 shrink-0" />
-            <span className="hidden xl:inline truncate">Túi</span>
-            <span className="tabular-nums opacity-85">({potions.length})</span>
+            <ShoppingBag className="w-3.5 h-3.5 shrink-0" />
+            <span className="hidden xl:inline truncate">Quầy Thuốc</span>
           </button>
         </div>
 
@@ -492,6 +495,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
             onClick={() => {
               setMapMenuOpen(false);
               setSatchelOpen(false);
+              setPlaceMenu(null);
               setMoreMenuOpen((o) => !o);
             }}
             className={`w-8 inline-flex rounded-[10px] items-center justify-center transition-colors cursor-pointer ${
@@ -499,7 +503,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                 ? 'bg-[#ccb58f] text-[#261a0e] hover:bg-[#c2a87e]'
                 : 'bg-transparent text-[#5c4938] hover:bg-[#e1d1b5]'
             }`}
-            title="Tiện ích (Quầy hàng, Ngày mới, Toàn cảnh, Âm thanh, Bản lưu, Tạm dừng)"
+            title="Tiện ích (Túi đồ, Ngày mới, Toàn cảnh, Âm thanh, Bản lưu, Tạm dừng)"
             aria-label="Tiện ích khác"
           >
             <MoreHorizontal className="w-4 h-4" />
@@ -520,7 +524,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
             <div className="flex items-center justify-between border-b border-[#e5d8c3] pb-2 mb-2.5">
               <span className="text-xs font-bold flex items-center gap-1.5">
                 <Compass className="w-3.5 h-3.5 text-[#5d4677]" />
-                Bản Đồ 9 Vùng Thu Thập Nguyên Liệu
+                Vùng Thu Thập Nguyên Liệu
               </span>
               <button
                 type="button"
@@ -615,7 +619,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               </div>
             ) : (
               <p className="text-xs text-[#6d5a47] py-2">
-                Túi nguyên liệu đang trống — hãy ghé 9 vùng hái thuốc để thu thập nhé!
+                Túi nguyên liệu trống.
               </p>
             )}
             <div className="mt-3 flex items-center justify-between gap-2 pt-2 border-t border-[#e5d8c3]">
@@ -658,12 +662,12 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               type="button"
               onClick={() => {
                 setMoreMenuOpen(false);
-                onOpenCounter();
+                setSatchelOpen(true);
               }}
               className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-semibold text-[#2c221a] hover:bg-[#efe4d0] transition-colors cursor-pointer"
             >
-              <ShoppingBag className="w-4 h-4 text-[#7c5c3c]" />
-              <span>Quầy Trưng Bày Thuốc</span>
+              <Backpack className="w-4 h-4 text-[#7c5c3c]" />
+              <span>Túi Đồ ({potions.length} lọ)</span>
             </button>
             <button
               type="button"

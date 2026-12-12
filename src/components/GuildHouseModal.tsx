@@ -22,7 +22,6 @@ import {
   GatheringSceneId,
   GuildQuestId,
   GuildQuestState,
-  HERBS,
   NPCS,
   NpcId,
   POTIONS,
@@ -104,6 +103,14 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
   onGoToShopDecorate,
 }) => {
   const [boardTab, setBoardTab] = useState<'mine' | 'village'>(initialTab);
+  const isQuestDone = (qId: GuildQuestId) =>
+    guildQuests[qId]?.stage === 'completed' ||
+    (GUILD_QUEST_DEFS[qId].kind === 'relic' && unlockedRelics.includes(qId as RelicId));
+  const openRelicIds = RELIC_QUEST_ORDER.filter((id) => !isQuestDone(id));
+  const openBountyIds = WILD_BOUNTY_ORDER.filter((id) => !isQuestDone(id));
+  const openVillagePostings = VILLAGE_GUILD_POSTINGS.filter(
+    (posting) => completedVillagePostings[posting.id] !== day,
+  );
   const defaultQuestId: GuildQuestId = useMemo(() => {
     if (initialQuestId) return initialQuestId;
     const accepted = GUILD_QUEST_ORDER.find((id) => guildQuests[id]?.stage === 'accepted');
@@ -112,8 +119,8 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
     if (posted) return posted;
     const encountered = GUILD_QUEST_ORDER.find((id) => guildQuests[id]?.stage === 'encountered');
     if (encountered) return encountered;
-    return GUILD_QUEST_ORDER[0];
-  }, [guildQuests, initialQuestId]);
+    return GUILD_QUEST_ORDER.find((id) => !isQuestDone(id)) ?? GUILD_QUEST_ORDER[0];
+  }, [guildQuests, initialQuestId, unlockedRelics]);
 
   const [selectedQuestId, setSelectedQuestId] = useState<GuildQuestId>(defaultQuestId);
   const def = GUILD_QUEST_DEFS[selectedQuestId];
@@ -370,11 +377,8 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
             />
             <div>
               <h2 className="font-display text-lg sm:text-xl font-bold text-[#2c221a] leading-tight">
-                Quầy Ủy Thác Hội Mạo Hiểm Giả · Lễ tân {receptionist.name}
+                Bảng Ủy Thác
               </h2>
-              <p className="text-[11px] text-[#6d5a47]">
-                Tiếp nhận tờ ủy thác theo độ khó · Đề xuất tổ đội · Theo dõi tình trạng mạo hiểm giả
-              </p>
             </div>
           </div>
 
@@ -409,7 +413,7 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
             }`}
           >
             <ScrollText className="w-3.5 h-3.5" />
-            Ủy Thác Của Bạn (Treo &amp; Theo Dõi)
+            Ủy Thác Của Bạn ({openRelicIds.length + openBountyIds.length})
           </button>
           <button
             type="button"
@@ -424,33 +428,19 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
             }`}
           >
             <Users className="w-3.5 h-3.5" />
-            Ủy Thác Dân Làng &amp; NPC Khác ({VILLAGE_GUILD_POSTINGS.length})
+            Ủy Thác Dân Làng ({openVillagePostings.length})
           </button>
         </div>
 
         {/* Body */}
         {boardTab === 'village' ? (
           <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 bg-[#fbf6ec] space-y-4">
-            <div className="flex items-start gap-3 rounded-xl border border-[#dfd1ba] bg-[#f8f1e4] p-3">
-              <img
-                src={receptionist.portraitImg}
-                alt={receptionist.name}
-                referrerPolicy="no-referrer"
-                className="w-11 h-11 npc-cameo shrink-0"
-              />
-              <div className="text-xs text-[#47382b] leading-relaxed">
-                <strong className="text-[#2c221a]">Lễ tân {receptionist.name}:</strong> “
-                {sayReceptionist(
-                  'Đây là các tờ ủy thác của bà con Làng Sương và các đội mạo hiểm giả gửi tại Hội hôm nay. Những đơn cần tiếp tế thuốc thì {ban} có thể giao trực tiếp ngay tại quầy để nhận Vàng, Uy tín và thêm thân thiết với người gửi nhé!',
-                )}
-                ”
-              </div>
-            </div>
-
+            {openVillagePostings.length === 0 && (
+              <div className="py-10 text-center text-sm text-[#6d5a47]">Hôm nay không còn ủy thác nào.</div>
+            )}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {VILLAGE_GUILD_POSTINGS.map((posting) => {
+              {openVillagePostings.map((posting) => {
                 const poster = NPCS[posting.posterNpcId];
-                const isDoneToday = completedVillagePostings[posting.id] === day;
                 const reqPotionDef = posting.requiredPotionId
                   ? POTIONS[posting.requiredPotionId]
                   : null;
@@ -463,9 +453,7 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                     key={posting.id}
                     className={`rounded-2xl border p-3.5 flex flex-col justify-between gap-3 ${
                       posting.kind === 'potion_supply'
-                        ? isDoneToday
-                          ? 'border-[#bbf7d0] bg-[#f0fdf4]'
-                          : 'border-[#d6c2a5] bg-white shadow-sm'
+                        ? 'border-[#d6c2a5] bg-white shadow-sm'
                         : 'border-[#dfd1ba] bg-[#f8f1e4]/85'
                     }`}
                   >
@@ -493,12 +481,6 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                                 ? 'Đơn tiếp tế thuốc'
                                 : 'Thông báo mạo hiểm giả'}
                             </span>
-                            {isDoneToday && (
-                              <span className="inline-flex items-center gap-0.5 rounded bg-[#166534] px-1.5 py-0.5 text-[10px] font-bold text-white">
-                                <CheckCircle2 className="w-3 h-3" />
-                                Đã giao hôm nay
-                              </span>
-                            )}
                           </div>
                           <h3 className="text-xs sm:text-sm font-bold text-[#2c221a] leading-snug">
                             {posting.title}
@@ -526,15 +508,11 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                           </div>
                           <span className="font-bold text-[#b45309] tabular-nums">
                             +{posting.rewardGold}G · +{posting.rewardReputation} Uy tín · +
-                            {posting.rewardHearts}♥
+                            ~{posting.rewardHearts * 2}♥
                           </span>
                         </div>
 
-                        {isDoneToday ? (
-                          <div className="text-[11px] font-semibold text-[#166534]">
-                            Thảo Chi đã chuyển thuốc tận tay {poster.name}. Cảm ơn bạn đã hỗ trợ làng!
-                          </div>
-                        ) : matchingPotion && onFulfillVillagePosting ? (
+                        {matchingPotion && onFulfillVillagePosting ? (
                           <button
                             type="button"
                             onClick={() => {
@@ -593,24 +571,16 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
               <div className="text-[11px] font-bold uppercase tracking-wide text-[#7c6955]">
                 Báu Vật Ma Thuật ({unlockedRelics.length}/{RELIC_QUEST_ORDER.length})
               </div>
-              <div className="space-y-2">{RELIC_QUEST_ORDER.map(renderQuestButton)}</div>
+              <div className="space-y-2">{openRelicIds.map(renderQuestButton)}</div>
             </div>
 
             <div className="space-y-1.5">
               <div className="text-[11px] font-bold uppercase tracking-wide text-[#7c6955]">
-                Ủy Thác Dọn Quái &amp; Giữ Trật Tự ({WILD_BOUNTY_ORDER.length})
+                Dọn Quái &amp; Giữ Trật Tự ({openBountyIds.length})
               </div>
-              <div className="space-y-2">{WILD_BOUNTY_ORDER.map(renderQuestButton)}</div>
+              <div className="space-y-2">{openBountyIds.map(renderQuestButton)}</div>
             </div>
 
-            <div className="rounded-xl border border-[#dfd1ba] bg-[#fbf6ec] p-3 text-[11px] text-[#5c4938] leading-relaxed">
-              <div className="font-bold text-[#2c221a] mb-1">Quy trình qua lễ tân Thảo Chi:</div>
-              <ol className="list-decimal pl-4 space-y-0.5">
-                <li>Gặp sự kiện ngoài bản đồ để ghi lại manh mối về ma vật hoặc kẻ gây rối.</li>
-                <li>Gửi Thảo Chi chọn số mạo hiểm giả theo độ khó, đặt thưởng &amp; bình thuốc.</li>
-                <li>Hỏi thăm Thảo Chi xem đã có đội ký nhận chưa rồi giải thích manh mối &amp; xuất phát!</li>
-              </ol>
-            </div>
           </div>
 
           {/* Right Workspace */}
@@ -1148,7 +1118,7 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                   <div className="rounded-xl border border-[#dfd1ba] bg-[#f8f1e4] p-3">
                     <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                       <span className="text-xs font-bold text-[#2c221a]">
-                        Thuốc ghi trên tờ giao nhiệm vụ (chọn 1 lọ trong danh sách sau):
+                        Thuốc cần mang theo:
                       </span>
                       <button
                         type="button"

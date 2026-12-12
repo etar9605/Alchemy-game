@@ -297,13 +297,12 @@ export const SEAT_LAYOUT: Record<string, SeatLayoutSpec> = {
   },
 };
 
-export type BedSleepPoseStyle = 'straight' | 'angled_back' | 'angled_side';
+export type BedSleepPoseStyle = 'straight' | 'angled_side';
 
 export const getBedSleepSpriteSrc = (
   gender: 'female' | 'male',
   style: BedSleepPoseStyle,
 ): string => {
-  if (style === 'angled_back') return `/assets/sprites/player_${gender}_sleep_angled_back.webp`;
   if (style === 'angled_side') return `/assets/sprites/player_${gender}_sleep_angled_side.webp`;
   return `/assets/sprites/player_${gender}_sleeping.webp`;
 };
@@ -363,11 +362,9 @@ export const BED_SLEEP_LAYOUT: Record<string, BedSleepLayout> = {
   wood_bed_angled: {
     poses: {
       female: [
-        { style: 'angled_back', topPct: 19.6, leftPct: 56.0, heightPct: 40.5, rotateDeg: 8.5, flipWithBed: true },
         { style: 'angled_side', topPct: 19.8, leftPct: 60.5, heightPct: 33.5, rotateDeg: 3.0, flipWithBed: true },
       ],
       male: [
-        { style: 'angled_back', topPct: 19.6, leftPct: 54.5, heightPct: 41.5, rotateDeg: 9.0, flipWithBed: true },
         { style: 'angled_side', topPct: 19.8, leftPct: 59.8, heightPct: 34.5, rotateDeg: 3.5, flipWithBed: true },
       ],
     },

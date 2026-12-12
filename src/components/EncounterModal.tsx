@@ -132,9 +132,6 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
                   <li key={idx}>{clue}</li>
                 ))}
               </ul>
-              <p className="mt-2 text-[11px] text-[#6d5a47] italic">
-                Một mình bạn khó đối phó trực diện với ma vật này. Hãy ghi nhớ những manh mối trên để về Hội Mạo Hiểm Giả gặp lễ tân Thảo Chi treo ủy thác!
-              </p>
             </div>
 
             {/* Action Choices */}
@@ -148,7 +145,7 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
                   <ScrollText className="w-4 h-4 shrink-0" />
                   <div>
                     <div className="text-xs sm:text-sm font-bold">
-                      Về Hội Mạo Hiểm Giả gửi lễ tân Thảo Chi treo ủy thác
+                      Treo ủy thác ở Hội
                     </div>
                     <div className="text-[11px] text-white/80">
                       Độ khó {def.difficultyLabel} · Đề xuất {def.recommendedPartySize} mạo hiểm giả
@@ -167,10 +164,10 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
                   <Users className="w-4 h-4 text-[#5d4677] shrink-0" />
                   <div>
                     <div className="text-xs sm:text-sm font-bold">
-                      Trở về Làng tìm người giúp ({advNpc.name})
+                      Về tìm {advNpc.name} nhờ trực tiếp
                     </div>
                     <div className="text-[11px] text-[#6d5a47]">
-                      Gặp {advNpc.name} trò chuyện trước khi treo bảng nhiệm vụ
+                      Thương lượng thẳng với {advNpc.name}, không cần treo ủy thác
                     </div>
                   </div>
                 </div>
@@ -183,7 +180,7 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
               >
                 <Footprints className="w-4 h-4 shrink-0" />
                 <span>
-                  Tạm rút lui, đi đường vòng tiếp tục hái thảo dược (vẫn giữ manh mối để ủy thác sau)
+                  Rút lui (giữ manh mối)
                 </span>
               </button>
             </div>
@@ -323,7 +320,7 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
               className="w-full flex items-center gap-2.5 rounded-xl border border-[#bfa98a] bg-white px-4 py-2.5 text-left text-xs sm:text-sm font-semibold text-[#2c221a] hover:bg-[#f3ead8] transition-colors cursor-pointer"
             >
               <Users className="w-4 h-4 text-[#5d4677] shrink-0" />
-              <span>Về Hội gặp {suggestedNpc.name} trò chuyện &amp; nhờ giúp</span>
+              <span>Về tìm {suggestedNpc.name} nhờ trực tiếp (không cần treo ủy thác)</span>
             </button>
 
             <button

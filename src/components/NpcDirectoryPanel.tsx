@@ -3,7 +3,6 @@ import { motion } from 'motion/react';
 import {
   BookOpen,
   Compass,
-  Heart,
   Lock,
   MapPin,
   Search,
@@ -17,6 +16,8 @@ import { MIN_COMMISSION_REPUTATION } from '../game/npcCommissions';
 import { getNpcScheduleStatus } from '../game/npcSchedules';
 import { SHOP_OPEN_MINUTE } from '../game/timeSystem';
 import { soundEngine } from '../game/audio';
+import { AffectionBadge } from './AffectionBadge';
+import type { RomanceState } from '../game/affection';
 
 interface NpcDirectoryPanelProps {
   activeNpcId: NpcId | null;
@@ -26,7 +27,7 @@ interface NpcDirectoryPanelProps {
   rarePresentNpcs?: NpcId[];
   departedNpcs: NpcId[];
   npcHearts: Record<NpcId, number>;
-  npcStoryIndex: Record<NpcId, number>;
+  npcRomance?: Partial<Record<NpcId, RomanceState>>;
   npcOrders: Record<NpcId, number | null>;
   reputation?: number;
   onMeetNpc: (npcId: NpcId, scene: 'shop' | 'plaza' | 'guild') => void;
@@ -42,7 +43,7 @@ export const NpcDirectoryPanel: React.FC<NpcDirectoryPanelProps> = ({
   rarePresentNpcs = [],
   departedNpcs,
   npcHearts,
-  npcStoryIndex,
+  npcRomance = {},
   npcOrders,
   reputation = 0,
   onMeetNpc,
@@ -231,10 +232,11 @@ export const NpcDirectoryPanel: React.FC<NpcDirectoryPanelProps> = ({
                         </div>
                         <div className="text-[11px] text-[#6d5a47] truncate">{v.role}</div>
                       </div>
-                      <span className="inline-flex items-center gap-1 text-xs font-bold text-[#b91c1c] tabular-nums shrink-0">
-                        <Heart className="w-3.5 h-3.5 fill-current" />
-                        {hearts}
-                      </span>
+                      <AffectionBadge
+                        points={hearts}
+                        romance={npcRomance[v.id]}
+                        className="text-[11px] font-bold text-[#b91c1c]"
+                      />
                     </div>
 
                     <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px]">
@@ -267,7 +269,7 @@ export const NpcDirectoryPanel: React.FC<NpcDirectoryPanelProps> = ({
                       {v.homeScene === 'guild' && (
                         <span className="font-medium text-[#5d4677]">· Hội Mạo Hiểm Giả</span>
                       )}
-                      {!isRareAbsentToday && !inShopWaiting && scheduleInfo.period !== 'day' && (
+                      {!isRareAbsentToday && !inShopWaiting && (scheduleInfo.period !== 'day' || !scheduleInfo.available) && (
                         <span
                           className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
                             scheduleInfo.available
@@ -286,7 +288,7 @@ export const NpcDirectoryPanel: React.FC<NpcDirectoryPanelProps> = ({
                   {isPlayerAsleep ? (
                     <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#5d4677]">
                       <Lock className="w-3 h-3" />
-                      Chủ tiệm đang ngủ say — hãy mở cửa tiệm hoặc chờ trời sáng để gặp NPC
+                      Chủ tiệm đang ngủ
                     </span>
                   ) : isRareAbsentToday ? (
                     <span className="text-[11px] italic text-[#7c6955]">

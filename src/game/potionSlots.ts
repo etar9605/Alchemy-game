@@ -8,9 +8,9 @@ import {
 import { CAULDRON_FOOTPRINT, DECOR_FOOTPRINT } from './floorFootprints';
 
 /** Decor art is drawn at this multiple of its catalogue size (100% in arrange mode). */
-export const DECOR_SIZE_MULT = 1.2;
+export const DECOR_SIZE_MULT = 1.5;
 export const CAULDRON_BASE_SIZE_PX = 122 * DECOR_SIZE_MULT;
-export const POTION_BASE_SIZE_PX = 31;
+export const POTION_BASE_SIZE_PX = 39;
 
 /** Where the base of a potion box sits inside its square box (the art fills the box height). */
 const POTION_BASE_FRAC = 0.96;

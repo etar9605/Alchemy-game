@@ -16,7 +16,7 @@ import {
   formatNpcDialogue,
   getPotionDisplay,
 } from '../types/game';
-import { rollD100 } from './dnd5e/dice';
+const rollD100 = (rng: () => number = Math.random) => Math.floor(rng() * 100) + 1;
 import {
   SHOP_CLOSE_MINUTE,
   SHOP_OPEN_MINUTE,
@@ -56,8 +56,6 @@ export interface GuildQuestDef {
   biomes: GatheringSceneId[];
   /** For relics, strictly locked to ONE fixed biome so skipping never spawns it elsewhere. */
   fixedScene?: GatheringSceneId;
-  /** Linked D&D 5e stat block ID in MONSTER_STAT_BLOCKS. */
-  guardianMonsterId: string;
   crLabel: string;
   locationLabel: string;
   monsterName: string;
@@ -128,7 +126,6 @@ export const GUILD_QUEST_DEFS: Record<GuildQuestId, GuildQuestDef> = {
     rewardReputation: 5,
     biomes: ['forest'],
     fixedScene: 'forest',
-    guardianMonsterId: 'mire_blight_spirit',
     crLabel: 'CR 2',
     locationLabel: 'Hốc Cây Sồi Phủ Độc · Rừng Sương Mù',
     monsterName: 'Tinh Linh Bùn Độc & Rễ Tầm Xuân Gai',
@@ -222,7 +219,6 @@ export const GUILD_QUEST_DEFS: Record<GuildQuestId, GuildQuestDef> = {
     rewardReputation: 5,
     biomes: ['frost_peak'],
     fixedScene: 'frost_peak',
-    guardianMonsterId: 'gravity_stone_warden',
     crLabel: 'CR 4',
     locationLabel: 'Khe Nứt Trọng Lực · Đỉnh Tuyết & Hồ Băng',
     monsterName: 'Hộ Vệ Đá Treo & Sương Mù Đảo Chiều',
@@ -325,7 +321,6 @@ export const GUILD_QUEST_DEFS: Record<GuildQuestId, GuildQuestDef> = {
     ],
     rewardReputation: 2,
     biomes: ['brook', 'marsh'],
-    guardianMonsterId: 'mist_wisp_swarm',
     crLabel: 'CR 1/2',
     locationLabel: 'Khúc Ngoặt Vắng · Suối Ngọc & Đầm Sương',
     monsterName: 'Bầy Đom Đóm Ma Trơi Tinh Nghịch',
@@ -405,7 +400,6 @@ export const GUILD_QUEST_DEFS: Record<GuildQuestId, GuildQuestDef> = {
     ],
     rewardReputation: 3,
     biomes: ['forest', 'marsh'],
-    guardianMonsterId: 'shadow_wolf',
     crLabel: 'CR 1',
     locationLabel: 'Lối Mòn Hoang Vắng · Rừng Sương & Đầm Lầy',
     monsterName: 'Sói Bóng Đêm Lảng Vảng',
@@ -485,7 +479,6 @@ export const GUILD_QUEST_DEFS: Record<GuildQuestId, GuildQuestDef> = {
     ],
     rewardReputation: 3,
     biomes: ['mine', 'cavern', 'frost_peak'],
-    guardianMonsterId: 'giant_stone_beetle',
     crLabel: 'CR 2',
     locationLabel: 'Hành Lang Hang Quặng & Vách Đá Lạnh',
     monsterName: 'Bọ Giáp Đá Khổng Lồ',
@@ -565,7 +558,6 @@ export const GUILD_QUEST_DEFS: Record<GuildQuestId, GuildQuestDef> = {
     ],
     rewardReputation: 2,
     biomes: ['orchard', 'meadow'],
-    guardianMonsterId: 'orchard_thief_band',
     crLabel: 'CR 1/2',
     locationLabel: 'Hàng Rào Vườn Quả & Triền Đồi Hoa Nắng',
     monsterName: 'Đám Kẻ Xấu Trộm Quả & Phá Vườn',
@@ -645,7 +637,6 @@ export const GUILD_QUEST_DEFS: Record<GuildQuestId, GuildQuestDef> = {
     ],
     rewardReputation: 2,
     biomes: ['harbor'],
-    guardianMonsterId: 'harbor_ruffian_crew',
     crLabel: 'CR 1',
     locationLabel: 'Cầu Gỗ & Ghềnh Đá · Bến Cảng Làng Sương',
     monsterName: 'Nhóm Côn Đồ Lấn Bến Cảng',

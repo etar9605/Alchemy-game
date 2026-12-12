@@ -15,7 +15,6 @@ import { TimePhase } from '../types/game';
 export const SHOP_OPEN_MINUTE = 7 * 60; // 07:00 (420)
 export const SHOP_CLOSE_MINUTE = 19 * 60; // 19:00 (1140)
 export const SLEEPY_START_MINUTE = 22 * 60; // 22:00 (1320)
-export const SLEEP_START_MINUTE = 0; // 00:00 (0)
 export const DEFAULT_BEDTIME_DAY_MINUTE = 24 * 60; // 00:00 expressed in day-relative minutes
 export const UNDRESS_LEAD_MINUTES = 45; // Undress & fold cloak/hat 45 in-game minutes before bedtime
 export const MINUTES_PER_DAY = 24 * 60; // 1440

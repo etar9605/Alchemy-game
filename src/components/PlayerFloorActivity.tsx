@@ -78,8 +78,8 @@ const OBSTACLE_PAD_X = 8;
 const OBSTACLE_PAD_Y = 6;
 const DEFAULT_FOOTPRINT: [number, number, number, number] = [0.08, 0.08, 0.92, 0.92];
 
-const FULL_HEIGHT_MAX_PX = 313;
-const FULL_HEIGHT_PCT = 0.384;
+const FULL_HEIGHT_MAX_PX = 391; // keep in step with PLAYER_BASE_HEIGHT_PX
+const FULL_HEIGHT_PCT = 0.48;
 const SWAP_MIN_MS = 9500;
 const SWAP_RANGE_MS = 5000;
 
