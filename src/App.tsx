@@ -148,6 +148,7 @@ function sanitizeEntityPlacement(
     flipped: typeof raw.flipped === 'boolean' ? raw.flipped : fallback.flipped,
     ...(typeof rotation === 'number' && rotation !== 0 ? { rotation } : {}),
     ...(typeof zOrder === 'number' ? { zOrder } : {}),
+    ...(raw.locked === true ? { locked: true } : {}),
   };
 }
 

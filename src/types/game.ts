@@ -904,6 +904,7 @@ export interface PlacedShopItem {
   rotation?: number;
   zOrder?: number;
   floating?: boolean;
+  locked?: boolean;
 }
 
 export interface ShopEntityPlacement {
@@ -913,6 +914,7 @@ export interface ShopEntityPlacement {
   flipped?: boolean;
   rotation?: number;
   zOrder?: number;
+  locked?: boolean;
 }
 
 export interface PlacedShopPotion {
@@ -923,6 +925,7 @@ export interface PlacedShopPotion {
   rotation?: number;
   zOrder?: number;
   floating?: boolean;
+  locked?: boolean;
 }
 
 export interface SaveData {

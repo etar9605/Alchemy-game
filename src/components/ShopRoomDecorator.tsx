@@ -10,8 +10,10 @@ import {
   Coins,
   FlipHorizontal2,
   FlaskConical,
+  GripVertical,
   Hammer,
   Layers,
+  Lock,
   Minus,
   Plus,
   RefreshCw,
@@ -19,6 +21,8 @@ import {
   RotateCw,
   Sparkles,
   Trash2,
+  Unlock,
+  X,
 } from 'lucide-react';
 import {
   BED_DECOR_IDS,
@@ -246,6 +250,30 @@ const SelectionHandles: React.FC<SelectionHandlesProps> = ({
   );
 };
 
+interface LockedBadgeProps {
+  label: string;
+  rotation: number;
+  onUnlock: () => void;
+}
+
+const LockedBadge: React.FC<LockedBadgeProps> = ({ label, rotation, onUnlock }) => (
+  <button
+    type="button"
+    onPointerDown={(e) => e.stopPropagation()}
+    onClick={(e) => {
+      e.stopPropagation();
+      onUnlock();
+    }}
+    style={rotation ? { transform: `rotate(${-rotation}deg)` } : undefined}
+    className="group/lock pointer-events-auto absolute top-1 right-1 z-30 w-6 h-6 rounded-full border border-[#fbbf24] bg-[#2c221a]/90 text-[#fbbf24] shadow-md flex items-center justify-center cursor-pointer hover:bg-[#b45309] hover:text-white hover:scale-110 transition-all"
+    title={`${label} đang khóa — Nhấn để mở khóa`}
+    aria-label={`Mở khóa ${label}`}
+  >
+    <Lock className="w-3 h-3 group-hover/lock:hidden" />
+    <Unlock className="w-3 h-3 hidden group-hover/lock:block" />
+  </button>
+);
+
 export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
   items,
   ownedDecor,
@@ -290,6 +318,10 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
     'all' | 'furniture' | 'decor' | 'tool' | 'gear' | 'potions'
   >('all');
   const [isTrayCollapsed, setIsTrayCollapsed] = useState<boolean>(false);
+  const [showLockedMenu, setShowLockedMenu] = useState<boolean>(false);
+  const [showLayersPanel, setShowLayersPanel] = useState<boolean>(false);
+  const [dragLayerKey, setDragLayerKey] = useState<string | null>(null);
+  const [dragOverLayerKey, setDragOverLayerKey] = useState<string | null>(null);
   const [sleepPoseVariant, setSleepPoseVariant] = useState<{
     style: 'straight' | 'side';
     mirrored: boolean;
@@ -382,10 +414,123 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
       setResizeTarget(null);
       setRotateTarget(null);
       setDragNew(null);
+      setShowLockedMenu(false);
+      setShowLayersPanel(false);
+      setDragLayerKey(null);
+      setDragOverLayerKey(null);
     } else {
       setInspectedPotionUid(null);
     }
   }, [isEditing]);
+
+  const isTargetLocked = (target: SelectionTarget): boolean => {
+    if (target.kind === 'decor') {
+      return Boolean(items.find((i) => i.uid === target.uid)?.locked);
+    }
+    if (target.kind === 'potion') {
+      return Boolean(placedPotions.find((p) => p.potionUid === target.potionUid)?.locked);
+    }
+    if (target.kind === 'player') {
+      return Boolean(playerPlacement.locked);
+    }
+    return Boolean(cauldronPlacement.locked);
+  };
+
+  const isTargetLockedFromRefs = (target: SelectionTarget): boolean => {
+    if (target.kind === 'decor') {
+      return Boolean(itemsRef.current.find((i) => i.uid === target.uid)?.locked);
+    }
+    if (target.kind === 'potion') {
+      return Boolean(placedPotionsRef.current.find((p) => p.potionUid === target.potionUid)?.locked);
+    }
+    if (target.kind === 'player') {
+      return Boolean(playerRef.current.locked);
+    }
+    return Boolean(cauldronRef.current.locked);
+  };
+
+  const setTargetLocked = (target: SelectionTarget, locked: boolean, selectAfter = false) => {
+    const nextFlag = locked ? true : undefined;
+    if (target.kind === 'decor') {
+      onChangeItems(
+        items.map((it) => (it.uid === target.uid ? { ...it, locked: nextFlag } : it)),
+      );
+    } else if (target.kind === 'potion') {
+      onChangePlacedPotions(
+        placedPotions.map((pp) =>
+          pp.potionUid === target.potionUid ? { ...pp, locked: nextFlag } : pp,
+        ),
+      );
+    } else if (target.kind === 'player') {
+      onChangePlayerPlacement({ ...playerPlacement, locked: nextFlag });
+    } else {
+      onChangeCauldronPlacement({ ...cauldronPlacement, locked: nextFlag });
+    }
+    if (locked) {
+      setDragTarget(null);
+      setResizeTarget(null);
+      setRotateTarget(null);
+    } else if (selectAfter) {
+      setSelected(target);
+    }
+  };
+
+  const unlockAllTargets = () => {
+    if (items.some((it) => it.locked)) {
+      onChangeItems(items.map((it) => (it.locked ? { ...it, locked: undefined } : it)));
+    }
+    if (placedPotions.some((pp) => pp.locked)) {
+      onChangePlacedPotions(
+        placedPotions.map((pp) => (pp.locked ? { ...pp, locked: undefined } : pp)),
+      );
+    }
+    if (playerPlacement.locked) {
+      onChangePlayerPlacement({ ...playerPlacement, locked: undefined });
+    }
+    if (cauldronPlacement.locked) {
+      onChangeCauldronPlacement({ ...cauldronPlacement, locked: undefined });
+    }
+    setShowLockedMenu(false);
+  };
+
+  const lockedEntries: { key: string; label: string; target: SelectionTarget }[] = [
+    ...items.flatMap((it) => {
+      if (!it.locked) return [];
+      const def = DECOR_MAP[it.decorId];
+      if (!def) return [];
+      return [{ key: `decor:${it.uid}`, label: def.name, target: { kind: 'decor' as const, uid: it.uid } }];
+    }),
+    ...placedPotions.flatMap((pp) => {
+      if (!pp.locked) return [];
+      const potion = potions.find((p) => p.uid === pp.potionUid);
+      if (!potion) return [];
+      return [
+        {
+          key: `potion:${pp.potionUid}`,
+          label: `Thuốc: ${getPotionDisplay(potion).name}`,
+          target: { kind: 'potion' as const, potionUid: pp.potionUid },
+        },
+      ];
+    }),
+    ...(cauldronPlacement.locked
+      ? [{ key: 'cauldron', label: 'Vạc Giả Kim', target: { kind: 'cauldron' as const } }]
+      : []),
+    ...(playerPlacement.locked
+      ? [
+          {
+            key: 'player',
+            label: playerGender === 'male' ? 'Nam Phù Thủy (Chủ Tiệm)' : 'Nữ Phù Thủy (Chủ Tiệm)',
+            target: { kind: 'player' as const },
+          },
+        ]
+      : []),
+  ];
+
+  useEffect(() => {
+    if (lockedEntries.length === 0 && showLockedMenu) {
+      setShowLockedMenu(false);
+    }
+  }, [lockedEntries.length, showLockedMenu]);
 
   // Count how many copies of each decorId are currently placed in the room
   const placedCounts: Record<string, number> = {};
@@ -444,12 +589,14 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
       const rect = stage.getBoundingClientRect();
 
       if (resizeTarget) {
+        if (isTargetLockedFromRefs(resizeTarget.target)) return;
         const curProj =
           (e.clientX - resizeTarget.centerX) * resizeTarget.ux +
           (e.clientY - resizeTarget.centerY) * resizeTarget.uy;
         const nextScale = resizeTarget.startScale * (curProj / resizeTarget.startDist);
         applyTargetScale(resizeTarget.target, nextScale);
       } else if (rotateTarget) {
+        if (isTargetLockedFromRefs(rotateTarget.target)) return;
         const curAngleDeg =
           Math.atan2(e.clientY - rotateTarget.centerY, e.clientX - rotateTarget.centerX) *
           (180 / Math.PI);
@@ -460,6 +607,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
         applyTargetRotation(rotateTarget.target, nextRot);
       } else if (dragTarget) {
         const t = dragTarget.target;
+        if (isTargetLockedFromRefs(t)) return;
         let itemW = 140;
         let itemH = 140;
         if (t.kind === 'decor') {
@@ -611,8 +759,9 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
     xPercent: number,
     yPercent: number,
   ) => {
-    if (!isEditing) return;
+    if (!isEditing || isTargetLocked(target)) return;
     e.stopPropagation();
+    setShowLockedMenu(false);
     setSelected(target);
     const rect = stageRef.current?.getBoundingClientRect();
     if (!rect) return;
@@ -632,7 +781,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
     yPercent: number,
     currentScale: number,
   ) => {
-    if (!isEditing) return;
+    if (!isEditing || isTargetLocked(target)) return;
     e.stopPropagation();
     e.preventDefault();
     setSelected(target);
@@ -662,7 +811,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
     yPercent: number,
     currentRotation: number,
   ) => {
-    if (!isEditing) return;
+    if (!isEditing || isTargetLocked(target)) return;
     e.stopPropagation();
     e.preventDefault();
     setSelected(target);
@@ -719,6 +868,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
         canRemove: true,
         canFloat: true,
         floating: Boolean(it.floating),
+        locked: Boolean(it.locked),
         canCycleBedAngle: isBedDecorId(it.decorId),
       };
     }
@@ -735,6 +885,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
         canRemove: true,
         canFloat: true,
         floating: Boolean(pp.floating),
+        locked: Boolean(pp.locked),
         canCycleBedAngle: false,
       };
     }
@@ -748,6 +899,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
         canRemove: false,
         canFloat: false,
         floating: false,
+        locked: Boolean(playerPlacement.locked),
         canCycleBedAngle: false,
       };
     }
@@ -760,12 +912,13 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
       canRemove: false,
       canFloat: false,
       floating: false,
+      locked: Boolean(cauldronPlacement.locked),
       canCycleBedAngle: false,
     };
   })();
 
   const cycleSelectedBedAngle = () => {
-    if (!selected || selected.kind !== 'decor') return;
+    if (!selected || selected.kind !== 'decor' || isTargetLocked(selected)) return;
     const it = items.find((i) => i.uid === selected.uid);
     if (!it || !isBedDecorId(it.decorId)) return;
     const curIdx = (BED_DECOR_IDS as readonly string[]).indexOf(it.decorId);
@@ -776,7 +929,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
   };
 
   const toggleSelectedFloating = () => {
-    if (!selected || !hasLevitationRelic) return;
+    if (!selected || !hasLevitationRelic || isTargetLocked(selected)) return;
     if (selected.kind === 'decor') {
       onChangeItems(
         items.map((it) =>
@@ -793,7 +946,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
   };
 
   const setSelectedScale = (nextScale: number) => {
-    if (!selected) return;
+    if (!selected || isTargetLocked(selected)) return;
     const s = clamp(Math.round(nextScale * 100) / 100, MIN_SCALE, MAX_SCALE);
     if (selected.kind === 'decor') {
       onChangeItems(items.map((it) => (it.uid === selected.uid ? { ...it, scale: s } : it)));
@@ -809,7 +962,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
   };
 
   const setSelectedRotation = (nextRotation: number) => {
-    if (!selected) return;
+    if (!selected || isTargetLocked(selected)) return;
     const r = normalizeAngle(Math.round(nextRotation));
     if (selected.kind === 'decor') {
       onChangeItems(items.map((it) => (it.uid === selected.uid ? { ...it, rotation: r } : it)));
@@ -827,7 +980,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
   };
 
   const flipSelected = () => {
-    if (!selected) return;
+    if (!selected || isTargetLocked(selected)) return;
     if (selected.kind === 'decor') {
       onChangeItems(
         items.map((it) => (it.uid === selected.uid ? { ...it, flipped: !it.flipped } : it)),
@@ -840,7 +993,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
   };
 
   const removeSelected = () => {
-    if (!selected) return;
+    if (!selected || isTargetLocked(selected)) return;
     if (selected.kind === 'decor') {
       onChangeItems(items.filter((i) => i.uid !== selected.uid));
       setSelected(null);
@@ -959,8 +1112,15 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
 
   // Unified visual layer list across all placed decor, potions, cauldron, and (when editing) player
   type LayerRect = { left: number; right: number; top: number; bottom: number };
+  type LayerThumb =
+    | { kind: 'img'; src: string }
+    | { kind: 'potion'; potion: PotionItem };
   type LayerEntry = {
     key: string;
+    target: SelectionTarget;
+    label: string;
+    locked: boolean;
+    thumb: LayerThumb;
     currentZ: number;
     domOrder: number;
     rect: LayerRect;
@@ -985,6 +1145,10 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
       return [
         {
           key: `decor:${item.uid}`,
+          target: { kind: 'decor' as const, uid: item.uid },
+          label: def.name,
+          locked: Boolean(item.locked),
+          thumb: { kind: 'img' as const, src: def.img },
           currentZ: item.zOrder ?? decorZ(item.uid),
           domOrder: domSeq++,
           rect: makeSquareRect(item.xPercent, item.yPercent, sizePx),
@@ -992,11 +1156,16 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
       ];
     }),
     ...placedPotions.flatMap((pp) => {
-      if (!potions.some((p) => p.uid === pp.potionUid)) return [];
+      const potion = potions.find((p) => p.uid === pp.potionUid);
+      if (!potion) return [];
       const sizePx = Math.round(POTION_BASE_SIZE_PX * pp.scale);
       return [
         {
           key: `potion:${pp.potionUid}`,
+          target: { kind: 'potion' as const, potionUid: pp.potionUid },
+          label: getPotionDisplay(potion).name,
+          locked: Boolean(pp.locked),
+          thumb: { kind: 'potion' as const, potion },
           currentZ: pp.zOrder ?? potionZ(pp.xPercent, pp.yPercent, sizePx),
           domOrder: domSeq++,
           rect: makeSquareRect(pp.xPercent, pp.yPercent, sizePx),
@@ -1005,6 +1174,10 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
     }),
     {
       key: 'cauldron',
+      target: { kind: 'cauldron' as const },
+      label: 'Vạc Giả Kim',
+      locked: Boolean(cauldronPlacement.locked),
+      thumb: { kind: 'img' as const, src: '/assets/sprites/cauldron.webp' },
       currentZ: cauldronPlacement.zOrder ?? pieceZ('__cauldron'),
       domOrder: domSeq++,
       rect: makeSquareRect(cauldronPlacement.xPercent, cauldronPlacement.yPercent, cauldronSizePx),
@@ -1013,6 +1186,10 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
       ? [
           {
             key: 'player',
+            target: { kind: 'player' as const },
+            label: playerGender === 'male' ? 'Nam Phù Thủy' : 'Nữ Phù Thủy',
+            locked: Boolean(playerPlacement.locked),
+            thumb: { kind: 'img' as const, src: playerPortrait },
             currentZ: playerPlacement.zOrder ?? playerAutoZ,
             domOrder: domSeq++,
             rect: (() => {
@@ -1041,48 +1218,21 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
   const canMoveLayerDown = selectedLayerRank > 0;
   const canMoveLayerUp = selectedLayerRank >= 0 && selectedLayerRank < totalLayers - 1;
 
-  const moveSelectedLayer = (mode: 'up' | 'down' | 'top' | 'bottom') => {
-    if (selectedLayerRank < 0 || layerEntries.length < 2) return;
+  const applyLayerMove = (fromIdx: number, toIdx: number) => {
     const n = layerEntries.length;
-    const entry = layerEntries[selectedLayerRank];
-    let newIdx = selectedLayerRank;
-
-    if (mode === 'top') {
-      newIdx = n - 1;
-    } else if (mode === 'bottom') {
-      newIdx = 0;
-    } else if (mode === 'up') {
-      let overlapIdx = -1;
-      for (let j = selectedLayerRank + 1; j < n; j++) {
-        if (rectsOverlap(entry.rect, layerEntries[j].rect)) {
-          overlapIdx = j;
-          break;
-        }
-      }
-      newIdx = overlapIdx !== -1 ? overlapIdx : Math.min(n - 1, selectedLayerRank + 1);
-    } else {
-      let overlapIdx = -1;
-      for (let j = selectedLayerRank - 1; j >= 0; j--) {
-        if (rectsOverlap(entry.rect, layerEntries[j].rect)) {
-          overlapIdx = j;
-          break;
-        }
-      }
-      newIdx = overlapIdx !== -1 ? overlapIdx : Math.max(0, selectedLayerRank - 1);
-    }
-
-    if (newIdx === selectedLayerRank) return;
+    if (n < 2 || fromIdx < 0 || fromIdx >= n || toIdx < 0 || toIdx >= n || fromIdx === toIdx) return;
+    if (layerEntries[fromIdx].locked) return;
 
     const nextList = [...layerEntries];
-    const [moved] = nextList.splice(selectedLayerRank, 1);
-    nextList.splice(newIdx, 0, moved);
+    const [moved] = nextList.splice(fromIdx, 1);
+    nextList.splice(toIdx, 0, moved);
 
     const updates = new Map<string, number>();
-    if (newIdx > selectedLayerRank) {
-      const prevZ = nextList[newIdx - 1].currentZ;
+    if (toIdx > fromIdx) {
+      const prevZ = nextList[toIdx - 1].currentZ;
       let cursorZ = Math.min(4900, Math.max(1, prevZ + 1));
       updates.set(moved.key, cursorZ);
-      for (let k = newIdx + 1; k < n; k++) {
+      for (let k = toIdx + 1; k < n; k++) {
         if (nextList[k].currentZ <= cursorZ) {
           cursorZ = Math.min(4900, cursorZ + 1);
           updates.set(nextList[k].key, cursorZ);
@@ -1091,8 +1241,8 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
         }
       }
     } else {
-      const nextItem = nextList[newIdx + 1];
-      const prevItem = newIdx > 0 ? nextList[newIdx - 1] : null;
+      const nextItem = nextList[toIdx + 1];
+      const prevItem = toIdx > 0 ? nextList[toIdx - 1] : null;
       if (
         nextItem.currentZ - 1 >= 1 &&
         (prevItem === null || nextItem.currentZ - 1 > prevItem.currentZ)
@@ -1101,7 +1251,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
       } else {
         let cursorZ = Math.max(1, prevItem ? prevItem.currentZ + 1 : 1);
         updates.set(moved.key, cursorZ);
-        for (let k = newIdx + 1; k < n; k++) {
+        for (let k = toIdx + 1; k < n; k++) {
           if (nextList[k].currentZ <= cursorZ) {
             cursorZ = Math.min(4900, cursorZ + 1);
             updates.set(nextList[k].key, cursorZ);
@@ -1138,14 +1288,51 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
     }
   };
 
+  const moveSelectedLayer = (mode: 'up' | 'down' | 'top' | 'bottom') => {
+    if (!selected || isTargetLocked(selected) || selectedLayerRank < 0 || layerEntries.length < 2) return;
+    const n = layerEntries.length;
+    const entry = layerEntries[selectedLayerRank];
+    let newIdx = selectedLayerRank;
+
+    if (mode === 'top') {
+      newIdx = n - 1;
+    } else if (mode === 'bottom') {
+      newIdx = 0;
+    } else if (mode === 'up') {
+      let overlapIdx = -1;
+      for (let j = selectedLayerRank + 1; j < n; j++) {
+        if (rectsOverlap(entry.rect, layerEntries[j].rect)) {
+          overlapIdx = j;
+          break;
+        }
+      }
+      newIdx = overlapIdx !== -1 ? overlapIdx : Math.min(n - 1, selectedLayerRank + 1);
+    } else {
+      let overlapIdx = -1;
+      for (let j = selectedLayerRank - 1; j >= 0; j--) {
+        if (rectsOverlap(entry.rect, layerEntries[j].rect)) {
+          overlapIdx = j;
+          break;
+        }
+      }
+      newIdx = overlapIdx !== -1 ? overlapIdx : Math.max(0, selectedLayerRank - 1);
+    }
+
+    applyLayerMove(selectedLayerRank, newIdx);
+  };
+
   return (
     <div
       ref={stageRef}
       data-shop-stage
       onPointerDown={(e) => {
         if (e.target === e.currentTarget) {
-          if (isEditing) setSelected(null);
-          else setInspectedPotionUid(null);
+          if (isEditing) {
+            setSelected(null);
+            setShowLockedMenu(false);
+          } else {
+            setInspectedPotionUid(null);
+          }
         }
       }}
       className={`absolute inset-0 ${
@@ -1169,6 +1356,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
           rotateTarget?.target.kind === 'decor' &&
           rotateTarget.target.uid === item.uid;
         const isBusy = isDragging || isResizing || isRotating;
+        const isLocked = Boolean(item.locked);
         const sizePx = Math.round(def.defaultSizePx * DECOR_SIZE_MULT * item.scale);
         const rotation = item.rotation ?? 0;
 
@@ -1187,17 +1375,21 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
               zIndex: isDragging ? DRAG_Z : (item.zOrder ?? decorZ(item.uid)),
             }}
             className={`absolute -translate-x-1/2 -translate-y-1/2 select-none ${
-              isEditing
+              isEditing && !isLocked
                 ? 'touch-none cursor-grab active:cursor-grabbing pointer-events-auto rounded-lg'
-                : 'pointer-events-none'
+                : 'pointer-events-none rounded-lg'
             } ${
-              isSelected
-                ? 'ring-2 ring-inset ring-[#5d4677] bg-[#fbf6ec]/20'
-                : isEditing
-                  ? 'hover:ring-1 hover:ring-inset hover:ring-[#b45309]/70'
-                  : ''
+              isSelected && isLocked
+                ? 'outline-2 outline-dashed outline-[#f59e0b]/85'
+                : isSelected
+                  ? 'ring-2 ring-inset ring-[#5d4677] bg-[#fbf6ec]/20'
+                  : isEditing && isLocked
+                    ? 'outline-1 outline-dashed outline-[#f59e0b]/40'
+                    : isEditing
+                      ? 'hover:ring-1 hover:ring-inset hover:ring-[#b45309]/70'
+                      : ''
             } ${isBusy ? 'opacity-92' : ''}`}
-            title={isEditing ? `Kéo để di chuyển ${def.name}` : def.name}
+            title={isEditing ? (isLocked ? `${def.name} (đã khóa)` : `Kéo để di chuyển ${def.name}`) : def.name}
           >
             <div
               className={`relative w-full h-full ${
@@ -1357,7 +1549,14 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                   );
                 })()}
             </div>
-            {isSelected && (
+            {isEditing && isLocked && (
+              <LockedBadge
+                label={def.name}
+                rotation={rotation}
+                onUnlock={() => setTargetLocked({ kind: 'decor', uid: item.uid }, false, true)}
+              />
+            )}
+            {isSelected && !isLocked && (
               <SelectionHandles
                 rotation={rotation}
                 scale={item.scale}
@@ -1410,13 +1609,14 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
           rotateTarget?.target.kind === 'potion' &&
           rotateTarget.target.potionUid === pp.potionUid;
         const isBusy = isDragging || isResizing || isRotating;
+        const isLocked = Boolean(pp.locked);
         const isInspected = !isEditing && inspectedPotionUid === pp.potionUid;
 
         return (
           <div
             key={pp.potionUid}
             onPointerDown={(e) => {
-              if (isEditing) {
+              if (isEditing && !isLocked) {
                 startDrag(
                   e,
                   { kind: 'potion', potionUid: pp.potionUid },
@@ -1441,14 +1641,18 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                   ? DRAG_Z + 1
                   : (pp.zOrder ?? potionZ(pp.xPercent, pp.yPercent, sizePx)),
             }}
-            className={`absolute -translate-x-1/2 -translate-y-1/2 select-none pointer-events-auto flex items-center justify-center ${
+            className={`absolute -translate-x-1/2 -translate-y-1/2 select-none flex items-center justify-center ${
               isEditing
-                ? 'touch-none cursor-grab active:cursor-grabbing'
-                : 'cursor-pointer hover:-translate-y-[54%] transition-transform duration-200'
+                ? isLocked
+                  ? 'pointer-events-none'
+                  : 'pointer-events-auto touch-none cursor-grab active:cursor-grabbing'
+                : 'pointer-events-auto cursor-pointer hover:-translate-y-[54%] transition-transform duration-200'
             } ${isBusy ? 'opacity-92' : ''}`}
             title={
               isEditing
-                ? `Kéo bình thuốc ${disp.name}`
+                ? isLocked
+                  ? `${disp.name} (đã khóa)`
+                  : `Kéo bình thuốc ${disp.name}`
                 : `${disp.name} (${qMeta.label}) · ${potion.sellPrice} Vàng — Nhấn để bán hoặc cất`
             }
           >
@@ -1457,11 +1661,15 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                 transform: rotation ? `rotate(${rotation}deg)` : undefined,
               }}
               className={`relative w-full h-full flex items-center justify-center rounded-lg ${
-                isSelected
-                  ? 'ring-2 ring-inset ring-[#5d4677] bg-[#fbf6ec]/25'
-                  : isEditing
-                    ? 'hover:ring-1 hover:ring-inset hover:ring-[#b45309]/70'
-                    : ''
+                isSelected && isLocked
+                  ? 'outline-2 outline-dashed outline-[#f59e0b]/85'
+                  : isSelected
+                    ? 'ring-2 ring-inset ring-[#5d4677] bg-[#fbf6ec]/25'
+                    : isEditing && isLocked
+                      ? 'outline-1 outline-dashed outline-[#f59e0b]/45'
+                      : isEditing
+                        ? 'hover:ring-1 hover:ring-inset hover:ring-[#b45309]/70'
+                        : ''
               }`}
             >
               <div
@@ -1479,7 +1687,16 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                   size={sizePx}
                 />
               </div>
-              {isSelected && (
+              {isEditing && isLocked && (
+                <LockedBadge
+                  label={`Thuốc: ${disp.name}`}
+                  rotation={rotation}
+                  onUnlock={() =>
+                    setTargetLocked({ kind: 'potion', potionUid: pp.potionUid }, false, true)
+                  }
+                />
+              )}
+              {isSelected && !isLocked && (
                 <SelectionHandles
                   rotation={rotation}
                   scale={pp.scale}
@@ -1560,6 +1777,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
         const isCauldronResizing = isEditing && resizeTarget?.target.kind === 'cauldron';
         const isCauldronRotating = isEditing && rotateTarget?.target.kind === 'cauldron';
         const isCauldronBusy = isCauldronDragging || isCauldronResizing || isCauldronRotating;
+        const isCauldronLocked = Boolean(cauldronPlacement.locked);
         const cauldronRotation = cauldronPlacement.rotation ?? 0;
 
         return (
@@ -1582,18 +1800,30 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                 ? DRAG_Z
                 : (cauldronPlacement.zOrder ?? pieceZ('__cauldron')),
             }}
-            className={`absolute -translate-x-1/2 -translate-y-1/2 select-none pointer-events-auto group flex items-center justify-center ${
+            className={`absolute -translate-x-1/2 -translate-y-1/2 select-none group flex items-center justify-center ${
               isEditing
-                ? 'touch-none cursor-grab active:cursor-grabbing rounded-xl'
-                : 'cursor-pointer'
+                ? isCauldronLocked
+                  ? 'pointer-events-none rounded-xl'
+                  : 'pointer-events-auto touch-none cursor-grab active:cursor-grabbing rounded-xl'
+                : 'pointer-events-auto cursor-pointer'
             } ${
-              isCauldronSelected
-                ? 'ring-2 ring-inset ring-[#c2410c] bg-[#fff7ed]/25'
-                : isEditing
-                  ? 'hover:ring-1 hover:ring-inset hover:ring-[#c2410c]/75'
-                  : ''
+              isCauldronSelected && isCauldronLocked
+                ? 'outline-2 outline-dashed outline-[#f59e0b]/85'
+                : isCauldronSelected
+                  ? 'ring-2 ring-inset ring-[#c2410c] bg-[#fff7ed]/25'
+                  : isEditing && isCauldronLocked
+                    ? 'outline-1 outline-dashed outline-[#f59e0b]/40'
+                    : isEditing
+                      ? 'hover:ring-1 hover:ring-inset hover:ring-[#c2410c]/75'
+                      : ''
             } ${isCauldronBusy ? 'opacity-92' : ''}`}
-            title={isEditing ? 'Kéo để di chuyển Vạc Giả Kim' : 'Nhấn để mở Vạc Giả Kim (B)'}
+            title={
+              isEditing
+                ? isCauldronLocked
+                  ? 'Vạc Giả Kim (đã khóa)'
+                  : 'Kéo để di chuyển Vạc Giả Kim'
+                : 'Nhấn để mở Vạc Giả Kim (B)'
+            }
           >
             <img
               src="/assets/sprites/cauldron.webp"
@@ -1607,7 +1837,14 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
               }`}
               draggable={false}
             />
-            {isCauldronSelected && (
+            {isEditing && isCauldronLocked && (
+              <LockedBadge
+                label="Vạc Giả Kim"
+                rotation={cauldronRotation}
+                onUnlock={() => setTargetLocked({ kind: 'cauldron' }, false, true)}
+              />
+            )}
+            {isCauldronSelected && !isCauldronLocked && (
               <SelectionHandles
                 rotation={cauldronRotation}
                 scale={cauldronPlacement.scale}
@@ -1711,6 +1948,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
         const isPlayerResizing = resizeTarget?.target.kind === 'player';
         const isPlayerRotating = rotateTarget?.target.kind === 'player';
         const isPlayerBusy = isPlayerDragging || isPlayerResizing || isPlayerRotating;
+        const isPlayerLocked = Boolean(playerPlacement.locked);
         const playerRotation = playerPlacement.rotation ?? 0;
 
         return (
@@ -1727,12 +1965,24 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                 ? DRAG_Z
                 : (playerPlacement.zOrder ?? playerAutoZ),
             }}
-            className={`absolute -translate-x-1/2 -translate-y-1/2 select-none inline-flex items-end justify-center touch-none cursor-grab active:cursor-grabbing pointer-events-auto rounded-xl ${
-              isPlayerSelected
-                ? 'ring-2 ring-inset ring-[#5d4677] bg-[#fbf6ec]/20'
-                : 'hover:ring-1 hover:ring-inset hover:ring-[#5d4677]/75'
+            className={`absolute -translate-x-1/2 -translate-y-1/2 select-none inline-flex items-end justify-center rounded-xl ${
+              isPlayerLocked
+                ? 'pointer-events-none'
+                : 'touch-none cursor-grab active:cursor-grabbing pointer-events-auto'
+            } ${
+              isPlayerSelected && isPlayerLocked
+                ? 'outline-2 outline-dashed outline-[#f59e0b]/85'
+                : isPlayerSelected
+                  ? 'ring-2 ring-inset ring-[#5d4677] bg-[#fbf6ec]/20'
+                  : isPlayerLocked
+                    ? 'outline-1 outline-dashed outline-[#f59e0b]/40'
+                    : 'hover:ring-1 hover:ring-inset hover:ring-[#5d4677]/75'
             } ${isPlayerBusy ? 'opacity-92' : ''}`}
-            title="Kéo để đặt vị trí Nhân Vật Chính trong tiệm"
+            title={
+              isPlayerLocked
+                ? 'Nhân Vật Chính (đã khóa)'
+                : 'Kéo để đặt vị trí Nhân Vật Chính trong tiệm'
+            }
           >
             {/* Subtle, compact pale off-white/silver-gray aura behind player */}
             <span
@@ -1755,7 +2005,14 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
               className="relative h-full w-auto object-contain"
               draggable={false}
             />
-            {isPlayerSelected && (
+            {isPlayerLocked && (
+              <LockedBadge
+                label={playerGender === 'male' ? 'Nam Phù Thủy' : 'Nữ Phù Thủy'}
+                rotation={playerRotation}
+                onUnlock={() => setTargetLocked({ kind: 'player' }, false, true)}
+              />
+            )}
+            {isPlayerSelected && !isPlayerLocked && (
               <SelectionHandles
                 rotation={playerRotation}
                 scale={playerPlacement.scale}
@@ -1832,17 +2089,94 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
               <span className="text-[#c8b393] hidden sm:inline">|</span>
               <button
                 type="button"
+                disabled={Boolean(playerPlacement.locked && cauldronPlacement.locked)}
                 onClick={() => {
-                  onChangePlayerPlacement(DEFAULT_PLAYER_PLACEMENT);
-                  onChangeCauldronPlacement(DEFAULT_CAULDRON_PLACEMENT);
+                  if (!playerPlacement.locked) onChangePlayerPlacement(DEFAULT_PLAYER_PLACEMENT);
+                  if (!cauldronPlacement.locked) onChangeCauldronPlacement(DEFAULT_CAULDRON_PLACEMENT);
                   setSelected(null);
                 }}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#dfd1ba] bg-[#f3ead8] px-2.5 py-1 font-semibold text-[#47382b] hover:bg-[#e5d8c3] cursor-pointer whitespace-nowrap"
-                title="Đưa Nhân vật chính và Vạc Giả Kim về vị trí mặc định"
+                className="inline-flex items-center gap-1 rounded-lg border border-[#dfd1ba] bg-[#f3ead8] px-2.5 py-1 font-semibold text-[#47382b] hover:bg-[#e5d8c3] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
+                title={
+                  playerPlacement.locked && cauldronPlacement.locked
+                    ? 'Nhân vật chính và Vạc Giả Kim đều đang khóa'
+                    : 'Đưa Nhân vật chính và Vạc Giả Kim (chưa khóa) về vị trí mặc định'
+                }
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 Đặt lại vị trí NV &amp; Vạc
               </button>
+              <button
+                type="button"
+                onClick={() => setShowLayersPanel((open) => !open)}
+                className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 font-semibold cursor-pointer whitespace-nowrap transition-colors ${
+                  showLayersPanel
+                    ? 'border-[#5d4677] bg-[#5d4677] text-white'
+                    : 'border-[#dfd1ba] bg-[#f3ead8] text-[#47382b] hover:bg-[#e5d8c3]'
+                }`}
+                title="Mở / đóng danh sách lớp hiển thị các đồ vật trong phòng"
+              >
+                <Layers className="w-3.5 h-3.5" />
+                Lớp ({totalLayers})
+              </button>
+              {lockedEntries.length > 0 && (
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setShowLockedMenu((open) => !open)}
+                    className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 font-semibold cursor-pointer whitespace-nowrap transition-colors ${
+                      showLockedMenu
+                        ? 'border-[#b45309] bg-[#fef3c7] text-[#92400e]'
+                        : 'border-[#d97706]/55 bg-[#fffbeb] text-[#92400e] hover:bg-[#fef3c7]'
+                    }`}
+                    title="Xem và mở khóa các vật thể đã cố định vị trí"
+                  >
+                    <Lock className="w-3.5 h-3.5" />
+                    Đã khóa ({lockedEntries.length})
+                  </button>
+                  {showLockedMenu && (
+                    <div
+                      onPointerDown={(e) => e.stopPropagation()}
+                      className="absolute right-0 mt-1.5 w-64 rounded-xl border border-[#7c5c3c] bg-[#fbf6ec] p-2 shadow-2xl text-left text-[#2c221a] z-[9100]"
+                    >
+                      <div className="flex items-center justify-between gap-2 pb-1.5 mb-1.5 border-b border-[#e5d8c3]">
+                        <span className="text-[11px] font-bold text-[#5c4938]">
+                          Vật thể đang khóa ({lockedEntries.length})
+                        </span>
+                        {lockedEntries.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={unlockAllTargets}
+                            className="inline-flex items-center gap-1 rounded-md bg-[#d97706] px-2 py-0.5 text-[10px] font-semibold text-white hover:bg-[#b45309] cursor-pointer"
+                          >
+                            <Unlock className="w-3 h-3" />
+                            Mở khóa hết
+                          </button>
+                        )}
+                      </div>
+                      <div className="max-h-52 overflow-y-auto flex flex-col gap-1 pr-0.5">
+                        {lockedEntries.map((entry) => (
+                          <div
+                            key={entry.key}
+                            className="flex items-center justify-between gap-2 rounded-lg bg-[#f3ead8]/80 px-2 py-1"
+                          >
+                            <span className="text-[11px] font-medium text-[#2c221a] truncate">
+                              {entry.label}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setTargetLocked(entry.target, false, true)}
+                              className="shrink-0 inline-flex items-center gap-1 rounded-md border border-[#d97706]/50 bg-white px-2 py-0.5 text-[10px] font-semibold text-[#92400e] hover:bg-[#fef3c7] cursor-pointer"
+                            >
+                              <Unlock className="w-3 h-3" />
+                              Mở khóa
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
               <button
                 type="button"
                 onClick={onDoneEditing}
@@ -1853,7 +2187,25 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
               </button>
             </div>
 
-            {selectedMeta && (
+            {selected && selectedMeta && (
+              selectedMeta.locked ? (
+                <div className="pointer-events-auto inline-flex flex-wrap items-center justify-center gap-2 rounded-xl border border-[#d97706] bg-[#2c221a]/94 px-3 py-1.5 text-[#fbf6ec] shadow-lg text-xs">
+                  <Lock className="w-3.5 h-3.5 text-[#fbbf24]" />
+                  <span className="font-semibold max-w-[180px] truncate">
+                    {selectedMeta.label}
+                  </span>
+                  <span className="text-[11px] text-[#fcd34d]/90">Đã khóa vị trí</span>
+                  <button
+                    type="button"
+                    onClick={() => setTargetLocked(selected, false, true)}
+                    className="inline-flex items-center gap-1 rounded-md bg-[#d97706] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#b45309] cursor-pointer whitespace-nowrap"
+                    title="Mở khóa để tiếp tục chỉnh sửa"
+                  >
+                    <Unlock className="w-3.5 h-3.5" />
+                    Mở khóa
+                  </button>
+                </div>
+              ) : (
               <div className="pointer-events-auto inline-flex flex-wrap items-center justify-center gap-1.5 rounded-xl border border-[#7c5c3c] bg-[#2c221a]/94 px-3 py-1.5 text-[#fbf6ec] shadow-lg text-xs">
                 <span className="font-semibold mr-1 max-w-[180px] truncate">
                   {selectedMeta.label}
@@ -2016,6 +2368,16 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                     </button>
                   </>
                 )}
+                <span className="text-white/25 mx-0.5">|</span>
+                <button
+                  type="button"
+                  onClick={() => setTargetLocked(selected, true)}
+                  className="inline-flex items-center gap-1 rounded-md bg-white/10 px-2 py-1 text-[11px] font-semibold text-[#fbf6ec] hover:bg-[#b45309]/85 hover:text-white cursor-pointer whitespace-nowrap transition-colors"
+                  title="Khóa vị trí — không thể kéo hay chỉnh sửa cho đến khi mở khóa"
+                >
+                  <Lock className="w-3.5 h-3.5" />
+                  <span>Khóa</span>
+                </button>
                 {selectedMeta.canRemove && (
                   <button
                     type="button"
@@ -2027,8 +2389,193 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                   </button>
                 )}
               </div>
+              )
             )}
           </div>
+
+          {/* Translucent Floating Right-Docked Layers Panel */}
+          {showLayersPanel && (
+            <aside
+              aria-label="Danh sách lớp đồ vật"
+              onPointerDown={(e) => e.stopPropagation()}
+              className={`absolute right-3 top-[96px] ${
+                isTrayCollapsed ? 'max-h-[calc(100%-164px)]' : 'max-h-[calc(100%-268px)]'
+              } w-52 sm:w-60 z-[8900] pointer-events-auto flex flex-col rounded-xl border border-[#c8b393]/45 bg-[#2c221a]/62 hover:bg-[#2c221a]/76 backdrop-blur-[3px] text-[#fbf6ec] shadow-xl transition-colors overflow-hidden`}
+            >
+              <div className="flex items-center justify-between gap-1.5 px-2.5 py-1.5 border-b border-white/15">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-[#fbf6ec]">
+                  <Layers className="w-3.5 h-3.5 text-[#fcd34d]" />
+                  Danh sách lớp
+                  <span className="text-[10px] font-semibold text-[#e5d8c3]/80 tabular-nums">
+                    ({totalLayers})
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowLayersPanel(false)}
+                  className="rounded-md p-0.5 text-[#e5d8c3]/80 hover:bg-white/15 hover:text-white cursor-pointer"
+                  title="Đóng danh sách lớp"
+                  aria-label="Đóng danh sách lớp"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <div className="px-2.5 py-1 text-[10px] text-[#e5d8c3]/80 border-b border-white/10">
+                Trên cùng ở phía trước · Kéo thả hoặc bấm mũi tên
+              </div>
+              <div className="flex-1 overflow-y-auto p-1 flex flex-col gap-0.5 [scrollbar-color:rgba(229,216,195,0.45)_transparent] [scrollbar-width:thin]">
+                {[...layerEntries].reverse().map((entry, revIdx) => {
+                  const origIdx = totalLayers - 1 - revIdx;
+                  const isRowSelected = selectedLayerKey === entry.key;
+                  const isDragOver = dragOverLayerKey === entry.key && dragLayerKey !== entry.key;
+                  const dragFromIdx = dragLayerKey
+                    ? layerEntries.findIndex((e) => e.key === dragLayerKey)
+                    : -1;
+                  const dropAbove = dragFromIdx >= 0 && dragFromIdx < origIdx;
+
+                  return (
+                    <div
+                      key={entry.key}
+                      draggable={!entry.locked}
+                      onDragStart={(e) => {
+                        if (entry.locked) {
+                          e.preventDefault();
+                          return;
+                        }
+                        setDragLayerKey(entry.key);
+                        e.dataTransfer.effectAllowed = 'move';
+                        e.dataTransfer.setData('text/plain', entry.key);
+                      }}
+                      onDragOver={(e) => {
+                        if (!dragLayerKey || dragLayerKey === entry.key) return;
+                        e.preventDefault();
+                        e.dataTransfer.dropEffect = 'move';
+                        setDragOverLayerKey(entry.key);
+                      }}
+                      onDragLeave={() => {
+                        setDragOverLayerKey((cur) => (cur === entry.key ? null : cur));
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        if (dragLayerKey && dragLayerKey !== entry.key) {
+                          const from = layerEntries.findIndex((item) => item.key === dragLayerKey);
+                          if (from >= 0) applyLayerMove(from, origIdx);
+                        }
+                        setDragLayerKey(null);
+                        setDragOverLayerKey(null);
+                      }}
+                      onDragEnd={() => {
+                        setDragLayerKey(null);
+                        setDragOverLayerKey(null);
+                      }}
+                      onClick={() => setSelected(entry.target)}
+                      className={`group flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-[11px] select-none transition-colors ${
+                        entry.locked ? 'cursor-pointer' : 'cursor-pointer'
+                      } ${
+                        isRowSelected
+                          ? entry.locked
+                            ? 'bg-[#92400e]/68 ring-1 ring-[#fbbf24]/80'
+                            : 'bg-[#5d4677]/82 ring-1 ring-[#d8b4fe]/75'
+                          : 'hover:bg-white/12'
+                      } ${dragLayerKey === entry.key ? 'opacity-45' : ''} ${
+                        isDragOver
+                          ? dropAbove
+                            ? 'border-t-2 border-[#fbbf24]'
+                            : 'border-b-2 border-[#fbbf24]'
+                          : ''
+                      }`}
+                      title={
+                        entry.locked
+                          ? `${entry.label} (Lớp ${origIdx + 1}/${totalLayers} · Đã khóa)`
+                          : `${entry.label} (Lớp ${origIdx + 1}/${totalLayers}) — Nhấn để chọn, kéo để đổi lớp`
+                      }
+                    >
+                      <GripVertical
+                        className={`w-3 h-3 shrink-0 ${
+                          entry.locked
+                            ? 'text-white/15'
+                            : 'text-white/40 group-hover:text-white/75 cursor-grab active:cursor-grabbing'
+                        }`}
+                      />
+                      <div className="w-7 h-7 shrink-0 rounded-md bg-white/12 border border-white/15 flex items-center justify-center overflow-hidden p-0.5">
+                        {entry.thumb.kind === 'img' ? (
+                          <img
+                            src={entry.thumb.src}
+                            alt={entry.label}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-contain"
+                            draggable={false}
+                          />
+                        ) : (
+                          (() => {
+                            const d = getPotionDisplay(entry.thumb.potion);
+                            return (
+                              <PotionBottleSVG
+                                vial={entry.thumb.potion.vial}
+                                liquidColor={d.liquidColor}
+                                highlightColor={d.liquidHighlight}
+                                quality={entry.thumb.potion.quality}
+                                size={22}
+                              />
+                            );
+                          })()
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1 leading-tight">
+                        <div className="truncate font-medium text-[#fbf6ec]">{entry.label}</div>
+                        <div className="text-[9px] text-[#e5d8c3]/75 tabular-nums flex items-center gap-1">
+                          <span>Lớp {origIdx + 1}</span>
+                          {entry.locked && <span className="text-[#fcd34d] font-semibold">· Khóa</span>}
+                        </div>
+                      </div>
+                      <div
+                        className="shrink-0 flex items-center gap-0.5"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <button
+                          type="button"
+                          disabled={entry.locked || origIdx >= totalLayers - 1}
+                          onClick={() => applyLayerMove(origIdx, origIdx + 1)}
+                          className="rounded p-0.5 text-[#fbf6ec]/85 hover:bg-white/20 disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer"
+                          title="Đưa lên 1 lớp"
+                          aria-label={`Đưa ${entry.label} lên 1 lớp`}
+                        >
+                          <ChevronUp className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={entry.locked || origIdx <= 0}
+                          onClick={() => applyLayerMove(origIdx, origIdx - 1)}
+                          className="rounded p-0.5 text-[#fbf6ec]/85 hover:bg-white/20 disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer"
+                          title="Đưa xuống 1 lớp"
+                          aria-label={`Đưa ${entry.label} xuống 1 lớp`}
+                        >
+                          <ChevronDown className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setTargetLocked(entry.target, !entry.locked, false)}
+                          className={`rounded p-0.5 cursor-pointer transition-colors ${
+                            entry.locked
+                              ? 'text-[#fbbf24] hover:bg-[#b45309]/70 hover:text-white'
+                              : 'text-white/45 hover:bg-white/15 hover:text-white'
+                          }`}
+                          title={entry.locked ? 'Mở khóa vị trí' : 'Khóa vị trí'}
+                          aria-label={entry.locked ? `Mở khóa ${entry.label}` : `Khóa ${entry.label}`}
+                        >
+                          {entry.locked ? (
+                            <Lock className="w-3 h-3" />
+                          ) : (
+                            <Unlock className="w-3 h-3" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </aside>
+          )}
 
           {/* Collapsible Bottom Owned Inventory & Potions Tray */}
           <div className="absolute inset-x-0 bottom-3 z-[9000] px-3 sm:px-6 pointer-events-none">
