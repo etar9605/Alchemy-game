@@ -138,7 +138,16 @@ const html = `<!DOCTYPE html>
   section.npc h2 { margin:0 0 2px; font-size:20px; }
   section.npc .role { color:var(--muted); margin-bottom:8px; }
   h3 { font-size:14px; margin:16px 0 6px; color:#7c5c3c; text-transform:uppercase; letter-spacing:.03em; }
-  .line { display:grid; grid-template-columns:150px 1fr; gap:10px; padding:4px 0; border-top:1px dashed #efe5d5; }
+  .line { position:relative; display:grid; grid-template-columns:150px 1fr auto; gap:10px; padding:4px 0; border-top:1px dashed #efe5d5; }
+  .tools { display:flex; gap:4px; align-items:flex-start; opacity:0; transition:opacity .15s; }
+  .line:hover .tools, .line:focus-within .tools { opacity:1; }
+  .tools button { padding:2px 8px; font-size:12px; border-radius:6px; }
+  .tools .del { color:#b91c1c; border-color:#fecaca; }
+  .line.added { background:#f0fdf4; border-radius:6px; }
+  .line.added .who select { font:inherit; font-size:13px; font-weight:600; color:inherit; border:1px solid #bbf7d0; border-radius:6px; background:#fff; padding:1px 2px; max-width:140px; }
+  .badge { display:inline-block; margin-left:4px; padding:0 5px; border-radius:4px; background:#16a34a; color:#fff; font-size:10px; font-weight:700; vertical-align:middle; }
+  .orphan h3 { color:#b91c1c; }
+  @media (hover:none) { .tools { opacity:1; } }
   .who { font-weight:600; font-size:13px; padding-top:3px; color:var(--npc); }
   .line.mc .who { color:var(--mc); }
   .line.narr .who { color:var(--muted); font-style:italic; }
@@ -149,7 +158,7 @@ const html = `<!DOCTYPE html>
   .line.edited .who::after { content:" ✎"; color:#b45309; }
   .hint { color:var(--muted); font-size:13px; margin:0 0 10px; }
   code { background:#fff; padding:0 4px; border-radius:4px; }
-  @media (max-width:760px) { .wrap { grid-template-columns:1fr; } nav { display:none; } .line { grid-template-columns:1fr; gap:0; } }
+  @media (max-width:760px) { .wrap { grid-template-columns:1fr; } nav { display:none; } .line { grid-template-columns:1fr; gap:0; } .tools { opacity:1; } }
 </style>
 </head>
 <body>
@@ -162,7 +171,7 @@ const html = `<!DOCTYPE html>
 <div class="wrap">
   <nav id="nav"></nav>
   <main>
-    <p class="hint">Bấm vào câu thoại để sửa. Chỉnh sửa tự lưu trong trình duyệt này, tải lại trang không mất.
+    <p class="hint">Bấm vào câu thoại để sửa. Rê chuột lên một dòng rồi bấm <b>+ Thêm dòng</b> để viết thêm lượt thoại ngay sau dòng đó, chọn người nói (MC, NPC hoặc Dẫn truyện); dòng thêm có nhãn <span class="badge">MỚI</span> và xoá được. Mọi thay đổi tự lưu trong trình duyệt này, tải lại trang không mất.
     Các mã như <code>{ban}</code>, <code>{ta}</code>, <code>{xung}</code>, <code>{goi}</code>, <code>{ạ}</code>, <code>{nữ|nam}</code> là cách xưng hô game tự thay theo giới tính nhân vật chính, nên giữ nguyên.
     Thứ tự NPC theo danh sách dân làng của game (game cho khách ghé ngẫu nhiên); người cực hiếm gặp để cuối. Tổng ${total} dòng.</p>
     <div id="content"></div>
@@ -171,33 +180,138 @@ const html = `<!DOCTYPE html>
 <script>
 const DATA = ${data};
 const KEY = 'cot-truyen-edits-v1';
+const KEY_ADDED = 'cot-truyen-added-v1';
 // Opened straight from disk this still works in Chrome, Edge and Firefox; if a browser blocks
 // storage, editing and download keep working and the header says edits won't survive a reload.
 let canSave = true;
-let edits = {};
-try { edits = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { edits = {}; canSave = false; }
-function saveEdits() {
-  try { localStorage.setItem(KEY, JSON.stringify(edits)); } catch { canSave = false; renderNav(); }
-}
+function load(key) { try { return JSON.parse(localStorage.getItem(key) || '{}'); } catch { canSave = false; return {}; } }
+function store(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch { canSave = false; } }
+let edits = load(KEY);
+// New lines, keyed by the id of the original line they follow (ids survive rebuilding the page).
+let added = load(KEY_ADDED);
+function saveEdits() { store(KEY, edits); renderNav(); }
+function saveAdded() { store(KEY_ADDED, added); renderNav(); }
+
 const original = {};
+const known = new Set();
 const content = document.getElementById('content');
 const nav = document.getElementById('nav');
+const WHO_LABEL = { mc: 'MC', narr: 'Dẫn truyện' };
 
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
-
+function addedCount(prefix) {
+  let n = 0;
+  for (const [a, list] of Object.entries(added)) if (!prefix || a.startsWith(prefix)) n += list.length;
+  return n;
+}
 function countEdited(sec) { let n = 0; for (const g of sec.groups) for (const l of g.lines) if (l.id in edits) n++; return n; }
 
 function renderNav() {
   nav.innerHTML = '';
   for (const sec of DATA) {
     const a = el('a'); a.href = '#npc-' + sec.npcId; a.textContent = sec.name;
-    const n = countEdited(sec); if (n) { const s = el('span', 'n', ' · ' + n + ' sửa'); a.appendChild(s); }
+    const e = countEdited(sec), n = addedCount(sec.npcId + '.');
+    const parts = []; if (e) parts.push(e + ' sửa'); if (n) parts.push(n + ' mới');
+    if (parts.length) a.appendChild(el('span', 'n', ' · ' + parts.join(', ')));
     nav.appendChild(a);
   }
-  const all = Object.keys(edits).length;
+  const e = Object.keys(edits).length, n = addedCount();
+  const parts = []; if (e) parts.push(e + ' dòng đã sửa'); if (n) parts.push(n + ' dòng mới');
   document.getElementById('stat').textContent =
-    (all ? all + ' dòng đã sửa' : 'Chưa sửa dòng nào') +
+    (parts.length ? parts.join(' · ') : 'Chưa sửa dòng nào') +
     (canSave ? '' : ' · Trình duyệt chặn lưu: nhớ bấm Tải bản đã sửa trước khi đóng');
+}
+
+function newId() { return 'new-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+
+// Insert a blank line after position index in the list following anchor (-1 = right after the original line).
+function addLine(anchor, index, who, rerender) {
+  const list = added[anchor] || (added[anchor] = []);
+  const item = { id: newId(), who, text: '' };
+  list.splice(index + 1, 0, item);
+  saveAdded();
+  rerender();
+  const t = content.querySelector('[data-id="' + item.id + '"]');
+  if (t) t.focus();
+}
+
+function toolButton(label, title, cls, onClick) {
+  const b = el('button', cls, label); b.type = 'button'; b.title = title;
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+function originalRow(l, sec, anchorWho, rerender) {
+  original[l.id] = l.text;
+  known.add(l.id);
+  const row = el('div', 'line ' + l.who);
+  row.appendChild(el('div', 'who', l.speaker));
+  const t = el('div', 'text', l.id in edits ? edits[l.id] : l.text);
+  t.contentEditable = 'plaintext-only';
+  t.spellcheck = false;
+  t.dataset.id = l.id;
+  if (l.id in edits) row.classList.add('edited');
+  t.addEventListener('input', () => {
+    const v = t.textContent;
+    if (v === original[l.id]) delete edits[l.id]; else edits[l.id] = v;
+    row.classList.toggle('edited', l.id in edits);
+    saveEdits();
+  });
+  row.appendChild(t);
+  const tools = el('div', 'tools');
+  // A reply usually comes from the other side, so suggest the opposite speaker.
+  tools.appendChild(toolButton('+ Thêm dòng', 'Thêm một lượt thoại ngay sau dòng này', '', () =>
+    addLine(l.id, -1, l.who === 'mc' ? 'npc' : 'mc', rerender)));
+  row.appendChild(tools);
+  return row;
+}
+
+function addedRow(anchor, item, idx, sec, rerender) {
+  const row = el('div', 'line added ' + item.who);
+  const who = el('div', 'who');
+  const sel = el('select');
+  for (const [v, label] of [['mc', 'MC'], ['npc', sec.name], ['narr', 'Dẫn truyện']]) {
+    const o = el('option', null, label); o.value = v; if (v === item.who) o.selected = true; sel.appendChild(o);
+  }
+  sel.title = 'Chọn người nói';
+  sel.addEventListener('change', () => {
+    item.who = sel.value;
+    row.className = 'line added ' + item.who;
+    saveAdded();
+  });
+  who.appendChild(sel);
+  who.appendChild(el('span', 'badge', 'MỚI'));
+  row.appendChild(who);
+  const t = el('div', 'text', item.text);
+  t.contentEditable = 'plaintext-only';
+  t.spellcheck = false;
+  t.dataset.id = item.id;
+  t.dataset.placeholder = 'Viết lời thoại…';
+  t.addEventListener('input', () => { item.text = t.textContent; saveAdded(); });
+  row.appendChild(t);
+  const tools = el('div', 'tools');
+  tools.appendChild(toolButton('+ Thêm dòng', 'Thêm một lượt thoại ngay sau dòng này', '', () =>
+    addLine(anchor, idx, item.who === 'mc' ? 'npc' : 'mc', rerender)));
+  tools.appendChild(toolButton('✕', 'Xoá dòng mới này', 'del', () => {
+    if (item.text.trim() && !confirm('Xoá dòng mới này?')) return;
+    const list = added[anchor];
+    list.splice(list.indexOf(item), 1);
+    if (!list.length) delete added[anchor];
+    saveAdded();
+    rerender();
+  }));
+  row.appendChild(tools);
+  return row;
+}
+
+function renderGroup(box, sec, g) {
+  const rerender = () => renderGroup(box, sec, g);
+  box.innerHTML = '';
+  box.appendChild(el('h3', null, g.title));
+  for (const l of g.lines) {
+    box.appendChild(originalRow(l, sec, l.who, rerender));
+    (added[l.id] || []).forEach((item, idx) => box.appendChild(addedRow(l.id, item, idx, sec, rerender)));
+  }
 }
 
 for (const sec of DATA) {
@@ -205,46 +319,65 @@ for (const sec of DATA) {
   s.appendChild(el('h2', null, sec.name));
   s.appendChild(el('div', 'role', sec.role));
   for (const g of sec.groups) {
-    s.appendChild(el('h3', null, g.title));
-    for (const l of g.lines) {
-      original[l.id] = l.text;
-      const row = el('div', 'line ' + l.who);
-      row.appendChild(el('div', 'who', l.speaker));
-      const t = el('div', 'text', l.id in edits ? edits[l.id] : l.text);
-      t.contentEditable = 'plaintext-only';
-      t.spellcheck = false;
-      t.dataset.id = l.id;
-      if (l.id in edits) row.classList.add('edited');
-      t.addEventListener('input', () => {
-        const v = t.textContent;
-        if (v === original[l.id]) delete edits[l.id]; else edits[l.id] = v;
-        row.classList.toggle('edited', l.id in edits);
-        saveEdits();
-        renderNav();
-      });
-      row.appendChild(t);
-      s.appendChild(row);
-    }
+    const box = el('div');
+    renderGroup(box, sec, g);
+    s.appendChild(box);
   }
   content.appendChild(s);
 }
+
+// Lines added after a line that no longer exists in the game (after rebuilding): keep them visible.
+function renderOrphans() {
+  document.querySelectorAll('.orphan').forEach((n) => n.remove());
+  for (const sec of DATA) {
+    const anchors = Object.keys(added).filter((a) => a.startsWith(sec.npcId + '.') && !known.has(a));
+    if (!anchors.length) continue;
+    const box = el('div', 'orphan');
+    const draw = () => {
+      box.innerHTML = '';
+      box.appendChild(el('h3', null, 'Dòng mới mất vị trí cũ (câu gốc đã đổi trong game)'));
+      for (const a of anchors) (added[a] || []).forEach((item, idx) => box.appendChild(addedRow(a, item, idx, sec, draw)));
+    };
+    draw();
+    document.getElementById('npc-' + sec.npcId).appendChild(box);
+  }
+}
+renderOrphans();
 renderNav();
 
+const placeholderStyle = document.createElement('style');
+placeholderStyle.textContent = '.text:empty::before{content:attr(data-placeholder);color:#a8a29e;}';
+document.head.appendChild(placeholderStyle);
+
+function speakerOf(item, sec) { return item.who === 'npc' ? sec.name : WHO_LABEL[item.who]; }
+
 document.getElementById('download').addEventListener('click', () => {
-  // Every line keeps its id (where it lives in the game data) so edits can be merged back later.
+  // Every original line keeps its id (where it lives in the game data); new lines sit in their
+  // place in the conversation with "added": true and "after": the original line they follow.
   const out = {
     exportedAt: new Date().toISOString(),
     editedCount: Object.keys(edits).length,
+    addedCount: addedCount(),
     npcs: DATA.map((sec) => ({
       npcId: sec.npcId, name: sec.name,
       groups: sec.groups.map((g) => ({
         title: g.title,
-        lines: g.lines.map((l) => ({
-          id: l.id, speaker: l.speaker,
-          text: l.id in edits ? edits[l.id] : l.text,
-          ...(l.id in edits ? { original: l.text, edited: true } : {}),
-        })),
+        lines: g.lines.flatMap((l) => [
+          {
+            id: l.id, speaker: l.speaker,
+            text: l.id in edits ? edits[l.id] : l.text,
+            ...(l.id in edits ? { original: l.text, edited: true } : {}),
+          },
+          ...(added[l.id] || []).map((item) => ({
+            id: item.id, speaker: speakerOf(item, sec), who: item.who, text: item.text, added: true, after: l.id,
+          })),
+        ]),
       })),
+      orphanAdded: Object.keys(added)
+        .filter((a) => a.startsWith(sec.npcId + '.') && !known.has(a))
+        .flatMap((a) => added[a].map((item) => ({
+          id: item.id, speaker: speakerOf(item, sec), who: item.who, text: item.text, added: true, after: a,
+        }))),
     })),
   };
   const blob = new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' });
@@ -256,10 +389,11 @@ document.getElementById('download').addEventListener('click', () => {
 });
 
 document.getElementById('reset').addEventListener('click', () => {
-  if (!Object.keys(edits).length) return;
-  if (!confirm('Xoá toàn bộ ' + Object.keys(edits).length + ' chỉnh sửa và trả về câu thoại gốc?')) return;
-  edits = {};
-  try { localStorage.removeItem(KEY); } catch {}
+  const e = Object.keys(edits).length, n = addedCount();
+  if (!e && !n) return;
+  if (!confirm('Xoá ' + e + ' chỉnh sửa và ' + n + ' dòng mới, trả về câu thoại gốc?')) return;
+  edits = {}; added = {};
+  try { localStorage.removeItem(KEY); localStorage.removeItem(KEY_ADDED); } catch {}
   location.reload();
 });
 </script>
@@ -267,5 +401,8 @@ document.getElementById('reset').addEventListener('click', () => {
 </html>
 `;
 
-writeFileSync(new URL('../public/cot-truyen.html', import.meta.url), html, 'utf8');
-console.log(`public/cot-truyen.html: ${sections.length} NPC, ${total} dòng`);
+// Served by the dev server from public/, and kept as a stand-alone copy next to the game folder.
+for (const out of ['../public/cot-truyen.html', '../../cot-truyen.html']) {
+  writeFileSync(new URL(out, import.meta.url), html, 'utf8');
+}
+console.log(`cot-truyen.html: ${sections.length} NPC, ${total} dòng`);
