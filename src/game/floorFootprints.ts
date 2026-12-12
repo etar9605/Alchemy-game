@@ -336,14 +336,15 @@ export const BED_SLEEP_LAYOUT: Record<string, BedSleepLayout> = {
   // wood_bed (634x640): symmetric front-facing bed, pillow centered (~49%, 25.5%), footboard top ~71.2%
   // Two poses per gender: on the back, or curled on the side. The MC turns over between them while asleep.
   // Every pose puts the head in the middle of the pillow and keeps the feet on the mattress top (above ~60%).
+  // On-the-back poses are not rotated here: the bed is symmetric, and a tilt makes the blanket look crooked.
   wood_bed: {
     poses: {
       female: [
-        { style: 'straight', topPct: 20.5, leftPct: 48.0, heightPct: 39.2, rotateDeg: -19.1, flipWithBed: true, clipBottomPct: 71.2 },
+        { style: 'straight', topPct: 19.2, leftPct: 43.2, heightPct: 41.4, rotateDeg: 0, flipWithBed: true, clipBottomPct: 71.2 },
         { style: 'side', topPct: 21.8, leftPct: 39.5, heightPct: 38.6, rotateDeg: -4.0, flipWithBed: true, clipBottomPct: 71.2 },
       ],
       male: [
-        { style: 'straight', topPct: 19.7, leftPct: 45.7, heightPct: 40.9, rotateDeg: -15.4, flipWithBed: true, clipBottomPct: 71.2 },
+        { style: 'straight', topPct: 18.2, leftPct: 41.8, heightPct: 42.5, rotateDeg: 0, flipWithBed: true, clipBottomPct: 71.2 },
         { style: 'side', topPct: 20.4, leftPct: 39.4, heightPct: 40.0, rotateDeg: -4.0, flipWithBed: true, clipBottomPct: 71.2 },
       ],
     },
