@@ -11,13 +11,10 @@ import {
   Heart,
   LogOut,
   MessageCircle,
-  Moon,
-  Move,
   ScrollText,
   ShoppingBag,
   Sparkles,
   Store,
-  Sunrise,
   UserCheck,
   UserPlus,
   Users,
@@ -251,9 +248,7 @@ interface VisualNovelStageProps {
   onGoToVendorShop?: (npcId: NpcId) => void;
   onSelectScene: (scene: SceneId) => void;
   onSelectNpc: (npcId: NpcId) => void;
-  onInviteNextCustomer: () => void;
   shopClosed?: boolean;
-  onReopenShop?: () => void;
   onNpcLeaveScene: (npcId: NpcId, leaveScene: SceneId, toastNote?: string) => void;
   onHarvestSpot: (spotId: string) => void;
   onHarvestDecorSpot?: (spotId: string) => void;
@@ -264,16 +259,13 @@ interface VisualNovelStageProps {
   onAdvanceStory: (npcId: NpcId) => void;
   onOpenGuildHouse?: (focusQuestId?: GuildQuestId, initialTab?: 'mine' | 'village') => void;
   onCheckContractStatus?: (questId: GuildQuestId) => { accepted: boolean; message: string };
-  clockText: string;
   isNightClosed: boolean;
   playerRestState?: PlayerRestState;
-  bedtimeText?: string;
   activeNightEmergency: ActiveNightEmergency | null;
   onAdvanceEmergencyStory: () => void;
   onSkipToEmergencyDelivery?: () => void;
   onResolveEmergencyWithPotion: (potionUid: string, declineGold?: boolean) => void;
   onResolveEmergencyFirstAid: () => void;
-  onRestUntilMorning: () => void;
 }
 
 export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
@@ -312,9 +304,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
   onGoToVendorShop,
   onSelectScene,
   onSelectNpc,
-  onInviteNextCustomer,
   shopClosed = false,
-  onReopenShop,
   onNpcLeaveScene,
   onHarvestSpot,
   onHarvestDecorSpot,
@@ -325,16 +315,13 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
   onAdvanceStory,
   onOpenGuildHouse,
   onCheckContractStatus,
-  clockText,
   isNightClosed,
   playerRestState = 'awake',
-  bedtimeText = '00:00',
   activeNightEmergency,
   onAdvanceEmergencyStory,
   onSkipToEmergencyDelivery,
   onResolveEmergencyWithPotion,
   onResolveEmergencyFirstAid,
-  onRestUntilMorning,
 }) => {
   const [vnMode, setVnMode] = useState<'greeting' | 'story' | 'reply'>('greeting');
   const [storyLineIdx, setStoryLineIdx] = useState(0);
@@ -770,26 +757,25 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
       : Math.min((dialogueBoxRight + stageSize.w) / 2, stageSize.w - gatherPortraitW / 2 - 8);
   const gatherStandAboveH = Math.min(bigCharH, roomAboveDialogue);
 
+  const isShopIdleOrResting =
+    scene === 'shop' &&
+    !isEmergencyActiveInShop &&
+    (isNightClosed || shopClosed || !npc || hasCompletedShopVisit);
+
   const collapsedSummaryTitle =
     isEmergencyActiveInShop && emergencyDef
       ? `Khẩn cấp đêm khuya · ${NPCS[emergencyDef.npcId].name}`
-      : scene === 'shop' && isNightClosed
-        ? `Tiệm Thuốc Rừng Sương (Nghỉ đêm · ${clockText})`
-        : scene === 'shop' && shopClosed
-          ? 'Tiệm Thuốc Rừng Sương (Đóng cửa nghỉ ngơi)'
-          : scene === 'shop' && (!npc || hasCompletedShopVisit)
-            ? 'Tiệm Thuốc Rừng Sương (Yên tĩnh)'
-            : scene === 'plaza' && !npc
-              ? 'Quảng Trường Làng Sương (Yên tĩnh)'
-              : scene === 'guild' && !npc
-                ? 'Hội Mạo Hiểm Giả Làng Sương (Yên tĩnh)'
-                : (scene === 'shop' || scene === 'plaza' || scene === 'guild') && npc
-                  ? (currentLine ? currentLine.speaker : npc.name)
-                  : activeGatheringMeta
-                    ? `${activeGatheringMeta.name} (${availableCount}/${sceneSpots.length} nguyên liệu${
-                        sceneDecorSpots.length > 0 ? ` · ${availableDecorCount} đồ trang trí` : ''
-                      })`
-                    : 'Rừng Sương';
+      : scene === 'plaza' && !npc
+        ? 'Quảng Trường Làng Sương (Yên tĩnh)'
+        : scene === 'guild' && !npc
+          ? 'Hội Mạo Hiểm Giả Làng Sương (Yên tĩnh)'
+          : (scene === 'shop' || scene === 'plaza' || scene === 'guild') && npc
+            ? (currentLine ? currentLine.speaker : npc.name)
+            : activeGatheringMeta
+              ? `${activeGatheringMeta.name} (${availableCount}/${sceneSpots.length} nguyên liệu${
+                  sceneDecorSpots.length > 0 ? ` · ${availableDecorCount} đồ trang trí` : ''
+                })`
+              : 'Rừng Sương';
 
   const displayedSpeech = currentLine
     ? say(currentLine.text)
@@ -1250,7 +1236,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                 }
                 return null;
               })()}
-            {isDialogueCollapsed ? (
+            {isShopIdleOrResting ? null : isDialogueCollapsed ? (
               <div className="flex items-center justify-between gap-3 rounded-xl border border-[#7c5c3c] bg-[#fbf6ec]/80 backdrop-blur-[2px] px-3.5 py-2 text-[#2c221a] shadow-lg">
                 <span className="text-xs font-semibold truncate">{collapsedSummaryTitle}</span>
                 <button
@@ -1419,206 +1405,6 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                     </div>
                   </div>
                 )}
-              </div>
-            ) : scene === 'shop' && isNightClosed ? (
-              /* Night Rest Hours (19:00 – 07:00): regular customers do not visit */
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#8e7aa8] bg-[#fbf6ec]/88 backdrop-blur-[2px] px-4 py-2.5 text-[#2c221a] shadow-xl">
-                <div className="flex items-start gap-2.5 text-xs sm:text-sm text-[#4a3b5c] flex-1 min-w-[220px]">
-                  <Moon className="w-4 h-4 text-[#5d4677] shrink-0 mt-0.5" />
-                  <div>
-                    {(() => {
-                      const hasBed = shopDecor.some((it) =>
-                        it.decorId === 'wood_bed' ||
-                        it.decorId === 'wood_bed_front' ||
-                        it.decorId === 'wood_bed_angled',
-                      );
-                      const hasRack = shopDecor.some((it) => it.decorId === 'coat_rack');
-                      const clothesSpotText = hasRack
-                        ? 'đã treo gọn trên giá treo áo'
-                        : 'đã gấp gọn đặt trên bàn ghế';
-                      if (playerRestState === 'sleeping') {
-                        return hasBed ? (
-                          <>
-                            <span className="font-bold text-[#2c221a]">
-                              Đang ngủ say trên giường gỗ ({clockText} · {bedtimeText} – 07:00).
-                            </span>{' '}
-                            Mũ phù thủy và áo choàng {clothesSpotText} — tiệm sẽ mở cửa đón khách lại lúc 07:00, trừ phi có việc khẩn cấp gọi dậy ban đêm.
-                          </>
-                        ) : (
-                          <>
-                            <span className="font-bold text-[#2c221a]">
-                              Đang ngủ tạm trên ghế ({clockText} · {bedtimeText} – 07:00).
-                            </span>{' '}
-                            Chưa đặt giường trong tiệm nên chủ tiệm vẫn mặc nguyên áo choàng và đội mũ ngủ tạm — tiệm mở cửa lại lúc 07:00.
-                          </>
-                        );
-                      }
-                      if (playerRestState === 'sleepy_undressed') {
-                        return hasBed ? (
-                          <>
-                            <span className="font-bold text-[#2c221a]">
-                              Chuẩn bị đi ngủ ({clockText} · giờ ngủ đêm nay {bedtimeText}).
-                            </span>{' '}
-                            Chủ tiệm đã cởi mũ, áo choàng {clothesSpotText} và sắp lên giường nghỉ ngơi.
-                          </>
-                        ) : (
-                          <>
-                            <span className="font-bold text-[#2c221a]">
-                              Đã khuya rồi ({clockText} · giờ nghỉ đêm nay {bedtimeText}).
-                            </span>{' '}
-                            Chưa đặt giường trong tiệm nên chủ tiệm vẫn giữ nguyên mũ và áo choàng, lát nữa sẽ ngả lưng trên ghế.
-                          </>
-                        );
-                      }
-                      if (playerRestState === 'sleepy_cloak') {
-                        return (
-                          <>
-                            <span className="font-bold text-[#2c221a]">
-                              Đã khuya rồi ({clockText} · sau 22:00).
-                            </span>{' '}
-                            {hasBed
-                              ? `Chủ tiệm bắt đầu buồn ngủ, lát nữa sẽ cởi áo choàng và lên giường ngủ lúc ${bedtimeText}.`
-                              : `Chủ tiệm bắt đầu buồn ngủ, lát nữa sẽ nghỉ tạm trên ghế lúc ${bedtimeText}.`}
-                          </>
-                        );
-                      }
-                      return null;
-                    })() || (
-                      <>
-                        <span className="font-bold text-[#2c221a]">
-                          Giờ nghỉ đêm ({clockText} · 19:00 – 07:00).
-                        </span>{' '}
-                        Tiệm đã đóng cửa đón khách thường — dân làng sẽ ghé lại từ 07:00 sáng mai, trừ phi có tình huống khẩn cấp ban đêm.
-                      </>
-                    )}
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={onRestUntilMorning}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#5d4677] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#4a3761] transition-colors cursor-pointer whitespace-nowrap"
-                  >
-                    <Sunrise className="w-3.5 h-3.5" />
-                    Nghỉ đến 07:00 sáng
-                  </button>
-                  <button
-                    type="button"
-                    onClick={onOpenBrew}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#bfa98a] bg-white px-3 py-1.5 text-xs font-semibold text-[#2c221a] hover:bg-[#f3ead8] transition-colors cursor-pointer whitespace-nowrap"
-                  >
-                    <Flame className="w-3.5 h-3.5" />
-                    Pha Thuốc
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onToggleDecorateShop(true)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#bfa98a] bg-white px-3 py-1.5 text-xs font-semibold text-[#2c221a] hover:bg-[#f3ead8] transition-colors cursor-pointer whitespace-nowrap"
-                  >
-                    <Move className="w-3.5 h-3.5" />
-                    Sắp Xếp Tiệm
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setIsDialogueCollapsed(true)}
-                    className="rounded-lg border border-[#dfd1ba] bg-[#f3ead8] p-1.5 text-[#5c4938] hover:bg-[#e5d8c3] cursor-pointer"
-                    title="Thu gọn"
-                    aria-label="Thu gọn"
-                  >
-                    <ChevronDown className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-            ) : scene === 'shop' && shopClosed ? (
-              /* Closed for the day: the keeper rests, no customers come in */
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#7c5c3c] bg-[#fbf6ec]/80 backdrop-blur-[2px] px-4 py-2.5 text-[#2c221a] shadow-xl">
-                <div className="text-xs sm:text-sm text-[#5c4938] flex-1 min-w-[200px]">
-                  <span className="font-semibold text-[#2c221a]">Tiệm đang đóng cửa nghỉ ngơi.</span>{' '}
-                  Không có khách ghé, thời gian trong ngày trôi chậm lại.
-                </div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={onReopenShop}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#5d4677] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#4a3761] transition-colors cursor-pointer whitespace-nowrap"
-                  >
-                    <Store className="w-3.5 h-3.5" />
-                    Mở Cửa Tiệm
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setIsDialogueCollapsed(true)}
-                    className="rounded-lg border border-[#dfd1ba] bg-[#f3ead8] p-1.5 text-[#5c4938] hover:bg-[#e5d8c3] cursor-pointer"
-                    title="Thu gọn"
-                    aria-label="Thu gọn"
-                  >
-                    <ChevronDown className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-            ) : scene === 'shop' && (!npc || hasCompletedShopVisit) ? (
-              /* Quiet Shop Bar */
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#7c5c3c] bg-[#fbf6ec]/80 backdrop-blur-[2px] px-4 py-2.5 text-[#2c221a] shadow-xl">
-                <div className="text-xs sm:text-sm text-[#5c4938] flex-1 min-w-[200px]">
-                  {remainingShopCustomers.length > 0
-                    ? `Vị khách vừa rời tiệm. Còn ${remainingShopCustomers.length} dân làng đang chờ ghé thăm hôm nay.`
-                    : dailyShopVisitors.length === 0
-                      ? 'Hôm nay tiệm khá yên tĩnh, chưa có khách ghé mua thuốc. Bạn có thể pha chế, sắp xếp tiệm hoặc ra Làng gặp dân làng thu nguyên liệu!'
-                      : 'Khách ghé tiệm hôm nay đã ra về hết. Bạn có thể pha chế, trang trí tiệm hoặc ghé Quảng Trường Làng mua nguyên liệu!'}
-                </div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {remainingShopCustomers.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={onInviteNextCustomer}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#5d4677] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#4a3761] transition-colors cursor-pointer whitespace-nowrap"
-                    >
-                      <UserPlus className="w-3.5 h-3.5" />
-                      Mời Khách Tiếp
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => onSelectScene('plaza')}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#bfa98a] bg-white px-3 py-1.5 text-xs font-semibold text-[#2c221a] hover:bg-[#f3ead8] transition-colors cursor-pointer whitespace-nowrap"
-                  >
-                    <Store className="w-3.5 h-3.5" />
-                    Ra Làng Sương
-                  </button>
-                  <button
-                    type="button"
-                    onClick={onOpenBrew}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#bfa98a] bg-white px-3 py-1.5 text-xs font-semibold text-[#2c221a] hover:bg-[#f3ead8] transition-colors cursor-pointer whitespace-nowrap"
-                  >
-                    <Flame className="w-3.5 h-3.5" />
-                    Pha Thuốc
-                  </button>
-                  {onOpenGuildHouse &&
-                    GUILD_QUEST_ORDER.some(
-                      (id) =>
-                        guildQuests[id]?.stage === 'encountered' ||
-                        guildQuests[id]?.stage === 'posted' ||
-                        guildQuests[id]?.stage === 'accepted',
-                    ) && (
-                      <button
-                        type="button"
-                        onClick={() => onSelectScene('guild')}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-[#cfc2dd] bg-[#f4effa] px-3 py-1.5 text-xs font-semibold text-[#5d4677] hover:bg-[#e8def5] transition-colors cursor-pointer whitespace-nowrap"
-                      >
-                        <ScrollText className="w-3.5 h-3.5" />
-                        Hội Mạo Hiểm Giả
-                      </button>
-                    )}
-                  <button
-                    type="button"
-                    onClick={() => setIsDialogueCollapsed(true)}
-                    className="rounded-lg border border-[#dfd1ba] bg-[#f3ead8] p-1.5 text-[#5c4938] hover:bg-[#e5d8c3] cursor-pointer"
-                    title="Thu gọn"
-                    aria-label="Thu gọn"
-                  >
-                    <ChevronDown className="w-3.5 h-3.5" />
-                  </button>
-                </div>
               </div>
             ) : (scene === 'plaza' || scene === 'guild') && !npc ? (
               /* Quiet Outdoor Bar after an NPC says goodbye & leaves */

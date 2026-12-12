@@ -894,6 +894,13 @@ export interface ShopDecorDef {
   forageBiomes?: GatheringSceneId[];
 }
 
+export interface CoatRackAccessoryPlacement {
+  xPct: number;
+  yPct: number;
+  scale: number;
+  rotation?: number;
+}
+
 export interface PlacedShopItem {
   uid: string;
   decorId: string;
@@ -905,6 +912,8 @@ export interface PlacedShopItem {
   zOrder?: number;
   floating?: boolean;
   locked?: boolean;
+  coatRackCloak?: CoatRackAccessoryPlacement;
+  coatRackHat?: CoatRackAccessoryPlacement;
 }
 
 export interface ShopEntityPlacement {

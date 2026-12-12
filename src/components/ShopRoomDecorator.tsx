@@ -19,6 +19,7 @@ import {
   RefreshCw,
   RotateCcw,
   RotateCw,
+  Shirt,
   Sparkles,
   Trash2,
   Unlock,
@@ -26,6 +27,7 @@ import {
 } from 'lucide-react';
 import {
   BED_DECOR_IDS,
+  CoatRackAccessoryPlacement,
   DEFAULT_CAULDRON_PLACEMENT,
   DEFAULT_PLAYER_PLACEMENT,
   NPCS,
@@ -130,6 +132,57 @@ const CLOTHES_SURFACE_ANCHORS: Record<
   glass_cabinet: { topPct: 10, leftPct: 50, widthPct: 40 },
   tall_bookcase: { topPct: 9, leftPct: 50, widthPct: 38 },
   wood_crate: { topPct: 20, leftPct: 50, widthPct: 48 },
+};
+
+type CoatRackPart = 'cloak' | 'hat';
+
+const DEFAULT_RACK_ACCESSORY: CoatRackAccessoryPlacement = {
+  xPct: 0,
+  yPct: 0,
+  scale: 1,
+  rotation: 0,
+};
+
+// Tight opaque trim bounds of decor_coat_rack_{cloak,hat}.webp (420x738) inside a square object-contain box (%).
+const COAT_RACK_PART_META: Record<
+  CoatRackPart,
+  {
+    field: 'coatRackCloak' | 'coatRackHat';
+    src: string;
+    alt: string;
+    label: string;
+    left: number;
+    top: number;
+    w: number;
+    h: number;
+    cx: number;
+    cy: number;
+  }
+> = {
+  cloak: {
+    field: 'coatRackCloak',
+    src: '/assets/sprites/decor_coat_rack_cloak.webp',
+    alt: 'Áo choàng sao treo trên giá gỗ',
+    label: 'Áo choàng',
+    left: 41.46,
+    top: 10.16,
+    w: 30.89,
+    h: 74.25,
+    cx: 56.91,
+    cy: 47.29,
+  },
+  hat: {
+    field: 'coatRackHat',
+    src: '/assets/sprites/decor_coat_rack_hat.webp',
+    alt: 'Mũ phù thủy treo trên giá gỗ',
+    label: 'Mũ phù thủy',
+    left: 22.63,
+    top: 0.81,
+    w: 23.17,
+    h: 18.29,
+    cx: 34.21,
+    cy: 9.96,
+  },
 };
 
 type SelectionTarget =
@@ -322,6 +375,19 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
   const [showLayersPanel, setShowLayersPanel] = useState<boolean>(false);
   const [dragLayerKey, setDragLayerKey] = useState<string | null>(null);
   const [dragOverLayerKey, setDragOverLayerKey] = useState<string | null>(null);
+  const [editingRackUid, setEditingRackUid] = useState<string | null>(null);
+  const [activeRackPart, setActiveRackPart] = useState<CoatRackPart>('cloak');
+  const [dragRackPart, setDragRackPart] = useState<{
+    rackUid: string;
+    part: CoatRackPart;
+    startClientX: number;
+    startClientY: number;
+    startXPct: number;
+    startYPct: number;
+    rackSizePx: number;
+    rackRotationDeg: number;
+    rackFlipped: boolean;
+  } | null>(null);
   const [sleepPoseVariant, setSleepPoseVariant] = useState<{
     style: 'straight' | 'side';
     mirrored: boolean;
@@ -418,10 +484,105 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
       setShowLayersPanel(false);
       setDragLayerKey(null);
       setDragOverLayerKey(null);
+      setEditingRackUid(null);
+      setDragRackPart(null);
     } else {
       setInspectedPotionUid(null);
     }
   }, [isEditing]);
+
+  useEffect(() => {
+    if (!editingRackUid) return;
+    const rackItem = items.find((i) => i.uid === editingRackUid);
+    if (
+      !rackItem ||
+      rackItem.locked ||
+      selected?.kind !== 'decor' ||
+      selected.uid !== editingRackUid
+    ) {
+      setEditingRackUid(null);
+      setDragRackPart(null);
+    }
+  }, [editingRackUid, items, selected]);
+
+  useEffect(() => {
+    if (!dragRackPart) return;
+    const field = COAT_RACK_PART_META[dragRackPart.part].field;
+    const rad = (-dragRackPart.rackRotationDeg * Math.PI) / 180;
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
+
+    const onMove = (e: PointerEvent) => {
+      const dx = e.clientX - dragRackPart.startClientX;
+      const dy = e.clientY - dragRackPart.startClientY;
+      const rotX = dx * cos - dy * sin;
+      const rotY = dx * sin + dy * cos;
+      const localDx = dragRackPart.rackFlipped ? -rotX : rotX;
+      const nextX = clamp(
+        Math.round((dragRackPart.startXPct + (localDx / dragRackPart.rackSizePx) * 100) * 10) / 10,
+        -120,
+        120,
+      );
+      const nextY = clamp(
+        Math.round((dragRackPart.startYPct + (rotY / dragRackPart.rackSizePx) * 100) * 10) / 10,
+        -120,
+        120,
+      );
+      onChangeItems(
+        itemsRef.current.map((it) => {
+          if (it.uid !== dragRackPart.rackUid) return it;
+          const prev = it[field] ?? DEFAULT_RACK_ACCESSORY;
+          return { ...it, [field]: { ...prev, xPct: nextX, yPct: nextY } };
+        }),
+      );
+    };
+    const onUp = () => setDragRackPart(null);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+    };
+  }, [dragRackPart, onChangeItems]);
+
+  const updateRackAccessory = (
+    rackUid: string,
+    part: CoatRackPart,
+    patch: Partial<CoatRackAccessoryPlacement>,
+  ) => {
+    const field = COAT_RACK_PART_META[part].field;
+    onChangeItems(
+      items.map((it) => {
+        if (it.uid !== rackUid) return it;
+        const prev = it[field] ?? DEFAULT_RACK_ACCESSORY;
+        return {
+          ...it,
+          [field]: {
+            ...prev,
+            ...patch,
+            scale: clamp(
+              Math.round((patch.scale ?? prev.scale) * 100) / 100,
+              0.4,
+              2.2,
+            ),
+            rotation: normalizeAngle(Math.round(patch.rotation ?? prev.rotation ?? 0)),
+          },
+        };
+      }),
+    );
+  };
+
+  const resetRackAccessories = (rackUid: string) => {
+    onChangeItems(
+      items.map((it) =>
+        it.uid === rackUid
+          ? { ...it, coatRackCloak: undefined, coatRackHat: undefined }
+          : it,
+      ),
+    );
+  };
 
   const isTargetLocked = (target: SelectionTarget): boolean => {
     if (target.kind === 'decor') {
@@ -870,6 +1031,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
         floating: Boolean(it.floating),
         locked: Boolean(it.locked),
         canCycleBedAngle: isBedDecorId(it.decorId),
+        canEditRackClothes: it.decorId === 'coat_rack',
       };
     }
     if (selected.kind === 'potion') {
@@ -1422,30 +1584,83 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                 }`}
                 draggable={false}
               />
-              {/* Hanging cloak & witch hat on the standing wooden coat rack when placed */}
-              {showFoldedNightClothes && item.uid === coatRackUid && (
-                <>
-                  <img
-                    src="/assets/sprites/decor_coat_rack_cloak.webp"
-                    alt="Áo choàng sao treo trên giá gỗ"
-                    referrerPolicy="no-referrer"
-                    draggable={false}
-                    style={{
-                      transform: item.flipped ? 'scaleX(-1)' : undefined,
-                    }}
-                    className="pointer-events-none absolute inset-0 w-full h-full object-contain drop-shadow-[0_4px_6px_rgba(24,16,10,0.28)]"
-                  />
-                  <img
-                    src="/assets/sprites/decor_coat_rack_hat.webp"
-                    alt="Mũ phù thủy treo trên giá gỗ"
-                    referrerPolicy="no-referrer"
-                    draggable={false}
-                    style={{
-                      transform: item.flipped ? 'scaleX(-1)' : undefined,
-                    }}
-                    className="pointer-events-none absolute inset-0 w-full h-full object-contain drop-shadow-[0_4px_6px_rgba(24,16,10,0.3)]"
-                  />
-                </>
+              {/* Hanging cloak & witch hat on the standing wooden coat rack (night display & edit preview) */}
+              {((showFoldedNightClothes && item.uid === coatRackUid) ||
+                (isEditing && editingRackUid === item.uid)) && (
+                <div
+                  className="pointer-events-none absolute inset-0"
+                  style={item.flipped ? { transform: 'scaleX(-1)' } : undefined}
+                >
+                  {(['cloak', 'hat'] as const).map((part) => {
+                    const meta = COAT_RACK_PART_META[part];
+                    const acc = item[meta.field] ?? DEFAULT_RACK_ACCESSORY;
+                    const isPartEditing = isEditing && editingRackUid === item.uid;
+                    const isPartActive = isPartEditing && activeRackPart === part;
+                    return (
+                      <div
+                        key={part}
+                        onPointerDown={(e) => {
+                          if (!isPartEditing) return;
+                          e.stopPropagation();
+                          e.preventDefault();
+                          setActiveRackPart(part);
+                          setDragRackPart({
+                            rackUid: item.uid,
+                            part,
+                            startClientX: e.clientX,
+                            startClientY: e.clientY,
+                            startXPct: acc.xPct,
+                            startYPct: acc.yPct,
+                            rackSizePx: Math.max(24, sizePx),
+                            rackRotationDeg: rotation,
+                            rackFlipped: Boolean(item.flipped),
+                          });
+                        }}
+                        style={{
+                          left: `${meta.cx + acc.xPct}%`,
+                          top: `${meta.cy + acc.yPct}%`,
+                          width: `${meta.w}%`,
+                          height: `${meta.h}%`,
+                          transform: `translate(-50%, -50%)${
+                            acc.rotation ? ` rotate(${acc.rotation}deg)` : ''
+                          }${acc.scale !== 1 ? ` scale(${acc.scale})` : ''}`,
+                        }}
+                        className={`absolute ${
+                          isPartEditing
+                            ? `pointer-events-auto touch-none cursor-grab active:cursor-grabbing rounded-md ${
+                                isPartActive
+                                  ? 'outline-2 outline-dashed outline-[#fbbf24] bg-[#fbbf24]/12 z-20'
+                                  : 'outline-1 outline-dashed outline-white/55 hover:outline-[#fbbf24]/85 z-10'
+                              }`
+                            : 'pointer-events-none'
+                        }`}
+                        title={
+                          isPartEditing
+                            ? `Kéo để đặt vị trí ${meta.label.toLowerCase()} khi ngủ`
+                            : undefined
+                        }
+                      >
+                        <img
+                          src={meta.src}
+                          alt={meta.alt}
+                          referrerPolicy="no-referrer"
+                          draggable={false}
+                          style={{
+                            left: `${-(meta.left / meta.w) * 100}%`,
+                            top: `${-(meta.top / meta.h) * 100}%`,
+                            width: `${(100 / meta.w) * 100}%`,
+                            height: `${(100 / meta.h) * 100}%`,
+                          }}
+                          className={`pointer-events-none absolute max-w-none object-contain ${
+                            part === 'hat'
+                              ? 'drop-shadow-[0_4px_5px_rgba(24,16,10,0.3)]'
+                              : 'drop-shadow-[0_4px_6px_rgba(24,16,10,0.28)]'
+                          }`}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
               )}
               {/* Folded cloak & witch hat resting neatly on chair/table when no coat rack is placed */}
               {showFoldedNightClothes && item.uid === clothesSurfaceUid && (() => {
@@ -2078,118 +2293,13 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
         </div>
       )}
 
-      {/* 6. Room Arrangement Top Controls & Selected Target Toolbar */}
+      {/* 6. Selected Target Floating Toolbar (only visible when an object is selected) */}
       {isEditing && (
         <>
-          <div className="absolute top-3 inset-x-0 flex flex-col items-center gap-1.5 px-4 pointer-events-none z-[9000]">
-            <div className="pointer-events-auto inline-flex flex-wrap items-center justify-center gap-2 rounded-xl border border-[#7c5c3c] bg-[#fbf6ec]/96 px-3 py-1.5 shadow-lg text-xs">
-              <span className="font-semibold text-[#2c221a]">
-                Kéo di chuyển · Kéo 4 góc đổi cỡ · Kéo nút trên để xoay hướng
-              </span>
-              <span className="text-[#c8b393] hidden sm:inline">|</span>
-              <button
-                type="button"
-                disabled={Boolean(playerPlacement.locked && cauldronPlacement.locked)}
-                onClick={() => {
-                  if (!playerPlacement.locked) onChangePlayerPlacement(DEFAULT_PLAYER_PLACEMENT);
-                  if (!cauldronPlacement.locked) onChangeCauldronPlacement(DEFAULT_CAULDRON_PLACEMENT);
-                  setSelected(null);
-                }}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#dfd1ba] bg-[#f3ead8] px-2.5 py-1 font-semibold text-[#47382b] hover:bg-[#e5d8c3] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
-                title={
-                  playerPlacement.locked && cauldronPlacement.locked
-                    ? 'Nhân vật chính và Vạc Giả Kim đều đang khóa'
-                    : 'Đưa Nhân vật chính và Vạc Giả Kim (chưa khóa) về vị trí mặc định'
-                }
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                Đặt lại vị trí NV &amp; Vạc
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowLayersPanel((open) => !open)}
-                className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 font-semibold cursor-pointer whitespace-nowrap transition-colors ${
-                  showLayersPanel
-                    ? 'border-[#5d4677] bg-[#5d4677] text-white'
-                    : 'border-[#dfd1ba] bg-[#f3ead8] text-[#47382b] hover:bg-[#e5d8c3]'
-                }`}
-                title="Mở / đóng danh sách lớp hiển thị các đồ vật trong phòng"
-              >
-                <Layers className="w-3.5 h-3.5" />
-                Lớp ({totalLayers})
-              </button>
-              {lockedEntries.length > 0 && (
-                <div className="relative">
-                  <button
-                    type="button"
-                    onClick={() => setShowLockedMenu((open) => !open)}
-                    className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 font-semibold cursor-pointer whitespace-nowrap transition-colors ${
-                      showLockedMenu
-                        ? 'border-[#b45309] bg-[#fef3c7] text-[#92400e]'
-                        : 'border-[#d97706]/55 bg-[#fffbeb] text-[#92400e] hover:bg-[#fef3c7]'
-                    }`}
-                    title="Xem và mở khóa các vật thể đã cố định vị trí"
-                  >
-                    <Lock className="w-3.5 h-3.5" />
-                    Đã khóa ({lockedEntries.length})
-                  </button>
-                  {showLockedMenu && (
-                    <div
-                      onPointerDown={(e) => e.stopPropagation()}
-                      className="absolute right-0 mt-1.5 w-64 rounded-xl border border-[#7c5c3c] bg-[#fbf6ec] p-2 shadow-2xl text-left text-[#2c221a] z-[9100]"
-                    >
-                      <div className="flex items-center justify-between gap-2 pb-1.5 mb-1.5 border-b border-[#e5d8c3]">
-                        <span className="text-[11px] font-bold text-[#5c4938]">
-                          Vật thể đang khóa ({lockedEntries.length})
-                        </span>
-                        {lockedEntries.length > 1 && (
-                          <button
-                            type="button"
-                            onClick={unlockAllTargets}
-                            className="inline-flex items-center gap-1 rounded-md bg-[#d97706] px-2 py-0.5 text-[10px] font-semibold text-white hover:bg-[#b45309] cursor-pointer"
-                          >
-                            <Unlock className="w-3 h-3" />
-                            Mở khóa hết
-                          </button>
-                        )}
-                      </div>
-                      <div className="max-h-52 overflow-y-auto flex flex-col gap-1 pr-0.5">
-                        {lockedEntries.map((entry) => (
-                          <div
-                            key={entry.key}
-                            className="flex items-center justify-between gap-2 rounded-lg bg-[#f3ead8]/80 px-2 py-1"
-                          >
-                            <span className="text-[11px] font-medium text-[#2c221a] truncate">
-                              {entry.label}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => setTargetLocked(entry.target, false, true)}
-                              className="shrink-0 inline-flex items-center gap-1 rounded-md border border-[#d97706]/50 bg-white px-2 py-0.5 text-[10px] font-semibold text-[#92400e] hover:bg-[#fef3c7] cursor-pointer"
-                            >
-                              <Unlock className="w-3 h-3" />
-                              Mở khóa
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-              <button
-                type="button"
-                onClick={onDoneEditing}
-                className="inline-flex items-center gap-1 rounded-lg bg-[#5d4677] px-3 py-1 font-semibold text-white hover:bg-[#4a3761] cursor-pointer whitespace-nowrap"
-              >
-                <Check className="w-3.5 h-3.5" />
-                Xong
-              </button>
-            </div>
-
-            {selected && selectedMeta && (
-              selectedMeta.locked ? (
-                <div className="pointer-events-auto inline-flex flex-wrap items-center justify-center gap-2 rounded-xl border border-[#d97706] bg-[#2c221a]/94 px-3 py-1.5 text-[#fbf6ec] shadow-lg text-xs">
+          {selected && selectedMeta && (
+            <div className="absolute top-3 inset-x-0 flex flex-col items-center px-3 pointer-events-none z-[9000]">
+              {selectedMeta.locked ? (
+                <div className="pointer-events-auto inline-flex flex-wrap items-center justify-center gap-2 rounded-xl border border-[#d97706] bg-[#2c221a]/82 backdrop-blur-[3px] px-3 py-1.5 text-[#fbf6ec] shadow-lg text-xs">
                   <Lock className="w-3.5 h-3.5 text-[#fbbf24]" />
                   <span className="font-semibold max-w-[180px] truncate">
                     {selectedMeta.label}
@@ -2205,8 +2315,129 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                     Mở khóa
                   </button>
                 </div>
+              ) : selected.kind === 'decor' && editingRackUid === selected.uid ? (
+                (() => {
+                  const rackItem = items.find((i) => i.uid === selected.uid);
+                  const partMeta = COAT_RACK_PART_META[activeRackPart];
+                  const acc = rackItem?.[partMeta.field] ?? DEFAULT_RACK_ACCESSORY;
+                  return (
+                    <div className="pointer-events-auto inline-flex flex-wrap items-center justify-center gap-1.5 rounded-xl border border-[#fbbf24]/70 bg-[#2c221a]/88 backdrop-blur-[3px] px-3 py-1.5 text-[#fbf6ec] shadow-lg text-xs">
+                      <span className="inline-flex items-center gap-1 font-semibold text-[#fcd34d] mr-0.5 whitespace-nowrap">
+                        <Shirt className="w-3.5 h-3.5" />
+                        Treo khi ngủ:
+                      </span>
+                      <div className="inline-flex rounded-md bg-white/10 p-0.5 text-[11px] font-semibold">
+                        {(['cloak', 'hat'] as const).map((part) => (
+                          <button
+                            key={part}
+                            type="button"
+                            onClick={() => setActiveRackPart(part)}
+                            className={`rounded px-2 py-0.5 cursor-pointer transition-colors whitespace-nowrap ${
+                              activeRackPart === part
+                                ? 'bg-[#d97706] text-white'
+                                : 'text-[#e5d8c3] hover:bg-white/10'
+                            }`}
+                          >
+                            {COAT_RACK_PART_META[part].label}
+                          </button>
+                        ))}
+                      </div>
+                      <span className="text-white/25 mx-0.5">|</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateRackAccessory(selected.uid, activeRackPart, { scale: acc.scale - 0.1 })
+                        }
+                        className="rounded-md bg-white/10 p-1 hover:bg-white/20 cursor-pointer"
+                        title="Thu nhỏ"
+                      >
+                        <Minus className="w-3.5 h-3.5" />
+                      </button>
+                      <input
+                        type="range"
+                        min={0.4}
+                        max={2.2}
+                        step={0.05}
+                        value={acc.scale}
+                        onChange={(e) =>
+                          updateRackAccessory(selected.uid, activeRackPart, {
+                            scale: parseFloat(e.target.value),
+                          })
+                        }
+                        className="w-20 sm:w-24 accent-[#f59e0b] cursor-pointer"
+                        aria-label={`Kích thước ${partMeta.label}`}
+                      />
+                      <span className="tabular-nums text-[11px] w-9 text-center font-semibold">
+                        {Math.round(acc.scale * 100)}%
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateRackAccessory(selected.uid, activeRackPart, { scale: acc.scale + 0.1 })
+                        }
+                        className="rounded-md bg-white/10 p-1 hover:bg-white/20 cursor-pointer"
+                        title="Phóng to"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                      <span className="text-white/25 mx-0.5">|</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateRackAccessory(selected.uid, activeRackPart, {
+                            rotation: (acc.rotation ?? 0) - 10,
+                          })
+                        }
+                        className="rounded-md bg-white/10 p-1 hover:bg-white/20 cursor-pointer"
+                        title="Xoay trái 10°"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateRackAccessory(selected.uid, activeRackPart, { rotation: 0 })
+                        }
+                        className="rounded-md bg-white/10 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums hover:bg-white/20 cursor-pointer min-w-[34px] text-center"
+                        title="Đặt lại góc xoay về 0°"
+                      >
+                        {Math.round(acc.rotation ?? 0)}°
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateRackAccessory(selected.uid, activeRackPart, {
+                            rotation: (acc.rotation ?? 0) + 10,
+                          })
+                        }
+                        className="rounded-md bg-white/10 p-1 hover:bg-white/20 cursor-pointer"
+                        title="Xoay phải 10°"
+                      >
+                        <RotateCw className="w-3.5 h-3.5" />
+                      </button>
+                      <span className="text-white/25 mx-0.5">|</span>
+                      <button
+                        type="button"
+                        onClick={() => resetRackAccessories(selected.uid)}
+                        className="inline-flex items-center gap-1 rounded-md bg-white/10 px-2 py-1 text-[11px] font-semibold text-[#fbf6ec] hover:bg-white/20 cursor-pointer whitespace-nowrap"
+                        title="Đưa mũ và áo choàng treo về vị trí mặc định"
+                      >
+                        <RotateCcw className="w-3 h-3" />
+                        Mặc định
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingRackUid(null)}
+                        className="inline-flex items-center gap-1 rounded-md bg-[#5d4677] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#4a3761] cursor-pointer whitespace-nowrap"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        Xong treo
+                      </button>
+                    </div>
+                  );
+                })()
               ) : (
-              <div className="pointer-events-auto inline-flex flex-wrap items-center justify-center gap-1.5 rounded-xl border border-[#7c5c3c] bg-[#2c221a]/94 px-3 py-1.5 text-[#fbf6ec] shadow-lg text-xs">
+              <div className="pointer-events-auto inline-flex flex-wrap items-center justify-center gap-1.5 rounded-xl border border-[#7c5c3c] bg-[#2c221a]/82 backdrop-blur-[3px] px-3 py-1.5 text-[#fbf6ec] shadow-lg text-xs">
                 <span className="font-semibold mr-1 max-w-[180px] truncate">
                   {selectedMeta.label}
                 </span>
@@ -2276,6 +2507,19 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                     <FlipHorizontal2 className="w-3.5 h-3.5" />
                   </button>
                 )}
+                {'canEditRackClothes' in selectedMeta &&
+                  selectedMeta.canEditRackClothes &&
+                  selected.kind === 'decor' && (
+                    <button
+                      type="button"
+                      onClick={() => setEditingRackUid(selected.uid)}
+                      className="inline-flex items-center gap-1 rounded-md bg-[#b45309]/90 px-2 py-1 text-[11px] font-semibold text-white hover:bg-[#92400e] cursor-pointer whitespace-nowrap"
+                      title="Kéo chỉnh vị trí mũ phù thủy và áo choàng treo trên giá khi nhân vật ngủ"
+                    >
+                      <Shirt className="w-3.5 h-3.5" />
+                      <span>Chỉnh mũ &amp; áo treo</span>
+                    </button>
+                  )}
                 {selectedMeta.canCycleBedAngle && (
                   <button
                     type="button"
@@ -2389,17 +2633,23 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                   </button>
                 )}
               </div>
-              )
-            )}
-          </div>
+              )}
+            </div>
+          )}
 
           {/* Translucent Floating Right-Docked Layers Panel */}
           {showLayersPanel && (
             <aside
               aria-label="Danh sách lớp đồ vật"
               onPointerDown={(e) => e.stopPropagation()}
-              className={`absolute right-3 top-[96px] ${
-                isTrayCollapsed ? 'max-h-[calc(100%-164px)]' : 'max-h-[calc(100%-268px)]'
+              className={`absolute right-3 ${
+                selected && selectedMeta
+                  ? isTrayCollapsed
+                    ? 'top-[54px] max-h-[calc(100%-122px)]'
+                    : 'top-[54px] max-h-[calc(100%-224px)]'
+                  : isTrayCollapsed
+                    ? 'top-3 max-h-[calc(100%-80px)]'
+                    : 'top-3 max-h-[calc(100%-182px)]'
               } w-52 sm:w-60 z-[8900] pointer-events-auto flex flex-col rounded-xl border border-[#c8b393]/45 bg-[#2c221a]/62 hover:bg-[#2c221a]/76 backdrop-blur-[3px] text-[#fbf6ec] shadow-xl transition-colors overflow-hidden`}
             >
               <div className="flex items-center justify-between gap-1.5 px-2.5 py-1.5 border-b border-white/15">
@@ -2577,82 +2827,193 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
             </aside>
           )}
 
-          {/* Collapsible Bottom Owned Inventory & Potions Tray */}
-          <div className="absolute inset-x-0 bottom-3 z-[9000] px-3 sm:px-6 pointer-events-none">
-            <div className="mx-auto max-w-4xl pointer-events-auto rounded-2xl border-2 border-[#7c5c3c] bg-[#fbf6ec]/97 px-3 py-2 shadow-2xl">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-bold text-[#2c221a]">
-                    Kho đồ hiện có ({ownedCatalogDefs.length} loại)
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onDoneEditing();
-                      onGoToCarpenterShop();
-                    }}
-                    className="inline-flex items-center gap-1 rounded-lg bg-[#5d4677] px-2.5 py-0.5 text-[11px] font-semibold text-white hover:bg-[#4a3761] transition-colors cursor-pointer whitespace-nowrap"
-                  >
-                    <Hammer className="w-3 h-3" />
-                    Mua thêm ở Tiệm Mộc
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setIsTrayCollapsed((c) => !c)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-[#dfd1ba] bg-[#f3ead8] px-2 py-0.5 text-[11px] font-semibold text-[#47382b] hover:bg-[#e5d8c3] cursor-pointer whitespace-nowrap"
-                  >
-                    {isTrayCollapsed ? (
-                      <>
-                        <ChevronUp className="w-3.5 h-3.5" />
-                        Mở kho
-                      </>
-                    ) : (
-                      <>
-                        <ChevronDown className="w-3.5 h-3.5" />
-                        Thu gọn
-                      </>
-                    )}
-                  </button>
+          {/* Full-Width Translucent Bottom Owned Inventory & Arrangement Controls Tray */}
+          <div className="absolute inset-x-0 bottom-2.5 z-[9000] px-2.5 sm:px-3 pointer-events-none">
+            <div className="w-full pointer-events-auto rounded-2xl border border-[#c8b393]/45 bg-[#2c221a]/62 hover:bg-[#2c221a]/76 backdrop-blur-[3px] px-3 py-2 text-[#fbf6ec] shadow-xl transition-colors">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                {/* 1. Kho đồ hiện có */}
+                <span className="text-xs font-bold text-[#fbf6ec] whitespace-nowrap">
+                  Kho đồ hiện có ({ownedCatalogDefs.length} loại)
+                </span>
+
+                {/* 2. Thanh lọc loại đồ */}
+                <div className="inline-flex flex-wrap rounded-lg border border-white/15 bg-black/25 p-0.5 text-[11px] font-semibold">
+                  {(
+                    [
+                      { id: 'all', label: 'Tất cả' },
+                      { id: 'furniture', label: 'Nội thất' },
+                      { id: 'decor', label: 'Trang trí' },
+                      { id: 'tool', label: 'Dụng cụ' },
+                      { id: 'gear', label: 'Hành trang' },
+                      { id: 'potions', label: `Bình Thuốc (${unplacedPotions.length})` },
+                    ] as const
+                  ).map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => {
+                        setTrayTab(c.id);
+                        if (isTrayCollapsed) setIsTrayCollapsed(false);
+                      }}
+                      className={`rounded-md px-2 py-0.5 transition-colors cursor-pointer whitespace-nowrap ${
+                        trayTab === c.id
+                          ? 'bg-[#5d4677] text-white shadow-xs'
+                          : 'text-[#e5d8c3] hover:bg-white/15 hover:text-white'
+                      }`}
+                    >
+                      {c.label}
+                    </button>
+                  ))}
                 </div>
 
-                {!isTrayCollapsed && (
-                  <div className="inline-flex flex-wrap rounded-lg border border-[#dfd1ba] bg-[#f3ead8] p-0.5 text-[11px] font-semibold">
-                    {(
-                      [
-                        { id: 'all', label: 'Tất cả' },
-                        { id: 'furniture', label: 'Nội thất' },
-                        { id: 'decor', label: 'Trang trí' },
-                        { id: 'tool', label: 'Dụng cụ' },
-                        { id: 'gear', label: 'Hành trang' },
-                        { id: 'potions', label: `Bình Thuốc (${unplacedPotions.length})` },
-                      ] as const
-                    ).map((c) => (
-                      <button
-                        key={c.id}
-                        type="button"
-                        onClick={() => setTrayTab(c.id)}
-                        className={`rounded-md px-2 py-0.5 transition-colors cursor-pointer whitespace-nowrap ${
-                          trayTab === c.id
-                            ? 'bg-[#5d4677] text-white'
-                            : 'text-[#5c4938] hover:bg-[#e5d8c3]'
-                        }`}
+                {/* 3. Nút mua thêm ở Tiệm Mộc */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    onDoneEditing();
+                    onGoToCarpenterShop();
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#c4b5fd]/35 bg-[#5d4677]/85 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#4a3761] transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <Hammer className="w-3 h-3" />
+                  Mua thêm ở Tiệm Mộc
+                </button>
+
+                {/* 4. Nút thu gọn */}
+                <button
+                  type="button"
+                  onClick={() => setIsTrayCollapsed((c) => !c)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-white/20 bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-[#fbf6ec] hover:bg-white/20 transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  {isTrayCollapsed ? (
+                    <>
+                      <ChevronUp className="w-3.5 h-3.5" />
+                      Mở kho
+                    </>
+                  ) : (
+                    <>
+                      <ChevronDown className="w-3.5 h-3.5" />
+                      Thu gọn
+                    </>
+                  )}
+                </button>
+
+                {/* 5. Nút đặt lại vị trí NV & Vạc */}
+                <button
+                  type="button"
+                  disabled={Boolean(playerPlacement.locked && cauldronPlacement.locked)}
+                  onClick={() => {
+                    if (!playerPlacement.locked) onChangePlayerPlacement(DEFAULT_PLAYER_PLACEMENT);
+                    if (!cauldronPlacement.locked) onChangeCauldronPlacement(DEFAULT_CAULDRON_PLACEMENT);
+                    setSelected(null);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg border border-white/20 bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-[#fbf6ec] hover:bg-white/20 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap"
+                  title={
+                    playerPlacement.locked && cauldronPlacement.locked
+                      ? 'Nhân vật chính và Vạc Giả Kim đều đang khóa'
+                      : 'Đưa Nhân vật chính và Vạc Giả Kim (chưa khóa) về vị trí mặc định'
+                  }
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  Đặt lại vị trí NV &amp; Vạc
+                </button>
+
+                {/* Locked items quick menu (when at least 1 object is locked) */}
+                {lockedEntries.length > 0 && (
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setShowLockedMenu((open) => !open)}
+                      className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold cursor-pointer whitespace-nowrap transition-colors ${
+                        showLockedMenu
+                          ? 'border-[#fbbf24] bg-[#b45309] text-white'
+                          : 'border-[#fbbf24]/55 bg-[#b45309]/40 text-[#fde68a] hover:bg-[#b45309]/70 hover:text-white'
+                      }`}
+                      title="Xem và mở khóa các vật thể đã cố định vị trí"
+                    >
+                      <Lock className="w-3.5 h-3.5" />
+                      Đã khóa ({lockedEntries.length})
+                    </button>
+                    {showLockedMenu && (
+                      <div
+                        onPointerDown={(e) => e.stopPropagation()}
+                        className="absolute right-0 bottom-full mb-2 w-64 rounded-xl border border-[#c8b393]/55 bg-[#2c221a]/92 backdrop-blur-md p-2 shadow-2xl text-left text-[#fbf6ec] z-[9100]"
                       >
-                        {c.label}
-                      </button>
-                    ))}
+                        <div className="flex items-center justify-between gap-2 pb-1.5 mb-1.5 border-b border-white/15">
+                          <span className="text-[11px] font-bold text-[#fde68a]">
+                            Vật thể đang khóa ({lockedEntries.length})
+                          </span>
+                          {lockedEntries.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={unlockAllTargets}
+                              className="inline-flex items-center gap-1 rounded-md bg-[#d97706] px-2 py-0.5 text-[10px] font-semibold text-white hover:bg-[#b45309] cursor-pointer"
+                            >
+                              <Unlock className="w-3 h-3" />
+                              Mở khóa hết
+                            </button>
+                          )}
+                        </div>
+                        <div className="max-h-52 overflow-y-auto flex flex-col gap-1 pr-0.5 [scrollbar-color:rgba(229,216,195,0.45)_transparent] [scrollbar-width:thin]">
+                          {lockedEntries.map((entry) => (
+                            <div
+                              key={entry.key}
+                              className="flex items-center justify-between gap-2 rounded-lg bg-white/10 px-2 py-1"
+                            >
+                              <span className="text-[11px] font-medium text-[#fbf6ec] truncate">
+                                {entry.label}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setTargetLocked(entry.target, false, true)}
+                                className="shrink-0 inline-flex items-center gap-1 rounded-md border border-[#fbbf24]/55 bg-[#b45309]/55 px-2 py-0.5 text-[10px] font-semibold text-[#fef3c7] hover:bg-[#d97706] cursor-pointer"
+                              >
+                                <Unlock className="w-3 h-3" />
+                                Mở khóa
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
+
+                {/* 6. Nút lớp */}
+                <button
+                  type="button"
+                  onClick={() => setShowLayersPanel((open) => !open)}
+                  className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold cursor-pointer whitespace-nowrap transition-colors ${
+                    showLayersPanel
+                      ? 'border-[#d8b4fe]/70 bg-[#5d4677] text-white'
+                      : 'border-white/20 bg-white/10 text-[#fbf6ec] hover:bg-white/20'
+                  }`}
+                  title="Mở / đóng danh sách lớp hiển thị các đồ vật trong phòng"
+                >
+                  <Layers className="w-3.5 h-3.5" />
+                  Lớp ({totalLayers})
+                </button>
+
+                {/* 7. Nút xong */}
+                <button
+                  type="button"
+                  onClick={onDoneEditing}
+                  className="ml-auto inline-flex items-center gap-1 rounded-lg bg-[#5d4677] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#4a3761] shadow-sm cursor-pointer whitespace-nowrap"
+                >
+                  <Check className="w-3.5 h-3.5" />
+                  Xong
+                </button>
               </div>
 
               {!isTrayCollapsed && (
                 <div
                   ref={trayScrollRef}
-                  className="mt-2 flex items-center gap-2 overflow-x-scroll pb-2 min-h-[86px] [scrollbar-color:#8a6d4b_#efe4d0] [scrollbar-width:thin]"
+                  className="mt-2 flex items-center gap-2 overflow-x-scroll pb-1.5 min-h-[86px] [scrollbar-color:rgba(229,216,195,0.45)_transparent] [scrollbar-width:thin]"
                 >
                   {trayTab === 'potions' ? (
                     unplacedPotions.length === 0 ? (
-                      <div className="w-full py-3 text-center text-xs text-[#6d5a47] flex items-center justify-center gap-2">
-                        <FlaskConical className="w-4 h-4 text-[#5d4677]" />
+                      <div className="w-full py-3 text-center text-xs text-[#e5d8c3] flex items-center justify-center gap-2">
+                        <FlaskConical className="w-4 h-4 text-[#d8b4fe]" />
                         {potions.length === 0
                           ? 'Chưa có bình thuốc nào trong túi. Hãy pha chế tại Vạc Giả Kim rồi mang lên kệ trưng bày!'
                           : 'Tất cả bình thuốc trong túi đều đã được bày ra tiệm rồi!'}
@@ -2675,7 +3036,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                               });
                             }}
                             onClick={() => handleQuickAddPotion(p)}
-                            className="shrink-0 w-24 rounded-xl border border-[#dfd1ba] bg-white p-1.5 flex flex-col items-center hover:border-[#5d4677] hover:bg-[#f2f9f4] transition-colors cursor-grab active:cursor-grabbing"
+                            className="shrink-0 w-24 rounded-xl border border-white/20 bg-white/12 p-1.5 flex flex-col items-center hover:border-[#d8b4fe]/75 hover:bg-white/22 transition-colors cursor-grab active:cursor-grabbing"
                             title={`Kéo hoặc nhấn để đặt ${d.name} (${qm.label}) lên kệ`}
                           >
                             <PotionBottleSVG
@@ -2685,10 +3046,10 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                               quality={p.quality}
                               size={38}
                             />
-                            <span className="mt-1 text-[10px] font-semibold text-[#2c221a] line-clamp-1 w-full text-center">
+                            <span className="mt-1 text-[10px] font-semibold text-[#fbf6ec] line-clamp-1 w-full text-center">
                               {d.name}
                             </span>
-                            <span className="text-[9px] font-bold text-[#b45309] tabular-nums">
+                            <span className="text-[9px] font-bold text-[#fcd34d] tabular-nums">
                               {p.sellPrice} Vàng
                             </span>
                           </button>
@@ -2734,12 +3095,12 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                           }}
                           className={`relative shrink-0 w-24 rounded-xl border p-1.5 flex flex-col items-center transition-colors ${
                             avail > 0
-                              ? 'border-[#5d4677]/45 bg-white hover:border-[#5d4677] hover:bg-[#f2f9f4] cursor-grab active:cursor-grabbing shadow-xs'
+                              ? 'border-[#d8b4fe]/45 bg-white/14 hover:border-[#d8b4fe] hover:bg-white/24 cursor-grab active:cursor-grabbing'
                               : totalOwned > 0
-                                ? 'border-dashed border-[#c7b396] bg-[#f5ecdc] opacity-75 cursor-default'
+                                ? 'border-dashed border-white/25 bg-black/22 opacity-72 cursor-default'
                                 : vendorNpcId
-                                  ? 'border-dashed border-[#d8cbb8] bg-[#f3ead8]/55 opacity-60 hover:opacity-90 hover:border-[#8a6d4b] cursor-pointer'
-                                  : 'border-dashed border-[#d8cbb8] bg-[#f3ead8]/45 opacity-50 cursor-default'
+                                  ? 'border-dashed border-white/20 bg-black/20 opacity-58 hover:opacity-90 hover:border-[#fcd34d]/60 cursor-pointer'
+                                  : 'border-dashed border-white/15 bg-black/20 opacity-45 cursor-default'
                           }`}
                           title={
                             avail > 0
@@ -2764,14 +3125,14 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                           <span
                             className={`absolute top-1 right-1 rounded px-1 py-0.2 text-[9px] font-bold tabular-nums ${
                               avail > 0
-                                ? 'bg-[#dcfce7] text-[#166534]'
+                                ? 'bg-[#166534]/90 text-[#dcfce7]'
                                 : totalOwned > 0
-                                  ? 'bg-[#e5d8c3] text-[#5c4938]'
+                                  ? 'bg-black/45 text-[#e5d8c3]'
                                   : def.collectibleOnly
-                                    ? 'bg-[#e7f4ec] text-[#2d6a4f]'
+                                    ? 'bg-[#14532d]/80 text-[#bbf7d0]'
                                     : def.starterOwned
-                                      ? 'bg-[#ede9fe] text-[#5d4677]'
-                                      : 'bg-[#fef3c7] text-[#92400e]'
+                                      ? 'bg-[#5d4677]/85 text-[#ede9fe]'
+                                      : 'bg-[#92400e]/85 text-[#fef3c7]'
                             }`}
                           >
                             {totalOwned > 0
@@ -2786,10 +3147,12 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                             src={def.img}
                             alt={def.name}
                             referrerPolicy="no-referrer"
-                            className={`w-10 h-10 object-contain ${isUnowned ? 'grayscale-[45%]' : ''}`}
+                            className={`w-10 h-10 object-contain drop-shadow-[0_2px_4px_rgba(0,0,0,0.45)] ${
+                              isUnowned ? 'grayscale-[45%]' : ''
+                            }`}
                             draggable={false}
                           />
-                          <span className="mt-1 text-[10px] font-semibold text-[#47382b] line-clamp-1 w-full text-center">
+                          <span className="mt-1 text-[10px] font-semibold text-[#fbf6ec] line-clamp-1 w-full text-center">
                             {def.name}
                           </span>
                         </button>
