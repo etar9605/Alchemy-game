@@ -19,6 +19,8 @@ export interface ShopVisitLog {
   /** Bottles brewed while this customer waited (clue 2). */
   brewedUids: string[];
   caughtLie: boolean;
+  /** What the customer said when served (shown while they linger). */
+  thanks?: string;
   /** The farewell choice used when they left without buying. */
   leftAfter?: FarewellChoice | 'patience' | 'closing';
 }

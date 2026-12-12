@@ -31,6 +31,38 @@ import {
 } from '../game/affection';
 import { HEART_SCENES } from '../game/heartScenes';
 import {
+  BREW_BACK_GIVE_UP,
+  BREW_BACK_NOT_YET,
+  BREW_BACK_READY,
+  GATHER_WHILE_WAITING_LINE,
+  MC_CORRECT_LINE,
+  MC_CORRECT_SUSPECT_LINE,
+  MC_DENY_LINE,
+  MC_FAREWELL_LINES,
+  MC_KEEP_LINE,
+  MC_SEE_OFF_LINE,
+  NO_ORDER_SILENT_FAREWELL,
+  NUDGE_AFTER_TURNS,
+  NUDGE_LINE,
+  PATIENCE_OUT_LINES,
+  PROMISE_ARRIVAL,
+  WAIT_BREW_LINE,
+  WRONG_KIND_FAREWELL,
+  caughtReply,
+  clueForewarning,
+  clueLine,
+  emptyVisitLog,
+  findLieClue,
+  getVisitTone,
+  patienceLimit,
+  resolveFarewell,
+  type CaughtResponse,
+  type FarewellChoice,
+  type LieClue,
+  type PromisedOrder,
+  type ShopVisitLog,
+} from '../game/shopVisit';
+import {
   GATHERING_SCENES_META,
   GATHERING_SCENE_IDS,
   GatheringSceneId,
@@ -284,6 +316,16 @@ interface VisualNovelStageProps {
   onSelectNpc: (npcId: NpcId) => void;
   shopClosed?: boolean;
   onNpcLeaveScene: (npcId: NpcId, leaveScene: SceneId, toastNote?: string) => void;
+  visitLogs: Partial<Record<NpcId, ShopVisitLog>>;
+  onUpdateVisitLog: (npcId: NpcId, patch: Partial<ShopVisitLog>) => void;
+  onVisitOutcome: (
+    npcId: NpcId,
+    outcome: { affectionDelta: number; promise: 'create' | 'clear' | 'keep'; clearOrder: boolean; log: Partial<ShopVisitLog> },
+  ) => void;
+  promisedOrders: Partial<Record<NpcId, PromisedOrder>>;
+  shelfPotionIds: (string | null)[];
+  isBrewOpen: boolean;
+  farewellRequest: { npcId: NpcId; choice: FarewellChoice; seq: number } | null;
   onHarvestSpot: (spotId: string) => void;
   onHarvestDecorSpot?: (spotId: string) => void;
   onOpenForecast: () => void;
@@ -352,6 +394,13 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
   onSelectNpc,
   shopClosed = false,
   onNpcLeaveScene,
+  visitLogs,
+  onUpdateVisitLog,
+  onVisitOutcome,
+  promisedOrders,
+  shelfPotionIds,
+  isBrewOpen,
+  farewellRequest,
   onHarvestSpot,
   onHarvestDecorSpot,
   onOpenForecast,
@@ -377,7 +426,10 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
   onResolveEmergencyWithPotion,
   onResolveEmergencyFirstAid,
 }) => {
-  const [vnMode, setVnMode] = useState<'greeting' | 'story' | 'reply' | 'request'>('greeting');
+  const [vnMode, setVnMode] = useState<'greeting' | 'story' | 'reply' | 'request' | 'farewell' | 'caught'>('greeting');
+  // A "sold out" the customer saw through, waiting for the keeper's answer (plan 3.9).
+  const [lieCheck, setLieCheck] = useState<{ choice: FarewellChoice; clue: LieClue } | null>(null);
+  const [sellHighlight, setSellHighlight] = useState(false);
   const [storyLineIdx, setStoryLineIdx] = useState(0);
   const [isDialogueCollapsed, setIsDialogueCollapsed] = useState(false);
   const [gatherSide, setGatherSide] = useState<'left' | 'right'>('left');
@@ -459,6 +511,8 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
     setStoryLineIdx(0);
     setCustomNpcSpeech(null);
     setPendingLeaveNpcId(null);
+    setLieCheck(null);
+    setSellHighlight(false);
   }, [activeNpcId, scene]);
 
   useEffect(() => {
@@ -562,6 +616,25 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
   const hasAlreadyBoughtToday = currentNpcId ? departedNpcs.includes(currentNpcId) : false;
   const hasCompletedShopVisit =
     scene === 'shop' && !isEmergencyActiveInShop && hasAlreadyBoughtToday;
+  // This visit so far (plan 3.1): served customers linger to say thanks before leaving.
+  const visitLog = (currentNpcId && visitLogs[currentNpcId]) || emptyVisitLog();
+  const pendingOrder = Boolean(activeOrder && !hasAlreadyBoughtToday && !isEmergencyActiveInShop);
+  const isServedLingering =
+    scene === 'shop' && !isEmergencyActiveInShop && !hasAlreadyBoughtToday && visitLog.sold !== 'none';
+  const visitPromise = currentNpcId ? promisedOrders[currentNpcId] : undefined;
+  const onPromiseVisit = Boolean(visitPromise && visitPromise.fromDay < day);
+  const lieClue =
+    pendingOrder && activeOrder && currentNpcId
+      ? findLieClue({
+          npcId: currentNpcId,
+          acceptedPotions: activeOrder.acceptedPotions,
+          potions,
+          shelfPotionIds,
+          placedPotions,
+          brewedUids: visitLog.brewedUids,
+          inShop: scene === 'shop',
+        })
+      : null;
 
   const nextStory = npc
     ? getNextNpcStory(npc, {
@@ -697,28 +770,19 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
     setVnMode('greeting');
 
     if (kind === 'wait_brew') {
-      setCustomNpcSpeech(
-        say('Được chứ, {ban} cứ thong thả nhóm lửa pha chế, {ta} đứng ngắm kệ thuốc chờ một chút cũng được!'),
-      );
+      setCustomNpcSpeech(say(WAIT_BREW_LINE));
+      onUpdateVisitLog(currentNpcId, { waitingBrew: true });
       onOpenBrew();
       return;
     }
 
     if (kind === 'out_of_potion') {
-      scheduleDeparture(
-        currentNpcId,
-        say('Ồ, hết loại thuốc đó rồi sao? Không sao đâu, tiệm đông khách là đáng mừng mà! Hôm khác có hàng {ta} lại ghé nhé.'),
-        `${npc.name} thông cảm vì tiệm hết thuốc và đã rời đi.`,
-      );
+      handleFarewellChoice('A');
       return;
     }
 
     if (kind === 'out_of_ingredients') {
-      scheduleDeparture(
-        currentNpcId,
-        say('Ra là đang thiếu nguyên liệu để nấu à. {Ban} cứ thong thả vào rừng hái hoặc ra Quảng Trường mua thêm ở mấy sạp quen nhé, khi nào xong {ta} ghé sau!'),
-        `${npc.name} hẹn dịp khác rồi rời đi.`,
-      );
+      handleFarewellChoice('B');
       return;
     }
 
@@ -741,8 +805,176 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
       return;
     }
 
+    const turns = visitLog.turns + 1;
+    if (pendingOrder) {
+      // Plan 3.6: after 3 turns they bring the potion up again; past their patience they leave.
+      if (turns >= patienceLimit(currentNpcId)) {
+        scheduleDeparture(
+          currentNpcId,
+          `${replyText} ${say(PATIENCE_OUT_LINES[getVisitTone(currentNpcId)])}`,
+          `${npc.name} xin phép về trước, lọ thuốc để hôm khác.`,
+        );
+        onVisitOutcome(currentNpcId, {
+          affectionDelta: 0,
+          promise: 'clear',
+          clearOrder: false,
+          log: { turns, leftAfter: 'patience', waitingBrew: false },
+        });
+        return;
+      }
+      const nudge = turns >= NUDGE_AFTER_TURNS && !visitLog.nudged;
+      onUpdateVisitLog(currentNpcId, { turns, nudged: visitLog.nudged || nudge });
+      setCustomNpcSpeech(nudge ? `${replyText} ${say(NUDGE_LINE)}` : replyText);
+      return;
+    }
+    onUpdateVisitLog(currentNpcId, { turns });
     setCustomNpcSpeech(replyText);
   };
+
+  const farewellToast = (name: string, delta: number, promise: string, clearOrder: boolean) => {
+    const where = scene === 'shop' ? 'rời tiệm' : 'rời đi';
+    if (delta < 0) return `${name} ${where}, có vẻ hơi buồn (${delta} thiện cảm).`;
+    if (clearOrder) return `${name} thôi không chờ đơn thuốc này nữa.`;
+    if (promise === 'create') return `${name} hẹn mai quay lại lấy thuốc.`;
+    return `${name} ${where}.`;
+  };
+
+  /** Customer leaves without buying after the keeper's answer (plan 3.3). */
+  const finishFarewell = (choice: FarewellChoice, overrideLine?: string, extraLog?: Partial<ShopVisitLog>) => {
+    if (!currentNpcId || !npc) return;
+    const r = resolveFarewell(choice, {
+      npcId: currentNpcId,
+      points: npcHearts[currentNpcId] || 0,
+      isRomance: npcRomance[currentNpcId] === 'romance',
+      onPromise: onPromiseVisit,
+      // First "D" of day 1 is forgiven while the player learns the ropes.
+      forgiveD: day === 1 && !Object.values(visitLogs).some((l) => l?.leftAfter === 'D'),
+    });
+    setVnMode('greeting');
+    setLieCheck(null);
+    scheduleDeparture(
+      currentNpcId,
+      say(overrideLine ?? r.line),
+      farewellToast(npc.name, r.affectionDelta, r.promise, r.clearOrder),
+    );
+    onVisitOutcome(currentNpcId, {
+      affectionDelta: r.affectionDelta,
+      promise: r.promise,
+      clearOrder: r.clearOrder,
+      log: {
+        leftAfter: choice,
+        waitingBrew: false,
+        liedOutOfStock: (choice === 'A' || choice === 'B') && hasMatchingPotion,
+        ...extraLog,
+      },
+    });
+  };
+
+  const handleFarewellChoice = (choice: FarewellChoice) => {
+    if (!currentNpcId) return;
+    // A "sold out" the customer can see through (only bottles of the right kind still owned).
+    if ((choice === 'A' || choice === 'B') && lieClue) {
+      setLieCheck({ choice, clue: lieClue });
+      setCustomNpcSpeech(say(clueLine(currentNpcId, lieClue)));
+      setVnMode('caught');
+      return;
+    }
+    finishFarewell(choice);
+  };
+
+  const handleCaughtResponse = (response: CaughtResponse) => {
+    if (!currentNpcId || !lieCheck) return;
+    const points = npcHearts[currentNpcId] || 0;
+    if (response === 'correct') {
+      setLieCheck(null);
+      setVnMode('greeting');
+      setCustomNpcSpeech(say(caughtReply(currentNpcId, points, 'correct')));
+      onOpenNpcShopModal(currentNpcId, 'order');
+      return;
+    }
+    finishFarewell(lieCheck.choice, caughtReply(currentNpcId, points, response), {
+      caughtLie: response === 'keep',
+    });
+  };
+
+  /** "Tạm biệt": what happens depends on how the visit has gone (plan 3.3, 3.4). */
+  const handleTapFarewell = () => {
+    if (!currentNpcId || !npc) return;
+    if (pendingOrder) {
+      setCustomNpcSpeech(null);
+      setVnMode('farewell');
+      return;
+    }
+    if (isServedLingering) {
+      scheduleDeparture(
+        currentNpcId,
+        visitLog.sold === 'wrong'
+          ? say(WRONG_KIND_FAREWELL)
+          : getScriptedTopicReply(npc, 'farewell', {
+              day,
+              playerGender,
+              hasVendorShop,
+              scene,
+              variantOffset: topicTurnOffset + 1,
+            }),
+        `${npc.name} cảm ơn rồi rời tiệm.`,
+      );
+      return;
+    }
+    if (visitLog.turns === 0 && !toldStoryToday) {
+      scheduleDeparture(
+        currentNpcId,
+        say(NO_ORDER_SILENT_FAREWELL),
+        scene === 'shop' ? `${npc.name} chào rồi rời tiệm.` : `${npc.name} chào rồi rời đi.`,
+      );
+      return;
+    }
+    handleQuickReply('farewell');
+  };
+
+  // Back from the cauldron while a customer waited (plan 3.7).
+  const wasBrewOpenRef = useRef(isBrewOpen);
+  useEffect(() => {
+    const wasOpen = wasBrewOpenRef.current;
+    wasBrewOpenRef.current = isBrewOpen;
+    if (!wasOpen || isBrewOpen || !currentNpcId || !pendingOrder || !visitLog.waitingBrew) return;
+    if (hasMatchingPotion) {
+      onUpdateVisitLog(currentNpcId, { waitingBrew: false });
+      setCustomNpcSpeech(say(BREW_BACK_READY));
+      setSellHighlight(true);
+      return;
+    }
+    const brewTries = visitLog.brewTries + 1;
+    if (brewTries >= 2) {
+      finishFarewell('B', onPromiseVisit ? undefined : BREW_BACK_GIVE_UP, { brewTries });
+      return;
+    }
+    onUpdateVisitLog(currentNpcId, { brewTries });
+    setCustomNpcSpeech(say(BREW_BACK_NOT_YET));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isBrewOpen]);
+
+  // "Sold out" / "missing ingredients" picked in the dialogue window plays out here.
+  const handledFarewellSeqRef = useRef(0);
+  useEffect(() => {
+    if (!farewellRequest || farewellRequest.seq === handledFarewellSeqRef.current) return;
+    handledFarewellSeqRef.current = farewellRequest.seq;
+    if (farewellRequest.npcId === currentNpcId) handleFarewellChoice(farewellRequest.choice);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [farewellRequest]);
+
+  // A served customer says thanks, then leaves on their own if nothing else happens (~8 s).
+  useEffect(() => {
+    if (!isServedLingering) return;
+    setCustomNpcSpeech(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isServedLingering]);
+  useEffect(() => {
+    if (!isServedLingering || !currentNpcId || vnMode !== 'greeting' || pendingLeaveNpcId === currentNpcId) return;
+    const id = currentNpcId;
+    const t = window.setTimeout(() => onNpcLeaveScene(id, 'shop', `${NPCS[id].name} cảm ơn rồi rời tiệm.`), 8000);
+    return () => window.clearTimeout(t);
+  }, [isServedLingering, currentNpcId, vnMode, pendingLeaveNpcId, topicTurnOffset, onNpcLeaveScene]);
 
   const emergencyLine =
     isEmergencyActiveInShop &&
@@ -941,8 +1173,16 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
         ? say(currentLine.text)
         : customNpcSpeech
           ? say(customNpcSpeech)
+          : isServedLingering && visitLog.thanks
+            ? say(visitLog.thanks)
           : activeOrder && !hasAlreadyBoughtToday
-            ? say(activeOrder.requestText)
+            ? [
+                npc && pendingOrder ? clueForewarning(npc.name, lieClue) : null,
+                onPromiseVisit && currentNpcId ? say(PROMISE_ARRIVAL[getVisitTone(currentNpcId)]) : null,
+                say(activeOrder.requestText),
+              ]
+                .filter(Boolean)
+                .join(' ')
             : scene === 'guild' && currentNpcId === 'thao_chi' && npc
               ? say(npc.greeting)
               : npc
@@ -2116,6 +2356,57 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                         </button>
                       </div>
                     </div>
+                  ) : vnMode === 'farewell' && pendingOrder ? (
+                    /* Saying goodbye while the customer still waits to buy (plan 3.3) */
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-semibold text-[#5c4938]">
+                          {npc.name} vẫn đang chờ mua thuốc. Bạn nói gì?
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setVnMode('greeting')}
+                          className="text-[11px] font-semibold text-[#6d5a47] hover:text-[#2c221a] cursor-pointer"
+                        >
+                          Quay lại
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                        {(['A', 'B', 'C', 'D'] as FarewellChoice[]).map((c) => (
+                          <button
+                            key={c}
+                            type="button"
+                            onClick={() => handleFarewellChoice(c)}
+                            className="rounded-xl border border-[#dfd1ba] bg-white px-3 py-1.5 text-left text-xs font-medium text-[#2c221a] hover:border-[#b45309] hover:bg-[#fffbeb] transition-colors cursor-pointer"
+                          >
+                            “{say(MC_FAREWELL_LINES[c])}”
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ) : vnMode === 'caught' && lieCheck ? (
+                    /* The customer saw through "sold out" (plan 3.9) */
+                    <div className="space-y-1.5">
+                      <span className="text-[11px] font-semibold text-[#5c4938]">
+                        {lieCheck.clue.certain ? `${npc.name} đã thấy lọ thuốc.` : `${npc.name} hơi ngờ ngợ.`} Bạn trả lời:
+                      </span>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleCaughtResponse('correct')}
+                          className="rounded-xl border border-[#cde5d5] bg-[#edf7f0] px-3 py-1.5 text-left text-xs font-medium text-[#166534] hover:bg-[#dcfce7] transition-colors cursor-pointer"
+                        >
+                          “{say(lieCheck.clue.certain ? MC_CORRECT_LINE : MC_CORRECT_SUSPECT_LINE)}”
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleCaughtResponse(lieCheck.clue.certain ? 'keep' : 'deny')}
+                          className="rounded-xl border border-[#dfd1ba] bg-white px-3 py-1.5 text-left text-xs font-medium text-[#2c221a] hover:border-[#b45309] hover:bg-[#fffbeb] transition-colors cursor-pointer"
+                        >
+                          “{say(lieCheck.clue.certain ? MC_KEEP_LINE : MC_DENY_LINE)}”
+                        </button>
+                      </div>
+                    </div>
                   ) : vnMode === 'reply' ? (
                     /* Player Dialogue Response Choices */
                     <div className="space-y-1.5">
@@ -2150,17 +2441,17 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                             </button>
                             <button
                               type="button"
-                              onClick={() => handleQuickReply('out_of_potion')}
+                              onClick={() => handleQuickReply('smalltalk_village')}
                               className="rounded-xl border border-[#dfd1ba] bg-white px-3 py-1.5 text-left text-xs font-medium text-[#2c221a] hover:border-[#b45309] hover:bg-[#fffbeb] transition-colors cursor-pointer"
                             >
-                              “{say('Tiếc quá {goi} ơi, loại thuốc {goi} cần tiệm vừa bán hết mất rồi{ạ}...')}”
+                              “{say('Ngoài làng hôm nay có chuyện gì vui, {goi} kể {xung} nghe với!')}”
                             </button>
                             <button
                               type="button"
                               onClick={() => handleQuickReply('out_of_ingredients')}
                               className="rounded-xl border border-[#dfd1ba] bg-white px-3 py-1.5 text-left text-xs font-medium text-[#2c221a] hover:border-[#b45309] hover:bg-[#fffbeb] transition-colors cursor-pointer"
                             >
-                              “{say('Mẻ này {xung} đang thiếu nguyên liệu mất rồi, hẹn {goi} hôm khác ghé lại nhé{ạ}!')}”
+                              “{say(MC_FAREWELL_LINES.B)}”
                             </button>
                           </>
                         ) : (
@@ -2195,7 +2486,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                             </button>
                             <button
                               type="button"
-                              onClick={() => handleQuickReply('farewell')}
+                              onClick={handleTapFarewell}
                               className="sm:col-span-2 rounded-xl border border-[#dfd1ba] bg-[#f3ead8] px-3 py-1.5 text-left text-xs font-medium text-[#47382b] hover:bg-[#e5d8c3] transition-colors cursor-pointer"
                             >
                               “{say('{Xung} chào {goi}{ạ}, hôm khác rảnh lại ghé chơi nhé!')}” ({scene === 'shop' ? 'Tiễn khách' : 'Chào tạm biệt'})
@@ -2250,7 +2541,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                             Gặp Lễ Tân Thảo Chi
                           </button>
                         )}
-                        {hasVendorShop && (
+                        {hasVendorShop && !isServedLingering && (
                           <button
                             type="button"
                             onClick={() => onOpenNpcShopModal(currentNpcId, 'shop')}
@@ -2271,16 +2562,26 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                         {activeOrder && !hasAlreadyBoughtToday && (
                           <button
                             type="button"
-                            onClick={() => onOpenNpcShopModal(currentNpcId, 'order')}
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-[#5d4677] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#4a3761] transition-colors cursor-pointer whitespace-nowrap"
+                            onClick={() => {
+                              setSellHighlight(false);
+                              onOpenNpcShopModal(currentNpcId, 'order');
+                            }}
+                            className={`inline-flex items-center gap-1.5 rounded-xl bg-[#5d4677] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#4a3761] transition-colors cursor-pointer whitespace-nowrap ${sellHighlight ? 'ring-2 ring-[#f59e0b] ring-offset-1 animate-pulse' : ''}`}
                           >
                             <ShoppingBag className="w-3.5 h-3.5" />
                             Bán Thuốc
                           </button>
                         )}
+                        {!isServedLingering && (
                         <button
                           type="button"
-                          onClick={() => onOpenNpcShopModal(currentNpcId, 'gather')}
+                          onClick={() => {
+                            if (!pendingOrder) return onOpenNpcShopModal(currentNpcId, 'gather');
+                            // Plan 3.8: the customer reminds you of their potion first.
+                            setCustomNpcSpeech(say(GATHER_WHILE_WAITING_LINE));
+                            const id = currentNpcId;
+                            window.setTimeout(() => onOpenNpcShopModal(id, 'gather'), 1200);
+                          }}
                           className="inline-flex items-center gap-1.5 rounded-xl border border-[#bfa98a] bg-white px-3 py-1.5 text-xs font-semibold text-[#2c221a] hover:bg-[#f3ead8] transition-colors cursor-pointer whitespace-nowrap"
                           title={
                             reputation < MIN_COMMISSION_REPUTATION
@@ -2295,7 +2596,8 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                           )}
                           Nhờ Thu Thập
                         </button>
-                        {directDeal && (
+                        )}
+                        {directDeal && !isServedLingering && (
                           <button
                             type="button"
                             onClick={() => {
@@ -2346,12 +2648,18 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                         {pendingLeaveNpcId !== currentNpcId && (
                           <button
                             type="button"
-                            onClick={() => handleQuickReply('farewell')}
+                            onClick={handleTapFarewell}
                             className="inline-flex items-center gap-1 rounded-xl border border-[#dfd1ba] bg-[#f3ead8] px-2.5 py-1.5 text-xs font-semibold text-[#5c4938] hover:bg-[#e5d8c3] transition-colors cursor-pointer whitespace-nowrap"
-                            title={scene === 'shop' ? 'Chào tạm biệt để khách rời tiệm' : 'Chào tạm biệt để NPC rời đi'}
+                            title={
+                              isServedLingering
+                                ? say(MC_SEE_OFF_LINE)
+                                : scene === 'shop'
+                                  ? 'Chào tạm biệt để khách rời tiệm'
+                                  : 'Chào tạm biệt để NPC rời đi'
+                            }
                           >
                             <LogOut className="w-3.5 h-3.5" />
-                            Tạm biệt
+                            {isServedLingering ? 'Tiễn khách' : 'Tạm biệt'}
                           </button>
                         )}
                       </div>

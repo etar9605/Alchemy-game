@@ -70,6 +70,7 @@ import {
 } from '../game/npcDialogueHelper';
 import { HerbIconSVG, PotionBottleSVG } from './PotionSVG';
 import { soundEngine } from '../game/audio';
+import { MC_FAREWELL_LINES, NUDGE_AFTER_TURNS, NUDGE_LINE, type FarewellChoice, type ShopVisitLog } from '../game/shopVisit';
 
 interface DialogueShopModalProps {
   mode: 'npc' | 'counter';
@@ -119,6 +120,12 @@ interface DialogueShopModalProps {
   onNpcLeaveScene: (npcId: NpcId, leaveScene: SceneId, toastNote?: string) => void;
   onRewardHeart: (npcId: NpcId, delta: number) => void;
   onOpenBrew: () => void;
+  /** The customer waits at the counter while you brew (plan 3.7). */
+  onWaitBrew: (npcId: NpcId) => void;
+  /** "Sold out" / "missing ingredients": played out like the stage's farewell choices (plan 3.3). */
+  onFarewell: (npcId: NpcId, choice: FarewellChoice) => void;
+  visitLog?: ShopVisitLog;
+  onUpdateVisitLog: (npcId: NpcId, patch: Partial<ShopVisitLog>) => void;
   onUpdateShelf: (slotIndex: number, potionUid: string | null) => void;
   onQuickSellFromShelf: (slotIndex: number) => void;
 }
@@ -158,6 +165,10 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
   onAdvanceStory,
   onNpcLeaveScene,
   onRewardHeart,
+  onWaitBrew,
+  onFarewell,
+  visitLog,
+  onUpdateVisitLog,
   onOpenBrew,
   onUpdateShelf,
   onQuickSellFromShelf,
@@ -286,14 +297,9 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
       setSoldFeedback(say(order.thankYouText));
     };
 
-    const handleDeclineOrder = (reason: 'out_of_potion' | 'out_of_ingredients') => {
+    const handleDeclineOrder = (choice: FarewellChoice) => {
       soundEngine.playTalk();
-      const note =
-        reason === 'out_of_potion'
-          ? `${npc.name} thông cảm vì tiệm đang hết thuốc và rời đi.`
-          : `${npc.name} hẹn hôm khác ghé lại sau khi bạn kiếm đủ nguyên liệu.`;
-      onNpcLeaveScene(npcId, scene, note);
-      onClose();
+      onFarewell(npcId, choice);
     };
 
     const handleTopicTalk = (
@@ -302,10 +308,14 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
     ) => {
       soundEngine.playTalk();
       setTopicTurnCount((c) => c + 1);
+      // Plan 3.6: a waiting customer brings their potion up again after 3 turns.
+      const turns = (visitLog?.turns ?? 0) + 1;
+      const nudge = Boolean(order && !soldFeedback && turns >= NUDGE_AFTER_TURNS && !visitLog?.nudged);
+      onUpdateVisitLog(npcId, { turns, nudged: Boolean(visitLog?.nudged) || nudge });
       setChatHistory((prev) => [
         ...prev.slice(-6),
         { role: 'player', text: playerLine },
-        { role: 'npc', text: npcReply },
+        { role: 'npc', text: nudge ? `${npcReply} ${say(NUDGE_LINE)}` : npcReply },
       ]);
       if (!rewardedModalChat) {
         setRewardedModalChat(true);
@@ -905,21 +915,22 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                       <div className="flex flex-wrap gap-2">
                         <button
                           type="button"
-                          onClick={() => handleDeclineOrder('out_of_potion')}
+                          onClick={() => handleDeclineOrder('A')}
                           className="rounded-lg border border-[#cbb99b] bg-white px-3 py-1.5 text-xs font-medium text-[#2c221a] hover:bg-[#f3ead8] cursor-pointer"
                         >
-                          “{say('Tiếc quá {goi} ơi, loại thuốc này tiệm vừa bán hết mất rồi{ạ}...')}”
+                          “{say(MC_FAREWELL_LINES.A)}”
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleDeclineOrder('out_of_ingredients')}
+                          onClick={() => handleDeclineOrder('B')}
                           className="rounded-lg border border-[#cbb99b] bg-white px-3 py-1.5 text-xs font-medium text-[#2c221a] hover:bg-[#f3ead8] cursor-pointer"
                         >
-                          “{say('Mẻ này {xung} đang thiếu nguyên liệu mất rồi, hẹn {goi} hôm khác nhé{ạ}!')}”
+                          “{say(MC_FAREWELL_LINES.B)}”
                         </button>
                         <button
                           type="button"
                           onClick={() => {
+                            onWaitBrew(npcId);
                             onClose();
                             onOpenBrew();
                           }}

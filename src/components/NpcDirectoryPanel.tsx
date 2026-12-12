@@ -188,7 +188,8 @@ export const NpcDirectoryPanel: React.FC<NpcDirectoryPanelProps> = ({
             );
             const isScheduleUnavailable = !inShopWaiting && !scheduleInfo.available;
             const orderIdx = npcOrders[v.id];
-            const activeOrder = !boughtToday && orderIdx !== null ? v.orders[orderIdx % v.orders.length] : null;
+            // A sale clears the order, so one still here after they left the shop can be delivered (plan 3.8).
+            const activeOrder = orderIdx !== null ? v.orders[orderIdx % v.orders.length] : null;
             const isVendor = Boolean((v.shopGoods && v.shopGoods.length > 0) || v.sellsFurniture);
             const hearts = npcHearts[v.id] || 0;
 
@@ -261,7 +262,9 @@ export const NpcDirectoryPanel: React.FC<NpcDirectoryPanelProps> = ({
                         </span>
                       )}
                       {boughtToday && (
-                        <span className="text-[#7c6955]">Đã ghé tiệm hôm nay</span>
+                        <span className="text-[#7c6955]">
+                          {activeOrder ? 'Đã về, chưa mua được thuốc' : 'Đã ghé tiệm hôm nay'}
+                        </span>
                       )}
                       {vendorLabel && (
                         <span className="font-medium text-[#7c5c3c]">· {vendorLabel}</span>

@@ -979,6 +979,8 @@ export interface NpcGatheringCommission {
 }
 
 export interface SaveData {
+  /** Customers told "missing ingredients" who come back with the same order (docs/ke-hoach-khach-ghe-tiem.md 3.10). */
+  promisedOrders?: Partial<Record<NpcId, { orderIdx: number; fromDay: number; tries: number }>>;
   gender: PlayerGender;
   day: number;
   gold: number;
