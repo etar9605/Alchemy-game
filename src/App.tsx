@@ -91,7 +91,20 @@ import {
   getTimePhaseFromMinute,
   isShopOpenHours,
   pickDailyBedtimeDayMinute,
+  toDayRelativeMinute,
 } from './game/timeSystem';
+import {
+  canCampAt,
+  getAutoReturnLines,
+  getBedtimePromptLines,
+  getCampEvent,
+  getCampMorningLines,
+  getCampSetupLines,
+  getNightWalkHomeLines,
+  resolveCampEffect,
+  rollCampNight,
+} from './game/overnight';
+import { OvernightDialogue, OvernightScript } from './components/OvernightDialogue';
 import {
   ActiveNightEmergency,
   NIGHT_EMERGENCY_DEFS,
@@ -128,6 +141,28 @@ const formatHeartGains = (gains: [NpcId, number][]) =>
 const STORAGE_KEY = 'mistwood_witch_apothecary_v1';
 // While the shop is closed to rest manually, the day clock runs this many times slower.
 const REST_SLOWDOWN = 8;
+
+/** What the overnight dialogue is showing right now (docs/ke-hoach-qua-dem-ngoai-map.md). */
+type OvernightStage =
+  | { kind: 'prompt'; scene: GatheringSceneId }
+  | { kind: 'walk_home'; scene: GatheringSceneId }
+  | { kind: 'auto_home'; scene: SceneId }
+  | { kind: 'camp_setup'; scene: GatheringSceneId }
+  | { kind: 'event'; scene: GatheringSceneId; eventId: string; d100: number }
+  | { kind: 'event_result'; scene: GatheringSceneId; eventId: string; d100: number; choiceId: string; summary: string }
+  | { kind: 'morning'; scene: GatheringSceneId; hadEvent: boolean; wakeMinute?: number };
+
+/** A night spent camping on a gathering map. */
+interface CampNight {
+  day: number;
+  scene: GatheringSceneId;
+  d100: number;
+  eventId: string | null;
+  /** Day-relative minute the night event happens. */
+  atDayMinute: number;
+  eventDone: boolean;
+  wakeMinute?: number;
+}
 const REMOVED_DECOR_IDS = new Set(['treasure_chest', 'shelf']);
 // The old counter was replaced by the wooden table; its drawn size was 148px against the table's 130px.
 const COUNTER_TO_TABLE_SCALE = 148 / 130;
@@ -530,7 +565,15 @@ export default function App() {
     null,
   );
   const [isResting, setIsResting] = useState(false);
-  const isPlayerAsleep = isResting || playerRestState === 'sleeping';
+  // Overnight away from the shop: where the keeper spends tonight, and the dialogue on screen.
+  const [overnightNight, setOvernightNight] = useState<{ day: number; choice: 'camp' | 'home' } | null>(null);
+  const [overnightStage, setOvernightStage] = useState<OvernightStage | null>(null);
+  const [campNight, setCampNight] = useState<CampNight | null>(null);
+  // Bedtime came while the keeper is still out: they stay on the map, awake, until they decide.
+  const isOutAtBedtime =
+    playerRestState === 'sleeping' && !isResting && scene !== 'shop' && overnightNight?.day !== save.day;
+  const isPlayerAsleep = isResting || (playerRestState === 'sleeping' && !isOutAtBedtime);
+  const campScene = campNight?.day === save.day ? campNight.scene : null;
   const [pendingGuildArrivals, setPendingGuildArrivals] = useState<GuildQuestId[]>([]);
   const [muted, setMuted] = useState<boolean>(false);
   // Background music defaults to OFF on boot and syncs to player save data when entering/toggling.
@@ -546,6 +589,11 @@ export default function App() {
   const emergencyRolledDayRef = useRef<number>(-1);
   const activeNightEmergencyRef = useRef<ActiveNightEmergency | null>(activeNightEmergency);
   activeNightEmergencyRef.current = activeNightEmergency;
+  // The clock waits while the keeper decides where to sleep or reads the night's dialogue.
+  const overnightHoldRef = useRef(false);
+  overnightHoldRef.current = Boolean(overnightStage) || isOutAtBedtime;
+  const campNightRef = useRef<CampNight | null>(campNight);
+  campNightRef.current = campNight;
   // Tracks the single daily outdoor encounter roll per gathering map (max 1 event/map, or 0 if peaceful).
   const resolvedMapEventsRef = useRef<Partial<Record<GatheringSceneId, 'none' | 'triggered'>>>({});
   const statusCheckCountsRef = useRef<Partial<Record<GuildQuestId, number>>>({});
@@ -708,8 +756,20 @@ export default function App() {
         nextDayNum,
       );
       const schedule = promised.schedule;
+      const camp = campNightRef.current;
       setVisitLogs({});
-      setClockMinute(SHOP_OPEN_MINUTE);
+      // After a night at camp the keeper wakes there, later if the night was rough.
+      setClockMinute(camp?.wakeMinute ?? SHOP_OPEN_MINUTE);
+      if (camp) {
+        setCampNight(null);
+        setOvernightStage({
+          kind: 'morning',
+          scene: camp.scene,
+          hadEvent: Boolean(camp.eventId),
+          wakeMinute: camp.wakeMinute,
+        });
+      }
+      setOvernightNight(null);
       setBedtimeDayMinute(pickDailyBedtimeDayMinute());
       resolvedMapEventsRef.current = {};
       setActiveNightEmergency(null);
@@ -762,6 +822,7 @@ export default function App() {
     if (gamePhase !== 'PLAYING') return;
     const id = window.setInterval(() => {
       if (activeNightEmergencyRef.current) return;
+      if (overnightHoldRef.current) return;
       setClockMinute((prev) => {
         const baseStep = isShopOpenHours(prev) ? 2 : 10 / 3;
         const delta = isRestingRef.current ? baseStep / REST_SLOWDOWN : baseStep;
@@ -887,6 +948,8 @@ export default function App() {
     if (!isNightClosed) return;
     if (activeNightEmergency) return;
     if (emergencyRolledDayRef.current === save.day) return;
+    // Nobody is home to answer the door while the keeper camps out.
+    if (campNightRef.current) return;
 
     // Wait briefly after 19:00 (from 19:20 onward, or pre-dawn) so the player first sees the 19:00 closing notice
     const pastClosingBuffer = clockMinute >= SHOP_CLOSE_MINUTE + 20 || clockMinute < SHOP_OPEN_MINUTE;
@@ -917,6 +980,10 @@ export default function App() {
   }, [activeNightEmergency, clockMinute, gamePhase, isNightClosed, save.day, showToast]);
 
   const handleStartResting = useCallback(() => {
+    if (campNightRef.current) {
+      showToast('Bạn đang cắm trại qua đêm, chưa về tiệm được.');
+      return;
+    }
     soundEngine.playTalk();
     setModal({ type: 'none' });
     setActiveEncounter(null);
@@ -1140,6 +1207,10 @@ export default function App() {
     (spotId: string) => {
       const target = forageSpots.find((s) => s.id === spotId && s.available);
       if (!target) return;
+      if (campNightRef.current) {
+        showToast('Bạn đang ngủ bên đống lửa trại. Sáng mai hẵng hái tiếp nhé.');
+        return;
+      }
 
       soundEngine.playForage();
       const bonusDouble = save.upgrades.includes('herb_satchel') && Math.random() < 0.35;
@@ -1893,6 +1964,7 @@ export default function App() {
   }, []);
 
   const handleRestMorning = () => {
+    if (overnightStage || isOutAtBedtime) return;
     soundEngine.playForage();
     advanceToNextDay(false);
   };
@@ -1901,6 +1973,17 @@ export default function App() {
     soundEngine.playTalk();
     if (activeNightEmergency) {
       showToast('Đang có tình huống khẩn cấp đêm khuya ở tiệm — hãy hỗ trợ vị khách trước khi sang sáng nhé!');
+      return;
+    }
+    if (overnightStage) return;
+    if (isOutAtBedtime) {
+      showToast('Đã khuya rồi. Hãy chọn ngủ lại đây hay đi về tiệm trước đã.');
+      return;
+    }
+    const camp = campNightRef.current;
+    if (camp && camp.eventId && !camp.eventDone) {
+      // Skipping to morning still lives through tonight's event first.
+      setOvernightStage({ kind: 'event', scene: camp.scene, eventId: camp.eventId, d100: camp.d100 });
       return;
     }
     const { nextMinute, crossesNewDay } = getNextClockMilestone(clockMinute, bedtimeDayMinute);
@@ -2483,6 +2566,10 @@ export default function App() {
 
   const navigateScene = useCallback(
     (nextScene: SceneId) => {
+      if (campNightRef.current && nextScene !== campNightRef.current.scene) {
+        showToast('Bạn đang ngủ bên đống lửa trại. Sáng mai mới thu dọn đi tiếp được.');
+        return;
+      }
       soundEngine.playTalk();
       if (isDecoratingShop && nextScene !== 'shop') {
         setIsDecoratingShop(false);
@@ -2537,8 +2624,225 @@ export default function App() {
       isResting,
       maybeTriggerOutdoorEncounter,
       rarePresentNpcs,
+      showToast,
     ],
   );
+
+  // ─── Qua đêm ngoài map ──────────────────────────────────────────────────
+  // Bedtime on a map: the keeper talks it over and picks camping or the night walk home.
+  // Village spots (orchard, harbor, plaza, guild) always walk home.
+  useEffect(() => {
+    if (gamePhase !== 'PLAYING' || playerRestState !== 'sleeping' || isResting) return;
+    if (overnightNight?.day === save.day || overnightStage || activeNightEmergency) return;
+    if (scene === 'shop') {
+      setOvernightNight({ day: save.day, choice: 'home' });
+      return;
+    }
+    if (modal.type !== 'none' || activeEncounter) return;
+    setIsDecoratingShop(false);
+    setIsNpcDirectoryOpen(false);
+    setIsPanoramic(false);
+    if (canCampAt(scene)) setOvernightStage({ kind: 'prompt', scene });
+    else setOvernightStage({ kind: 'auto_home', scene });
+  }, [
+    activeEncounter,
+    activeNightEmergency,
+    gamePhase,
+    isResting,
+    modal.type,
+    overnightNight,
+    overnightStage,
+    playerRestState,
+    save.day,
+    scene,
+  ]);
+
+  // Tonight's camp event (rolled when the camp was set up) happens at its hour.
+  useEffect(() => {
+    if (gamePhase !== 'PLAYING' || overnightStage || !campNight) return;
+    if (!campNight.eventId || campNight.eventDone || campNight.day !== save.day) return;
+    if (toDayRelativeMinute(clockMinute) < campNight.atDayMinute) return;
+    soundEngine.playTalk();
+    setModal({ type: 'none' });
+    setOvernightStage({ kind: 'event', scene: campNight.scene, eventId: campNight.eventId, d100: campNight.d100 });
+  }, [campNight, clockMinute, gamePhase, overnightStage, save.day]);
+
+  const overnightScript: OvernightScript | null = useMemo(() => {
+    if (!overnightStage) return null;
+    const st = overnightStage;
+    switch (st.kind) {
+      case 'prompt':
+        return {
+          key: `prompt_${st.scene}`,
+          title: 'Đã đến giờ ngủ',
+          tone: 'night',
+          lines: getBedtimePromptLines(st.scene, clockText),
+          choices: [
+            {
+              id: 'camp',
+              label: 'Cắm trại qua đêm',
+              hint: 'Ngủ lại đây đến sáng. Đêm ngoài trời đôi khi có chuyện xảy ra.',
+              icon: 'tent',
+            },
+            {
+              id: 'home',
+              label: 'Đi về tiệm trong đêm',
+              hint: 'Về ngủ trên giường ở tiệm, sáng mai thức dậy ở nhà.',
+              icon: 'home',
+            },
+          ],
+        };
+      case 'walk_home':
+        return {
+          key: `walk_${st.scene}`,
+          title: 'Về tiệm trong đêm',
+          tone: 'night',
+          lines: getNightWalkHomeLines(st.scene),
+          finishLabel: 'Đi ngủ',
+        };
+      case 'auto_home':
+        return {
+          key: `auto_${st.scene}`,
+          title: 'Đã đến giờ ngủ',
+          tone: 'night',
+          lines: getAutoReturnLines(st.scene),
+          finishLabel: 'Về tiệm ngủ',
+        };
+      case 'camp_setup':
+        return {
+          key: `camp_${st.scene}`,
+          title: 'Cắm trại qua đêm',
+          tone: 'night',
+          lines: getCampSetupLines(st.scene),
+          finishLabel: 'Đi ngủ',
+        };
+      case 'event': {
+        const ev = getCampEvent(st.eventId);
+        if (!ev) return null;
+        return {
+          key: `event_${ev.id}`,
+          title: `Sự kiện đêm · ${ev.title}`,
+          tone: ev.tone,
+          d100: st.d100,
+          lines: ev.intro,
+          choices: ev.choices.map((c) => ({ id: c.id, label: c.label })),
+        };
+      }
+      case 'event_result': {
+        const ev = getCampEvent(st.eventId);
+        const choice = ev?.choices.find((c) => c.id === st.choiceId);
+        if (!ev || !choice) return null;
+        return {
+          key: `result_${ev.id}_${choice.id}`,
+          title: `Sự kiện đêm · ${ev.title}`,
+          tone: ev.tone,
+          d100: st.d100,
+          lines: choice.outcome,
+          summary: st.summary,
+          finishLabel: 'Ngủ tiếp',
+        };
+      }
+      case 'morning':
+        return {
+          key: `morning_${st.scene}`,
+          title: 'Trời sáng ở chỗ cắm trại',
+          tone: 'morning',
+          lines: getCampMorningLines(st.scene, { hadEvent: st.hadEvent, wakeMinute: st.wakeMinute }),
+          finishLabel: 'Thu dọn trại',
+        };
+    }
+    return null;
+    // clockText only matters for the prompt's first line; keep it as it was when the prompt opened.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [overnightStage]);
+
+  const handleOvernightChoose = useCallback(
+    (choiceId: string) => {
+      const st = overnightStage;
+      if (!st) return;
+      soundEngine.playTalk();
+      if (st.kind === 'prompt') {
+        if (choiceId === 'camp') {
+          const roll = rollCampNight(st.scene, bedtimeDayMinute);
+          setOvernightNight({ day: save.day, choice: 'camp' });
+          setCampNight({
+            day: save.day,
+            scene: st.scene,
+            d100: roll.d100,
+            eventId: roll.eventId,
+            atDayMinute: roll.atDayMinute,
+            eventDone: false,
+          });
+          setActiveEncounter(null);
+          setOvernightStage({ kind: 'camp_setup', scene: st.scene });
+        } else {
+          setOvernightStage({ kind: 'walk_home', scene: st.scene });
+        }
+        return;
+      }
+      if (st.kind === 'event') {
+        const ev = getCampEvent(st.eventId);
+        const choice = ev?.choices.find((c) => c.id === choiceId);
+        if (!ev || !choice) return;
+        const cur = saveRef.current;
+        const res = resolveCampEffect(choice.effect, st.scene, cur.herbs, cur.gold);
+        setSave((prev) => {
+          const herbs = { ...prev.herbs };
+          for (const [id, d] of Object.entries(res.herbDelta) as [HerbId, number][]) {
+            herbs[id] = Math.max(0, (herbs[id] || 0) + d);
+          }
+          return {
+            ...prev,
+            herbs,
+            gold: Math.max(0, prev.gold + res.gold),
+            reputation: Math.max(0, prev.reputation + res.reputation),
+          };
+        });
+        setCampNight((prev) =>
+          prev
+            ? {
+                ...prev,
+                eventDone: true,
+                wakeMinute: res.wakeMinute ? Math.max(prev.wakeMinute ?? 0, res.wakeMinute) : prev.wakeMinute,
+              }
+            : prev,
+        );
+        setOvernightStage({
+          kind: 'event_result',
+          scene: st.scene,
+          eventId: st.eventId,
+          d100: st.d100,
+          choiceId,
+          summary: res.summary,
+        });
+      }
+    },
+    [bedtimeDayMinute, overnightStage, save.day],
+  );
+
+  const handleOvernightFinish = useCallback(() => {
+    const st = overnightStage;
+    if (!st) return;
+    soundEngine.playTalk();
+    if (st.kind === 'walk_home' || st.kind === 'auto_home') {
+      setOvernightStage(null);
+      setOvernightNight({ day: saveRef.current.day, choice: 'home' });
+      const waitingInShop = dailyShopVisitors.filter((id) => !departedNpcs.includes(id));
+      setActiveNpcId(waitingInShop[0] || null);
+      setScene('shop');
+      setShopRoom('shop');
+      showToast('Bạn đã về tới tiệm và lên giường đi ngủ.');
+      return;
+    }
+    if (st.kind === 'morning') {
+      setOvernightStage(null);
+      showToast(
+        `Bạn đã thu dọn trại ở ${GATHERING_SCENES_META[st.scene].shortLabel}. Có thể hái tiếp hoặc về mở tiệm.`,
+      );
+      return;
+    }
+    setOvernightStage(null);
+  }, [dailyShopVisitors, departedNpcs, overnightStage, showToast]);
 
   // Side rooms of the shop are part of the shop scene: entering one from outside goes to the shop first.
   const selectShopRoom = useCallback(
@@ -2659,6 +2963,7 @@ export default function App() {
       isNightClosed={isNightClosed}
       clockMinute={clockMinute}
       isPlayerAsleep={isPlayerAsleep}
+      campScene={campScene}
       playerRestState={playerRestState}
       returnedCommissions={(save.npcGatheringCommissions || []).filter(
         (c) => c.status === 'returned',
@@ -2761,6 +3066,17 @@ export default function App() {
           className="relative flex-1 min-h-0 overflow-hidden"
         >
           {stageElement}
+
+          {/* Overnight away from the shop: bedtime choice, camp night events, morning at camp */}
+          <AnimatePresence>
+            {overnightScript && gamePhase === 'PLAYING' && (
+              <OvernightDialogue
+                script={overnightScript}
+                onChoose={handleOvernightChoose}
+                onFinish={handleOvernightFinish}
+              />
+            )}
+          </AnimatePresence>
 
           {/* Floating Toast Banner inside Scene Area — swipe in any direction to dismiss */}
           <AnimatePresence>

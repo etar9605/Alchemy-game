@@ -275,6 +275,8 @@ const PLAYER_SPRITE_ASPECT = 0.47;
 const GATHER_SPRITE_ASPECT = 0.6;
 const gatherSprite = (gender: PlayerGender, faceRight: boolean) =>
   `/assets/sprites/player_${gender}_gather_${faceRight ? 'right' : 'left'}.webp`;
+// Sitting by the campfire when the keeper camps overnight on a gathering map.
+const campSprite = (gender: PlayerGender) => `/assets/sprites/player_${gender}_camp.webp`;
 
 interface VisualNovelStageProps {
   day: number;
@@ -343,6 +345,8 @@ interface VisualNovelStageProps {
   isNightClosed: boolean;
   clockMinute?: number;
   isPlayerAsleep?: boolean;
+  /** Map where the keeper is camping overnight (sleeping by a campfire instead of at the shop). */
+  campScene?: GatheringSceneId | null;
   playerRestState?: PlayerRestState;
   returnedCommissions?: NpcGatheringCommission[];
   onSettleCommissionReturn?: (commissionId: string) => void;
@@ -418,6 +422,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
   isNightClosed,
   clockMinute = SHOP_OPEN_MINUTE,
   isPlayerAsleep = false,
+  campScene = null,
   playerRestState = 'awake',
   returnedCommissions = [],
   onSettleCommissionReturn,
@@ -1025,6 +1030,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
   const activeGatheringMeta = isGatheringScene
     ? GATHERING_SCENES_META[scene as GatheringSceneId]
     : null;
+  const isCampingHere = Boolean(isGatheringScene && campScene && scene === campScene);
 
   const isVnDialoguePairActive = Boolean(
     (scene === 'shop' || scene === 'plaza' || scene === 'guild') &&
@@ -1174,8 +1180,8 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
       )
     : isPlayerAsleep && scene !== 'shop' && npc
       ? schedulePeriod === 'night'
-        ? `${npc.name} vẫn đang làm nhiệm vụ đêm quanh khu vực này (${npcScheduleInfo?.shortTag || 'Ca đêm'}). Do bạn đang ngủ say tại Tiệm Thuốc nên chỉ quan sát từ xa thôi.`
-        : `${npc.name} đang ở quanh đây (${npcScheduleInfo?.shortTag || 'Hoạt động'}). Bạn đang ngủ say tại Tiệm Thuốc nên chưa thể bắt chuyện lúc này.`
+        ? `${npc.name} vẫn đang làm nhiệm vụ đêm quanh khu vực này (${npcScheduleInfo?.shortTag || 'Ca đêm'}). ${campScene ? 'Bạn đang ngủ bên đống lửa trại' : 'Do bạn đang ngủ say tại Tiệm Thuốc'} nên chỉ quan sát từ xa thôi.`
+        : `${npc.name} đang ở quanh đây (${npcScheduleInfo?.shortTag || 'Hoạt động'}). ${campScene ? 'Bạn đang ngủ bên đống lửa trại' : 'Bạn đang ngủ say tại Tiệm Thuốc'} nên chưa thể bắt chuyện lúc này.`
       : currentLine
         ? say(currentLine.text)
         : customNpcSpeech
@@ -1473,6 +1479,28 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
               alt="Phù thủy đang hái thuốc"
               heightClass=""
               heightPx={gatherStandAboveH}
+            />
+          </motion.div>
+        </div>
+      )}
+      {isCampingHere && stageSize.w > 0 && (
+        <div
+          style={standAboveDialogue}
+          className={`pointer-events-none absolute inset-x-0 z-[14] mx-auto max-w-6xl px-4 sm:px-10 flex items-end transition-[bottom] duration-300 ${
+            gatherSide === 'left' ? 'justify-start' : 'justify-end'
+          }`}
+        >
+          <motion.div
+            key={`camp_${playerGender}`}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <CharacterAuraPortrait
+              src={campSprite(playerGender)}
+              alt="Phù thủy cắm trại qua đêm bên đống lửa"
+              heightClass=""
+              heightPx={Math.round(Math.min(gatherStandAboveH * 0.82, stageSize.w * 0.55))}
             />
           </motion.div>
         </div>
@@ -2737,11 +2765,19 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                     </button>
                   </div>
                 </div>
+                {isCampingHere ? (
+                  <p className="text-xs sm:text-sm text-[#5d4677] leading-relaxed inline-flex items-center gap-1.5">
+                    <Lock className="w-3.5 h-3.5 shrink-0" />
+                    Bạn đang ngủ bên đống lửa trại. Sáng mai mới thu dọn và đi tiếp được.
+                  </p>
+                ) : (
                 <p className="text-xs sm:text-sm text-[#47382b] leading-relaxed">
                   “{activeGatheringMeta ? activeGatheringMeta.description : ''}”
                 </p>
+                )}
 
                 {/* Quick 9-map travel strip */}
+                {!isCampingHere && (
                 <div className="mt-2 flex flex-wrap items-center gap-1">
                   {GATHERING_SCENE_IDS.map((mId) => {
                     const m = GATHERING_SCENES_META[mId];
@@ -2762,6 +2798,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                     );
                   })}
                 </div>
+                )}
               </motion.div>
             )}
           </div>
