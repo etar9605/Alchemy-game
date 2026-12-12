@@ -24,6 +24,8 @@ export interface NpcCommissionProfile {
   soloMaxTier: 'easy' | 'medium' | 'rare';
   /** Biomes where this NPC can travel solo without escort when tier <= soloMaxTier. */
   soloComfortBiomes: GatheringSceneId[];
+  /** If false (e.g. Thảo Chi), NPC remains at desk and brokers commissions to suitable gatherers for a fee. */
+  canGatherDirectly?: boolean;
   /** Specialty note shown in UI / Grimoire. */
   specialtyNote: string;
 }
@@ -182,7 +184,9 @@ export const NPC_COMMISSION_PROFILES: Record<NpcId, NpcCommissionProfile> = {
     preferredSubTypes: ['flower', 'plant', 'seed', 'fruit'],
     soloMaxTier: 'easy',
     soloComfortBiomes: ['meadow', 'brook'],
-    specialtyNote: 'Quen địa bàn quanh Hội, hay kết nối đội mạo hiểm giả cho món khó.',
+    canGatherDirectly: false,
+    specialtyNote:
+      'Lễ tân trực quầy Hội Mạo Hiểm Giả — không tự rời bàn nhưng có thể điều phối, môi giới đúng người chuyên trách cho mọi nguyên liệu kèm phí môi giới nhỏ.',
   },
   nguyet_linh: {
     preferredBiomes: ['forest', 'marsh', 'brook', 'frost_peak'],
@@ -319,7 +323,9 @@ function getDirectAffinityScore(npcId: NpcId, herbId: HerbId): number {
 /** Returns ordered list of regular NPCs capable of accepting a gathering commission for this herb (2-4 NPCs). */
 export function getGatherersForHerb(herbId: HerbId): NpcId[] {
   const biome = getIngredientMapScene(herbId);
-  const scored = ALL_NPC_IDS.filter((npcId) => !NPCS[npcId].isUltraRare)
+  const scored = ALL_NPC_IDS.filter(
+    (npcId) => !NPCS[npcId].isUltraRare && NPC_COMMISSION_PROFILES[npcId].canGatherDirectly !== false,
+  )
     .map((npcId) => ({
       npcId,
       score: getDirectAffinityScore(npcId, herbId),
@@ -332,20 +338,28 @@ export function getGatherersForHerb(herbId: HerbId): NpcId[] {
   // Guarantee at least 2 logical gatherers using biome specialists
   for (const fallbackNpc of BIOME_FALLBACK_GATHERERS[biome]) {
     if (selected.length >= 3) break;
-    if (!selected.includes(fallbackNpc)) {
+    if (
+      NPC_COMMISSION_PROFILES[fallbackNpc].canGatherDirectly !== false &&
+      !selected.includes(fallbackNpc)
+    ) {
       selected.push(fallbackNpc);
     }
   }
   return selected;
 }
 
-/** Returns all herbs that this specific NPC can be commissioned to gather. */
+/** Returns all herbs that this specific NPC can be commissioned to gather (or broker for Thảo Chi). */
 export function getNpcCommissionCatalog(npcId: NpcId): HerbId[] {
   const allHerbs = Object.keys(HERBS) as HerbId[];
+  const isBroker = NPC_COMMISSION_PROFILES[npcId].canGatherDirectly === false;
   const isUltraRare = Boolean(NPCS[npcId].isUltraRare);
   return allHerbs
     .filter((herbId) =>
-      isUltraRare ? getDirectAffinityScore(npcId, herbId) >= 3 : getGatherersForHerb(herbId).includes(npcId),
+      isBroker
+        ? true
+        : isUltraRare
+          ? getDirectAffinityScore(npcId, herbId) >= 3
+          : getGatherersForHerb(herbId).includes(npcId),
     )
     .sort((a, b) => {
       const repA = getHerbCommissionReputation(a);
@@ -382,8 +396,77 @@ function pickPartnerNpc(primaryNpcId: NpcId, herbId: HerbId): NpcId {
   return primaryNpcId === 'rowan' ? 'bram' : 'rowan';
 }
 
+export function computeCommissionFailureChance(params: {
+  gathererNpcId: NpcId;
+  hasPartner: boolean;
+  herbId: HerbId;
+  startMinute: number;
+  reputation: number;
+  npcHearts: number;
+}): { riskPct: number; riskNote: string } {
+  const { gathererNpcId, hasPartner, herbId, startMinute, reputation, npcHearts } = params;
+  const acq = getIngredientAcquisition(herbId);
+  const herb = HERBS[herbId];
+  const biome = getIngredientMapScene(herbId);
+  const profile = NPC_COMMISSION_PROFILES[gathererNpcId];
+  const reqRep = getHerbCommissionReputation(herbId);
+  const m = ((Math.floor(startMinute) % 1440) + 1440) % 1440;
+  const isNightDispatch = m >= SHOP_CLOSE_MINUTE || m < SHOP_OPEN_MINUTE;
+  const isHazardous = HAZARDOUS_BIOMES.has(biome);
+
+  // Safe local easy foraging during open hours is 100% reliable
+  if (acq.tier === 'easy' && !isHazardous && !isNightDispatch) {
+    return { riskPct: 0, riskNote: 'Độ an toàn cao (khu vực gần làng, hầu như không rủi ro)' };
+  }
+
+  let risk = 0;
+  if (acq.tier === 'easy') {
+    risk = isHazardous ? 4 : 0;
+  } else if (acq.tier === 'medium') {
+    risk = isHazardous ? 11 : 5;
+  } else if (acq.tier === 'npc_shop') {
+    risk = herb.category === 'arcane' ? 14 : 9;
+  } else {
+    // rare
+    risk = herb.category === 'arcane' ? 22 : 16;
+  }
+
+  if (!profile.soloComfortBiomes.includes(biome) && !hasPartner) {
+    risk += 7;
+  }
+  if (isNightDispatch) {
+    risk += acq.tier === 'easy' ? 3 : 7;
+  }
+  if (hasPartner) {
+    risk = Math.max(0, risk - 4);
+  }
+  risk -= Math.min(5, Math.floor(npcHearts / 2));
+  risk -= Math.min(4, Math.max(0, Math.floor((reputation - reqRep) / 4)));
+
+  const clamped = Math.max(acq.tier === 'rare' ? 5 : 0, Math.min(34, Math.round(risk)));
+
+  let riskNote = 'Chuyến đi tương đối ổn định';
+  if (clamped === 0) {
+    riskNote = 'An toàn tuyệt đối';
+  } else if (clamped <= 8) {
+    riskNote = isNightDispatch
+      ? `Rủi ro nhẹ (~${clamped}%) do xuất phát muộn ngoài ${GATHERING_SCENES_META[biome].shortLabel}`
+      : `Rủi ro nhẹ (~${clamped}%) theo địa hình ${GATHERING_SCENES_META[biome].shortLabel}`;
+  } else if (clamped <= 16) {
+    riskNote = `Có khả năng gặp trở ngại (~${clamped}%) tại ${GATHERING_SCENES_META[biome].name}`;
+  } else {
+    riskNote = `Địa hình hiểm trở, món rất hiếm (~${clamped}% nguy cơ trượt tay hoặc thu thiếu)`;
+  }
+
+  return { riskPct: clamped, riskNote };
+}
+
 export interface CommissionQuote {
   npcId: NpcId;
+  assignedNpcId: NpcId;
+  brokerNpcId?: NpcId;
+  isBrokeredByThaoChi: boolean;
+  brokerFeeGold: number;
   herbId: HerbId;
   amount: number;
   requiredReputation: number;
@@ -401,6 +484,8 @@ export interface CommissionQuote {
   /** Counter-offer if player doesn't quite meet high trust threshold. */
   counterOfferGold: number;
   canAcceptDirectDiscount: boolean;
+  failureRiskPct: number;
+  failureRiskNote: string;
   tripMinutes: number;
   dueDay: number;
   dueMinute: number;
@@ -449,17 +534,21 @@ export function evaluateNpcCommission(params: {
   const herb = HERBS[herbId];
   const acq = getIngredientAcquisition(herbId);
   const biome = getIngredientMapScene(herbId);
-  const profile = NPC_COMMISSION_PROFILES[npcId];
+  const isBrokeredByThaoChi = NPC_COMMISSION_PROFILES[npcId].canGatherDirectly === false;
+  const assignedNpcId: NpcId = isBrokeredByThaoChi
+    ? getGatherersForHerb(herbId)[0] || 'rowan'
+    : npcId;
+  const profile = NPC_COMMISSION_PROFILES[assignedNpcId];
   const requiredReputation = getHerbCommissionReputation(herbId);
   const unlocked = reputation >= requiredReputation;
 
-  // Determine whether the primary NPC finds this too difficult/risky alone and calls a partner
+  // Determine whether the primary gatherer finds this too difficult/risky alone and calls a partner
   let requiresPartner = false;
   let difficultyReason: string | undefined;
 
   if (profile.soloMaxTier === 'easy' && acq.tier !== 'easy') {
     requiresPartner = true;
-    difficultyReason = `${NPCS[npcId].name} nhận thấy món này nằm ngoài vùng an toàn quen thuộc nên cần gọi thêm người có kinh nghiệm đi cùng.`;
+    difficultyReason = `${NPCS[assignedNpcId].name} nhận thấy món này nằm ngoài vùng an toàn quen thuộc nên cần gọi thêm người có kinh nghiệm đi cùng.`;
   } else if (profile.soloMaxTier === 'medium' && (acq.tier === 'rare' || acq.tier === 'npc_shop')) {
     requiresPartner = true;
     difficultyReason = `${herb.name} khá hiếm và khó tiếp cận một mình, nên cần ghép cặp thêm người am hiểu địa hình.`;
@@ -469,17 +558,16 @@ export function evaluateNpcCommission(params: {
     !profile.soloComfortBiomes.includes(biome)
   ) {
     requiresPartner = true;
-    difficultyReason = `Khu vực ${GATHERING_SCENES_META[biome].name} khá hiểm trở với ${NPCS[npcId].name}, cần có người dẫn đường hỗ trợ.`;
-  } else if (herb.category === 'arcane' && npcId !== 'lyra') {
+    difficultyReason = `Khu vực ${GATHERING_SCENES_META[biome].name} khá hiểm trở với ${NPCS[assignedNpcId].name}, cần có người dẫn đường hỗ trợ.`;
+  } else if (herb.category === 'arcane' && assignedNpcId !== 'lyra') {
     requiresPartner = true;
     difficultyReason = `${herb.name} mang linh khí mạnh dễ thất thoát nếu thu sai cách, cần phối hợp cùng người giữ ổn định ma lực.`;
-  } else if (acq.tier === 'rare' && herb.category === 'arcane' && npcId === 'lyra') {
-    // Even Lyra brings a bodyguard into deep cavern/marsh/frost_peak for highest arcane items
+  } else if (acq.tier === 'rare' && herb.category === 'arcane' && assignedNpcId === 'lyra') {
     requiresPartner = true;
     difficultyReason = `Đoạn đường vào ${GATHERING_SCENES_META[biome].name} tìm ${herb.name} dễ đụng ma vật, chị cần thêm một người hộ tống bọc lót.`;
   }
 
-  const partnerNpcId = requiresPartner ? pickPartnerNpc(npcId, herbId) : undefined;
+  const partnerNpcId = requiresPartner ? pickPartnerNpc(assignedNpcId, herbId) : undefined;
 
   // Per-unit gold cost commensurate with difficulty & rarity
   let baseGoldPerUnit = 11;
@@ -499,28 +587,47 @@ export function evaluateNpcCommission(params: {
 
   const baseTotalGold = baseGoldPerUnit * safeAmount;
   const partnerExtraTotalGold = partnerExtraPerUnit * safeAmount;
-  const totalGold = baseTotalGold + partnerExtraTotalGold;
+  const brokerFeeGold = isBrokeredByThaoChi
+    ? Math.max(4, Math.min(12, Math.round((baseTotalGold + partnerExtraTotalGold) * 0.14)))
+    : 0;
+  const totalGold = baseTotalGold + partnerExtraTotalGold + brokerFeeGold;
 
   // Discount negotiation calculation
   const canAcceptDirectDiscount = reputation >= requiredReputation + 4 || npcHearts >= 3;
   const negotiatedGold = Math.max(
-    baseTotalGold + (requiresPartner ? Math.max(2 * safeAmount, Math.floor(partnerExtraTotalGold * 0.45)) : -Math.floor(baseTotalGold * 0.12)),
+    brokerFeeGold +
+      baseTotalGold +
+      (requiresPartner
+        ? Math.max(2 * safeAmount, Math.floor(partnerExtraTotalGold * 0.45))
+        : -Math.floor(baseTotalGold * 0.12)),
     Math.round(totalGold * 0.85),
   );
   const counterOfferGold = Math.max(negotiatedGold, Math.round((totalGold + negotiatedGold) / 2));
 
-  const tripMinutes = requiresPartner
+  const tripMinutes = (requiresPartner
     ? acq.tier === 'rare'
       ? 165
       : 135
     : acq.tier === 'easy'
       ? 85
-      : 115;
+      : 115) + (isBrokeredByThaoChi ? 15 : 0);
 
   const eta = computeCommissionDueTime(currentDay, currentClockMinute, tripMinutes);
+  const risk = computeCommissionFailureChance({
+    gathererNpcId: assignedNpcId,
+    hasPartner: requiresPartner,
+    herbId,
+    startMinute: currentClockMinute,
+    reputation,
+    npcHearts,
+  });
 
   return {
     npcId,
+    assignedNpcId,
+    brokerNpcId: isBrokeredByThaoChi ? npcId : undefined,
+    isBrokeredByThaoChi,
+    brokerFeeGold,
     herbId,
     amount: safeAmount,
     requiredReputation,
@@ -536,6 +643,8 @@ export function evaluateNpcCommission(params: {
     negotiatedGold,
     counterOfferGold,
     canAcceptDirectDiscount,
+    failureRiskPct: risk.riskPct,
+    failureRiskNote: risk.riskNote,
     tripMinutes,
     dueDay: eta.dueDay,
     dueMinute: eta.dueMinute,
@@ -567,9 +676,52 @@ export function buildCommissionDialogue(
   gender: PlayerGender,
 ): CommissionDialogueScript {
   const npc = NPCS[quote.npcId];
+  const assignedNpc = NPCS[quote.assignedNpcId];
   const herb = HERBS[quote.herbId];
   const biomeName = GATHERING_SCENES_META[getIngredientMapScene(quote.herbId)].name;
   const sayMain = (t: string) => formatNpcDialogue(t, gender, quote.npcId);
+
+  if (quote.isBrokeredByThaoChi) {
+    const partner = quote.partnerNpcId ? NPCS[quote.partnerNpcId] : null;
+    const playerRequestLine = sayMain(
+      `{Goi} ${npc.name} ơi, tiệm {xung} đang cần gấp ${quote.amount} phần ${herb.name} ở ${biomeName}. Ở Hội có ai nhận đi hái giúp {xung} không{ạ}?`,
+    );
+    const primaryReplyLine = partner
+      ? sayMain(
+          `{Ta} đang phải trực quầy tiếp tân Hội nên không rời vị trí tự đi được, nhưng ở đây có ${assignedNpc.name} chuyên địa bàn ${biomeName}! Vì ${herb.name} khá khó nên ${assignedNpc.name} sẽ ghép cặp cùng ${partner.name} đi cho an toàn.`,
+        )
+      : sayMain(
+          `{Ta} trực bàn sổ sách của Hội nên không tự ra đồng được đâu, nhưng {ta} gọi ngay ${assignedNpc.name} (${assignedNpc.role}) — người quen nhất vùng ${biomeName} — nhận đơn cho {ban} nhé!`,
+        );
+    const partnerReplyLine = partner
+      ? formatNpcDialogue(
+          `Chị Thảo Chi đã dặn kỹ rồi! Tụi {ta} sẽ mang đủ dây an toàn và hộp bảo quản tới ${biomeName} lấy ${quote.amount} phần ${herb.name} về giao tận tiệm cho {ban}.`,
+          gender,
+          quote.partnerNpcId,
+        )
+      : formatNpcDialogue(
+          `Chị Thảo Chi vừa gọi nên {ta} chạy tới nhận lời ngay! Đường qua ${biomeName} {ta} thuộc lòng rồi.`,
+          gender,
+          quote.assignedNpcId,
+        );
+    const dealSummaryLine = sayMain(
+      `Tiền công cho ${partner ? `${assignedNpc.name} & ${partner.name}` : assignedNpc.name} là ${quote.baseTotalGold + quote.partnerExtraTotalGold} Vàng, cộng ${quote.brokerFeeGold} Vàng phí điều phối liên lạc của Hội → Tổng ${quote.totalGold} Vàng, giao khoảng ${quote.etaLabel}. ${quote.failureRiskPct > 0 ? `(${quote.failureRiskNote}.)` : ''}`,
+    );
+    const acceptNegotiateLine = sayMain(
+      `Thấy {ban} là chỗ quen hay ủng hộ Hội, {ta} trích quỹ hỗ trợ nhẹ giảm còn ${quote.negotiatedGold} Vàng cho chuyến này nhé!`,
+    );
+    const counterNegotiateLine = sayMain(
+      `Chuyến vào ${biomeName} đường xa khó đi lắm {ban} ơi, cả công đội lẫn phí gửi tin chốt sát mức ${quote.counterOfferGold} Vàng mới đủ trang trải nhé!`,
+    );
+    return {
+      playerRequestLine,
+      primaryReplyLine,
+      partnerReplyLine,
+      dealSummaryLine,
+      acceptNegotiateLine,
+      counterNegotiateLine,
+    };
+  }
 
   const playerRequestLine = sayMain(
     `{Goi} ${npc.name} ơi, dạo này tiệm {xung} đang cần ${quote.amount} phần ${herb.name} từ ${biomeName} mà chưa kịp rời quầy. Không biết {goi} có thể nhận lời đi thu thập giúp {xung} không{ạ}? Tiệm xin gửi thù lao đầy đủ và trà nước chu đáo.`,
@@ -580,7 +732,7 @@ export function buildCommissionDialogue(
       `Được chứ {ban}! Chỗ ${biomeName} thì {ta} rành đường lắm. Để {ta} thu gom đủ ${quote.amount} phần ${herb.name} chất lượng tốt mang về tiệm cho {ban}.`,
     );
     const dealSummaryLine = sayMain(
-      `Tiền công đi đường và chọn lọc nguyên liệu tổng cộng là ${quote.totalGold} Vàng (${quote.baseGoldPerUnit} Vàng/phần), dự kiến giao lúc ${quote.etaLabel}. {Ban} thấy ổn chứ?`,
+      `Tiền công đi đường và chọn lọc nguyên liệu tổng cộng là ${quote.totalGold} Vàng (${quote.baseGoldPerUnit} Vàng/phần), dự kiến giao lúc ${quote.etaLabel}. ${quote.failureRiskPct > 0 ? `${quote.failureRiskNote}. ` : ''}{Ban} thấy ổn chứ?`,
     );
     const acceptNegotiateLine = sayMain(
       `Thấy {ban} bận rộn mở tiệm chăm lo cho dân làng suốt, {ta} bớt nhẹ lấy ${quote.negotiatedGold} Vàng làm chỗ quen biết nhé!`,
@@ -608,7 +760,7 @@ export function buildCommissionDialogue(
     `Chào {ban}! Nghe ${npc.name} nhờ nên {ta} chạy qua bàn luôn với {ban} cho rõ ràng. Đi ${biomeName} lấy ${herb.name} cần thêm dây thừng, lọ bảo quản và người canh chừng, nên ngoài phần công ${quote.baseTotalGold} Vàng của ${npc.name}, phần hỗ trợ thêm cho {ta} là ${quote.partnerExtraTotalGold} Vàng (tổng hai người là ${quote.totalGold} Vàng).`,
   );
 
-  const dealSummaryLine = `Hai người sẽ xuất phát ngay và giao hàng khoảng ${quote.etaLabel}. Bạn muốn chốt thù lao thế nào?`;
+  const dealSummaryLine = `Hai người sẽ xuất phát ngay và giao hàng khoảng ${quote.etaLabel}.${quote.failureRiskPct > 0 ? ` (${quote.failureRiskNote}.)` : ''} Bạn muốn chốt thù lao thế nào?`;
 
   const acceptNegotiateLine = sayPartner(
     `Nghe {ban} nói có lý đấy, vả lại uy tín tiệm thuốc cũng lớn — hai tụi {ta} chốt mức ${quote.negotiatedGold} Vàng để chia đều công sức nhé!`,
@@ -625,5 +777,144 @@ export function buildCommissionDialogue(
     dealSummaryLine,
     acceptNegotiateLine,
     counterNegotiateLine,
+  };
+}
+
+const BIOME_MISHAP_REASONS: Record<GatheringSceneId, string[]> = {
+  forest: [
+    'Mưa rừng bất chợt trút xuống khiến lối mòn Rừng Sương Mù trơn trượt, một số khóm cây bị ngập úng không hái kịp.',
+    'Gặp bầy sói hoang lảng vảng quanh khu vực cây cổ thụ nên phải rút sớm để giữ an toàn.',
+  ],
+  brook: [
+    'Nước đầu nguồn Suối Mát đổ về đột ngột làm dâng mực nước, cuốn trôi mất vài bụi thảo mộc ven bờ.',
+    'Sương mù đặc quánh dọc triền đá rêu khiến tầm nhìn thu hẹp, khó soi đúng giống cây tươi.',
+  ],
+  meadow: [
+    'Gió núi thổi giật mạnh qua Đồi Hoa làm rụng hết cánh hoa tươi trước khi kịp cho vào giỏ bảo quản.',
+    'Đàn gia súc đi lạc dẫm lên vạt thảo dược vừa định hái nên không gom đủ số lượng.',
+  ],
+  orchard: [
+    'Một trận dông lốc bất ngờ ghé qua Vườn Quả làm rụng trái non và gãy cành, số quả lành lặn còn lại rất ít.',
+    'Bầy chim rừng kéo đến phá tổ quả chín từ sáng sớm nên không thu được phần ngon.',
+  ],
+  marsh: [
+    'Sương độc dưới Đầm Lầy Sương Trắng bốc lên dày đặc kèm sụt lún bùn lầy, buộc phải quay đầu giữa đường.',
+    'Lũ ma trơi lượn lờ quanh vùng nước sâu dẫn nhầm hướng, làm hao hụt thời gian lẫn đèn bảo hộ.',
+  ],
+  mine: [
+    'Mạch đá phụ trong Hầm Mỏ Sắt bị rung chấn sạt nhẹ, bít mất lối vào tầng quặng chính.',
+    'Bụi lưu huỳnh và hơi hầm bốc nồng nặc buộc phải thu dọn đồ nghề thoát ra sớm.',
+  ],
+  cavern: [
+    'Đàn Bọ Giáp Đá thức giấc chặn ngang vòm Hang Tinh Thể nên không thể tiếp cận sâu thêm.',
+    'Ánh phản quang trong hang pha lê bị nhiễu loạn làm nứt mất mẻ mẫu vừa tách khỏi vách.',
+  ],
+  frost_peak: [
+    'Bão tuyết trên Đỉnh Tuyết Sương ập tới sớm hơn dự báo, gió rét buốt buộc phải tìm chỗ trú thay vì leo tiếp.',
+    'Lớp băng mỏng trên sườn dốc nứt vỡ dưới chân, rất nguy hiểm nếu cố rướn người hái thêm.',
+  ],
+  harbor: [
+    'Thủy triều lên nhanh bất thường ở Bến Cảng Sương nhấn chìm ghềnh đá trước khi kịp lặn vớt.',
+    'Thuyền buôn ngoài vịnh đổi bến sớm do sóng lớn nên không gom kịp lô hàng theo hẹn.',
+  ],
+};
+
+export interface CommissionResolution {
+  outcomeKind: 'full' | 'partial' | 'failed';
+  deliveredAmount: number;
+  refundGold: number;
+  failureReason?: string;
+  returnDialogue: string;
+}
+
+export function resolveCommissionOutcome(params: {
+  commission: {
+    npcId: NpcId;
+    partnerNpcId?: NpcId;
+    herbId: HerbId;
+    amount: number;
+    paidGold: number;
+    createdMinute: number;
+    brokerNpcId?: NpcId;
+  };
+  reputation: number;
+  npcHearts: number;
+  gender: PlayerGender;
+  rng?: () => number;
+}): CommissionResolution {
+  const { commission, reputation, npcHearts, gender, rng = Math.random } = params;
+  const herb = HERBS[commission.herbId];
+  const biome = getIngredientMapScene(commission.herbId);
+  const biomeName = GATHERING_SCENES_META[biome].name;
+  const say = (t: string) => formatNpcDialogue(t, gender, commission.npcId);
+  const partner = commission.partnerNpcId ? NPCS[commission.partnerNpcId] : null;
+  const { riskPct } = computeCommissionFailureChance({
+    gathererNpcId: commission.npcId,
+    hasPartner: Boolean(partner),
+    herbId: commission.herbId,
+    startMinute: commission.createdMinute,
+    reputation,
+    npcHearts,
+  });
+
+  const roll = rng() * 100;
+  if (roll < riskPct) {
+    const mishaps = BIOME_MISHAP_REASONS[biome];
+    const failureReason = mishaps[Math.floor(rng() * mishaps.length)];
+    const canPartial = commission.amount >= 2 && rng() < 0.48;
+
+    if (canPartial) {
+      const deliveredAmount = Math.max(1, Math.floor(commission.amount / 2));
+      const refundGold = Math.max(2, Math.round(commission.paidGold * 0.35));
+      const returnDialogue = partner
+        ? say(
+            `{Ban} ơi, {ta} và ${partner.name} vừa từ ${biomeName} quay về đây. Rất tiếc giữa đường gặp sự cố: ${failureReason} Hai tụi {ta} chỉ cố giữ lại được ${deliveredAmount}/${commission.amount} phần ${herb.name} lành lặn nhất, xin gửi lại {ban} cùng ${refundGold} Vàng hoàn bớt thù lao nhé!`,
+          )
+        : say(
+            `Xin lỗi {ban}, chuyến đi ${biomeName} vừa rồi gặp trục trặc: ${failureReason} {Ta} chỉ kịp cứu được ${deliveredAmount}/${commission.amount} phần ${herb.name} đem về tiệm và xin hoàn lại {ban} ${refundGold} Vàng công chưa trọn nhé.`,
+          );
+      return {
+        outcomeKind: 'partial',
+        deliveredAmount,
+        refundGold,
+        failureReason,
+        returnDialogue,
+      };
+    }
+
+    const refundGold = Math.max(4, Math.round(commission.paidGold * 0.65));
+    const returnDialogue = partner
+      ? say(
+          `Thật sự xin lỗi {ban}… {Ta} và ${partner.name} đã gắng hết sức tới ${biomeName} nhưng không mang được ${herb.name} về rồi. ${failureReason} Tụi {ta} xin gửi hoàn lại {ban} ${refundGold} Vàng tiền cọc (chỉ giữ lại chút phí đi đường & đồ bảo hộ bị hỏng thôi).`,
+        )
+      : say(
+          `Thật lòng xin lỗi {ban}, lần này {ta} về tay trắng mất rồi… Ở ${biomeName}, ${failureReason.charAt(0).toLowerCase()}${failureReason.slice(1)} {Ta} xin trả lại {ban} ${refundGold} Vàng tiền ứng trước nhé.`,
+        );
+    return {
+      outcomeKind: 'failed',
+      deliveredAmount: 0,
+      refundGold,
+      failureReason,
+      returnDialogue,
+    };
+  }
+
+  const returnDialogue = partner
+    ? say(
+        `{Ban} ơi, {ta} và ${partner.name} đã từ ${biomeName} trở về đúng hẹn rồi đây! Nhờ phối hợp ăn ý nên thu được đủ trọn vẹn ${commission.amount} phần ${herb.name} còn tươi nguyên. Tiền thù lao ${commission.paidGold} Vàng {ban} gửi trước đã thanh toán đủ hết rồi, {ban} kiểm tra hàng giúp tụi {ta} nhé!`,
+      )
+    : commission.brokerNpcId
+      ? say(
+          `Chào {ban}! Chị Thảo Chi bên Hội cử {ta} tới ${biomeName} thu hoạch, nay {ta} mang đủ ${commission.amount} phần ${herb.name} giao tận tiệm đây. Phần công ${commission.paidGold} Vàng bên Hội đã tất toán sòng phẳng rồi nhé!`,
+        )
+      : say(
+          `{Ban} ơi, {ta} đi ${biomeName} về đúng giờ rồi đây! Gửi {ban} đủ ${commission.amount} phần ${herb.name} chọn kỹ từng nhánh một. Thù lao ${commission.paidGold} Vàng hôm trước {ban} gửi đủ rồi nhé, chúc tiệm pha được mẻ thuốc ngon!`,
+        );
+
+  return {
+    outcomeKind: 'full',
+    deliveredAmount: commission.amount,
+    refundGold: 0,
+    returnDialogue,
   };
 }

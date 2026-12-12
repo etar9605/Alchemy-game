@@ -346,14 +346,14 @@ export const BED_SLEEP_LAYOUT: Record<string, BedSleepLayout> = {
     zzzTopPct: 6,
     zzzRightPct: 16,
   },
-  // wood_bed_front (836x701): front-facing bed with slight 3/4 shift, pillow (~62.5%, 24%), footboard top ~65.5%
+  // wood_bed_front (836x701): front-facing bed with horizontal headboard & pillow (~62.5%, 24%), footboard top ~65.5%
   wood_bed_front: {
     poses: {
       female: [
-        { style: 'straight', topPct: 12.0, leftPct: 57.3, heightPct: 53.5, rotateDeg: 14, flipWithBed: true, clipBottomPct: 65.5 },
+        { style: 'straight', topPct: 12.2, leftPct: 59.5, heightPct: 53.5, rotateDeg: 3, flipWithBed: true, clipBottomPct: 65.5 },
       ],
       male: [
-        { style: 'straight', topPct: 13.8, leftPct: 57.2, heightPct: 51.5, rotateDeg: 14, flipWithBed: true, clipBottomPct: 65.5 },
+        { style: 'straight', topPct: 14.0, leftPct: 59.5, heightPct: 51.5, rotateDeg: 3, flipWithBed: true, clipBottomPct: 65.5 },
       ],
     },
     zzzTopPct: 8,
@@ -363,12 +363,12 @@ export const BED_SLEEP_LAYOUT: Record<string, BedSleepLayout> = {
   wood_bed_angled: {
     poses: {
       female: [
-        { style: 'angled_back', topPct: 20.2, leftPct: 55.2, heightPct: 43.0, rotateDeg: 4.5, flipWithBed: true },
-        { style: 'angled_side', topPct: 20.6, leftPct: 58.2, heightPct: 38.5, rotateDeg: -1.5, flipWithBed: true },
+        { style: 'angled_back', topPct: 19.6, leftPct: 56.0, heightPct: 40.5, rotateDeg: 8.5, flipWithBed: true },
+        { style: 'angled_side', topPct: 19.8, leftPct: 60.5, heightPct: 33.5, rotateDeg: 3.0, flipWithBed: true },
       ],
       male: [
-        { style: 'angled_back', topPct: 20.2, leftPct: 53.5, heightPct: 44.0, rotateDeg: 5.0, flipWithBed: true },
-        { style: 'angled_side', topPct: 20.4, leftPct: 57.2, heightPct: 39.5, rotateDeg: -1.0, flipWithBed: true },
+        { style: 'angled_back', topPct: 19.6, leftPct: 54.5, heightPct: 41.5, rotateDeg: 9.0, flipWithBed: true },
+        { style: 'angled_side', topPct: 19.8, leftPct: 59.8, heightPct: 34.5, rotateDeg: 3.5, flipWithBed: true },
       ],
     },
     zzzTopPct: 12,

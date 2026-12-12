@@ -19,6 +19,8 @@ import {
   GATHERING_SCENES_META,
   GATHERING_SCENE_IDS,
   GatheringSceneId,
+  GuildQuestId,
+  GuildQuestState,
   HERBS,
   HerbId,
   INGREDIENT_SUBTYPE_META,
@@ -28,15 +30,19 @@ import {
   PlayerGender,
   PotionId,
   RECIPE_LIST,
+  RelicId,
+  SHOP_DECOR_CATALOG,
   SceneId,
   TimePhase,
   UPGRADES,
   UpgradeId,
+  getDecorVendorNpcId,
   getIngredientAcquisition,
   getIngredientGuide,
   getIngredientSubType,
 } from '../types/game';
 import { TIME_PHASE_VI, getHerbForecast } from '../game/forecast';
+import { GUILD_QUEST_DEFS, RELIC_QUEST_ORDER } from '../game/guildQuests';
 import {
   evaluateNpcCommission,
   getGatherersForHerb,
@@ -194,9 +200,13 @@ interface GrimoireModalProps {
   herbs: Record<HerbId, number>;
   discoveredPotions: PotionId[];
   upgrades: UpgradeId[];
+  ownedDecor?: Record<string, number>;
+  unlockedRelics?: RelicId[];
+  guildQuests?: Partial<Record<GuildQuestId, GuildQuestState>>;
   onBuyUpgrade: (id: UpgradeId) => void;
   onGoToNpcVendor?: (npcId: NpcId) => void;
   onOpenNpcGather?: (npcId: NpcId, herbId?: HerbId) => void;
+  onOpenGuildHouse?: (focusQuestId?: GuildQuestId) => void;
   onGoToScene?: (scene: SceneId) => void;
   onClose: () => void;
 }
@@ -210,9 +220,13 @@ export const GrimoireModal: React.FC<GrimoireModalProps> = ({
   reputation = 0,
   herbs,
   upgrades,
+  ownedDecor = {},
+  unlockedRelics = [],
+  guildQuests = {},
   onBuyUpgrade,
   onGoToNpcVendor,
   onOpenNpcGather,
+  onOpenGuildHouse,
   onGoToScene,
   onClose,
 }) => {
@@ -227,6 +241,19 @@ export const GrimoireModal: React.FC<GrimoireModalProps> = ({
   const [forecastModeFilter, setForecastModeFilter] = useState<'all' | 'now' | 'rare'>('all');
 
   const allHerbIds = Object.keys(HERBS) as HerbId[];
+  const magicDecorItems = useMemo(
+    () => SHOP_DECOR_CATALOG.filter((d) => d.isMagical && !d.relicOnly),
+    [],
+  );
+  const ownedRelicCount = RELIC_QUEST_ORDER.filter(
+    (rId) =>
+      unlockedRelics.includes(rId) ||
+      (ownedDecor[rId] || 0) > 0 ||
+      guildQuests[rId]?.stage === 'completed',
+  ).length;
+  const ownedMagicDecorCount = magicDecorItems.filter((d) => (ownedDecor[d.id] || 0) > 0).length;
+  const totalMagicItems = UPGRADES.length + RELIC_QUEST_ORDER.length + magicDecorItems.length;
+  const ownedMagicItems = upgrades.length + ownedRelicCount + ownedMagicDecorCount;
 
   const hasCompass =
     upgrades.includes('divination_compass') || upgrades.includes('astrology_lens');
@@ -496,8 +523,8 @@ export const GrimoireModal: React.FC<GrimoireModalProps> = ({
               tab === 'upgrades' ? 'border-[#5d4677] text-[#2c221a]' : 'border-transparent text-[#6d5a47] hover:text-[#2c221a] hover:border-[#cbb99b]'
             }`}
           >
-            <Store className="w-4 h-4" />
-            <span>Nâng Cấp ({upgrades.length}/{UPGRADES.length})</span>
+            <Sparkles className="w-4 h-4" />
+            <span>Vật Phẩm Ma Thuật ({ownedMagicItems}/{totalMagicItems})</span>
           </button>
           <button
             onClick={() => setTab('wardrobe')}
@@ -946,7 +973,7 @@ export const GrimoireModal: React.FC<GrimoireModalProps> = ({
                         className="inline-flex items-center gap-1.5 rounded-lg bg-[#5d4677] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#4a3761] transition-colors cursor-pointer shrink-0"
                       >
                         <Store className="w-3.5 h-3.5" />
-                        Nâng cấp ở Pháp Sư Lyra
+                        Tìm mua ở Pháp Sư Lyra
                       </button>
                     )}
                   </div>
@@ -1149,74 +1176,227 @@ export const GrimoireModal: React.FC<GrimoireModalProps> = ({
           )}
 
           {tab === 'upgrades' && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-              {UPGRADES.map((u) => {
-                const owned = upgrades.includes(u.id);
-                const canAfford = gold >= u.cost;
-                const vendorNpc = u.vendorOnlyNpcId ? NPCS[u.vendorOnlyNpcId] : null;
-                return (
-                  <div
-                    key={u.id}
-                    className="flex flex-col justify-between rounded-xl border border-[#dfd1ba] bg-white p-4"
-                  >
-                    <div className="flex items-start gap-3">
-                      <img
-                        src={u.iconImg}
-                        alt={u.name}
-                        referrerPolicy="no-referrer"
-                        className="w-12 h-12 object-contain shrink-0"
-                        draggable={false}
-                      />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <h4 className="font-display text-sm font-bold">{u.name}</h4>
-                          <span className="text-xs font-semibold text-[#5d4677] shrink-0">
-                            {u.effectLabel}
-                          </span>
-                        </div>
-                        <p className="text-xs text-[#5c4938] mt-1.5 leading-relaxed">
-                          {u.description}
-                        </p>
-                        {vendorNpc && (
-                          <div className="mt-1.5 text-[11px] font-semibold text-[#5d4677]">
-                            Bán độc quyền tại quầy {vendorNpc.name} (Quảng Trường)
+            <div className="space-y-6">
+              {/* 1. Magical Relics earned from Guild quests & events */}
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="font-display text-sm font-bold text-[#2c221a]">
+                    Bảo Vật Phép Thuật Từ Ủy Thác &amp; Sự Kiện ({ownedRelicCount}/{RELIC_QUEST_ORDER.length})
+                  </h4>
+                  <span className="text-[11px] text-[#6d5a47]">
+                    Thu hồi qua Hội Mạo Hiểm Giả &amp; sự kiện kỳ bí
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                  {RELIC_QUEST_ORDER.map((relicId) => {
+                    const qDef = GUILD_QUEST_DEFS[relicId];
+                    const stage = guildQuests[relicId]?.stage || 'undiscovered';
+                    const isOwned =
+                      unlockedRelics.includes(relicId) ||
+                      (ownedDecor[relicId] || 0) > 0 ||
+                      stage === 'completed';
+                    return (
+                      <div
+                        key={relicId}
+                        className={`flex flex-col justify-between rounded-xl border p-4 ${
+                          isOwned
+                            ? 'border-[#c4b5fd] bg-[#faf7ff]'
+                            : 'border-[#dfd1ba] bg-white'
+                        }`}
+                      >
+                        <div className="flex items-start gap-3">
+                          <img
+                            src={qDef.relicImg}
+                            alt={qDef.relicName}
+                            referrerPolicy="no-referrer"
+                            className={`w-12 h-12 object-contain shrink-0 ${
+                              isOwned ? '' : 'opacity-70 grayscale-[35%]'
+                            }`}
+                            draggable={false}
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <h5 className="font-display text-sm font-bold text-[#2c221a]">
+                                {qDef.relicName}
+                              </h5>
+                              <span className="text-[11px] font-semibold text-[#5d4677] shrink-0">
+                                Bảo vật sự kiện
+                              </span>
+                            </div>
+                            <p className="text-xs text-[#5c4938] mt-1.5 leading-relaxed">
+                              {qDef.powerSummary}
+                            </p>
+                            <div className="mt-1.5 text-[11px] font-semibold text-[#6d5a47]">
+                              Địa điểm: {qDef.locationLabel}
+                            </div>
                           </div>
-                        )}
+                        </div>
+                        <div className="mt-3.5 flex items-center justify-between gap-2">
+                          {isOwned ? (
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#5d4677]">
+                              <Check className="w-4 h-4" /> Đã thu hồi &amp; cất trong kho bày tiệm
+                            </span>
+                          ) : (
+                            <>
+                              <span className="text-[11px] font-semibold text-[#92400e]">
+                                {stage === 'undiscovered'
+                                  ? 'Chưa gặp sự kiện ngoài rừng'
+                                  : stage === 'encountered'
+                                    ? 'Đã phát hiện — chờ đăng ủy thác'
+                                    : stage === 'posted'
+                                      ? 'Đã đăng bảng — chờ người nhận'
+                                      : 'Đã có đội nhận — chờ xuất phát'}
+                              </span>
+                              {onOpenGuildHouse && stage !== 'undiscovered' && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    onClose();
+                                    onOpenGuildHouse(relicId);
+                                  }}
+                                  className="inline-flex items-center gap-1 rounded-xl bg-[#5d4677] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#4a3761] cursor-pointer"
+                                >
+                                  <Compass className="w-3.5 h-3.5" />
+                                  Mở Hội Mạo Hiểm Giả
+                                </button>
+                              )}
+                            </>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                    <div className="mt-4 flex items-center justify-between">
-                      <span className="text-sm font-bold text-[#b45309] tabular-nums">
-                        {u.cost} Vàng
-                      </span>
-                      {owned ? (
-                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#5d4677]">
-                          <Check className="w-4 h-4" /> Đã sở hữu
-                        </span>
-                      ) : vendorNpc && onGoToNpcVendor ? (
-                        <button
-                          type="button"
-                          onClick={() => onGoToNpcVendor(vendorNpc.id)}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-[#5d4677] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#4a3761] transition-colors cursor-pointer"
-                        >
-                          <Sparkles className="w-3.5 h-3.5" />
-                          Mua tại {vendorNpc.name}
-                        </button>
-                      ) : (
-                        <button
-                          onClick={() => {
-                            soundEngine.playCoin();
-                            onBuyUpgrade(u.id);
-                          }}
-                          disabled={!canAfford}
-                          className="rounded-xl bg-[#5d4677] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#4a3761] disabled:opacity-45 transition-colors cursor-pointer"
-                        >
-                          Mua Nâng Cấp
-                        </button>
-                      )}
-                    </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 2. Shop Magical Tools & Upgrades */}
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="font-display text-sm font-bold text-[#2c221a]">
+                    Vật Phẩm Ma Thuật &amp; Dụng Cụ Tiệm Thuốc ({upgrades.length}/{UPGRADES.length})
+                  </h4>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                  {UPGRADES.map((u) => {
+                    const owned = upgrades.includes(u.id);
+                    const canAfford = gold >= u.cost;
+                    const vendorNpc = u.vendorOnlyNpcId ? NPCS[u.vendorOnlyNpcId] : null;
+                    return (
+                      <div
+                        key={u.id}
+                        className="flex flex-col justify-between rounded-xl border border-[#dfd1ba] bg-white p-4"
+                      >
+                        <div className="flex items-start gap-3">
+                          <img
+                            src={u.iconImg}
+                            alt={u.name}
+                            referrerPolicy="no-referrer"
+                            className="w-12 h-12 object-contain shrink-0"
+                            draggable={false}
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <h4 className="font-display text-sm font-bold">{u.name}</h4>
+                              <span className="text-xs font-semibold text-[#5d4677] shrink-0">
+                                {u.effectLabel}
+                              </span>
+                            </div>
+                            <p className="text-xs text-[#5c4938] mt-1.5 leading-relaxed">
+                              {u.description}
+                            </p>
+                            {vendorNpc && (
+                              <div className="mt-1.5 text-[11px] font-semibold text-[#5d4677]">
+                                Bán độc quyền tại quầy {vendorNpc.name} (Quảng Trường)
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                        <div className="mt-4 flex items-center justify-between">
+                          <span className="text-sm font-bold text-[#b45309] tabular-nums">
+                            {u.cost} Vàng
+                          </span>
+                          {owned ? (
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#5d4677]">
+                              <Check className="w-4 h-4" /> Đã sở hữu
+                            </span>
+                          ) : vendorNpc && onGoToNpcVendor ? (
+                            <button
+                              type="button"
+                              onClick={() => onGoToNpcVendor(vendorNpc.id)}
+                              className="inline-flex items-center gap-1.5 rounded-xl bg-[#5d4677] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#4a3761] transition-colors cursor-pointer"
+                            >
+                              <Sparkles className="w-3.5 h-3.5" />
+                              Mua tại {vendorNpc.name}
+                            </button>
+                          ) : (
+                            <button
+                              onClick={() => {
+                                soundEngine.playCoin();
+                                onBuyUpgrade(u.id);
+                              }}
+                              disabled={!canAfford}
+                              className="rounded-xl bg-[#5d4677] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#4a3761] disabled:opacity-45 transition-colors cursor-pointer"
+                            >
+                              Mua Vật Phẩm
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 3. Magical Curios & Arcane Books (excluding raw ingredients) */}
+              {magicDecorItems.length > 0 && (
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="font-display text-sm font-bold text-[#2c221a]">
+                      Cổ Thư &amp; Đồ Ma Thuật Trưng Bày ({ownedMagicDecorCount}/{magicDecorItems.length})
+                    </h4>
                   </div>
-                );
-              })}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {magicDecorItems.map((item) => {
+                      const count = ownedDecor[item.id] || 0;
+                      const vendorId = getDecorVendorNpcId(item) || 'ba_tung';
+                      const vendorName = NPCS[vendorId].name;
+                      return (
+                        <div
+                          key={item.id}
+                          className="flex items-center justify-between gap-3 rounded-xl border border-[#dfd1ba] bg-white p-3.5"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <img
+                              src={item.img}
+                              alt={item.name}
+                              referrerPolicy="no-referrer"
+                              className="w-11 h-11 object-contain shrink-0"
+                              draggable={false}
+                            />
+                            <div className="min-w-0">
+                              <h5 className="font-display text-xs font-bold text-[#2c221a] truncate">
+                                {item.name}
+                              </h5>
+                              <div className="text-[11px] text-[#6d5a47] mt-0.5 tabular-nums">
+                                {item.price} Vàng · {count > 0 ? `Đang có ×${count}` : `Bán tại ${vendorName}`}
+                              </div>
+                            </div>
+                          </div>
+                          {onGoToNpcVendor && (
+                            <button
+                              type="button"
+                              onClick={() => onGoToNpcVendor(vendorId)}
+                              className="shrink-0 rounded-lg border border-[#bfa98a] bg-[#f7f0e2] px-2.5 py-1 text-[11px] font-semibold text-[#2c221a] hover:bg-[#e5d8c3] cursor-pointer whitespace-nowrap"
+                            >
+                              Tới {vendorName}
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

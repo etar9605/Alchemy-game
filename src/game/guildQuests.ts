@@ -6,13 +6,23 @@ import {
   HerbId,
   NPCS,
   NpcId,
+  POTIONS,
+  PlayerGender,
+  PostedGuildContract,
   PotionId,
   PotionItem,
   RelicId,
   WildBountyId,
+  formatNpcDialogue,
   getPotionDisplay,
 } from '../types/game';
 import { rollD100 } from './dnd5e/dice';
+import {
+  SHOP_CLOSE_MINUTE,
+  SHOP_OPEN_MINUTE,
+  formatDayRelativeTime,
+  toDayRelativeMinute,
+} from './timeSystem';
 
 export type QuestDifficulty = 'easy' | 'medium' | 'hard';
 
@@ -956,12 +966,93 @@ export function rollD100OutdoorEncounter(params: {
 export interface ContractAppealEvaluation {
   isGoldEnough: boolean;
   isPotionValid: boolean;
+  usedGoldSubstitute: boolean;
   isAttractive: boolean;
-  willAcceptImmediately: boolean;
+  willAcceptSoon: boolean;
   minGoldRequired: number;
   recommendedGoldForParty: number;
+  postingFeeGold: number;
+  substituteGold: number;
   appealLabel: string;
   npcComment: string;
+}
+
+export function getGuildPostingFee(difficulty: QuestDifficulty): number {
+  if (difficulty === 'easy') return 6;
+  if (difficulty === 'medium') return 10;
+  return 14;
+}
+
+export function getPotionGoldSubstitute(questId: GuildQuestId): number {
+  const def = GUILD_QUEST_DEFS[questId];
+  const prices = def.requiredPotions
+    .map((pId) => POTIONS[pId]?.basePrice || 24)
+    .filter((n) => n > 0);
+  if (prices.length === 0) return 25;
+  const avg = prices.reduce((sum, v) => sum + v, 0) / prices.length;
+  return Math.max(20, Math.round((avg * 1.1) / 5) * 5);
+}
+
+export function computeContractAcceptSchedule(params: {
+  questId: GuildQuestId;
+  goldBounty: number;
+  partySize: number;
+  currentDay: number;
+  currentMinute: number;
+  rng?: () => number;
+}): { acceptDay: number; acceptMinute: number; etaLabel: string } {
+  const { questId, goldBounty, partySize, currentDay, currentMinute, rng = Math.random } = params;
+  const { recommendedGold } = getPartyGoldTargets(questId, partySize);
+  const m = ((Math.floor(currentMinute) % 1440) + 1440) % 1440;
+  const isGenerous = goldBounty >= recommendedGold;
+
+  // Higher bounty attracts adventurers within ~110–170 game mins; standard bounty takes ~280–620 mins (up to ~1.5 days)
+  const delayMins = isGenerous
+    ? 110 + Math.floor(rng() * 60)
+    : 280 + Math.floor(rng() * 340);
+
+  let dayOffset = 0;
+  let targetMinute = m;
+
+  // If posted late at night or pre-dawn, teams start reviewing from 07:30 morning
+  if (m < SHOP_OPEN_MINUTE) {
+    targetMinute = SHOP_OPEN_MINUTE + 30 + Math.min(240, Math.round(delayMins * 0.6));
+  } else if (m >= SHOP_CLOSE_MINUTE) {
+    dayOffset = 1;
+    targetMinute = SHOP_OPEN_MINUTE + 35 + Math.min(320, Math.round(delayMins * 0.65));
+  } else {
+    targetMinute = m + delayMins;
+    while (targetMinute >= SHOP_CLOSE_MINUTE - 20) {
+      dayOffset += 1;
+      const spillover = targetMinute - (SHOP_CLOSE_MINUTE - 20);
+      targetMinute = SHOP_OPEN_MINUTE + 30 + Math.min(540, spillover);
+    }
+  }
+
+  targetMinute = Math.max(SHOP_OPEN_MINUTE + 15, Math.min(SHOP_CLOSE_MINUTE - 15, Math.round(targetMinute / 5) * 5));
+  const acceptDay = currentDay + dayOffset;
+  const etaLabel =
+    dayOffset === 0
+      ? `Hôm nay ~${formatDayRelativeTime(targetMinute)}`
+      : `Ngày ${acceptDay} ~${formatDayRelativeTime(targetMinute)}`;
+
+  return { acceptDay, acceptMinute: targetMinute, etaLabel };
+}
+
+export function isContractAcceptedBySchedule(
+  contract: { acceptDay?: number; acceptMinute?: number; postedDay: number; goldBounty: number; requestedPartySize?: number },
+  questId: GuildQuestId,
+  currentDay: number,
+  currentMinute: number,
+): boolean {
+  if (typeof contract.acceptDay === 'number' && typeof contract.acceptMinute === 'number') {
+    if (currentDay > contract.acceptDay) return true;
+    if (currentDay < contract.acceptDay) return false;
+    return toDayRelativeMinute(currentMinute) >= toDayRelativeMinute(contract.acceptMinute);
+  }
+  // Legacy saves without explicit acceptDay/acceptMinute: keep gentle check
+  const { recommendedGold } = getPartyGoldTargets(questId, contract.requestedPartySize || 1);
+  return currentDay > contract.postedDay || contract.goldBounty >= recommendedGold;
 }
 
 export function getPartyGoldTargets(
@@ -986,77 +1077,118 @@ export function evaluateContractAppeal(
   goldBounty: number,
   selectedPotion: PotionItem | null,
   partySize?: number,
+  useGoldSubstitute = false,
 ): ContractAppealEvaluation {
   const def = GUILD_QUEST_DEFS[questId];
   const targetPartySize = partySize ?? def.recommendedPartySize;
   const { minGold, recommendedGold } = getPartyGoldTargets(questId, targetPartySize);
+  const postingFeeGold = getGuildPostingFee(def.difficulty);
+  const substituteGold = useGoldSubstitute ? getPotionGoldSubstitute(questId) : 0;
   const isGoldEnough = goldBounty >= minGold;
-  const isPotionValid = Boolean(
+  const hasRealValidPotion = Boolean(
     selectedPotion && def.requiredPotions.includes(selectedPotion.potionId),
   );
+  const isPotionValid = hasRealValidPotion || useGoldSubstitute;
   const isAttractive = isGoldEnough && isPotionValid;
-  const willAcceptImmediately = isAttractive && goldBounty >= recommendedGold;
+  const willAcceptSoon = isAttractive && goldBounty >= recommendedGold;
 
-  if (!selectedPotion) {
+  if (!selectedPotion && !useGoldSubstitute) {
     return {
       isGoldEnough,
       isPotionValid: false,
+      usedGoldSubstitute: false,
       isAttractive: false,
-      willAcceptImmediately: false,
+      willAcceptSoon: false,
       minGoldRequired: minGold,
       recommendedGoldForParty: recommendedGold,
+      postingFeeGold,
+      substituteGold,
       appealLabel: 'Thiếu bình thuốc chỉ định',
       npcComment:
-        'Tờ giao nhiệm vụ ghi rõ cần đính kèm 1 bình thuốc phù hợp mới đủ an toàn xuất phát.',
+        'Tờ giao nhiệm vụ cần đính kèm 1 bình thuốc phù hợp — hoặc bạn có thể chọn trả thêm Vàng bù thuốc tại kho Hội.',
     };
   }
   if (!isPotionValid) {
-    const pName = getPotionDisplay(selectedPotion).name;
+    const pName = selectedPotion ? getPotionDisplay(selectedPotion).name : '';
     return {
       isGoldEnough,
       isPotionValid: false,
+      usedGoldSubstitute: false,
       isAttractive: false,
-      willAcceptImmediately: false,
+      willAcceptSoon: false,
       minGoldRequired: minGold,
       recommendedGoldForParty: recommendedGold,
+      postingFeeGold,
+      substituteGold,
       appealLabel: 'Thuốc chưa đúng yêu cầu',
-      npcComment: `${pName} không phù hợp với đặc tính của ma vật trong bản ủy thác này.`,
+      npcComment: `${pName} không phù hợp với đặc tính của ma vật trong bản ủy thác này (hoặc chọn Dùng Vàng bù thuốc).`,
     };
   }
   if (!isGoldEnough) {
     return {
       isGoldEnough: false,
       isPotionValid: true,
+      usedGoldSubstitute: useGoldSubstitute,
       isAttractive: false,
-      willAcceptImmediately: false,
+      willAcceptSoon: false,
       minGoldRequired: minGold,
       recommendedGoldForParty: recommendedGold,
+      postingFeeGold,
+      substituteGold,
       appealLabel: `Thù lao còn thấp (Cần tối thiểu ${minGold} Vàng cho ${targetPartySize} người)`,
       npcComment: `Với độ khó ${def.difficultyLabel} và tổ đội ${targetPartySize} người, thù lao ${goldBounty} Vàng chưa đủ hấp dẫn để lễ tân Thảo Chi niêm yết.`,
     };
   }
-  if (willAcceptImmediately) {
+  if (willAcceptSoon) {
     return {
       isGoldEnough: true,
       isPotionValid: true,
+      usedGoldSubstitute: useGoldSubstitute,
       isAttractive: true,
-      willAcceptImmediately: true,
+      willAcceptSoon: true,
       minGoldRequired: minGold,
       recommendedGoldForParty: recommendedGold,
-      appealLabel: 'Rất hậu hĩnh — Sẽ có đội nhận rất nhanh!',
-      npcComment: `Thù lao hậu hĩnh cho ${targetPartySize} mạo hiểm giả kèm thuốc chuẩn bài — ghé hỏi Thảo Chi là thấy người nhận ngay!`,
+      postingFeeGold,
+      substituteGold,
+      appealLabel: 'Hậu hĩnh — Đội sẽ sớm ghé ký nhận (~2–3 giờ trong game)',
+      npcComment: `Mức thưởng hậu hĩnh cho ${targetPartySize} mạo hiểm giả${useGoldSubstitute ? ` (kèm +${substituteGold}g bù thuốc tại kho Hội)` : ''} + phí niêm yết ${postingFeeGold}g. Thảo Chi sẽ dán lên bảng, đội thích hợp sẽ tới gặp bạn báo tin khi nhận!`,
     };
   }
   return {
     isGoldEnough: true,
     isPotionValid: true,
+    usedGoldSubstitute: useGoldSubstitute,
     isAttractive: true,
-    willAcceptImmediately: false,
+    willAcceptSoon: false,
     minGoldRequired: minGold,
     recommendedGoldForParty: recommendedGold,
-    appealLabel: 'Đủ điều kiện niêm yết — Chờ mạo hiểm giả ký nhận',
-    npcComment: `Thảo Chi sẽ dán tờ ủy thác lên bảng (${targetPartySize} người). Bạn có thể quay lại hỏi thăm tình hình hoặc tăng thêm thưởng lên ${recommendedGold}G để chốt đội sớm.`,
+    postingFeeGold,
+    substituteGold,
+    appealLabel: 'Đủ điều kiện niêm yết — Chờ đội xem xét (vài giờ – 1 ngày)',
+    npcComment: `Thảo Chi sẽ đóng dấu niêm yết lên bảng Hội (phí dán bảng ${postingFeeGold}g${useGoldSubstitute ? `, +${substituteGold}g bù thuốc` : ''}). Khi có người ký nhận, họ sẽ trực tiếp tới gặp bạn bàn manh mối.`,
   };
+}
+
+export function buildAdventurerArrivalDialogue(
+  questId: GuildQuestId,
+  contract: PostedGuildContract,
+  gender: PlayerGender,
+): string {
+  const def = GUILD_QUEST_DEFS[questId];
+  const partyIds: NpcId[] =
+    contract.acceptedNpcIds && contract.acceptedNpcIds.length > 0
+      ? contract.acceptedNpcIds
+      : [contract.acceptedNpcId || def.adventurerNpcId];
+  const leadId = partyIds[0] || def.adventurerNpcId;
+  const sayLead = (t: string) => formatNpcDialogue(t, gender, leadId);
+  const partyText =
+    partyIds.length > 1
+      ? `{ta} cùng ${formatPartyNames(partyIds.slice(1))}`
+      : '{ta}';
+
+  return sayLead(
+    `Chào {ban}! ${partyText} vừa đọc kỹ tờ ủy thác "${def.relicName}" (${contract.goldBounty} Vàng + ${contract.potionName}) trên bảng Hội của Thảo Chi nên ký nhận và ghé gặp {ban} ngay đây. Tụi {ta} sẵn sàng nghe {ban} phổ biến manh mối rồi cùng lên đường nhé!`,
+  );
 }
 
 export function formatPartyNames(npcIds: NpcId[]): string {

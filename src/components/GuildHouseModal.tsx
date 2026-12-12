@@ -41,9 +41,12 @@ import {
   WILD_BOUNTY_ORDER,
   evaluateContractAppeal,
   formatPartyNames,
+  getGuildPostingFee,
   getPartyGoldTargets,
+  getPotionGoldSubstitute,
   getQuestRewardSummaryText,
 } from '../game/guildQuests';
+import { formatDayRelativeTime } from '../game/timeSystem';
 import { PotionBottleSVG } from './PotionSVG';
 import { soundEngine } from '../game/audio';
 import { VILLAGE_GUILD_POSTINGS } from '../game/villageGuildBoard';
@@ -64,8 +67,9 @@ interface GuildHouseModalProps {
   onPostContract: (
     questId: GuildQuestId,
     goldBounty: number,
-    potionUid: string,
+    potionUid: string | null,
     partyNpcIds: NpcId[],
+    useGoldSubstitute?: boolean,
   ) => void;
   onCheckContractStatus: (questId: GuildQuestId) => {
     accepted: boolean;
@@ -130,6 +134,7 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
     const match = potions.find((p) => def.requiredPotions.includes(p.potionId));
     return match?.uid || potions[0]?.uid || '';
   });
+  const [useGoldSubstitute, setUseGoldSubstitute] = useState<boolean>(false);
   const [statusInquiryNote, setStatusInquiryNote] = useState<string | null>(null);
 
   // Interactive NPC Briefing & Expedition state
@@ -149,6 +154,7 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
     setGoldBounty(getPartyGoldTargets(qId, qDef.recommendedPartySize).recommendedGold);
     const match = potions.find((p) => qDef.requiredPotions.includes(p.potionId));
     setSelectedPotionUid(match?.uid || potions[0]?.uid || '');
+    setUseGoldSubstitute(false);
     setBriefingSelectedIds([]);
     setLastClueReaction(null);
     setStatusInquiryNote(null);
@@ -189,13 +195,26 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
     () => potions.find((p) => p.uid === selectedPotionUid) || null,
     [potions, selectedPotionUid],
   );
+  const substituteGoldCost = useMemo(
+    () => getPotionGoldSubstitute(selectedQuestId),
+    [selectedQuestId],
+  );
+  const postingFeeGold = getGuildPostingFee(def.difficulty);
 
   const appeal = useMemo(
-    () => evaluateContractAppeal(selectedQuestId, goldBounty, selectedPotion, partySize),
-    [selectedQuestId, goldBounty, selectedPotion, partySize],
+    () =>
+      evaluateContractAppeal(
+        selectedQuestId,
+        goldBounty,
+        useGoldSubstitute ? null : selectedPotion,
+        partySize,
+        useGoldSubstitute,
+      ),
+    [selectedQuestId, goldBounty, selectedPotion, partySize, useGoldSubstitute],
   );
 
-  const hasEnoughGold = gold >= goldBounty;
+  const totalUpfrontGold = goldBounty + appeal.postingFeeGold + appeal.substituteGold;
+  const hasEnoughGold = gold >= totalUpfrontGold;
 
   const accurateCluesPickedCount = useMemo(
     () =>
@@ -228,15 +247,17 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
   };
 
   const handlePostClick = () => {
-    if (!selectedPotion || !appeal.isAttractive || !hasEnoughGold) return;
+    if ((!selectedPotion && !useGoldSubstitute) || !appeal.isAttractive || !hasEnoughGold) return;
     soundEngine.playCoin();
     const partyToAssign = selectedPartyIds.slice(0, partySize);
     onPostContract(
       selectedQuestId,
       goldBounty,
-      selectedPotion.uid,
+      useGoldSubstitute ? null : selectedPotion?.uid || null,
       partyToAssign.length > 0 ? partyToAssign : [def.adventurerNpcId],
+      useGoldSubstitute,
     );
+    setUseGoldSubstitute(false);
     setBriefingSelectedIds([]);
     setLastClueReaction(null);
     setStatusInquiryNote(null);
@@ -840,6 +861,18 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                       Thù lao đã treo: {questState.contract?.goldBounty} Vàng
                     </span>
                   </div>
+                  {typeof questState.contract?.acceptDay === 'number' &&
+                    typeof questState.contract?.acceptMinute === 'number' && (
+                      <div className="text-[11px] text-[#5c4938] tabular-nums">
+                        Thời gian dự kiến có đội ký nhận:{' '}
+                        <strong className="text-[#0369a1]">
+                          {questState.contract.acceptDay === day
+                            ? `Hôm nay ~${formatDayRelativeTime(questState.contract.acceptMinute)}`
+                            : `Ngày ${questState.contract.acceptDay} ~${formatDayRelativeTime(questState.contract.acceptMinute)}`}
+                        </strong>{' '}
+                        (tùy mức thù lao hậu hĩnh hay vừa đủ).
+                      </div>
+                    )}
 
                   <div className="flex flex-wrap items-center gap-2">
                     <button
@@ -1157,14 +1190,39 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                   </div>
                 </div>
 
-                {/* Attach Potion from Bag */}
-                <div className="rounded-xl border border-[#dfd1ba] bg-white p-3.5 space-y-2">
-                  <div className="text-xs font-bold text-[#2c221a]">
-                    2. Đính kèm 1 bình thuốc từ túi ({potions.length} lọ hiện có):
+                {/* Attach Potion from Bag OR Gold Substitute */}
+                <div className="rounded-xl border border-[#dfd1ba] bg-white p-3.5 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-xs font-bold text-[#2c221a]">
+                      2. Đính kèm 1 bình thuốc từ túi ({potions.length} lọ hiện có):
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playTalk();
+                        setUseGoldSubstitute((v) => !v);
+                      }}
+                      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer tabular-nums ${
+                        useGoldSubstitute
+                          ? 'border-[#5d4677] bg-[#5d4677] text-white'
+                          : 'border-[#bfa98a] bg-[#faf5eb] text-[#5c4938] hover:bg-[#f3ead8]'
+                      }`}
+                    >
+                      <Coins className="w-3.5 h-3.5" />
+                      {useGoldSubstitute
+                        ? `Đang dùng Vàng bù thay thuốc (+${substituteGoldCost}g) ✓`
+                        : `Chưa có thuốc? Bù Vàng thay thuốc (+${substituteGoldCost}g)`}
+                    </button>
                   </div>
-                  {potions.length === 0 ? (
-                    <div className="rounded-lg border border-dashed border-[#cbb99b] bg-[#faf5eb] p-3 text-xs text-[#6d5a47] flex items-center justify-between gap-2">
-                      <span>Trong túi bạn chưa có bình thuốc nào.</span>
+
+                  {useGoldSubstitute ? (
+                    <div className="rounded-lg border border-[#d8ccf2] bg-[#f7f4ff] p-3 text-xs text-[#4a3761] leading-relaxed">
+                      Thảo Chi sẽ xuất bình <strong>{POTIONS[def.requiredPotions[0]]?.name || 'thuốc phù hợp'}</strong> từ kho dự phòng của Hội giao cho tổ đội với mức bù{' '}
+                      <strong className="tabular-nums">{substituteGoldCost} Vàng</strong> (tính theo giá thị trường bình thường). Nhấn nút phía trên nếu bạn muốn quay lại chọn lọ từ túi.
+                    </div>
+                  ) : potions.length === 0 ? (
+                    <div className="rounded-lg border border-dashed border-[#cbb99b] bg-[#faf5eb] p-3 text-xs text-[#6d5a47] flex flex-wrap items-center justify-between gap-2">
+                      <span>Trong túi bạn chưa có bình thuốc nào (bạn vẫn có thể chọn Bù Vàng thay thuốc ở nút trên).</span>
                       <button
                         type="button"
                         onClick={() => {
@@ -1232,7 +1290,7 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                     <span className="text-xs font-bold text-[#b45309] tabular-nums">
                       {goldBounty} Vàng{' '}
                       <span className="font-normal text-[#6d5a47]">
-                        (Đề xuất nhận nhanh: {recRequired}+ Vàng)
+                        (Đề xuất nhận nhanh: {recRequired}+ Vàng · Phí đăng bảng Hội: +{postingFeeGold}g)
                       </span>
                     </span>
                   </div>
@@ -1284,12 +1342,20 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                       Nhận xét của Thảo Chi: {appeal.appealLabel}
                     </span>
                     {!hasEnoughGold && (
-                      <span className="text-[11px] font-bold text-[#b91c1c]">
-                        Bạn chỉ đang có {gold} Vàng!
+                      <span className="text-[11px] font-bold text-[#b91c1c] tabular-nums">
+                        Cần {totalUpfrontGold}g (bạn có {gold}g)!
                       </span>
                     )}
                   </div>
                   <p className="text-xs text-[#47382b]">{appeal.npcComment}</p>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#5c4938] tabular-nums">
+                    <span>Thù lao tổ đội: <strong>{goldBounty}g</strong></span>
+                    <span>Phí đăng bảng Hội: <strong>+{appeal.postingFeeGold}g</strong></span>
+                    {appeal.substituteGold > 0 && (
+                      <span>Bù thuốc kho Hội: <strong>+{appeal.substituteGold}g</strong></span>
+                    )}
+                    <span>Tổng chi: <strong className="text-[#b45309]">{totalUpfrontGold} Vàng</strong></span>
+                  </div>
 
                   <div className="pt-1 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 text-[11px] text-[#5c4938]">
@@ -1303,10 +1369,10 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                       type="button"
                       disabled={!appeal.isAttractive || !hasEnoughGold}
                       onClick={handlePostClick}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#5d4677] px-4 py-2 text-xs sm:text-sm font-bold text-white hover:bg-[#4a3761] disabled:bg-[#e5d8c3] disabled:text-[#8c7862] disabled:cursor-not-allowed transition-colors cursor-pointer shadow-sm"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#5d4677] px-4 py-2 text-xs sm:text-sm font-bold text-white hover:bg-[#4a3761] disabled:bg-[#e5d8c3] disabled:text-[#8c7862] disabled:cursor-not-allowed transition-colors cursor-pointer shadow-sm tabular-nums"
                     >
                       <ScrollText className="w-4 h-4" />
-                      Gửi Thảo Chi Treo Ủy Thác (-{goldBounty} Vàng &amp; 1 Thuốc)
+                      Gửi Thảo Chi Treo Ủy Thác (-{totalUpfrontGold} Vàng{useGoldSubstitute ? ' · Kho Hội cấp thuốc' : ' & 1 Thuốc'})
                     </button>
                   </div>
                 </div>

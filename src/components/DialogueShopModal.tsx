@@ -95,6 +95,8 @@ interface DialogueShopModalProps {
   onCreateNpcCommission?: (params: {
     npcId: NpcId;
     partnerNpcId?: NpcId;
+    brokerNpcId?: NpcId;
+    brokerFeeGold?: number;
     herbId: HerbId;
     amount: number;
     paidGold: number;
@@ -201,8 +203,8 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
     const say = (text: string) => formatNpcDialogue(text, playerGender, npcId);
     const hearts = npcHearts[npcId] || 0;
     const bonusGold =
-      (upgrades.includes('forest_lanterns') ? 5 : 0) +
-      (upgrades.includes('enchanted_broom') ? 8 : 0);
+      (upgrades.includes('forest_lanterns') ? 3 : 0) +
+      (upgrades.includes('enchanted_broom') ? 4 : 0);
 
     const hasMatchingPotion = order
       ? potions.some((p) => order.acceptedPotions.includes(p.potionId))
@@ -1061,8 +1063,9 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
 
             {tab === 'gather' && (() => {
               const npcProfile = NPC_COMMISSION_PROFILES[npcId];
+              const isBrokerNpc = npcProfile.canGatherDirectly === false;
               const npcPending = npcGatheringCommissions.filter(
-                (c) => c.npcId === npcId || c.partnerNpcId === npcId,
+                (c) => c.npcId === npcId || c.partnerNpcId === npcId || c.brokerNpcId === npcId,
               );
               const canCommissionAny = reputation >= MIN_COMMISSION_REPUTATION;
 
@@ -1080,6 +1083,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
               const activeDialogue = activeQuote
                 ? buildCommissionDialogue(activeQuote, playerGender)
                 : null;
+              const assignedGatherNpc = activeQuote ? NPCS[activeQuote.assignedNpcId] : null;
               const partnerNpc = activeQuote?.partnerNpcId
                 ? NPCS[activeQuote.partnerNpcId]
                 : null;
@@ -1110,6 +1114,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                 return (
                   herb.name.toLowerCase().includes(q) ||
                   sceneName.includes(q) ||
+                  NPCS[quoteSample.assignedNpcId].name.toLowerCase().includes(q) ||
                   (quoteSample.partnerNpcId &&
                     NPCS[quoteSample.partnerNpcId].name.toLowerCase().includes(q))
                 );
@@ -1121,22 +1126,27 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                   <div className="rounded-xl border border-[#dfd1ba] bg-[#f7f0e2] p-4 space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="font-display text-sm font-bold text-[#2c221a]">
-                        Khả Năng Thu Thập Của {npc.name}
+                        {isBrokerNpc
+                          ? `Điều Phối & Môi Giới Thu Thập (${npc.name})`
+                          : `Khả Năng Thu Thập Của ${npc.name}`}
                       </div>
                       <span className="text-xs font-semibold text-[#5d4677] tabular-nums">
                         Uy tín hiện có: {reputation}
                       </span>
                     </div>
                     <p className="text-xs text-[#5c4938] leading-relaxed">
-                      {npcProfile.specialtyNote} Những món hiếm hoặc vượt địa bàn quen thuộc,{' '}
-                      {npc.name} sẽ chủ động rủ thêm đồng đội phù hợp và bàn bạc mức thù lao trước khi lên đường.
+                      {isBrokerNpc
+                        ? `${npcProfile.specialtyNote} Khi bạn đặt hàng, ${npc.name} giữ quầy Hội và cử đúng thành viên chuyên trách đi thu thập rồi giao về tận tiệm.`
+                        : `${npcProfile.specialtyNote} Những món hiếm hoặc vượt địa bàn quen thuộc, ${npc.name} sẽ chủ động rủ thêm đồng đội phù hợp và bàn bạc mức thù lao trước khi lên đường.`}
                     </p>
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[#6d5a47]">
-                      <span>Địa bàn quen:</span>
+                      <span>{isBrokerNpc ? 'Phạm vi điều phối:' : 'Địa bàn quen:'}</span>
                       <span className="font-semibold text-[#47382b]">
-                        {npcProfile.preferredBiomes
-                          .map((b) => GATHERING_SCENES_META[b].shortLabel)
-                          .join(' · ')}
+                        {isBrokerNpc
+                          ? 'Mọi vùng đất (qua mạng lưới Mạo Hiểm Giả)'
+                          : npcProfile.preferredBiomes
+                              .map((b) => GATHERING_SCENES_META[b].shortLabel)
+                              .join(' · ')}
                       </span>
                     </div>
                   </div>
@@ -1146,16 +1156,19 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                     <div className="rounded-xl border border-[#cde5d5] bg-[#edf7f0] p-3.5 space-y-2">
                       <div className="flex items-center gap-1.5 text-xs font-bold text-[#166534]">
                         <Clock className="w-3.5 h-3.5" />
-                        Đang Thực Hiện ({npcPending.length})
+                        Đang Thực Hiện &amp; Chờ Giao ({npcPending.length})
                       </div>
                       <div className="space-y-1.5">
                         {npcPending.map((c) => {
                           const h = HERBS[c.herbId];
+                          const gatherer = NPCS[c.npcId];
                           const partner = c.partnerNpcId ? NPCS[c.partnerNpcId] : null;
                           const etaTxt =
-                            c.dueDay === day
-                              ? `Hôm nay ${formatDayRelativeTime(c.dueMinute)}`
-                              : `Ngày ${c.dueDay} · ${formatDayRelativeTime(c.dueMinute)}`;
+                            c.status === 'returned'
+                              ? 'Đã về — ghé Tiệm nhận hàng!'
+                              : c.dueDay === day
+                                ? `Giao: Hôm nay ${formatDayRelativeTime(c.dueMinute)}`
+                                : `Giao: Ngày ${c.dueDay} · ${formatDayRelativeTime(c.dueMinute)}`;
                           return (
                             <div
                               key={c.id}
@@ -1166,14 +1179,17 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                                 <span className="font-semibold text-[#2c221a] truncate">
                                   +{c.amount} {h.name}
                                 </span>
-                                {partner && (
-                                  <span className="text-[11px] text-[#5d4677] truncate">
-                                    (cùng {partner.name})
-                                  </span>
-                                )}
+                                <span className="text-[11px] text-[#5d4677] truncate">
+                                  ({gatherer.name}
+                                  {partner ? ` & ${partner.name}` : ''})
+                                </span>
                               </div>
-                              <span className="text-[11px] font-semibold text-[#166534] tabular-nums shrink-0">
-                                Giao: {etaTxt}
+                              <span
+                                className={`text-[11px] font-semibold tabular-nums shrink-0 ${
+                                  c.status === 'returned' ? 'text-[#b45309]' : 'text-[#166534]'
+                                }`}
+                              >
+                                {etaTxt}
                               </span>
                             </div>
                           );
@@ -1322,25 +1338,42 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                                 </div>
                               </div>
 
-                              {/* Co-op Partner NPC negotiation bubble if too difficult alone */}
-                              {activeQuote.requiresPartner && partnerNpc && activeDialogue.partnerReplyLine && (
-                                <div className="flex items-start gap-2.5 rounded-xl border border-[#d8ccf2] bg-[#f7f4ff] p-3">
-                                  <img
-                                    src={partnerNpc.portraitImg || '/assets/sprites/npc_lyra.webp'}
-                                    alt={partnerNpc.name}
-                                    referrerPolicy="no-referrer"
-                                    className="npc-cameo w-10 h-10 shrink-0"
-                                    draggable={false}
-                                  />
-                                  <div className="text-xs leading-relaxed text-[#2c221a]">
-                                    <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#5d4677] mb-0.5">
-                                      <Users className="w-3.5 h-3.5" />
-                                      {partnerNpc.name} ({partnerNpc.role}) tham gia hỗ trợ
+                              {/* Co-op Partner / Assigned Gatherer NPC bubble */}
+                              {activeDialogue.partnerReplyLine &&
+                                ((activeQuote.requiresPartner && partnerNpc) ||
+                                  (activeQuote.isBrokeredByThaoChi && assignedGatherNpc)) && (() => {
+                                  const displayBubbleNpc =
+                                    activeQuote.requiresPartner && partnerNpc
+                                      ? partnerNpc
+                                      : assignedGatherNpc!;
+                                  return (
+                                    <div className="flex items-start gap-2.5 rounded-xl border border-[#d8ccf2] bg-[#f7f4ff] p-3">
+                                      <img
+                                        src={
+                                          displayBubbleNpc.portraitImg ||
+                                          '/assets/sprites/npc_lyra.webp'
+                                        }
+                                        alt={displayBubbleNpc.name}
+                                        referrerPolicy="no-referrer"
+                                        className="npc-cameo w-10 h-10 shrink-0"
+                                        draggable={false}
+                                      />
+                                      <div className="text-xs leading-relaxed text-[#2c221a]">
+                                        <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#5d4677] mb-0.5">
+                                          <Users className="w-3.5 h-3.5" />
+                                          {activeQuote.isBrokeredByThaoChi &&
+                                          assignedGatherNpc &&
+                                          partnerNpc
+                                            ? `${assignedGatherNpc.name} & ${partnerNpc.name} nhận điều phối`
+                                            : activeQuote.isBrokeredByThaoChi
+                                              ? `${displayBubbleNpc.name} (${displayBubbleNpc.role}) nhận điều phối`
+                                              : `${displayBubbleNpc.name} (${displayBubbleNpc.role}) tham gia hỗ trợ`}
+                                        </div>
+                                        “{activeDialogue.partnerReplyLine}”
+                                      </div>
                                     </div>
-                                    “{activeDialogue.partnerReplyLine}”
-                                  </div>
-                                </div>
-                              )}
+                                  );
+                                })()}
 
                               {/* Price breakdown & Deal summary */}
                               <div className="rounded-xl border border-[#dfd1ba] bg-[#f7f0e2] p-3 space-y-2">
@@ -1353,7 +1386,8 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                                 </p>
                                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[#5c4938] tabular-nums">
                                   <span>
-                                    Công {npc.name}: <strong>{activeQuote.baseTotalGold} Vàng</strong>
+                                    Công {NPCS[activeQuote.assignedNpcId].name}:{' '}
+                                    <strong>{activeQuote.baseTotalGold} Vàng</strong>
                                   </span>
                                   {activeQuote.requiresPartner && partnerNpc && (
                                     <span>
@@ -1361,9 +1395,20 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                                       <strong>+{activeQuote.partnerExtraTotalGold} Vàng</strong>
                                     </span>
                                   )}
+                                  {activeQuote.brokerFeeGold > 0 && (
+                                    <span>
+                                      Phí môi giới ({npc.name}):{' '}
+                                      <strong>+{activeQuote.brokerFeeGold} Vàng</strong>
+                                    </span>
+                                  )}
                                   <span>
                                     Giao dự kiến: <strong>{activeQuote.etaLabel}</strong>
                                   </span>
+                                  {activeQuote.failureRiskPct > 0 && (
+                                    <span className="font-semibold text-[#9a3412]">
+                                      Rủi ro sự cố: ~{activeQuote.failureRiskPct}%
+                                    </span>
+                                  )}
                                 </div>
                               </div>
 
@@ -1375,9 +1420,12 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                                       type="button"
                                       disabled={gold < activeQuote.totalGold || !onCreateNpcCommission}
                                       onClick={() => {
+                                        const dispatchNpc = NPCS[activeQuote.assignedNpcId];
                                         onCreateNpcCommission?.({
-                                          npcId,
+                                          npcId: activeQuote.assignedNpcId,
                                           partnerNpcId: activeQuote.partnerNpcId,
+                                          brokerNpcId: activeQuote.brokerNpcId,
+                                          brokerFeeGold: activeQuote.brokerFeeGold || undefined,
                                           herbId: selectedGatherHerb,
                                           amount: activeQuote.amount,
                                           paidGold: activeQuote.totalGold,
@@ -1387,9 +1435,11 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                                           generousPay: true,
                                         });
                                         setGatherAcceptedNote(
-                                          partnerNpc
-                                            ? `${npc.name} và ${partnerNpc.name} đã vui vẻ nhận lời thu thập ${activeQuote.amount} ${HERBS[selectedGatherHerb].name} (giao: ${activeQuote.etaLabel}).`
-                                            : `${npc.name} đã lên đường tìm ${activeQuote.amount} ${HERBS[selectedGatherHerb].name} (giao: ${activeQuote.etaLabel}).`,
+                                          activeQuote.isBrokeredByThaoChi
+                                            ? `${npc.name} đã cử ${dispatchNpc.name}${partnerNpc ? ` & ${partnerNpc.name}` : ''} đi thu thập ${activeQuote.amount} ${HERBS[selectedGatherHerb].name} (giao tại tiệm: ${activeQuote.etaLabel}).`
+                                            : partnerNpc
+                                              ? `${dispatchNpc.name} và ${partnerNpc.name} đã vui vẻ nhận lời thu thập ${activeQuote.amount} ${HERBS[selectedGatherHerb].name} (giao: ${activeQuote.etaLabel}).`
+                                              : `${dispatchNpc.name} đã lên đường tìm ${activeQuote.amount} ${HERBS[selectedGatherHerb].name} (giao: ${activeQuote.etaLabel}).`,
                                         );
                                         setSelectedGatherHerb(null);
                                         setGatherDialogueStage('ask');
@@ -1418,9 +1468,12 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                                     type="button"
                                     disabled={gold < finalNegotiatedPay || !onCreateNpcCommission}
                                     onClick={() => {
+                                      const dispatchNpc = NPCS[activeQuote.assignedNpcId];
                                       onCreateNpcCommission?.({
-                                        npcId,
+                                        npcId: activeQuote.assignedNpcId,
                                         partnerNpcId: activeQuote.partnerNpcId,
+                                        brokerNpcId: activeQuote.brokerNpcId,
+                                        brokerFeeGold: activeQuote.brokerFeeGold || undefined,
                                         herbId: selectedGatherHerb,
                                         amount: activeQuote.amount,
                                         paidGold: finalNegotiatedPay,
@@ -1430,9 +1483,11 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                                         generousPay: false,
                                       });
                                       setGatherAcceptedNote(
-                                        partnerNpc
-                                          ? `Hai bên thống nhất mức ${finalNegotiatedPay} Vàng! ${npc.name} & ${partnerNpc.name} sẽ giao ${activeQuote.amount} ${HERBS[selectedGatherHerb].name} vào ${activeQuote.etaLabel}.`
-                                          : `Thương lượng thành công (${finalNegotiatedPay} Vàng)! ${npc.name} sẽ giao ${activeQuote.amount} ${HERBS[selectedGatherHerb].name} vào ${activeQuote.etaLabel}.`,
+                                        activeQuote.isBrokeredByThaoChi
+                                          ? `Đã chốt ${finalNegotiatedPay} Vàng qua ${npc.name}! ${dispatchNpc.name}${partnerNpc ? ` & ${partnerNpc.name}` : ''} sẽ giao ${activeQuote.amount} ${HERBS[selectedGatherHerb].name} vào ${activeQuote.etaLabel}.`
+                                          : partnerNpc
+                                            ? `Hai bên thống nhất mức ${finalNegotiatedPay} Vàng! ${dispatchNpc.name} & ${partnerNpc.name} sẽ giao ${activeQuote.amount} ${HERBS[selectedGatherHerb].name} vào ${activeQuote.etaLabel}.`
+                                            : `Thương lượng thành công (${finalNegotiatedPay} Vàng)! ${dispatchNpc.name} sẽ giao ${activeQuote.amount} ${HERBS[selectedGatherHerb].name} vào ${activeQuote.etaLabel}.`,
                                       );
                                       setSelectedGatherHerb(null);
                                       setGatherDialogueStage('ask');
@@ -1561,14 +1616,24 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                                   <div className="mt-0.5 text-[11px] text-[#6d5a47] truncate">
                                     {subLabel} · {biomeLabel} · Túi: {herbs[hId] || 0}
                                   </div>
-                                  <div className="mt-1 text-[10px] font-semibold">
-                                    {partnerName ? (
+                                  <div className="mt-1 text-[10px] font-semibold flex flex-wrap items-center gap-x-2">
+                                    {quote.isBrokeredByThaoChi ? (
+                                      <span className="text-[#5d4677]">
+                                        Cử {NPCS[quote.assignedNpcId].name}
+                                        {partnerName ? ` + ${partnerName}` : ''} (+{quote.brokerFeeGold}g môi giới)
+                                      </span>
+                                    ) : partnerName ? (
                                       <span className="text-[#5d4677]">
                                         Rủ thêm {partnerName} (+{quote.partnerExtraPerUnit}g/p)
                                       </span>
                                     ) : (
                                       <span className="text-[#166534]">
                                         {npc.name} tự đi thu thập
+                                      </span>
+                                    )}
+                                    {quote.failureRiskPct > 0 && (
+                                      <span className="text-[#9a3412]">
+                                        · Rủi ro ~{quote.failureRiskPct}%
                                       </span>
                                     )}
                                   </div>

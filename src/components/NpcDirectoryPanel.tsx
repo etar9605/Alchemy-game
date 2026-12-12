@@ -14,10 +14,14 @@ import {
 } from 'lucide-react';
 import { NPCS, NpcId, POTIONS } from '../types/game';
 import { MIN_COMMISSION_REPUTATION } from '../game/npcCommissions';
+import { getNpcScheduleStatus } from '../game/npcSchedules';
+import { SHOP_OPEN_MINUTE } from '../game/timeSystem';
 import { soundEngine } from '../game/audio';
 
 interface NpcDirectoryPanelProps {
   activeNpcId: NpcId | null;
+  clockMinute?: number;
+  isPlayerAsleep?: boolean;
   dailyShopVisitors: NpcId[];
   rarePresentNpcs?: NpcId[];
   departedNpcs: NpcId[];
@@ -32,6 +36,8 @@ interface NpcDirectoryPanelProps {
 
 export const NpcDirectoryPanel: React.FC<NpcDirectoryPanelProps> = ({
   activeNpcId,
+  clockMinute = SHOP_OPEN_MINUTE,
+  isPlayerAsleep = false,
   dailyShopVisitors,
   rarePresentNpcs = [],
   departedNpcs,
@@ -172,9 +178,14 @@ export const NpcDirectoryPanel: React.FC<NpcDirectoryPanelProps> = ({
             const isActive = v.id === activeNpcId;
             const boughtToday = departedNpcs.includes(v.id);
             const inShopWaiting = dailyShopVisitors.includes(v.id) && !boughtToday;
+            const scheduleInfo = getNpcScheduleStatus(v.id, clockMinute, {
+              rarePresentNpcs,
+              inShopWaiting,
+            });
             const isRareAbsentToday = Boolean(
               v.isUltraRare && !inShopWaiting && !rarePresentNpcs.includes(v.id),
             );
+            const isScheduleUnavailable = !inShopWaiting && !scheduleInfo.available;
             const orderIdx = npcOrders[v.id];
             const activeOrder = !boughtToday && orderIdx !== null ? v.orders[orderIdx % v.orders.length] : null;
             const isVendor = Boolean((v.shopGoods && v.shopGoods.length > 0) || v.sellsFurniture);
@@ -256,14 +267,34 @@ export const NpcDirectoryPanel: React.FC<NpcDirectoryPanelProps> = ({
                       {v.homeScene === 'guild' && (
                         <span className="font-medium text-[#5d4677]">· Hội Mạo Hiểm Giả</span>
                       )}
+                      {!isRareAbsentToday && !inShopWaiting && scheduleInfo.period !== 'day' && (
+                        <span
+                          className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                            scheduleInfo.available
+                              ? 'bg-[#ede9fe] text-[#4c1d95]'
+                              : 'bg-[#f3ead8] text-[#7c6955]'
+                          }`}
+                        >
+                          {scheduleInfo.shortTag}
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>
 
                 <div className="mt-2.5 pt-2 border-t border-[#efe5d5] flex flex-wrap items-center gap-1.5">
-                  {isRareAbsentToday ? (
+                  {isPlayerAsleep ? (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#5d4677]">
+                      <Lock className="w-3 h-3" />
+                      Chủ tiệm đang ngủ say — hãy mở cửa tiệm hoặc chờ trời sáng để gặp NPC
+                    </span>
+                  ) : isRareAbsentToday ? (
                     <span className="text-[11px] italic text-[#7c6955]">
                       Chưa thấy tung tích hôm nay — chỉ tình cờ ghé qua rất hiếm
+                    </span>
+                  ) : isScheduleUnavailable ? (
+                    <span className="text-[11px] italic text-[#7c6955]">
+                      {scheduleInfo.reasonText}
                     </span>
                   ) : (
                     <>
@@ -343,7 +374,7 @@ export const NpcDirectoryPanel: React.FC<NpcDirectoryPanelProps> = ({
                     </>
                   )}
 
-                  {(!isRareAbsentToday || hearts > 0) && (
+                  {!isPlayerAsleep && !isScheduleUnavailable && (!isRareAbsentToday || hearts > 0) && (
                     <button
                       type="button"
                       onClick={() => {

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowDown,
   ArrowDownToLine,
@@ -18,6 +19,7 @@ import {
   Lock,
   Minus,
   Plus,
+  Redo2,
   RefreshCw,
   RotateCcw,
   RotateCw,
@@ -25,6 +27,7 @@ import {
   Shirt,
   Sparkles,
   Trash2,
+  Undo2,
   Unlock,
   X,
 } from 'lucide-react';
@@ -86,6 +89,8 @@ interface ShopRoomDecoratorProps {
   hideFloorPlayer?: boolean;
   hasLevitationRelic?: boolean;
   playerRestState?: PlayerRestState;
+  stageScale?: number;
+  hudHostEl?: HTMLElement | null;
   onChangeItems: (next: PlacedShopItem[]) => void;
   onChangePlacedPotions: (next: PlacedShopPotion[]) => void;
   onChangePlayerPlacement: (next: ShopEntityPlacement) => void;
@@ -147,7 +152,7 @@ const DEFAULT_RACK_ACCESSORY: CoatRackAccessoryPlacement = {
   rotation: 0,
 };
 
-// Tight opaque trim bounds of decor_coat_rack_{cloak,hat}.webp (420x738) inside a square object-contain box (%).
+// Tight opaque trim bounds / direct placements inside a square object-contain rack box (%).
 const COAT_RACK_PART_META: Record<
   CoatRackPart,
   {
@@ -161,6 +166,7 @@ const COAT_RACK_PART_META: Record<
     h: number;
     cx: number;
     cy: number;
+    isDirectSprite?: boolean;
   }
 > = {
   cloak: {
@@ -177,15 +183,16 @@ const COAT_RACK_PART_META: Record<
   },
   hat: {
     field: 'coatRackHat',
-    src: '/assets/sprites/decor_coat_rack_hat.webp',
+    src: '/assets/sprites/witch_hat.webp',
     alt: 'Mũ phù thủy treo trên giá gỗ',
     label: 'Mũ phù thủy',
-    left: 22.63,
-    top: 0.81,
-    w: 23.17,
-    h: 18.29,
-    cx: 34.21,
-    cy: 9.96,
+    left: 33.1,
+    top: 2.0,
+    w: 18.2,
+    h: 14.4,
+    cx: 42.2,
+    cy: 9.2,
+    isDirectSprite: true,
   },
 };
 
@@ -194,6 +201,108 @@ type SelectionTarget =
   | { kind: 'potion'; potionUid: string }
   | { kind: 'player' }
   | { kind: 'cauldron' };
+
+interface RoomArrangeSnapshot {
+  items: PlacedShopItem[];
+  placedPotions: PlacedShopPotion[];
+  playerPlacement: ShopEntityPlacement;
+  cauldronPlacement: ShopEntityPlacement;
+}
+
+const MAX_UNDO_HISTORY = 40;
+
+function cloneArrangeSnapshot(
+  items: PlacedShopItem[],
+  placedPotions: PlacedShopPotion[],
+  playerPlacement: ShopEntityPlacement,
+  cauldronPlacement: ShopEntityPlacement,
+): RoomArrangeSnapshot {
+  return {
+    items: items.map((it) => ({
+      ...it,
+      coatRackCloak: it.coatRackCloak ? { ...it.coatRackCloak } : undefined,
+      coatRackHat: it.coatRackHat ? { ...it.coatRackHat } : undefined,
+    })),
+    placedPotions: placedPotions.map((pp) => ({ ...pp })),
+    playerPlacement: { ...playerPlacement },
+    cauldronPlacement: { ...cauldronPlacement },
+  };
+}
+
+function sameRackAcc(
+  a: CoatRackAccessoryPlacement | undefined,
+  b: CoatRackAccessoryPlacement | undefined,
+): boolean {
+  if (!a && !b) return true;
+  if (!a || !b) return false;
+  return (
+    a.xPct === b.xPct &&
+    a.yPct === b.yPct &&
+    a.scale === b.scale &&
+    (a.rotation ?? 0) === (b.rotation ?? 0)
+  );
+}
+
+function sameEntityPlacement(a: ShopEntityPlacement, b: ShopEntityPlacement): boolean {
+  return (
+    a.xPercent === b.xPercent &&
+    a.yPercent === b.yPercent &&
+    a.scale === b.scale &&
+    Boolean(a.flipped) === Boolean(b.flipped) &&
+    (a.rotation ?? 0) === (b.rotation ?? 0) &&
+    a.zOrder === b.zOrder &&
+    Boolean(a.locked) === Boolean(b.locked)
+  );
+}
+
+function snapshotsEqual(a: RoomArrangeSnapshot, b: RoomArrangeSnapshot): boolean {
+  if (a.items.length !== b.items.length || a.placedPotions.length !== b.placedPotions.length) {
+    return false;
+  }
+  if (
+    !sameEntityPlacement(a.playerPlacement, b.playerPlacement) ||
+    !sameEntityPlacement(a.cauldronPlacement, b.cauldronPlacement)
+  ) {
+    return false;
+  }
+  for (let i = 0; i < a.items.length; i++) {
+    const x = a.items[i];
+    const y = b.items[i];
+    if (
+      x.uid !== y.uid ||
+      x.decorId !== y.decorId ||
+      x.xPercent !== y.xPercent ||
+      x.yPercent !== y.yPercent ||
+      x.scale !== y.scale ||
+      Boolean(x.flipped) !== Boolean(y.flipped) ||
+      (x.rotation ?? 0) !== (y.rotation ?? 0) ||
+      x.zOrder !== y.zOrder ||
+      Boolean(x.floating) !== Boolean(y.floating) ||
+      Boolean(x.locked) !== Boolean(y.locked) ||
+      !sameRackAcc(x.coatRackCloak, y.coatRackCloak) ||
+      !sameRackAcc(x.coatRackHat, y.coatRackHat)
+    ) {
+      return false;
+    }
+  }
+  for (let i = 0; i < a.placedPotions.length; i++) {
+    const x = a.placedPotions[i];
+    const y = b.placedPotions[i];
+    if (
+      x.potionUid !== y.potionUid ||
+      x.xPercent !== y.xPercent ||
+      x.yPercent !== y.yPercent ||
+      x.scale !== y.scale ||
+      (x.rotation ?? 0) !== (y.rotation ?? 0) ||
+      x.zOrder !== y.zOrder ||
+      Boolean(x.floating) !== Boolean(y.floating) ||
+      Boolean(x.locked) !== Boolean(y.locked)
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
 
 function clamp(v: number, min: number, max: number) {
   return Math.max(min, Math.min(max, v));
@@ -328,6 +437,8 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
   hideFloorPlayer = false,
   hasLevitationRelic = false,
   playerRestState = 'awake',
+  stageScale = 1,
+  hudHostEl = null,
   onChangeItems,
   onChangePlacedPotions,
   onChangePlayerPlacement,
@@ -341,7 +452,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
   const stageRef = useRef<HTMLDivElement | null>(null);
   const trayScrollRef = useRef<HTMLDivElement | null>(null);
   // Stage height, for drawing what stands lower on the floor in front of what stands behind it.
-  const [stageSize, setStageSize] = useState({ w: 0, h: 0 });
+  const [stageSize, setStageSize] = useState({ w: 1280, h: 720 });
   const stageW = stageSize.w;
   const stageH = stageSize.h;
   useEffect(() => {
@@ -449,6 +560,110 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
   const cauldronRef = useRef(cauldronPlacement);
   cauldronRef.current = cauldronPlacement;
 
+  // Undo / Redo history for Shop Arrange Mode
+  const [undoStack, setUndoStack] = useState<RoomArrangeSnapshot[]>([]);
+  const [redoStack, setRedoStack] = useState<RoomArrangeSnapshot[]>([]);
+  const undoStackRef = useRef<RoomArrangeSnapshot[]>([]);
+  const redoStackRef = useRef<RoomArrangeSnapshot[]>([]);
+  const pendingBeforeSnapshotRef = useRef<RoomArrangeSnapshot | null>(null);
+  const sliderBeforeSnapshotRef = useRef<RoomArrangeSnapshot | null>(null);
+
+  const captureCurrentSnapshot = () =>
+    cloneArrangeSnapshot(
+      itemsRef.current,
+      placedPotionsRef.current,
+      playerRef.current,
+      cauldronRef.current,
+    );
+
+  const commitSnapshot = (beforeSnap: RoomArrangeSnapshot) => {
+    const curSnap = captureCurrentSnapshot();
+    if (snapshotsEqual(beforeSnap, curSnap)) return;
+    const nextUndo = [...undoStackRef.current, beforeSnap].slice(-MAX_UNDO_HISTORY);
+    undoStackRef.current = nextUndo;
+    redoStackRef.current = [];
+    setUndoStack(nextUndo);
+    setRedoStack([]);
+  };
+
+  const pushUndoSnapshot = () => {
+    const snap = captureCurrentSnapshot();
+    const nextUndo = [...undoStackRef.current, snap].slice(-MAX_UNDO_HISTORY);
+    undoStackRef.current = nextUndo;
+    redoStackRef.current = [];
+    setUndoStack(nextUndo);
+    setRedoStack([]);
+  };
+
+  const commitPendingBeforeSnapshot = () => {
+    const before = pendingBeforeSnapshotRef.current;
+    if (!before) return;
+    pendingBeforeSnapshotRef.current = null;
+    commitSnapshot(before);
+  };
+
+  const commitSliderBeforeSnapshot = () => {
+    const before = sliderBeforeSnapshotRef.current;
+    if (!before) return;
+    sliderBeforeSnapshotRef.current = null;
+    commitSnapshot(before);
+  };
+
+  const applySnapshot = (snap: RoomArrangeSnapshot) => {
+    setDragTarget(null);
+    setResizeTarget(null);
+    setRotateTarget(null);
+    setDragNew(null);
+    setDragRackPart(null);
+    pendingBeforeSnapshotRef.current = null;
+    sliderBeforeSnapshotRef.current = null;
+    onChangeItems(snap.items);
+    onChangePlacedPotions(snap.placedPotions);
+    onChangePlayerPlacement(snap.playerPlacement);
+    onChangeCauldronPlacement(snap.cauldronPlacement);
+    setSelected((cur) => {
+      if (!cur) return null;
+      if (cur.kind === 'decor') {
+        return snap.items.some((it) => it.uid === cur.uid) ? cur : null;
+      }
+      if (cur.kind === 'potion') {
+        return snap.placedPotions.some((pp) => pp.potionUid === cur.potionUid) ? cur : null;
+      }
+      return cur;
+    });
+  };
+
+  const handleUndo = () => {
+    if (undoStackRef.current.length === 0) return;
+    const prev = undoStackRef.current[undoStackRef.current.length - 1];
+    const cur = captureCurrentSnapshot();
+    const nextUndo = undoStackRef.current.slice(0, -1);
+    const nextRedo = [...redoStackRef.current, cur].slice(-MAX_UNDO_HISTORY);
+    undoStackRef.current = nextUndo;
+    redoStackRef.current = nextRedo;
+    setUndoStack(nextUndo);
+    setRedoStack(nextRedo);
+    applySnapshot(prev);
+  };
+
+  const handleRedo = () => {
+    if (redoStackRef.current.length === 0) return;
+    const next = redoStackRef.current[redoStackRef.current.length - 1];
+    const cur = captureCurrentSnapshot();
+    const nextRedo = redoStackRef.current.slice(0, -1);
+    const nextUndo = [...undoStackRef.current, cur].slice(-MAX_UNDO_HISTORY);
+    undoStackRef.current = nextUndo;
+    redoStackRef.current = nextRedo;
+    setUndoStack(nextUndo);
+    setRedoStack(nextRedo);
+    applySnapshot(next);
+  };
+
+  const handleUndoRef = useRef(handleUndo);
+  handleUndoRef.current = handleUndo;
+  const handleRedoRef = useRef(handleRedo);
+  handleRedoRef.current = handleRedo;
+
   const maxYPercent = isTrayCollapsed ? 92 : 84;
 
   const playerPortrait =
@@ -471,9 +686,50 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
       setEditingRackUid(null);
       setDragRackPart(null);
       selectOriginRef.current = 'other';
+      undoStackRef.current = [];
+      redoStackRef.current = [];
+      pendingBeforeSnapshotRef.current = null;
+      sliderBeforeSnapshotRef.current = null;
+      setUndoStack([]);
+      setRedoStack([]);
     } else {
       setInspectedPotionUid(null);
     }
+  }, [isEditing]);
+
+  // Keyboard shortcuts Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y while arranging the shop
+  useEffect(() => {
+    if (!isEditing) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable ||
+          (target.tagName === 'INPUT' && (target as HTMLInputElement).type !== 'range'))
+      ) {
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+        const key = e.key.toLowerCase();
+        if (key === 'z' && !e.shiftKey) {
+          if (undoStackRef.current.length > 0) {
+            e.preventDefault();
+            e.stopPropagation();
+            handleUndoRef.current();
+          }
+        } else if ((key === 'z' && e.shiftKey) || key === 'y') {
+          if (redoStackRef.current.length > 0) {
+            e.preventDefault();
+            e.stopPropagation();
+            handleRedoRef.current();
+          }
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, [isEditing]);
 
   useEffect(() => {
@@ -503,13 +759,14 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
       const rotX = dx * cos - dy * sin;
       const rotY = dx * sin + dy * cos;
       const localDx = dragRackPart.rackFlipped ? -rotX : rotX;
+      const denom = Math.max(24, dragRackPart.rackSizePx * stageScale);
       const nextX = clamp(
-        Math.round((dragRackPart.startXPct + (localDx / dragRackPart.rackSizePx) * 100) * 10) / 10,
+        Math.round((dragRackPart.startXPct + (localDx / denom) * 100) * 10) / 10,
         -120,
         120,
       );
       const nextY = clamp(
-        Math.round((dragRackPart.startYPct + (rotY / dragRackPart.rackSizePx) * 100) * 10) / 10,
+        Math.round((dragRackPart.startYPct + (rotY / denom) * 100) * 10) / 10,
         -120,
         120,
       );
@@ -521,7 +778,10 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
         }),
       );
     };
-    const onUp = () => setDragRackPart(null);
+    const onUp = () => {
+      commitPendingBeforeSnapshot();
+      setDragRackPart(null);
+    };
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
     window.addEventListener('pointercancel', onUp);
@@ -530,13 +790,15 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onUp);
     };
-  }, [dragRackPart, onChangeItems]);
+  }, [dragRackPart, onChangeItems, stageScale]);
 
   const updateRackAccessory = (
     rackUid: string,
     part: CoatRackPart,
     patch: Partial<CoatRackAccessoryPlacement>,
+    skipUndo = false,
   ) => {
+    if (!skipUndo) pushUndoSnapshot();
     const field = COAT_RACK_PART_META[part].field;
     onChangeItems(
       items.map((it) => {
@@ -562,6 +824,10 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
   };
 
   const resetRackAccessories = (rackUid: string) => {
+    const rackItem = items.find((it) => it.uid === rackUid);
+    if (rackItem && (rackItem.coatRackCloak || rackItem.coatRackHat)) {
+      pushUndoSnapshot();
+    }
     onChangeItems(
       items.map((it) =>
         it.uid === rackUid
@@ -598,6 +864,9 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
   };
 
   const setTargetLocked = (target: SelectionTarget, locked: boolean, selectAfter = false) => {
+    if (isTargetLocked(target) !== locked) {
+      pushUndoSnapshot();
+    }
     const nextFlag = locked ? true : undefined;
     if (target.kind === 'decor') {
       onChangeItems(
@@ -624,6 +893,14 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
   };
 
   const unlockAllTargets = () => {
+    if (
+      items.some((it) => it.locked) ||
+      placedPotions.some((pp) => pp.locked) ||
+      playerPlacement.locked ||
+      cauldronPlacement.locked
+    ) {
+      pushUndoSnapshot();
+    }
     if (items.some((it) => it.locked)) {
       onChangeItems(items.map((it) => (it.locked ? { ...it, locked: undefined } : it)));
     }
@@ -783,8 +1060,8 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
         // Allow pushing up to 2/3 of the object outside any edge, leaving at least 1/3 visible inside the frame.
         // For a center-anchored box of size S, center at -S/6 leaves S/3 inside on the min side,
         // and center at stageSize + S/6 leaves S/3 inside on the max side.
-        const overflowXPct = rect.width > 0 ? ((itemW / 6) / rect.width) * 100 : 0;
-        const overflowYPct = rect.height > 0 ? ((itemH / 6) / rect.height) * 100 : 0;
+        const overflowXPct = rect.width > 0 ? (((itemW * stageScale) / 6) / rect.width) * 100 : 0;
+        const overflowYPct = rect.height > 0 ? (((itemH * stageScale) / 6) / rect.height) * 100 : 0;
 
         const xPct = clamp(
           ((e.clientX - dragTarget.offsetX - rect.left) / rect.width) * 100,
@@ -843,8 +1120,8 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
           dragNew.kind === 'decor'
             ? dragNew.def.defaultSizePx * DECOR_SIZE_MULT
             : POTION_BASE_SIZE_PX;
-        const overflowXPct = rect.width > 0 ? ((itemSz / 6) / rect.width) * 100 : 0;
-        const overflowYPct = rect.height > 0 ? ((itemSz / 6) / rect.height) * 100 : 0;
+        const overflowXPct = rect.width > 0 ? (((itemSz * stageScale) / 6) / rect.width) * 100 : 0;
+        const overflowYPct = rect.height > 0 ? (((itemSz * stageScale) / 6) / rect.height) * 100 : 0;
         const dropMaxY = isTrayCollapsed ? 100 + overflowYPct : maxYPercent + 4;
         if (
           yPct >= -overflowYPct &&
@@ -855,6 +1132,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
           const rx = clamp(Math.round(xPct * 10) / 10, -overflowXPct, 100 + overflowXPct);
           const ry = clamp(Math.round(yPct * 10) / 10, -overflowYPct, dropMaxY);
           if (dragNew.kind === 'decor') {
+            pushUndoSnapshot();
             const newUid = `d_${dragNew.def.id}_${Date.now().toString(36)}_${Math.random()
               .toString(36)
               .slice(2, 5)}`;
@@ -865,6 +1143,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
             setSelected({ kind: 'decor', uid: newUid });
           } else {
             if (!placedPotionsRef.current.some((p) => p.potionUid === dragNew.item.uid)) {
+              pushUndoSnapshot();
               onChangePlacedPotions([
                 ...placedPotionsRef.current,
                 { potionUid: dragNew.item.uid, xPercent: rx, yPercent: ry, scale: 1 },
@@ -873,6 +1152,8 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
             }
           }
         }
+      } else {
+        commitPendingBeforeSnapshot();
       }
       setDragTarget(null);
       setResizeTarget(null);
@@ -895,6 +1176,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
     dragNew,
     isTrayCollapsed,
     maxYPercent,
+    stageScale,
     onChangeItems,
     onChangePlacedPotions,
     onChangePlayerPlacement,
@@ -914,6 +1196,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
     setSelected(target);
     const rect = stageRef.current?.getBoundingClientRect();
     if (!rect) return;
+    pendingBeforeSnapshotRef.current = captureCurrentSnapshot();
     const centerX = rect.left + (xPercent / 100) * rect.width;
     const centerY = rect.top + (yPercent / 100) * rect.height;
     setDragTarget({
@@ -937,6 +1220,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
     setSelected(target);
     const rect = stageRef.current?.getBoundingClientRect();
     if (!rect) return;
+    pendingBeforeSnapshotRef.current = captureCurrentSnapshot();
     const centerX = rect.left + (xPercent / 100) * rect.width;
     const centerY = rect.top + (yPercent / 100) * rect.height;
     const dx = e.clientX - centerX;
@@ -968,6 +1252,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
     setSelected(target);
     const rect = stageRef.current?.getBoundingClientRect();
     if (!rect) return;
+    pendingBeforeSnapshotRef.current = captureCurrentSnapshot();
     const centerX = rect.left + (xPercent / 100) * rect.width;
     const centerY = rect.top + (yPercent / 100) * rect.height;
     const startAngleDeg =
@@ -983,6 +1268,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
 
   const handleQuickAddDecor = (def: ShopDecorDef) => {
     if (getAvailableDecorCount(def.id) <= 0) return;
+    pushUndoSnapshot();
     const uid = `d_${def.id}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
     const count = items.length;
     const x = 22 + ((count * 13) % 56);
@@ -994,6 +1280,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
 
   const handleQuickAddPotion = (item: PotionItem) => {
     if (placedPotionUidSet.has(item.uid)) return;
+    pushUndoSnapshot();
     const idx = placedPotions.length;
     const x = 44 + ((idx * 7) % 24);
     const y = 52 + ((idx * 5) % 14);
@@ -1075,6 +1362,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
     if (!selected || selected.kind !== 'decor' || isTargetLocked(selected)) return;
     const it = items.find((i) => i.uid === selected.uid);
     if (!it || !isBedDecorId(it.decorId)) return;
+    pushUndoSnapshot();
     const curIdx = (BED_DECOR_IDS as readonly string[]).indexOf(it.decorId);
     const nextBedId = BED_DECOR_IDS[(curIdx + 1) % BED_DECOR_IDS.length];
     onChangeItems(
@@ -1084,6 +1372,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
 
   const toggleSelectedFloating = () => {
     if (!selected || !hasLevitationRelic || isTargetLocked(selected)) return;
+    pushUndoSnapshot();
     if (selected.kind === 'decor') {
       onChangeItems(
         items.map((it) =>
@@ -1099,8 +1388,9 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
     }
   };
 
-  const setSelectedScale = (nextScale: number) => {
+  const setSelectedScale = (nextScale: number, skipUndo = false) => {
     if (!selected || isTargetLocked(selected)) return;
+    if (!skipUndo) pushUndoSnapshot();
     const s = clamp(Math.round(nextScale * 100) / 100, MIN_SCALE, MAX_SCALE);
     if (selected.kind === 'decor') {
       onChangeItems(items.map((it) => (it.uid === selected.uid ? { ...it, scale: s } : it)));
@@ -1117,6 +1407,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
 
   const setSelectedRotation = (nextRotation: number) => {
     if (!selected || isTargetLocked(selected)) return;
+    pushUndoSnapshot();
     const r = normalizeAngle(Math.round(nextRotation));
     if (selected.kind === 'decor') {
       onChangeItems(items.map((it) => (it.uid === selected.uid ? { ...it, rotation: r } : it)));
@@ -1135,6 +1426,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
 
   const flipSelected = () => {
     if (!selected || isTargetLocked(selected)) return;
+    pushUndoSnapshot();
     if (selected.kind === 'decor') {
       onChangeItems(
         items.map((it) => (it.uid === selected.uid ? { ...it, flipped: !it.flipped } : it)),
@@ -1148,6 +1440,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
 
   const removeSelected = () => {
     if (!selected || isTargetLocked(selected)) return;
+    pushUndoSnapshot();
     if (selected.kind === 'decor') {
       onChangeItems(items.filter((i) => i.uid !== selected.uid));
       setSelected(null);
@@ -1385,10 +1678,14 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
       setLayerSearch('');
     }
     const rafId = window.requestAnimationFrame(() => {
-      layerRowRefs.current[selectedLayerKey]?.scrollIntoView({
-        behavior: 'smooth',
-        block: 'center',
-      });
+      const listEl = layerListRef.current;
+      const rowEl = layerRowRefs.current[selectedLayerKey];
+      if (!listEl || !rowEl) return;
+      const listRect = listEl.getBoundingClientRect();
+      const rowRect = rowEl.getBoundingClientRect();
+      const targetTop =
+        listEl.scrollTop + (rowRect.top - listRect.top) - (listRect.height - rowRect.height) / 2;
+      listEl.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
     });
     return () => window.cancelAnimationFrame(rafId);
   }, [isEditing, showLayersPanel, selectedLayerKey]);
@@ -1397,6 +1694,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
     const n = layerEntries.length;
     if (n < 2 || fromIdx < 0 || fromIdx >= n || toIdx < 0 || toIdx >= n || fromIdx === toIdx) return;
     if (layerEntries[fromIdx].locked) return;
+    pushUndoSnapshot();
 
     const nextList = [...layerEntries];
     const [moved] = nextList.splice(fromIdx, 1);
@@ -1639,26 +1937,12 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                         key={part}
                         onPointerDown={(e) => {
                           if (!isEditing || isLocked || !isSelected) return;
-                          if (!isPartEditing) {
-                            e.stopPropagation();
-                            e.preventDefault();
-                            setEditingRackUid(item.uid);
-                            setActiveRackPart(part);
-                            setDragRackPart({
-                              rackUid: item.uid,
-                              part,
-                              startClientX: e.clientX,
-                              startClientY: e.clientY,
-                              startXPct: acc.xPct,
-                              startYPct: acc.yPct,
-                              rackSizePx: Math.max(24, sizePx),
-                              rackRotationDeg: rotation,
-                              rackFlipped: Boolean(item.flipped),
-                            });
-                            return;
-                          }
                           e.stopPropagation();
                           e.preventDefault();
+                          pendingBeforeSnapshotRef.current = captureCurrentSnapshot();
+                          if (!isPartEditing) {
+                            setEditingRackUid(item.uid);
+                          }
                           setActiveRackPart(part);
                           setDragRackPart({
                             rackUid: item.uid,
@@ -1705,13 +1989,21 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                           alt={meta.alt}
                           referrerPolicy="no-referrer"
                           draggable={false}
-                          style={{
-                            left: `${-(meta.left / meta.w) * 100}%`,
-                            top: `${-(meta.top / meta.h) * 100}%`,
-                            width: `${(100 / meta.w) * 100}%`,
-                            height: `${(100 / meta.h) * 100}%`,
-                          }}
-                          className={`pointer-events-none absolute max-w-none object-contain ${
+                          style={
+                            meta.isDirectSprite
+                              ? undefined
+                              : {
+                                  left: `${-(meta.left / meta.w) * 100}%`,
+                                  top: `${-(meta.top / meta.h) * 100}%`,
+                                  width: `${(100 / meta.w) * 100}%`,
+                                  height: `${(100 / meta.h) * 100}%`,
+                                }
+                          }
+                          className={`pointer-events-none ${
+                            meta.isDirectSprite
+                              ? 'w-full h-full object-contain'
+                              : 'absolute max-w-none object-contain'
+                          } ${
                             part === 'hat'
                               ? 'drop-shadow-[0_4px_5px_rgba(24,16,10,0.3)]'
                               : 'drop-shadow-[0_4px_6px_rgba(24,16,10,0.28)]'
@@ -2162,6 +2454,56 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
           if (!def || !seatSpec || item.floating) return [];
           const p = pieceMap.get(item.uid);
           if (p && stageW > 0 && stageH > 0 && supportOf(item.uid, p.cx, p.bottom)) return [];
+
+          // If another decor item or potion is placed on top of a chair/bench/stool, do not sit on it
+          if (!seatSpec.isBed && p && stageW > 0 && stageH > 0) {
+            const seatZ = item.zOrder ?? decorZ(item.uid);
+            const hasDecorOnSeat = items.some((other) => {
+              if (other.uid === item.uid || other.floating) return false;
+              const q = pieceMap.get(other.uid);
+              if (!q) return false;
+              const otherZ = other.zOrder ?? decorZ(other.uid);
+              return (
+                q.cx >= p.left - 4 &&
+                q.cx <= p.right + 4 &&
+                q.bottom >= p.top - 6 &&
+                q.bottom <= p.bottom + 4 &&
+                otherZ >= seatZ
+              );
+            });
+            if (hasDecorOnSeat) return [];
+
+            const hasPotionOnSeat = placedPotions.some((pp) => {
+              if (pp.floating) return false;
+              const pSize = POTION_BASE_SIZE_PX * pp.scale;
+              const pCx = (pp.xPercent / 100) * stageW;
+              const pBottom = (pp.yPercent / 100) * stageH + pSize / 2;
+              const pZ = pp.zOrder ?? potionZ(pp.xPercent, pp.yPercent, pSize);
+              return (
+                pCx >= p.left - 4 &&
+                pCx <= p.right + 4 &&
+                pBottom >= p.top - 6 &&
+                pBottom <= p.bottom + 4 &&
+                pZ >= seatZ
+              );
+            });
+            if (hasPotionOnSeat) return [];
+
+            const cauldronPiece = pieceMap.get('__cauldron');
+            if (cauldronPiece) {
+              const cZ = cauldronPlacement.zOrder ?? pieceZ('__cauldron');
+              if (
+                cauldronPiece.cx >= p.left - 4 &&
+                cauldronPiece.cx <= p.right + 4 &&
+                cauldronPiece.bottom >= p.top - 6 &&
+                cauldronPiece.bottom <= p.bottom + 4 &&
+                cZ >= seatZ
+              ) {
+                return [];
+              }
+            }
+          }
+
           return [
             {
               uid: item.uid,
@@ -2285,46 +2627,51 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
         );
       })()}
 
-      {/* 5. Ghost Preview when dragging new item/potion from tray — exact 1:1 size! */}
-      {isEditing && dragNew && (
-        <div
-          style={{
-            left: dragNew.clientX,
-            top: dragNew.clientY,
-            width: dragNew.kind === 'decor' ? dragNew.def.defaultSizePx * DECOR_SIZE_MULT : POTION_BASE_SIZE_PX,
-            height: dragNew.kind === 'decor' ? dragNew.def.defaultSizePx * DECOR_SIZE_MULT : POTION_BASE_SIZE_PX,
-          }}
-          className="fixed -translate-x-1/2 -translate-y-1/2 pointer-events-none z-[9000] opacity-90 flex items-center justify-center"
-        >
-          {dragNew.kind === 'decor' ? (
-            <img
-              src={dragNew.def.img}
-              alt={dragNew.def.name}
-              referrerPolicy="no-referrer"
-              className="w-full h-full object-contain drop-shadow-lg"
-              draggable={false}
-            />
-          ) : (
-            (() => {
-              const d = getPotionDisplay(dragNew.item);
-              return (
-                <PotionBottleSVG
-                  vial={dragNew.item.vial}
-                  liquidColor={d.liquidColor}
-                  highlightColor={d.liquidHighlight}
-                  quality={dragNew.item.quality}
-                  size={POTION_BASE_SIZE_PX}
-                />
-              );
-            })()
-          )}
-        </div>
-      )}
-
-      {/* 6. Selected Target Floating Toolbar (only visible when an object is selected) */}
-      {isEditing && (
-        <>
-          {selected && selectedMeta && (
+      {/* 5 & 6. Edit Overlay (Ghost Preview, Floating Toolbar, Layers Panel, Bottom Tray) — Portaled outside stage scale */}
+      {isEditing && (() => {
+        const editHudOverlay = (
+          <>
+            {dragNew && (
+              <div
+                style={{
+                  left: dragNew.clientX,
+                  top: dragNew.clientY,
+                  width:
+                    (dragNew.kind === 'decor'
+                      ? dragNew.def.defaultSizePx * DECOR_SIZE_MULT
+                      : POTION_BASE_SIZE_PX) * stageScale,
+                  height:
+                    (dragNew.kind === 'decor'
+                      ? dragNew.def.defaultSizePx * DECOR_SIZE_MULT
+                      : POTION_BASE_SIZE_PX) * stageScale,
+                }}
+                className="fixed -translate-x-1/2 -translate-y-1/2 pointer-events-none z-[9000] opacity-90 flex items-center justify-center"
+              >
+                {dragNew.kind === 'decor' ? (
+                  <img
+                    src={dragNew.def.img}
+                    alt={dragNew.def.name}
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-contain drop-shadow-lg"
+                    draggable={false}
+                  />
+                ) : (
+                  (() => {
+                    const d = getPotionDisplay(dragNew.item);
+                    return (
+                      <PotionBottleSVG
+                        vial={dragNew.item.vial}
+                        liquidColor={d.liquidColor}
+                        highlightColor={d.liquidHighlight}
+                        quality={dragNew.item.quality}
+                        size={Math.round(POTION_BASE_SIZE_PX * stageScale)}
+                      />
+                    );
+                  })()
+                )}
+              </div>
+            )}
+            {selected && selectedMeta && (
             <div className="absolute top-3 inset-x-0 flex flex-col items-center px-3 pointer-events-none z-[9000]">
               {selectedMeta.locked ? (
                 <div className="pointer-events-auto inline-flex flex-wrap items-center justify-center gap-2 rounded-xl border border-[#d97706] bg-[#2c221a]/82 backdrop-blur-[3px] px-3 py-1.5 text-[#fbf6ec] shadow-lg text-xs">
@@ -2387,10 +2734,20 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                         max={2.2}
                         step={0.05}
                         value={acc.scale}
+                        onPointerDown={() => {
+                          if (!sliderBeforeSnapshotRef.current) {
+                            sliderBeforeSnapshotRef.current = captureCurrentSnapshot();
+                          }
+                        }}
+                        onPointerUp={commitSliderBeforeSnapshot}
+                        onBlur={commitSliderBeforeSnapshot}
                         onChange={(e) =>
-                          updateRackAccessory(selected.uid, activeRackPart, {
-                            scale: parseFloat(e.target.value),
-                          })
+                          updateRackAccessory(
+                            selected.uid,
+                            activeRackPart,
+                            { scale: parseFloat(e.target.value) },
+                            Boolean(sliderBeforeSnapshotRef.current),
+                          )
                         }
                         className="w-20 sm:w-24 accent-[#f59e0b] cursor-pointer"
                         aria-label={`Kích thước ${partMeta.label}`}
@@ -2538,7 +2895,19 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                   max={MAX_SCALE}
                   step={0.05}
                   value={selectedMeta.scale}
-                  onChange={(e) => setSelectedScale(parseFloat(e.target.value))}
+                  onPointerDown={() => {
+                    if (!sliderBeforeSnapshotRef.current) {
+                      sliderBeforeSnapshotRef.current = captureCurrentSnapshot();
+                    }
+                  }}
+                  onPointerUp={commitSliderBeforeSnapshot}
+                  onBlur={commitSliderBeforeSnapshot}
+                  onChange={(e) =>
+                    setSelectedScale(
+                      parseFloat(e.target.value),
+                      Boolean(sliderBeforeSnapshotRef.current),
+                    )
+                  }
                   className="w-24 sm:w-28 accent-[#f59e0b] cursor-pointer"
                   aria-label="Phóng to thu nhỏ"
                 />
@@ -3028,11 +3397,46 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                   )}
                 </button>
 
-                {/* 5. Nút đặt lại vị trí NV & Vạc */}
+                {/* 5. Undo / Redo */}
+                <div className="inline-flex items-stretch rounded-lg border border-white/20 bg-white/10 divide-x divide-white/15 overflow-hidden">
+                  <button
+                    type="button"
+                    disabled={undoStack.length === 0}
+                    onClick={handleUndo}
+                    className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-[#fbf6ec] hover:bg-white/20 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap"
+                    title="Quay lại thao tác trước (Ctrl+Z)"
+                    aria-label="Quay lại thao tác trước"
+                  >
+                    <Undo2 className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Quay lại</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={redoStack.length === 0}
+                    onClick={handleRedo}
+                    className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-[#fbf6ec] hover:bg-white/20 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap"
+                    title="Làm lại thao tác vừa hoàn tác (Ctrl+Y / Ctrl+Shift+Z)"
+                    aria-label="Làm lại thao tác"
+                  >
+                    <Redo2 className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Làm lại</span>
+                  </button>
+                </div>
+
+                {/* 6. Nút đặt lại vị trí NV & Vạc */}
                 <button
                   type="button"
                   disabled={Boolean(playerPlacement.locked && cauldronPlacement.locked)}
                   onClick={() => {
+                    const willChangePlayer =
+                      !playerPlacement.locked &&
+                      !sameEntityPlacement(playerPlacement, DEFAULT_PLAYER_PLACEMENT);
+                    const willChangeCauldron =
+                      !cauldronPlacement.locked &&
+                      !sameEntityPlacement(cauldronPlacement, DEFAULT_CAULDRON_PLACEMENT);
+                    if (willChangePlayer || willChangeCauldron) {
+                      pushUndoSnapshot();
+                    }
                     if (!playerPlacement.locked) onChangePlayerPlacement(DEFAULT_PLAYER_PLACEMENT);
                     if (!cauldronPlacement.locked) onChangeCauldronPlacement(DEFAULT_CAULDRON_PLACEMENT);
                     setSelected(null);
@@ -3109,7 +3513,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                   </div>
                 )}
 
-                {/* 6. Nút lớp */}
+                {/* 7. Nút lớp */}
                 <button
                   type="button"
                   onClick={() => setShowLayersPanel((open) => !open)}
@@ -3124,7 +3528,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                   Lớp ({totalLayers})
                 </button>
 
-                {/* 7. Nút xong */}
+                {/* 8. Nút xong */}
                 <button
                   type="button"
                   onClick={onDoneEditing}
@@ -3293,8 +3697,10 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
               )}
             </div>
           </div>
-        </>
-      )}
+          </>
+        );
+        return hudHostEl ? createPortal(editHudOverlay, hudHostEl) : editHudOverlay;
+      })()}
     </div>
   );
 };

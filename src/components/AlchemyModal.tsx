@@ -315,7 +315,7 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
       hasHatCauldron,
     );
     const qualityMeta = POTION_QUALITY_META[quality];
-    const mortarMultiplier = hasMortar ? 1.2 : 1.0;
+    const mortarMultiplier = hasMortar ? 1.1 : 1.0;
     const sellPrice = Math.round(
       basePrice * vialDef.bonusMultiplier * qualityMeta.priceMultiplier * mortarMultiplier,
     );

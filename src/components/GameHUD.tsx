@@ -193,268 +193,285 @@ export const GameHUD: React.FC<GameHUDProps> = ({
       ref={headerRef}
       className="shrink-0 relative z-30 w-full border-b border-[#cbb99b] bg-[#fbf6ec] text-[#2c221a] shadow-[0_2px_10px_rgba(60,40,20,0.12)] px-1.5 sm:px-2.5 py-1.5"
     >
-      <div className="w-full flex flex-wrap items-center gap-[clamp(3px,0.4vw,6px)]">
-        {/* Time / Day / Open-Night Status */}
-        <button
-          type="button"
-          onClick={onCycleTimePhase}
-          className={`flex-auto min-w-0 inline-flex items-center justify-center gap-1 h-8 rounded-lg border px-[clamp(5px,0.65vw,10px)] text-[clamp(10.5px,0.88vw,12px)] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+      <div className="w-full flex flex-wrap items-center gap-1.5">
+        {/* Group 1: Time / Day / Open-Night Status */}
+        <div
+          className={`shrink-0 inline-flex items-stretch h-8 rounded-lg border overflow-hidden shadow-xs ${
             hasNightEmergency
-              ? 'border-[#fca5a5] bg-[#fef2f2] text-[#991b1b] hover:bg-[#fee2e2]'
+              ? 'border-[#ef4444] bg-[#fee2e2] text-[#991b1b]'
               : isShopOpenNow
-                ? 'border-[#dfd1ba] bg-white text-[#2c221a] hover:bg-[#efe4d0]'
-                : 'border-[#cfc2dd] bg-[#f4effa] text-[#3b2a52] hover:bg-[#e8def5]'
+                ? 'border-[#c8b28c] bg-[#f4e8d2] text-[#2c221a]'
+                : 'border-[#b7a5cf] bg-[#e6dcf3] text-[#33214a]'
           }`}
-          title={`${sceneLabel} · Giờ mở cửa tiệm: 07:00 – 19:00 (19:00 – 07:00 là giờ nghỉ đêm). Nhấn để tua nhanh sang khung giờ tiếp theo.`}
         >
-          <PhaseIcon
-            className={`w-3.5 h-3.5 shrink-0 ${
+          <button
+            type="button"
+            onClick={onCycleTimePhase}
+            className={`inline-flex items-center justify-center gap-1 px-[clamp(6px,0.65vw,10px)] text-[clamp(10.5px,0.88vw,12px)] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
               hasNightEmergency
-                ? 'text-[#b91c1c]'
+                ? 'hover:bg-[#fecaca]'
                 : isShopOpenNow
-                  ? 'text-[#7c5c3c]'
-                  : 'text-[#5d4677]'
+                  ? 'hover:bg-[#e8d6b6]'
+                  : 'hover:bg-[#d8c8ec]'
             }`}
-          />
-          <span className="tabular-nums">N.{day}</span>
-          <span className="tabular-nums font-bold">· {clockText}</span>
-          <span className="text-[#6d5a47] font-medium hidden 2xl:inline">
-            ({PHASE_LABELS[timePhase]})
+            title={`${sceneLabel} · Giờ mở cửa tiệm: 07:00 – 19:00 (19:00 – 07:00 là giờ nghỉ đêm). Nhấn để tua nhanh sang khung giờ tiếp theo.`}
+          >
+            <PhaseIcon
+              className={`w-3.5 h-3.5 shrink-0 ${
+                hasNightEmergency
+                  ? 'text-[#b91c1c]'
+                  : isShopOpenNow
+                    ? 'text-[#7c5c3c]'
+                    : 'text-[#5d4677]'
+              }`}
+            />
+            <span className="tabular-nums">N.{day}</span>
+            <span className="tabular-nums font-bold">· {clockText}</span>
+            <span className="text-[#6d5a47] font-medium hidden 2xl:inline">
+              ({PHASE_LABELS[timePhase]})
+            </span>
+            <span
+              className={`hidden xl:inline-block rounded px-1.5 py-0.5 text-[10px] font-bold tracking-tight ${
+                hasNightEmergency
+                  ? 'bg-[#dc2626] text-white'
+                  : isShopOpenNow
+                    ? 'bg-[#dff0e5] text-[#166534]'
+                    : 'bg-[#d5c5ea] text-[#3a2654]'
+              }`}
+            >
+              {hasNightEmergency ? 'Khẩn cấp!' : isShopOpenNow ? 'Mở cửa' : 'Nghỉ đêm'}
+            </span>
+          </button>
+        </div>
+
+        {/* Group 2: Treasury (Gold | Reputation) */}
+        <div className="shrink-0 inline-flex items-stretch h-8 rounded-lg border border-[#d1b682] bg-[#f4e6c7] divide-x divide-[#d5bc8d] overflow-hidden shadow-xs">
+          <span
+            className="inline-flex items-center justify-center gap-1 px-[clamp(6px,0.65vw,10px)] text-[clamp(10.5px,0.88vw,12px)] font-semibold text-[#2c221a] tabular-nums whitespace-nowrap"
+            title="Vàng hiện có"
+          >
+            <Coins className="w-3.5 h-3.5 shrink-0 text-[#b45309]" />
+            {gold}
           </span>
           <span
-            className={`hidden xl:inline-block rounded px-1.5 py-0.5 text-[10px] font-bold tracking-tight ${
-              hasNightEmergency
-                ? 'bg-[#dc2626] text-white'
-                : isShopOpenNow
-                  ? 'bg-[#e7f4ec] text-[#166534]'
-                  : 'bg-[#e5dcf0] text-[#4a3761]'
-            }`}
+            className="inline-flex items-center justify-center gap-1 px-[clamp(6px,0.65vw,10px)] text-[clamp(10.5px,0.88vw,12px)] font-semibold text-[#2c221a] tabular-nums whitespace-nowrap"
+            title="Uy tín tiệm thuốc"
           >
-            {hasNightEmergency ? 'Khẩn cấp!' : isShopOpenNow ? 'Mở cửa' : 'Nghỉ đêm'}
+            <Star className="w-3.5 h-3.5 text-[#b45309] fill-[#b45309] shrink-0" />
+            {reputation}
           </span>
-        </button>
+        </div>
 
-        {/* Gold */}
-        <span
-          className="flex-auto min-w-0 inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-[#dfd1ba] bg-white px-[clamp(5px,0.6vw,9px)] text-[clamp(10.5px,0.88vw,12px)] font-semibold text-[#2c221a] tabular-nums whitespace-nowrap"
-          title="Vàng hiện có"
-        >
-          <Coins className="w-3.5 h-3.5 shrink-0 text-[#b45309]" />
-          {gold}
-        </span>
-
-        {/* Reputation */}
-        <span
-          className="flex-auto min-w-0 inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-[#dfd1ba] bg-white px-[clamp(5px,0.6vw,9px)] text-[clamp(10.5px,0.88vw,12px)] font-semibold text-[#2c221a] tabular-nums whitespace-nowrap"
-          title="Uy tín tiệm thuốc"
-        >
-          <Star className="w-3.5 h-3.5 text-[#b45309] fill-[#b45309] shrink-0" />
-          {reputation}
-        </span>
-
-        {/* Location Buttons */}
-        <button
-          type="button"
-          onClick={() => {
-            closePopovers();
-            onSelectScene('shop');
-          }}
-          className={`flex-auto min-w-0 relative inline-flex items-center justify-center h-8 rounded-lg px-[clamp(5px,0.7vw,10px)] text-[clamp(10.5px,0.88vw,12px)] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-            scene === 'shop'
-              ? 'bg-white text-[#2c221a] shadow-sm ring-1 ring-[#cbb99b]'
-              : 'bg-[#f3ead8] text-[#5c4938] hover:bg-[#e5d8c3] hover:text-[#2c221a]'
-          }`}
-          title={
-            hasNightEmergency
-              ? 'Có người gõ cửa khẩn cấp ngoài tiệm thuốc!'
-              : 'Tiệm Thuốc — Pha chế, bài trí & đón khách (07:00 – 19:00)'
-          }
-        >
-          <span className="truncate">Tiệm Thuốc</span>
-          {hasNightEmergency && scene !== 'shop' && (
-            <span
-              aria-hidden="true"
-              className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[#dc2626] ring-2 ring-[#f3ead8] animate-pulse"
-            />
-          )}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            closePopovers();
-            onSelectScene('plaza');
-          }}
-          className={`flex-auto min-w-0 inline-flex items-center justify-center h-8 rounded-lg px-[clamp(5px,0.7vw,10px)] text-[clamp(10.5px,0.88vw,12px)] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-            scene === 'plaza'
-              ? 'bg-white text-[#2c221a] shadow-sm ring-1 ring-[#cbb99b]'
-              : 'bg-[#f3ead8] text-[#5c4938] hover:bg-[#e5d8c3] hover:text-[#2c221a]'
-          }`}
-          title="Quảng Trường Làng — Gặp dân làng & sạp hàng"
-        >
-          <span className="truncate">Làng Sương</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            closePopovers();
-            onSelectScene('guild');
-          }}
-          className={`flex-auto min-w-0 relative inline-flex items-center justify-center h-8 rounded-lg px-[clamp(5px,0.7vw,10px)] text-[clamp(10.5px,0.88vw,12px)] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-            scene === 'guild'
-              ? 'bg-white text-[#2c221a] shadow-sm ring-1 ring-[#cbb99b]'
-              : 'bg-[#f3ead8] text-[#5c4938] hover:bg-[#e5d8c3] hover:text-[#2c221a]'
-          }`}
-          title="Hội Mạo Hiểm Giả — Gặp lễ tân Thảo Chi, gửi & hỏi thăm ủy thác"
-        >
-          <span className="truncate">Hội Mạo Hiểm</span>
-          {hasGuildAlert && (
-            <span
-              aria-hidden="true"
-              className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[#b45309] ring-2 ring-[#f3ead8]"
-            />
-          )}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setSatchelOpen(false);
-            setMoreMenuOpen(false);
-            setMapMenuOpen((o) => !o);
-          }}
-          className={`flex-auto min-w-0 inline-flex h-8 items-center justify-center gap-1 rounded-lg px-[clamp(5px,0.7vw,10px)] text-[clamp(10.5px,0.88vw,12px)] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-            isGathering || mapMenuOpen
-              ? 'bg-white text-[#2c221a] shadow-sm ring-1 ring-[#cbb99b]'
-              : 'bg-[#f3ead8] text-[#5c4938] hover:bg-[#e5d8c3] hover:text-[#2c221a]'
-          }`}
-          title="Mở bản đồ 9 khu vực hái thuốc"
-        >
-          <Compass className="w-3.5 h-3.5 shrink-0" />
-          <span className="truncate max-w-[96px] xl:max-w-[120px]">
-            {activeGatherMeta ? activeGatherMeta.shortLabel : '9 Vùng Hái'}
-          </span>
-          <ChevronDown
-            className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 ${
-              mapMenuOpen ? 'rotate-180' : ''
+        {/* Group 3: Maps / Locations (flush 1px dividers, darker shade for active location) */}
+        <div className="flex-auto min-w-0 inline-flex items-stretch h-8 rounded-lg border border-[#c2aa83] bg-[#efe1c8] divide-x divide-[#cbb48f] overflow-hidden shadow-xs">
+          <button
+            type="button"
+            onClick={() => {
+              closePopovers();
+              onSelectScene('shop');
+            }}
+            className={`flex-1 min-w-0 relative inline-flex items-center justify-center px-[clamp(6px,0.7vw,10px)] text-[clamp(10.5px,0.86vw,12px)] transition-colors cursor-pointer whitespace-nowrap ${
+              scene === 'shop'
+                ? 'bg-[#c7aa7b] text-[#1f140b] font-bold hover:bg-[#be9f6d]'
+                : 'bg-transparent text-[#5a4532] font-semibold hover:bg-[#e3cfa9] hover:text-[#2c221a]'
             }`}
-          />
-        </button>
+            title={
+              hasNightEmergency
+                ? 'Có người gõ cửa khẩn cấp ngoài tiệm thuốc!'
+                : 'Tiệm Thuốc — Pha chế, bài trí & đón khách (07:00 – 19:00)'
+            }
+          >
+            <span className="truncate">Tiệm Thuốc</span>
+            {hasNightEmergency && scene !== 'shop' && (
+              <span
+                aria-hidden="true"
+                className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[#dc2626] ring-2 ring-[#efe1c8] animate-pulse"
+              />
+            )}
+          </button>
 
-        {/* Tools */}
-        <button
-          type="button"
-          onClick={() => {
-            closePopovers();
-            onToggleNpcDirectory();
-          }}
-          className={`flex-auto min-w-0 inline-flex h-8 items-center justify-center gap-1 rounded-lg px-[clamp(5px,0.65vw,9px)] text-[clamp(10.5px,0.88vw,12px)] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-            isNpcDirectoryOpen
-              ? 'bg-[#e5d8c3] text-[#2c221a] ring-1 ring-inset ring-[#bfa98a]'
-              : 'text-[#2c221a] hover:bg-[#efe4d0]'
-          }`}
-          title={`Danh sách Dân Làng, Sạp Hàng & Đơn Thuốc (${activeOrderCount} đơn đang chờ)`}
-        >
-          <Users className="w-3.5 h-3.5 shrink-0 text-[#7c5c3c]" />
-          <span className="hidden xl:inline truncate">Dân Làng</span>
-          <span className="tabular-nums opacity-85">({totalNpcCount})</span>
-        </button>
+          <button
+            type="button"
+            onClick={() => {
+              closePopovers();
+              onSelectScene('plaza');
+            }}
+            className={`flex-1 min-w-0 inline-flex items-center justify-center px-[clamp(6px,0.7vw,10px)] text-[clamp(10.5px,0.86vw,12px)] transition-colors cursor-pointer whitespace-nowrap ${
+              scene === 'plaza'
+                ? 'bg-[#c7aa7b] text-[#1f140b] font-bold hover:bg-[#be9f6d]'
+                : 'bg-transparent text-[#5a4532] font-semibold hover:bg-[#e3cfa9] hover:text-[#2c221a]'
+            }`}
+            title="Quảng Trường Làng — Gặp dân làng & sạp hàng"
+          >
+            <span className="truncate">Làng Sương</span>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => {
-            closePopovers();
-            onOpenGrimoire('recipes');
-          }}
-          className="flex-auto min-w-0 inline-flex h-8 items-center justify-center gap-1 rounded-lg px-[clamp(5px,0.65vw,9px)] text-[clamp(10.5px,0.88vw,12px)] font-semibold text-[#2c221a] hover:bg-[#efe4d0] transition-colors whitespace-nowrap cursor-pointer"
-          title="Dược Thư — Công thức, cẩm nang kiếm nguyên liệu & dự báo (G)"
-        >
-          <BookOpen className="w-3.5 h-3.5 text-[#7c5c3c] shrink-0" />
-          <span className="hidden xl:inline truncate">Dược Thư</span>
-        </button>
+          <button
+            type="button"
+            onClick={() => {
+              closePopovers();
+              onSelectScene('guild');
+            }}
+            className={`flex-1 min-w-0 relative inline-flex items-center justify-center px-[clamp(6px,0.7vw,10px)] text-[clamp(10.5px,0.86vw,12px)] transition-colors cursor-pointer whitespace-nowrap ${
+              scene === 'guild'
+                ? 'bg-[#c7aa7b] text-[#1f140b] font-bold hover:bg-[#be9f6d]'
+                : 'bg-transparent text-[#5a4532] font-semibold hover:bg-[#e3cfa9] hover:text-[#2c221a]'
+            }`}
+            title="Hội Mạo Hiểm Giả — Gặp lễ tân Thảo Chi, gửi & hỏi thăm ủy thác"
+          >
+            <span className="truncate">Hội Mạo Hiểm</span>
+            {hasGuildAlert && (
+              <span
+                aria-hidden="true"
+                className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[#b45309] ring-2 ring-[#efe1c8]"
+              />
+            )}
+          </button>
 
-        <button
-          type="button"
-          onClick={() => {
-            closePopovers();
-            onOpenBrew();
-          }}
-          disabled={isDecoratingShop}
-          className="flex-auto min-w-0 inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-[#cfc2dd] bg-[#f0eaf5] px-[clamp(6px,0.7vw,10px)] text-[clamp(10.5px,0.88vw,12px)] font-semibold text-[#5d4677] hover:bg-[#5d4677] hover:border-[#5d4677] hover:text-white disabled:opacity-45 transition-colors whitespace-nowrap cursor-pointer"
-          title="Mở Vạc Pha Chế (B)"
-        >
-          <FlaskConical className="w-3.5 h-3.5 shrink-0" />
-          <span className="truncate">Pha Chế</span>
-        </button>
+          <button
+            type="button"
+            onClick={() => {
+              setSatchelOpen(false);
+              setMoreMenuOpen(false);
+              setMapMenuOpen((o) => !o);
+            }}
+            className={`flex-1 min-w-0 inline-flex items-center justify-center gap-1 px-[clamp(6px,0.7vw,10px)] text-[clamp(10.5px,0.86vw,12px)] transition-colors cursor-pointer whitespace-nowrap ${
+              isGathering || mapMenuOpen
+                ? 'bg-[#c7aa7b] text-[#1f140b] font-bold hover:bg-[#be9f6d]'
+                : 'bg-transparent text-[#5a4532] font-semibold hover:bg-[#e3cfa9] hover:text-[#2c221a]'
+            }`}
+            title="Mở bản đồ 9 khu vực hái thuốc"
+          >
+            <Compass className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate max-w-[96px] xl:max-w-[120px]">
+              {activeGatherMeta ? activeGatherMeta.shortLabel : '9 Vùng Hái'}
+            </span>
+            <ChevronDown
+              className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 ${
+                mapMenuOpen ? 'rotate-180' : ''
+              }`}
+            />
+          </button>
+        </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            closePopovers();
-            onToggleDecorateShop();
-          }}
-          className={`flex-auto min-w-0 inline-flex h-8 items-center justify-center gap-1 rounded-lg px-[clamp(5px,0.65vw,9px)] text-[clamp(10.5px,0.88vw,12px)] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-            isDecoratingShop
-              ? 'bg-[#e5d8c3] text-[#2c221a] ring-1 ring-inset ring-[#bfa98a]'
-              : 'text-[#2c221a] hover:bg-[#efe4d0]'
-          }`}
-          title="Sắp xếp & trang trí đồ đạc trong Tiệm Thuốc"
-        >
-          <Move className="w-3.5 h-3.5 shrink-0 text-[#7c5c3c]" />
-          <span className="hidden 2xl:inline truncate">{isDecoratingShop ? 'Xong' : 'Sắp Xếp'}</span>
-        </button>
+        {/* Group 4: Shop & Alchemy Tools */}
+        <div className="flex-auto min-w-0 inline-flex items-stretch h-8 rounded-lg border border-[#bfb0d1] bg-[#ebe3f2] divide-x divide-[#c9bbd8] overflow-hidden shadow-xs">
+          <button
+            type="button"
+            onClick={() => {
+              closePopovers();
+              onToggleNpcDirectory();
+            }}
+            className={`flex-1 min-w-0 inline-flex items-center justify-center gap-1 px-[clamp(6px,0.65vw,10px)] text-[clamp(10.5px,0.86vw,12px)] transition-colors whitespace-nowrap cursor-pointer ${
+              isNpcDirectoryOpen
+                ? 'bg-[#c5b2db] text-[#241635] font-bold hover:bg-[#b9a2d3]'
+                : 'bg-transparent text-[#463459] font-semibold hover:bg-[#ddd1ea] hover:text-[#241635]'
+            }`}
+            title={`Danh sách Dân Làng, Sạp Hàng & Đơn Thuốc (${activeOrderCount} đơn đang chờ)`}
+          >
+            <Users className="w-3.5 h-3.5 shrink-0" />
+            <span className="hidden xl:inline truncate">Dân Làng</span>
+            <span className="tabular-nums opacity-85">({totalNpcCount})</span>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => {
-            setMapMenuOpen(false);
-            setMoreMenuOpen(false);
-            setSatchelOpen((o) => !o);
-          }}
-          className={`flex-auto min-w-0 inline-flex h-8 items-center justify-center gap-1 rounded-lg px-[clamp(5px,0.65vw,9px)] text-[clamp(10.5px,0.88vw,12px)] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-            satchelOpen
-              ? 'bg-[#e5d8c3] text-[#2c221a] ring-1 ring-inset ring-[#bfa98a]'
-              : 'text-[#2c221a] hover:bg-[#efe4d0]'
-          }`}
-          title="Xem nhanh túi đồ & nguyên liệu"
-        >
-          <Backpack className="w-3.5 h-3.5 shrink-0 text-[#7c5c3c]" />
-          <span className="hidden xl:inline truncate">Túi</span>
-          <span className="tabular-nums opacity-85">({potions.length})</span>
-        </button>
+          <button
+            type="button"
+            onClick={() => {
+              closePopovers();
+              onOpenGrimoire('recipes');
+            }}
+            className="flex-1 min-w-0 inline-flex items-center justify-center gap-1 px-[clamp(6px,0.65vw,10px)] text-[clamp(10.5px,0.86vw,12px)] font-semibold bg-transparent text-[#463459] hover:bg-[#ddd1ea] hover:text-[#241635] transition-colors whitespace-nowrap cursor-pointer"
+            title="Dược Thư — Công thức, cẩm nang kiếm nguyên liệu & dự báo (G)"
+          >
+            <BookOpen className="w-3.5 h-3.5 shrink-0" />
+            <span className="hidden xl:inline truncate">Dược Thư</span>
+          </button>
 
-        <button
-          type="button"
-          onClick={onToggleMusic}
-          className={`h-8 w-8 shrink-0 inline-flex items-center justify-center rounded-lg transition-colors cursor-pointer ${
-            musicOn && !muted
-              ? 'bg-[#f0eaf5] text-[#5d4677] ring-1 ring-inset ring-[#cfc2dd] hover:bg-[#e5dcf0]'
-              : 'text-[#5c4938] hover:bg-[#efe4d0]'
-          }`}
-          title={musicOn ? 'Đang phát nhạc nền (Nhấn để tắt)' : 'Bật nhạc nền game'}
-          aria-label={musicOn ? 'Tắt nhạc nền' : 'Bật nhạc nền'}
-        >
-          <Music className={`w-3.5 h-3.5 ${musicOn && !muted ? '' : 'opacity-55'}`} />
-        </button>
+          <button
+            type="button"
+            onClick={() => {
+              closePopovers();
+              onOpenBrew();
+            }}
+            disabled={isDecoratingShop}
+            className="flex-1 min-w-0 inline-flex items-center justify-center gap-1 px-[clamp(6px,0.65vw,10px)] text-[clamp(10.5px,0.86vw,12px)] font-bold bg-[#dfd4ec] text-[#3a2554] hover:bg-[#c5b2db] hover:text-[#201133] disabled:opacity-45 transition-colors whitespace-nowrap cursor-pointer"
+            title="Mở Vạc Pha Chế (B)"
+          >
+            <FlaskConical className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Pha Chế</span>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => {
-            setMapMenuOpen(false);
-            setSatchelOpen(false);
-            setMoreMenuOpen((o) => !o);
-          }}
-          className={`h-8 w-8 shrink-0 inline-flex items-center justify-center rounded-lg transition-colors cursor-pointer ${
-            moreMenuOpen
-              ? 'bg-[#e5d8c3] text-[#2c221a] ring-1 ring-inset ring-[#bfa98a]'
-              : 'text-[#5c4938] hover:bg-[#efe4d0]'
-          }`}
-          title="Tiện ích (Quầy hàng, Nâng cấp tiệm, Ngày mới, Toàn cảnh, Âm thanh, Bản lưu, Tạm dừng)"
-          aria-label="Tiện ích khác"
-        >
-          <MoreHorizontal className="w-4 h-4" />
-        </button>
+          <button
+            type="button"
+            onClick={() => {
+              closePopovers();
+              onToggleDecorateShop();
+            }}
+            className={`flex-1 min-w-0 inline-flex items-center justify-center gap-1 px-[clamp(6px,0.65vw,10px)] text-[clamp(10.5px,0.86vw,12px)] transition-colors whitespace-nowrap cursor-pointer ${
+              isDecoratingShop
+                ? 'bg-[#b69cd2] text-[#1f1130] font-bold hover:bg-[#aa8cc9]'
+                : 'bg-transparent text-[#463459] font-semibold hover:bg-[#ddd1ea] hover:text-[#241635]'
+            }`}
+            title="Sắp xếp & trang trí đồ đạc trong Tiệm Thuốc"
+          >
+            <Move className="w-3.5 h-3.5 shrink-0" />
+            <span className="hidden 2xl:inline truncate">{isDecoratingShop ? 'Xong' : 'Sắp Xếp'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setMapMenuOpen(false);
+              setMoreMenuOpen(false);
+              setSatchelOpen((o) => !o);
+            }}
+            className={`flex-1 min-w-0 inline-flex items-center justify-center gap-1 px-[clamp(6px,0.65vw,10px)] text-[clamp(10.5px,0.86vw,12px)] transition-colors whitespace-nowrap cursor-pointer ${
+              satchelOpen
+                ? 'bg-[#c5b2db] text-[#241635] font-bold hover:bg-[#b9a2d3]'
+                : 'bg-transparent text-[#463459] font-semibold hover:bg-[#ddd1ea] hover:text-[#241635]'
+            }`}
+            title="Xem nhanh túi đồ & nguyên liệu"
+          >
+            <Backpack className="w-3.5 h-3.5 shrink-0" />
+            <span className="hidden xl:inline truncate">Túi</span>
+            <span className="tabular-nums opacity-85">({potions.length})</span>
+          </button>
+        </div>
+
+        {/* Group 5: Audio & More Utilities */}
+        <div className="shrink-0 inline-flex items-stretch h-8 rounded-lg border border-[#c6b292] bg-[#ede2ce] divide-x divide-[#cbb99a] overflow-hidden shadow-xs">
+          <button
+            type="button"
+            onClick={onToggleMusic}
+            className={`w-8 inline-flex items-center justify-center transition-colors cursor-pointer ${
+              musicOn && !muted
+                ? 'bg-[#ccb58f] text-[#261a0e] hover:bg-[#c2a87e]'
+                : 'bg-transparent text-[#6b5744] hover:bg-[#e1d1b5]'
+            }`}
+            title={musicOn ? 'Đang phát nhạc nền (Nhấn để tắt)' : 'Bật nhạc nền game'}
+            aria-label={musicOn ? 'Tắt nhạc nền' : 'Bật nhạc nền'}
+          >
+            <Music className={`w-3.5 h-3.5 ${musicOn && !muted ? '' : 'opacity-60'}`} />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setMapMenuOpen(false);
+              setSatchelOpen(false);
+              setMoreMenuOpen((o) => !o);
+            }}
+            className={`w-8 inline-flex items-center justify-center transition-colors cursor-pointer ${
+              moreMenuOpen
+                ? 'bg-[#ccb58f] text-[#261a0e] hover:bg-[#c2a87e]'
+                : 'bg-transparent text-[#5c4938] hover:bg-[#e1d1b5]'
+            }`}
+            title="Tiện ích (Quầy hàng, Ngày mới, Toàn cảnh, Âm thanh, Bản lưu, Tạm dừng)"
+            aria-label="Tiện ích khác"
+          >
+            <MoreHorizontal className="w-4 h-4" />
+          </button>
+        </div>
       </div>
 
       {/* 9-Map Selector Popover (anchored cleanly to header) */}
@@ -614,28 +631,6 @@ export const GameHUD: React.FC<GameHUDProps> = ({
             >
               <ShoppingBag className="w-4 h-4 text-[#7c5c3c]" />
               <span>Quầy Trưng Bày Thuốc</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMoreMenuOpen(false);
-                onOpenGrimoire('upgrades');
-              }}
-              className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-semibold text-[#2c221a] hover:bg-[#efe4d0] transition-colors cursor-pointer"
-            >
-              <Store className="w-4 h-4 text-[#7c5c3c]" />
-              <span>Nâng Cấp Tiệm</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMoreMenuOpen(false);
-                onOpenGrimoire('forecast');
-              }}
-              className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-semibold text-[#2c221a] hover:bg-[#efe4d0] transition-colors cursor-pointer"
-            >
-              <Compass className="w-4 h-4 text-[#7c5c3c]" />
-              <span>Dự Báo Thảo Mộc</span>
             </button>
             <button
               type="button"

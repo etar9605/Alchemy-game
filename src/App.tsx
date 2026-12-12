@@ -47,23 +47,27 @@ import {
   normalizePotionQuality,
 } from './types/game';
 import { soundEngine } from './game/audio';
-import { isCommissionDelivered } from './game/npcCommissions';
+import { isCommissionDelivered, resolveCommissionOutcome } from './game/npcCommissions';
 import { getAllScheduledDecorSpots, getAllScheduledSpots } from './game/forecast';
 import {
   GUILD_QUEST_DEFS,
   GUILD_QUEST_ORDER,
+  computeContractAcceptSchedule,
   evaluateContractAppeal,
   formatPartyNames,
   getPartyGoldTargets,
   getQuestRewardSummaryText,
+  isContractAcceptedBySchedule,
   rollD100OutdoorEncounter,
 } from './game/guildQuests';
 import { VILLAGE_GUILD_POSTINGS } from './game/villageGuildBoard';
+import { isNpcAvailableAtClock } from './game/npcSchedules';
 import {
   SHOP_CLOSE_MINUTE,
   SHOP_OPEN_MINUTE,
   advanceClockMinute,
   formatClockTime,
+  formatDayRelativeTime,
   getNextClockMilestone,
   getPlayerRestState,
   getTimePhaseFromMinute,
@@ -467,6 +471,8 @@ export default function App() {
     null,
   );
   const [isResting, setIsResting] = useState(false);
+  const isPlayerAsleep = isResting || playerRestState === 'sleeping';
+  const [pendingGuildArrivals, setPendingGuildArrivals] = useState<GuildQuestId[]>([]);
   const [muted, setMuted] = useState<boolean>(false);
   // Background music defaults to OFF on boot and syncs to player save data when entering/toggling.
   const [musicOn, setMusicOn] = useState<boolean>(false);
@@ -626,6 +632,16 @@ export default function App() {
   const advanceToNextDay = useCallback(
     (isAuto: boolean) => {
       const nextDayNum = dayRef.current + 1;
+      const prevSave = saveRef.current;
+      const mealCost = 10 + Math.min(8, Math.floor(prevSave.reputation / 15));
+      const guardTax = 6 + Math.min(10, Math.floor(prevSave.reputation / 12));
+      const totalLivingExpense = mealCost + guardTax;
+      const actualPaid = Math.min(prevSave.gold, totalLivingExpense);
+      const expenseSummary =
+        actualPaid > 0
+          ? ` Sinh hoạt phí: -${actualPaid} Vàng (ăn uống ${mealCost}g, thuế vệ binh ${guardTax}g).`
+          : ` Sinh hoạt phí: 0 Vàng (miễn thuế do quỹ tiệm đang cạn).`;
+
       const schedule = generateDailySchedule(false);
       setClockMinute(SHOP_OPEN_MINUTE);
       setBedtimeDayMinute(pickDailyBedtimeDayMinute());
@@ -639,7 +655,14 @@ export default function App() {
       setDepartedNpcs([]);
       setDepartedOutdoorNpcs([]);
       setActiveNpcId(schedule.visitors[0] || null);
-      setSave((prev) => ({ ...prev, day: prev.day + 1 }));
+      setSave((prev) => {
+        const paid = Math.min(prev.gold, totalLivingExpense);
+        return {
+          ...prev,
+          day: prev.day + 1,
+          gold: Math.max(0, prev.gold - paid),
+        };
+      });
 
       const rareNotice =
         schedule.rarePresent.length > 0
@@ -648,15 +671,15 @@ export default function App() {
       const buyerCount = schedule.visitors.filter((id) => schedule.orders[id] !== null).length;
       if (schedule.visitors.length === 0) {
         showToast(
-          `${isAuto ? 'Trời đã sang' : 'Bình minh'} Ngày ${nextDayNum} (07:00)! Tiệm mở cửa — hôm nay tiệm yên tĩnh, chưa có khách ghé mua thuốc.${rareNotice}`,
+          `${isAuto ? 'Trời đã sang' : 'Bình minh'} Ngày ${nextDayNum} (07:00)! Tiệm mở cửa — hôm nay tiệm yên tĩnh, chưa có khách ghé mua thuốc.${expenseSummary}${rareNotice}`,
         );
       } else if (buyerCount === 0) {
         showToast(
-          `${isAuto ? 'Trời đã sang' : 'Bình minh'} Ngày ${nextDayNum} (07:00)! Tiệm mở cửa — có ${schedule.visitors.length} dân làng ghé tiệm trò chuyện.${rareNotice}`,
+          `${isAuto ? 'Trời đã sang' : 'Bình minh'} Ngày ${nextDayNum} (07:00)! Tiệm mở cửa — có ${schedule.visitors.length} dân làng ghé tiệm trò chuyện.${expenseSummary}${rareNotice}`,
         );
       } else {
         showToast(
-          `${isAuto ? 'Trời đã sang' : 'Bình minh'} Ngày ${nextDayNum} (07:00)! Tiệm mở cửa — có ${schedule.visitors.length} khách ghé tiệm (${buyerCount} khách cần mua thuốc).${rareNotice}`,
+          `${isAuto ? 'Trời đã sang' : 'Bình minh'} Ngày ${nextDayNum} (07:00)! Tiệm mở cửa — có ${schedule.visitors.length} khách ghé tiệm (${buyerCount} khách cần mua thuốc).${expenseSummary}${rareNotice}`,
         );
       }
     },
@@ -693,39 +716,42 @@ export default function App() {
     return () => window.clearInterval(id);
   }, [gamePhase, advanceToNextDay, showToast]);
 
-  // Auto-deliver completed NPC gathering commissions when in-game time reaches dueDay/dueMinute
+  // Resolve matured NPC gathering commissions so the gatherer visits the shop for roleplay delivery/refund
   useEffect(() => {
     if (gamePhase !== 'PLAYING') return;
     const pending = saveRef.current.npcGatheringCommissions || [];
     if (pending.length === 0) return;
 
-    const ready = pending.filter((c) => isCommissionDelivered(c, save.day, clockMinute));
+    const ready = pending.filter(
+      (c) => (c.status ?? 'active') === 'active' && isCommissionDelivered(c, save.day, clockMinute),
+    );
     if (ready.length === 0) return;
 
     const readyIds = new Set(ready.map((c) => c.id));
-    soundEngine.playForage();
+    soundEngine.playTalk();
     setSave((prev) => {
       const currentList = prev.npcGatheringCommissions || [];
-      const toDeliver = currentList.filter((c) => readyIds.has(c.id));
-      if (toDeliver.length === 0) return prev;
-
-      const nextHerbs = { ...prev.herbs };
-      const nextChecks = { ...(prev.notebookChecks || {}) };
-      for (const c of toDeliver) {
-        nextHerbs[c.herbId] = (nextHerbs[c.herbId] || 0) + c.amount;
-        for (const k of Object.keys(nextChecks)) {
-          if (k.endsWith(`:${c.herbId}`) && nextChecks[k] === false) {
-            delete nextChecks[k];
-          }
-        }
-      }
-
-      return {
-        ...prev,
-        herbs: nextHerbs,
-        notebookChecks: nextChecks,
-        npcGatheringCommissions: currentList.filter((c) => !readyIds.has(c.id)),
-      };
+      let changed = false;
+      const nextList = currentList.map((c): NpcGatheringCommission => {
+        if (!readyIds.has(c.id) || (c.status ?? 'active') !== 'active') return c;
+        changed = true;
+        const outcome = resolveCommissionOutcome({
+          commission: c,
+          reputation: prev.reputation,
+          npcHearts: prev.npcHearts[c.npcId] || 0,
+          gender: prev.gender,
+        });
+        return {
+          ...c,
+          status: 'returned',
+          outcomeKind: outcome.outcomeKind,
+          deliveredAmount: outcome.deliveredAmount,
+          refundGold: outcome.refundGold,
+          failureReason: outcome.failureReason,
+          returnDialogue: outcome.returnDialogue,
+        };
+      });
+      return changed ? { ...prev, npcGatheringCommissions: nextList } : prev;
     });
 
     const summary = ready
@@ -733,11 +759,60 @@ export default function App() {
         const who = c.partnerNpcId
           ? `${NPCS[c.npcId].name} & ${NPCS[c.partnerNpcId].name}`
           : NPCS[c.npcId].name;
-        return `${who} giao +${c.amount} ${HERBS[c.herbId].name}`;
+        return `${who} (${HERBS[c.herbId].name})`;
       })
       .join(' · ');
-    showToast(`Thu thập hoàn tất! ${summary} vào túi giả kim.`);
+    showToast(`${summary} đã xong chuyến thu thập và ghé Tiệm Thuốc báo kết quả!`);
   }, [clockMinute, gamePhase, save.day, showToast]);
+
+  // Scheduled transition for posted Guild contracts when adventurers read the board and accept
+  useEffect(() => {
+    if (gamePhase !== 'PLAYING') return;
+    const quests = save.guildQuests || {};
+    const readyQuestIds = GUILD_QUEST_ORDER.filter((qId) => {
+      const st = quests[qId];
+      return (
+        st?.stage === 'posted' &&
+        st.contract &&
+        isContractAcceptedBySchedule(st.contract, qId, save.day, clockMinute)
+      );
+    });
+    if (readyQuestIds.length === 0) return;
+
+    soundEngine.playTalk();
+    setSave((prev) => {
+      const prevQuests = prev.guildQuests || {};
+      const nextQuests = { ...prevQuests };
+      let changed = false;
+      for (const qId of readyQuestIds) {
+        const st = nextQuests[qId];
+        if (st?.stage === 'posted') {
+          nextQuests[qId] = { ...st, stage: 'accepted' };
+          changed = true;
+        }
+      }
+      return changed ? { ...prev, guildQuests: nextQuests } : prev;
+    });
+
+    setPendingGuildArrivals((prev) => {
+      const next = [...prev];
+      for (const qId of readyQuestIds) {
+        if (!next.includes(qId)) next.push(qId);
+      }
+      return next;
+    });
+
+    const firstId = readyQuestIds[0];
+    const firstDef = GUILD_QUEST_DEFS[firstId];
+    const contract = quests[firstId]?.contract;
+    const partyIds: NpcId[] =
+      contract?.acceptedNpcIds && contract.acceptedNpcIds.length > 0
+        ? contract.acceptedNpcIds
+        : [contract?.acceptedNpcId || firstDef.adventurerNpcId];
+    showToast(
+      `Tin từ Hội: ${formatPartyNames(partyIds)} vừa ký nhận ủy thác "${firstDef.relicName}" và đang chờ gặp bạn!`,
+    );
+  }, [clockMinute, gamePhase, save.day, save.guildQuests, showToast]);
 
   // Late-Night Emergency Story Event trigger (after-hours exception during 19:00 – 07:00)
   useEffect(() => {
@@ -1105,8 +1180,8 @@ export default function App() {
     if (orderIdx === null) return;
     const order = npc.orders[orderIdx % npc.orders.length];
     const isMatch = order.acceptedPotions.includes(item.potionId);
-    const lanternBonus = save.upgrades.includes('forest_lanterns') ? 5 : 0;
-    const broomBonus = save.upgrades.includes('enchanted_broom') ? 8 : 0;
+    const lanternBonus = save.upgrades.includes('forest_lanterns') ? 3 : 0;
+    const broomBonus = save.upgrades.includes('enchanted_broom') ? 4 : 0;
     const earned =
       item.sellPrice + (isMatch ? order.rewardBonus : 0) + lanternBonus + broomBonus;
 
@@ -1149,8 +1224,8 @@ export default function App() {
       if (!item) return;
       soundEngine.playCoin();
       const bonus =
-        (save.upgrades.includes('forest_lanterns') ? 5 : 0) +
-        (save.upgrades.includes('enchanted_broom') ? 8 : 0);
+        (save.upgrades.includes('forest_lanterns') ? 3 : 0) +
+        (save.upgrades.includes('enchanted_broom') ? 4 : 0);
       const earned = item.sellPrice + bonus;
       const disp = getPotionDisplay(item);
       setSave((prev) => ({
@@ -1315,6 +1390,8 @@ export default function App() {
     (params: {
       npcId: NpcId;
       partnerNpcId?: NpcId;
+      brokerNpcId?: NpcId;
+      brokerFeeGold?: number;
       herbId: HerbId;
       amount: number;
       paidGold: number;
@@ -1331,6 +1408,8 @@ export default function App() {
         id: `comm_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         npcId: params.npcId,
         ...(params.partnerNpcId ? { partnerNpcId: params.partnerNpcId } : {}),
+        ...(params.brokerNpcId ? { brokerNpcId: params.brokerNpcId } : {}),
+        ...(params.brokerFeeGold ? { brokerFeeGold: params.brokerFeeGold } : {}),
         herbId: params.herbId,
         amount: params.amount,
         paidGold: params.paidGold,
@@ -1338,6 +1417,7 @@ export default function App() {
         createdMinute: clockMinute,
         dueDay: params.dueDay,
         dueMinute: params.dueMinute,
+        status: 'active',
       };
 
       setSave((prev) => {
@@ -1346,6 +1426,9 @@ export default function App() {
           ...prev.npcHearts,
           [params.npcId]: (prev.npcHearts[params.npcId] || 0) + 1,
         };
+        if (params.brokerNpcId && params.brokerNpcId !== params.npcId) {
+          nextHearts[params.brokerNpcId] = (nextHearts[params.brokerNpcId] || 0) + 1;
+        }
         if (params.partnerNpcId && params.generousPay) {
           nextHearts[params.partnerNpcId] = (prev.npcHearts[params.partnerNpcId] || 0) + 1;
         }
@@ -1360,11 +1443,74 @@ export default function App() {
       const who = params.partnerNpcId
         ? `${NPCS[params.npcId].name} & ${NPCS[params.partnerNpcId].name}`
         : NPCS[params.npcId].name;
+      const brokerNote = params.brokerNpcId
+        ? ` (qua ${NPCS[params.brokerNpcId].name})`
+        : '';
       showToast(
-        `Đã nhờ ${who} đi thu thập ${params.amount} ${HERBS[params.herbId].name} (-${params.paidGold} Vàng · Giao: ${params.etaLabel})`,
+        `Đã nhờ ${who}${brokerNote} thu thập ${params.amount} ${HERBS[params.herbId].name} (-${params.paidGold} Vàng · Hẹn: ${params.etaLabel})`,
       );
     },
     [clockMinute, showToast],
+  );
+
+  const handleSettleCommissionReturn = useCallback(
+    (commissionId: string) => {
+      const current = saveRef.current;
+      const target = (current.npcGatheringCommissions || []).find((c) => c.id === commissionId);
+      if (!target) return;
+
+      const qty =
+        typeof target.deliveredAmount === 'number' ? target.deliveredAmount : target.amount;
+      const refund = target.refundGold || 0;
+
+      if (qty > 0) soundEngine.playForage();
+      else soundEngine.playCoin();
+
+      setSave((prev) => {
+        const list = prev.npcGatheringCommissions || [];
+        const found = list.find((c) => c.id === commissionId);
+        if (!found) return prev;
+        const nextHerbs = { ...prev.herbs };
+        const nextChecks = { ...(prev.notebookChecks || {}) };
+        if (qty > 0) {
+          nextHerbs[found.herbId] = (nextHerbs[found.herbId] || 0) + qty;
+          for (const k of Object.keys(nextChecks)) {
+            if (k.endsWith(`:${found.herbId}`) && nextChecks[k] === false) {
+              delete nextChecks[k];
+            }
+          }
+        }
+        const nextHearts = { ...prev.npcHearts };
+        if (qty > 0) {
+          nextHearts[found.npcId] = (nextHearts[found.npcId] || 0) + 1;
+          if (found.partnerNpcId) {
+            nextHearts[found.partnerNpcId] = (nextHearts[found.partnerNpcId] || 0) + 1;
+          }
+        }
+        return {
+          ...prev,
+          gold: prev.gold + refund,
+          herbs: nextHerbs,
+          notebookChecks: nextChecks,
+          npcHearts: nextHearts,
+          npcGatheringCommissions: list.filter((c) => c.id !== commissionId),
+        };
+      });
+
+      const who = target.partnerNpcId
+        ? `${NPCS[target.npcId].name} & ${NPCS[target.partnerNpcId].name}`
+        : NPCS[target.npcId].name;
+      if (qty > 0 && refund > 0) {
+        showToast(
+          `${who} đã giao ${qty} ${HERBS[target.herbId].name} và hoàn lại ${refund} Vàng vào quỹ tiệm.`,
+        );
+      } else if (qty > 0) {
+        showToast(`Đã nhận đủ +${qty} ${HERBS[target.herbId].name} từ ${who}!`);
+      } else {
+        showToast(`${who} đã hoàn lại ${refund} Vàng tiền cọc vì chuyến thu thập gặp trở ngại.`);
+      }
+    },
+    [showToast],
   );
 
   const handleNpcLeaveScene = useCallback(
@@ -1432,8 +1578,8 @@ export default function App() {
     const item = save.potions.find((p) => p.uid === uid);
     if (!item) return;
     const bonus =
-      (save.upgrades.includes('forest_lanterns') ? 5 : 0) +
-      (save.upgrades.includes('enchanted_broom') ? 8 : 0);
+      (save.upgrades.includes('forest_lanterns') ? 3 : 0) +
+      (save.upgrades.includes('enchanted_broom') ? 4 : 0);
     const earned = item.sellPrice + bonus;
     setSave((prev) => ({
       ...prev,
@@ -1662,30 +1808,62 @@ export default function App() {
   );
 
   const handlePostGuildContract = useCallback(
-    (questId: GuildQuestId, goldBounty: number, potionUid: string, partyNpcIds: NpcId[]) => {
+    (
+      questId: GuildQuestId,
+      goldBounty: number,
+      potionUid: string | null,
+      partyNpcIds: NpcId[],
+      useGoldSubstitute = false,
+    ) => {
       const current = saveRef.current;
-      const potion = current.potions.find((p) => p.uid === potionUid);
-      if (!potion || current.gold < goldBounty) return;
+      const potion = potionUid ? current.potions.find((p) => p.uid === potionUid) || null : null;
       const qDef = GUILD_QUEST_DEFS[questId];
-      const party =
-        partyNpcIds.length > 0 ? partyNpcIds : [qDef.adventurerNpcId];
-      const appeal = evaluateContractAppeal(questId, goldBounty, potion, party.length);
+      const party = partyNpcIds.length > 0 ? partyNpcIds : [qDef.adventurerNpcId];
+      const appeal = evaluateContractAppeal(
+        questId,
+        goldBounty,
+        potion,
+        party.length,
+        useGoldSubstitute,
+      );
       if (!appeal.isAttractive) return;
+      const totalCost = goldBounty + appeal.postingFeeGold + appeal.substituteGold;
+      if (current.gold < totalCost) return;
+      if (!useGoldSubstitute && !potion) return;
 
-      const disp = getPotionDisplay(potion);
+      const potionLabel = useGoldSubstitute
+        ? `Vàng bù thuốc (+${appeal.substituteGold}g tại Hội)`
+        : getPotionDisplay(potion!).name;
       const leadNpcId = party[0] || qDef.adventurerNpcId;
+      const schedule = computeContractAcceptSchedule({
+        questId,
+        goldBounty,
+        partySize: party.length,
+        currentDay: current.day,
+        currentMinute: clockMinute,
+      });
       statusCheckCountsRef.current[questId] = 0;
 
       setSave((prev) => {
-        const pItem = prev.potions.find((p) => p.uid === potionUid);
-        if (!pItem || prev.gold < goldBounty) return prev;
+        const pItem = potionUid ? prev.potions.find((p) => p.uid === potionUid) || null : null;
+        if (!useGoldSubstitute && !pItem) return prev;
+        if (prev.gold < totalCost) return prev;
         const existingQ = prev.guildQuests?.[questId];
         return {
           ...prev,
-          gold: prev.gold - goldBounty,
-          potions: prev.potions.filter((p) => p.uid !== potionUid),
-          placedPotions: prev.placedPotions.filter((pp) => pp.potionUid !== potionUid),
-          shelfPotionIds: prev.shelfPotionIds.map((id) => (id === potionUid ? null : id)),
+          gold: prev.gold - totalCost,
+          potions:
+            !useGoldSubstitute && potionUid
+              ? prev.potions.filter((p) => p.uid !== potionUid)
+              : prev.potions,
+          placedPotions:
+            !useGoldSubstitute && potionUid
+              ? prev.placedPotions.filter((pp) => pp.potionUid !== potionUid)
+              : prev.placedPotions,
+          shelfPotionIds:
+            !useGoldSubstitute && potionUid
+              ? prev.shelfPotionIds.map((id) => (id === potionUid ? null : id))
+              : prev.shelfPotionIds,
           guildQuests: {
             ...(prev.guildQuests || {}),
             [questId]: {
@@ -1693,24 +1871,29 @@ export default function App() {
               stage: 'posted',
               contract: {
                 goldBounty,
-                potionUid,
-                potionId: pItem.potionId,
-                potionName: disp.name,
+                postingFeeGold: appeal.postingFeeGold,
+                potionSubstituteGold: appeal.substituteGold,
+                potionUid: useGoldSubstitute ? '' : potionUid || '',
+                potionId: pItem?.potionId || qDef.requiredPotions[0],
+                potionName: potionLabel,
                 acceptedNpcId: leadNpcId,
                 acceptedNpcIds: party,
                 requestedPartySize: party.length,
                 postedDay: prev.day,
+                postedMinute: clockMinute,
                 postedTimePhase: timePhase,
+                acceptDay: schedule.acceptDay,
+                acceptMinute: schedule.acceptMinute,
               },
             },
           },
         };
       });
       showToast(
-        `Đã gửi Thảo Chi niêm yết ủy thác "${qDef.relicName}" (-${goldBounty} Vàng, -1 ${disp.name})! Hãy hỏi thăm Thảo Chi để xem tổ đội đã nhận chưa.`,
+        `Đã nhờ Thảo Chi niêm yết "${qDef.relicName}" (-${totalCost} Vàng gồm ${appeal.postingFeeGold}g phí bảng · Dự kiến có đội nhận: ${schedule.etaLabel})!`,
       );
     },
-    [showToast, timePhase],
+    [clockMinute, showToast, timePhase],
   );
 
   const handleCheckContractStatus = useCallback(
@@ -1747,14 +1930,7 @@ export default function App() {
           : [contract.acceptedNpcId || qDef.adventurerNpcId];
       const partySize = contract.requestedPartySize || partyIds.length;
       const { recommendedGold } = getPartyGoldTargets(questId, partySize);
-      const timePassed =
-        current.day > contract.postedDay ||
-        (contract.postedTimePhase !== undefined && contract.postedTimePhase !== timePhase);
-      const nextChecks = (statusCheckCountsRef.current[questId] || 0) + 1;
-      statusCheckCountsRef.current[questId] = nextChecks;
-
-      const acceptedNow =
-        contract.goldBounty >= recommendedGold || timePassed || nextChecks >= 2;
+      const acceptedNow = isContractAcceptedBySchedule(contract, questId, current.day, clockMinute);
 
       if (acceptedNow) {
         setSave((prev) => {
@@ -1771,6 +1947,7 @@ export default function App() {
             },
           };
         });
+        setPendingGuildArrivals((prev) => (prev.includes(questId) ? prev : [...prev, questId]));
         const partyLabel = formatPartyNames(partyIds);
         showToast(`Tin vui từ Thảo Chi! ${partyLabel} đã ký nhận ủy thác "${qDef.relicName}"!`);
         return {
@@ -1781,15 +1958,32 @@ export default function App() {
         };
       }
 
+      const etaText =
+        typeof contract.acceptDay === 'number' && typeof contract.acceptMinute === 'number'
+          ? contract.acceptDay <= current.day
+            ? `hôm nay khoảng ${formatDayRelativeTime(contract.acceptMinute)}`
+            : `Ngày ${contract.acceptDay} khoảng ${formatDayRelativeTime(contract.acceptMinute)}`
+          : 'vài giờ tới';
       const partyLabel = formatPartyNames(partyIds);
       return {
         accepted: false,
         message: sayRec(
-          `Chị mới đóng dấu treo tờ ủy thác (${contract.goldBounty} Vàng + ${contract.potionName}) lên bảng gỗ. ${partyLabel} đang đọc kỹ yêu cầu nhưng còn hơi cân nhắc mức thưởng — {ban} có thể tăng thưởng lên ${recommendedGold} Vàng để chốt ngay, hoặc chờ qua buổi sau rồi ghé hỏi chị lần nữa nhé!`,
+          `Tờ ủy thác (${contract.goldBounty} Vàng + ${contract.potionName}) vẫn đang treo trên bảng Hội. Nhóm ${partyLabel} cần chút thời gian gom đồ & xem xét (dự kiến có đội chốt ${etaText})${contract.goldBounty < recommendedGold ? `, hoặc {ban} có thể tăng thưởng lên ${recommendedGold} Vàng để đội thu xếp nhanh hơn` : ''}!`,
         ),
       };
     },
-    [showToast, timePhase],
+    [clockMinute, showToast],
+  );
+
+  const handleAcknowledgeGuildArrival = useCallback(
+    (questId: GuildQuestId, openGuildModal = false) => {
+      setPendingGuildArrivals((prev) => prev.filter((id) => id !== questId));
+      if (openGuildModal) {
+        soundEngine.playTalk();
+        setModal({ type: 'guild', focusQuestId: questId, initialTab: 'mine' });
+      }
+    },
+    [],
   );
 
   const handleBoostContractGold = useCallback(
@@ -1976,7 +2170,7 @@ export default function App() {
         const availablePlaza = (Object.keys(NPCS) as NpcId[]).filter(
           (id) =>
             NPCS[id].homeScene !== 'guild' &&
-            (!NPCS[id].isUltraRare || rarePresentNpcs.includes(id)) &&
+            isNpcAvailableAtClock(id, clockMinute, { rarePresentNpcs }) &&
             !waitingInShop.includes(id) &&
             !departedOutdoorNpcs.includes(id),
         );
@@ -1984,9 +2178,21 @@ export default function App() {
           prev && availablePlaza.includes(prev) ? prev : availablePlaza[0] || null,
         );
       } else if (nextScene === 'guild') {
-        // Entering the Guild House always starts at the reception desk with Thảo Chi greeting the player
-        setDepartedOutdoorNpcs((prev) => prev.filter((id) => id !== 'thao_chi'));
-        setActiveNpcId('thao_chi');
+        const availableGuild = (Object.keys(NPCS) as NpcId[]).filter(
+          (id) =>
+            NPCS[id].homeScene === 'guild' &&
+            isNpcAvailableAtClock(id, clockMinute, { rarePresentNpcs }) &&
+            !waitingInShop.includes(id) &&
+            !departedOutdoorNpcs.includes(id),
+        );
+        if (isNpcAvailableAtClock('thao_chi', clockMinute, { rarePresentNpcs })) {
+          setDepartedOutdoorNpcs((prev) => prev.filter((id) => id !== 'thao_chi'));
+          setActiveNpcId('thao_chi');
+        } else {
+          setActiveNpcId((prev) =>
+            prev && availableGuild.includes(prev) ? prev : availableGuild[0] || null,
+          );
+        }
       }
       setScene(nextScene);
       if (nextScene !== 'shop' && nextScene !== 'plaza' && nextScene !== 'guild') {
@@ -1994,6 +2200,7 @@ export default function App() {
       }
     },
     [
+      clockMinute,
       dailyShopVisitors,
       departedNpcs,
       departedOutdoorNpcs,
@@ -2100,7 +2307,15 @@ export default function App() {
       }}
       onCheckContractStatus={handleCheckContractStatus}
       isNightClosed={isNightClosed}
+      clockMinute={clockMinute}
+      isPlayerAsleep={isPlayerAsleep}
       playerRestState={playerRestState}
+      returnedCommissions={(save.npcGatheringCommissions || []).filter(
+        (c) => c.status === 'returned',
+      )}
+      onSettleCommissionReturn={handleSettleCommissionReturn}
+      pendingGuildArrivals={pendingGuildArrivals}
+      onAcknowledgeGuildArrival={handleAcknowledgeGuildArrival}
       activeNightEmergency={activeNightEmergency}
       onAdvanceEmergencyStory={handleAdvanceEmergencyStory}
       onSkipToEmergencyDelivery={handleSkipToEmergencyDelivery}
@@ -2113,8 +2328,8 @@ export default function App() {
     <div
       className={
         gamePhase === 'TITLE_MENU'
-          ? 'relative w-screen h-screen overflow-hidden bg-[#1b1713]'
-          : 'flex flex-col w-screen h-screen overflow-hidden bg-[#1b1713]'
+          ? 'relative w-full h-dvh overflow-hidden bg-[#1b1713]'
+          : 'flex flex-col w-full h-dvh overflow-hidden bg-[#1b1713]'
       }
     >
       {/* Unified Top Toolbar OUTSIDE Scene Background */}
@@ -2185,7 +2400,15 @@ export default function App() {
           />
         </>
       ) : (
-        <main className="relative flex-1 min-h-0 overflow-hidden">
+        <main
+          onScroll={(e) => {
+            if (e.currentTarget.scrollTop !== 0 || e.currentTarget.scrollLeft !== 0) {
+              e.currentTarget.scrollTop = 0;
+              e.currentTarget.scrollLeft = 0;
+            }
+          }}
+          className="relative flex-1 min-h-0 overflow-hidden"
+        >
           {stageElement}
 
           {/* Floating Toast Banner inside Scene Area — swipe in any direction to dismiss */}
@@ -2237,6 +2460,8 @@ export default function App() {
               modal.type === 'none' && (
                 <NpcDirectoryPanel
                   activeNpcId={activeNpcId}
+                  clockMinute={clockMinute}
+                  isPlayerAsleep={isPlayerAsleep}
                   dailyShopVisitors={isShopOpenNow ? dailyShopVisitors : []}
                   rarePresentNpcs={rarePresentNpcs}
                   departedNpcs={departedNpcs}
@@ -2388,9 +2613,16 @@ export default function App() {
           herbs={save.herbs}
           discoveredPotions={ALL_RECIPE_IDS}
           upgrades={save.upgrades}
+          ownedDecor={save.ownedDecor}
+          unlockedRelics={save.unlockedRelics}
+          guildQuests={save.guildQuests}
           onBuyUpgrade={handleBuyUpgrade}
           onGoToNpcVendor={handleGoToNpcVendor}
           onOpenNpcGather={handleOpenNpcGather}
+          onOpenGuildHouse={(focusQuestId) => {
+            soundEngine.playTalk();
+            setModal({ type: 'guild', focusQuestId });
+          }}
           onGoToScene={(nextScene) => {
             soundEngine.playTalk();
             if (isDecoratingShop && nextScene !== 'shop') {
