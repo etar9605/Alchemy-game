@@ -30,7 +30,7 @@ const DEFAULT_FAREWELLS = [
   'Ngồi trò chuyện dễ chịu quá mà nói hoài lại quên giờ mất. {Ta} về trước đây, chúc tiệm {ban} luôn đông khách!',
 ]
 
-const NPC_TALK_PROFILES: Partial<Record<NpcId, NpcSmallTalkProfile>> = {
+export const NPC_TALK_PROFILES: Partial<Record<NpcId, NpcSmallTalkProfile>> = {
   rowan: {
     workLines: [
       'Sáng nay anh đi tuần dọc cổng Bắc, sương tan sớm hơn mọi ngày nên lũ sói xám cũng lặn mất tăm. Đường sá yên ả lắm, chỉ có gió thông thổi rì rào thôi.',
