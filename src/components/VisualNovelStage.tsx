@@ -23,8 +23,11 @@ import {
 } from 'lucide-react';
 import { AffectionBadge } from './AffectionBadge';
 import {
+  emergencyHeartGain,
+  emergencySecondaryGain,
   getNextNpcStory,
   getRomancePartner,
+  storyListenGain,
   type HeartSceneKind,
   type RomanceState,
   type StoryResult,
@@ -1897,7 +1900,10 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                         .map((pid) => POTIONS[pid]?.name || pid)
                         .join(' · ')}
                       <span className="ml-2 font-semibold text-[#166534]">
-                        (Thưởng khẩn cấp: +{emergencyDef.rewardGoldBonus} Vàng · +{emergencyDef.rewardReputation} Uy tín · Thiện cảm theo độ khó của thuốc + Quà thảo mộc)
+                        (Thưởng khẩn cấp: +{emergencyDef.rewardGoldBonus} Vàng · +{emergencyDef.rewardReputation} Uy tín
+                        {emergencyDef.secondaryHeartNpcId &&
+                          ` · +${emergencySecondaryGain(emergencyDef.secondaryHeartNpcId, activeNightEmergency.triggeredDay)}♥ ${NPCS[emergencyDef.secondaryHeartNpcId].name}`}{' '}
+                        + Quà thảo mộc · ♥ của {NPCS[emergencyDef.npcId].name} ghi ở từng lọ)
                       </span>
                     </div>
 
@@ -1906,6 +1912,8 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                         {matchingEmergencyPotions.slice(0, 4).map((item) => {
                           const disp = getPotionDisplay(item);
                           const totalGold = item.sellPrice + emergencyDef.rewardGoldBonus;
+                          const paidHearts = emergencyHeartGain(emergencyDef.npcId, item, false, activeNightEmergency.triggeredDay);
+                          const freeHearts = emergencyHeartGain(emergencyDef.npcId, item, true, activeNightEmergency.triggeredDay);
                           return (
                             <div
                               key={item.uid}
@@ -1930,16 +1938,16 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                                   className="inline-flex items-center gap-1 rounded-lg bg-[#166534] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#14532d] transition-colors cursor-pointer whitespace-nowrap"
                                 >
                                   <Sparkles className="w-3 h-3" />
-                                  Giao thuốc (+{totalGold} Vàng)
+                                  Giao thuốc (+{totalGold} Vàng · +{paidHearts}♥)
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => onResolveEmergencyWithPotion(item.uid, true)}
                                   className="inline-flex items-center gap-1 rounded-lg border border-[#166534] bg-white px-2.5 py-1 text-[11px] font-bold text-[#166534] hover:bg-[#dcfce7] transition-colors cursor-pointer whitespace-nowrap"
-                                  title="Không nhận tiền vàng — vẫn nhận quà thảo mộc cảm ơn, Uy tín & Tim thân thiết"
+                                  title="Không nhận tiền vàng — vẫn nhận quà thảo mộc cảm ơn, Uy tín & thiện cảm"
                                 >
                                   <Heart className="w-3 h-3 text-[#e11d48]" />
-                                  Giao miễn phí (Không nhận tiền)
+                                  Giao miễn phí (+{freeHearts}♥, không nhận tiền)
                                 </button>
                               </div>
                             </div>
@@ -2309,7 +2317,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                           <span>
                             {storyLineIdx + 1 < currentStoryChapter.length
                               ? 'Đọc tiếp'
-                              : 'Nghe xong (+1–2 ♥)'}
+                              : `Nghe xong (+${storyListenGain(npc.id, day)} ♥)`}
                           </span>
                           <ChevronRight className="w-4 h-4" />
                         </button>

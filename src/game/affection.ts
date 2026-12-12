@@ -42,6 +42,52 @@ export function emergencyAffectionGain(
   return affectionGain(npcId, difficulty + QUALITY_BONUS[potion.quality], rng);
 }
 
+/** A fixed roll in [0,1) for a key: the same key always gives the same number, so the amount a
+ *  button shows is exactly the amount the click gives (and reloading can't re-roll it). */
+export function seededRoll(key: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < key.length; i++) {
+    h ^= key.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  h ^= h >>> 13;
+  h = Math.imul(h, 0x5bd1e995);
+  h ^= h >>> 15;
+  return (h >>> 0) / 4294967296;
+}
+
+export const seededRng = (key: string) => () => seededRoll(key);
+
+/** Listening to a story: 1 or 2 points, fixed per NPC and day (one story a day). */
+export function storyListenGain(npcId: NpcId, day: number): number {
+  return 1 + Math.floor(seededRoll(`story:${npcId}:${day}`) * 2);
+}
+
+/** Night emergency: what one bottle is worth to them; giving it free adds 1. */
+export function emergencyHeartGain(
+  npcId: NpcId,
+  potion: { uid: string; potionId: PotionId; quality: PotionQuality },
+  free: boolean,
+  day: number,
+): number {
+  const base = emergencyAffectionGain(npcId, potion, seededRng(`emergency:${npcId}:${day}:${potion.uid}`));
+  return Math.min(MAX_GAIN_PER_EVENT, base + (free ? 1 : 0));
+}
+
+/** Night emergency: the second person who was there. */
+export function emergencySecondaryGain(npcId: NpcId, day: number): number {
+  return affectionGain(npcId, 2, seededRng(`emergency2:${npcId}:${day}`));
+}
+
+/** Village board potion request: points for the poster, fixed per posting and day. */
+export function postingHeartGain(
+  posting: { id: string; posterNpcId: NpcId; rewardHearts: number },
+  day: number,
+): number {
+  if (posting.rewardHearts <= 0) return 0;
+  return affectionGain(posting.posterNpcId, posting.rewardHearts * 2, seededRng(`posting:${posting.id}:${day}`));
+}
+
 export interface AffectionStage {
   min: number;
   label: string;

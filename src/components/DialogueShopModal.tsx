@@ -23,6 +23,7 @@ import { AffectionBadge } from './AffectionBadge';
 import {
   getNextNpcStory,
   getRomancePartner,
+  storyListenGain,
   type HeartSceneKind,
   type RomanceState,
   type StoryResult,
@@ -1000,7 +1001,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                             onClick={() => handleNextStory()}
                             className="rounded-xl bg-[#5d4677] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#4a3761] transition-colors cursor-pointer"
                           >
-                            {storyStep + 1 < storyLines.length ? 'Nghe tiếp' : 'Nghe xong (+1–2 thiện cảm)'}
+                            {storyStep + 1 < storyLines.length ? 'Nghe tiếp' : `Nghe xong (+${storyListenGain(npcId, day)} thiện cảm)`}
                           </button>
                         )}
                       </div>

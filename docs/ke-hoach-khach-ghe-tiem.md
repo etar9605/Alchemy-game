@@ -15,7 +15,7 @@
 | **Nhờ Thu Thập** | Mở tab nhờ thu thập | Lời nhờ / từ chối theo uy tín | Giữ nguyên | +~2 khi nhờ |
 | **Nhờ Giúp** (nếu có ma vật) | Nhờ trực tiếp | Lời thương lượng | Giữ nguyên | — |
 | **Trò Chuyện** | Mở 4 lựa chọn: *Để {xung} ra vạc pha ngay*, *Hôm nay công việc thế nào*, *Tiệm bán hết thuốc rồi*, *Đang thiếu nguyên liệu* | Pha ngay → khách đứng chờ, mở vạc. Hết thuốc / thiếu nguyên liệu → khách thông cảm và **rời tiệm** | Giữ nguyên (khách đã về) | 0 |
-| **Nghe Kể Chuyện** | Kể chương truyện; khách **ở lại** vì còn chờ mua | "Kể xong rồi, {ta} còn chờ mua thuốc…" | Giữ nguyên | +1–2 |
+| **Nghe Kể Chuyện** | Kể chương truyện; khách **ở lại** vì còn chờ mua | "Kể xong rồi, {ta} còn chờ mua thuốc…" | Giữ nguyên | +1 hoặc +2 (nút ghi đúng số) |
 | **Tạm biệt** | Gọi chung `farewell`: câu tạm biệt **vui vẻ** lấy từ hồ sơ trò chuyện, khách rời tiệm sau 2,2 giây | Ví dụ Rowan: "Anh phải quay lại trạm gác… Chúc tiệm hôm nay buôn may bán đắt nhé!" | Vẫn còn trong dữ liệu nhưng **không giao được nữa** trong ngày (khách đã về thì Danh sách dân làng ẩn nút "Giao Thuốc") | 0 |
 | **Đổi người** | Chuyển sang khách khác, khách này vẫn đứng chờ | — | Giữ | — |
 

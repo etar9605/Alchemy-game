@@ -112,11 +112,18 @@ import {
   AFFECTION_MAX,
   HEART_POINTS,
   affectionGain,
-  emergencyAffectionGain,
+  emergencyHeartGain,
+  emergencySecondaryGain,
+  postingHeartGain,
+  storyListenGain,
   clampAffection,
   getRomancePartner,
   type StoryResult,
 } from './game/affection';
+
+/** "+3♥ Rowan, +1♥ Lyra": the exact points each person just got. */
+const formatHeartGains = (gains: [NpcId, number][]) =>
+  gains.map(([id, g]) => `+${g}♥ ${NPCS[id].name}`).join(', ');
 
 const STORAGE_KEY = 'mistwood_witch_apothecary_v1';
 // While the shop is closed to rest manually, the day clock runs this many times slower.
@@ -1291,6 +1298,8 @@ export default function App() {
     const broomBonus = save.upgrades.includes('enchanted_broom') ? 4 : 0;
     const earned =
       item.sellPrice + (isMatch ? order.rewardBonus : 0) + lanternBonus + broomBonus;
+    const heartGain = isMatch ? affectionGain(npcId, 3) + (lateDelivery ? affectionGain(npcId, 1) : 0) : 0;
+    const paid = heartGain > 0 ? `+${earned} Vàng · +${heartGain}♥` : `+${earned} Vàng`;
 
     setSave((prev) => ({
       ...prev,
@@ -1301,10 +1310,7 @@ export default function App() {
       shelfPotionIds: prev.shelfPotionIds.map((id) => (id === potionUid ? null : id)),
       npcHearts: {
         ...prev.npcHearts,
-        [npcId]: clampAffection(
-          (prev.npcHearts[npcId] || 0) +
-            (isMatch ? affectionGain(npcId, 3) + (lateDelivery ? affectionGain(npcId, 1) : 0) : 0),
-        ),
+        [npcId]: clampAffection((prev.npcHearts[npcId] || 0) + heartGain),
       },
       promisedOrders: Object.fromEntries(
         Object.entries(prev.promisedOrders ?? {}).filter(([id]) => id !== npcId),
@@ -1319,13 +1325,13 @@ export default function App() {
     }));
     setModal({ type: 'none' });
     if (lingers) {
-      showToast(`+${earned} Vàng! ${npc.name}: “${formatNpcDialogue(thanks, save.gender, npcId)}”`);
+      showToast(`${paid}! ${npc.name}: “${formatNpcDialogue(thanks, save.gender, npcId)}”`);
     } else if (lateDelivery) {
       setActiveNpcId((prev) => {
         if (prev !== npcId) return prev;
         return dailyShopVisitors.find((id) => id !== npcId && !departedNpcs.includes(id)) || null;
       });
-      showToast(`+${earned} Vàng! Giao tận nơi cho ${npc.name}: “${formatNpcDialogue(thanks, save.gender, npcId)}”`);
+      showToast(`${paid}! Giao tận nơi cho ${npc.name}: “${formatNpcDialogue(thanks, save.gender, npcId)}”`);
     } else if (scene === 'shop') {
       setDepartedNpcs((prev) => (prev.includes(npcId) ? prev : [...prev, npcId]));
       setActiveNpcId((prev) => {
@@ -1335,11 +1341,11 @@ export default function App() {
         );
         return nextVisitor || null;
       });
-      showToast(`+${earned} Vàng! ${npc.name} hài lòng cảm ơn rồi rời tiệm.`);
+      showToast(`${paid}! ${npc.name} hài lòng cảm ơn rồi rời tiệm.`);
     } else {
       setDepartedOutdoorNpcs((prev) => (prev.includes(npcId) ? prev : [...prev, npcId]));
       setActiveNpcId((prev) => (prev === npcId ? null : prev));
-      showToast(`+${earned} Vàng! ${npc.name} hài lòng cảm ơn, chào tạm biệt rồi rời đi.`);
+      showToast(`${paid}! ${npc.name} hài lòng cảm ơn, chào tạm biệt rồi rời đi.`);
     }
   };
 
@@ -1565,18 +1571,17 @@ export default function App() {
         status: 'active',
       };
 
+      const gains: [NpcId, number][] = [[params.npcId, affectionGain(params.npcId, 2)]];
+      if (params.brokerNpcId && params.brokerNpcId !== params.npcId) {
+        gains.push([params.brokerNpcId, affectionGain(params.brokerNpcId, 1)]);
+      }
+      if (params.partnerNpcId && params.generousPay) {
+        gains.push([params.partnerNpcId, affectionGain(params.partnerNpcId, 1)]);
+      }
       setSave((prev) => {
         if (prev.gold < params.paidGold) return prev;
-        const nextHearts = {
-          ...prev.npcHearts,
-          [params.npcId]: clampAffection((prev.npcHearts[params.npcId] || 0) + affectionGain(params.npcId, 2)),
-        };
-        if (params.brokerNpcId && params.brokerNpcId !== params.npcId) {
-          nextHearts[params.brokerNpcId] = clampAffection((nextHearts[params.brokerNpcId] || 0) + affectionGain(params.brokerNpcId, 1));
-        }
-        if (params.partnerNpcId && params.generousPay) {
-          nextHearts[params.partnerNpcId] = clampAffection((prev.npcHearts[params.partnerNpcId] || 0) + affectionGain(params.partnerNpcId, 1));
-        }
+        const nextHearts = { ...prev.npcHearts };
+        for (const [id, g] of gains) nextHearts[id] = clampAffection((nextHearts[id] || 0) + g);
         return {
           ...prev,
           gold: prev.gold - params.paidGold,
@@ -1592,7 +1597,7 @@ export default function App() {
         ? ` (qua ${NPCS[params.brokerNpcId].name})`
         : '';
       showToast(
-        `Đã nhờ ${who}${brokerNote} thu thập ${params.amount} ${HERBS[params.herbId].name} (-${params.paidGold} Vàng · Hẹn: ${params.etaLabel})`,
+        `Đã nhờ ${who}${brokerNote} thu thập ${params.amount} ${HERBS[params.herbId].name} (-${params.paidGold} Vàng · ${formatHeartGains(gains)} · Hẹn: ${params.etaLabel})`,
       );
     },
     [clockMinute, showToast],
@@ -1610,6 +1615,11 @@ export default function App() {
 
       if (qty > 0) soundEngine.playForage();
       else soundEngine.playCoin();
+      const gains: [NpcId, number][] = [];
+      if (qty > 0) {
+        gains.push([target.npcId, affectionGain(target.npcId, 2)]);
+        if (target.partnerNpcId) gains.push([target.partnerNpcId, affectionGain(target.partnerNpcId, 1)]);
+      }
 
       setSave((prev) => {
         const list = prev.npcGatheringCommissions || [];
@@ -1626,12 +1636,7 @@ export default function App() {
           }
         }
         const nextHearts = { ...prev.npcHearts };
-        if (qty > 0) {
-          nextHearts[found.npcId] = clampAffection((nextHearts[found.npcId] || 0) + affectionGain(found.npcId, 2));
-          if (found.partnerNpcId) {
-            nextHearts[found.partnerNpcId] = clampAffection((nextHearts[found.partnerNpcId] || 0) + affectionGain(found.partnerNpcId, 1));
-          }
-        }
+        for (const [id, g] of gains) nextHearts[id] = clampAffection((nextHearts[id] || 0) + g);
         return {
           ...prev,
           gold: prev.gold + refund,
@@ -1647,10 +1652,10 @@ export default function App() {
         : NPCS[target.npcId].name;
       if (qty > 0 && refund > 0) {
         showToast(
-          `${who} đã giao ${qty} ${HERBS[target.herbId].name} và hoàn lại ${refund} Vàng vào quỹ tiệm.`,
+          `${who} đã giao ${qty} ${HERBS[target.herbId].name} và hoàn lại ${refund} Vàng vào quỹ tiệm (${formatHeartGains(gains)}).`,
         );
       } else if (qty > 0) {
-        showToast(`Đã nhận đủ +${qty} ${HERBS[target.herbId].name} từ ${who}!`);
+        showToast(`Đã nhận đủ +${qty} ${HERBS[target.herbId].name} từ ${who}! (${formatHeartGains(gains)})`);
       } else {
         showToast(`${who} đã hoàn lại ${refund} Vàng tiền cọc vì chuyến thu thập gặp trở ngại.`);
       }
@@ -1682,14 +1687,16 @@ export default function App() {
 
   const handleRewardHeart = useCallback((npcId: NpcId, delta: number) => {
     if (delta <= 0) return;
+    const gain = affectionGain(npcId, delta);
     setSave((prev) => ({
       ...prev,
       npcHearts: {
         ...prev.npcHearts,
-        [npcId]: clampAffection((prev.npcHearts[npcId] || 0) + affectionGain(npcId, delta)),
+        [npcId]: clampAffection((prev.npcHearts[npcId] || 0) + gain),
       },
     }));
-  }, []);
+    showToast(`Thiện cảm với ${NPCS[npcId].name} +${gain}`);
+  }, [showToast]);
 
   const handleUpdateVisitLog = useCallback((npcId: NpcId, patch: Partial<ShopVisitLog>) => {
     setVisitLogs((prev) => ({ ...prev, [npcId]: { ...(prev[npcId] ?? emptyVisitLog()), ...patch } }));
@@ -1758,7 +1765,9 @@ export default function App() {
         clearOrder: r.clearOrder,
         log: { leftAfter: choice },
       });
-      showToast(`${NPCS[npcId].name}: “${formatNpcDialogue(r.line, save.gender, npcId)}”`);
+      showToast(
+        `${NPCS[npcId].name}: “${formatNpcDialogue(r.line, save.gender, npcId)}”${r.affectionDelta < 0 ? ` (${r.affectionDelta} thiện cảm)` : ''}`,
+      );
     },
     [activeNpcId, scene, dailyShopVisitors, departedNpcs, save, handleVisitOutcome, showToast],
   );
@@ -1786,7 +1795,7 @@ export default function App() {
   const handleAdvanceStory = (npcId: NpcId, result: StoryResult = {}) => {
     soundEngine.playTalk();
     const { scene, choice } = result;
-    const gain = 1 + Math.floor(Math.random() * 2); // listening to a story: 1–2 points
+    const gain = storyListenGain(npcId, save.day); // the same number the "Nghe xong" button shows
     setSave((prev) => {
       const romance = { ...(prev.npcRomance || {}) };
       // Only one partner at a time; a second "romance" pick is turned into friendship.
@@ -1816,7 +1825,7 @@ export default function App() {
     });
     showToast(
       choice === 'romance'
-        ? `Bạn và ${NPCS[npcId].name} đã bắt đầu hẹn hò ♥`
+        ? `Bạn và ${NPCS[npcId].name} đã bắt đầu hẹn hò ♥ (thiện cảm +${gain})`
         : `Thiện cảm với ${NPCS[npcId].name} +${gain}`,
     );
   };
@@ -1938,8 +1947,10 @@ export default function App() {
       }
       const earnedGold = declineGold ? 0 : item.sellPrice + def.rewardGoldBonus;
       // Bringing it for free means a little more to them.
-      const heartGain = Math.min(9, emergencyAffectionGain(def.npcId, item) + (declineGold ? 1 : 0));
-      const secondaryGain = def.secondaryHeartNpcId ? affectionGain(def.secondaryHeartNpcId, 2) : 0;
+      const day = activeNightEmergency.triggeredDay;
+      const heartGain = emergencyHeartGain(def.npcId, item, declineGold, day);
+      const secondaryGain = def.secondaryHeartNpcId ? emergencySecondaryGain(def.secondaryHeartNpcId, day) : 0;
+      const secondaryNote = def.secondaryHeartNpcId ? `, +${secondaryGain}♥ ${NPCS[def.secondaryHeartNpcId].name}` : '';
       const herbRewardParts: string[] = [];
 
       setSave((prev) => {
@@ -1983,8 +1994,8 @@ export default function App() {
       );
       showToast(
         declineGold
-          ? `Đã trao thuốc miễn phí (+${def.rewardReputation} Uy tín, +${heartGain}♥, quà cảm ơn: ${herbRewardParts.join(', ')})! ${NPCS[def.npcId].name}: “${closingSpeech}”`
-          : `Đã cứu nguy đêm khuya (+${earnedGold} Vàng, +${def.rewardReputation} Uy tín, +${heartGain}♥, ${herbRewardParts.join(', ')})! ${NPCS[def.npcId].name}: “${closingSpeech}”`,
+          ? `Đã trao thuốc miễn phí (+${def.rewardReputation} Uy tín, +${heartGain}♥${secondaryNote}, quà cảm ơn: ${herbRewardParts.join(', ')})! ${NPCS[def.npcId].name}: “${closingSpeech}”`
+          : `Đã cứu nguy đêm khuya (+${earnedGold} Vàng, +${def.rewardReputation} Uy tín, +${heartGain}♥${secondaryNote}, ${herbRewardParts.join(', ')})! ${NPCS[def.npcId].name}: “${closingSpeech}”`,
       );
     },
     [activeNightEmergency, save.gender, save.potions, showToast],
@@ -1994,6 +2005,7 @@ export default function App() {
     if (!activeNightEmergency) return;
     const def = NIGHT_EMERGENCY_DEFS[activeNightEmergency.id];
     soundEngine.playTalk();
+    const heartGain = affectionGain(def.npcId, 1);
 
     setSave((prev) => {
       const prevDone = prev.completedNightEmergencies || [];
@@ -2002,7 +2014,7 @@ export default function App() {
         reputation: prev.reputation + 1,
         npcHearts: {
           ...prev.npcHearts,
-          [def.npcId]: clampAffection((prev.npcHearts[def.npcId] || 0) + affectionGain(def.npcId, 1)),
+          [def.npcId]: clampAffection((prev.npcHearts[def.npcId] || 0) + heartGain),
         },
         completedNightEmergencies: prevDone.includes(def.id)
           ? prevDone
@@ -2013,7 +2025,7 @@ export default function App() {
     setActiveNightEmergency(null);
     const firstAidMsg = formatNpcDialogue(def.firstAidDialogue, save.gender, def.npcId);
     showToast(
-      `Đã sơ cứu tạm (+1 Uy tín, +1 Tim). ${NPCS[def.npcId].name}: “${firstAidMsg}”`,
+      `Đã sơ cứu tạm (+1 Uy tín, +${heartGain}♥). ${NPCS[def.npcId].name}: “${firstAidMsg}”`,
     );
   }, [activeNightEmergency, save.gender, showToast]);
 
@@ -2334,18 +2346,20 @@ export default function App() {
   );
 
   const handleCompleteGuildExpedition = useCallback(
-    (questId: GuildQuestId) => {
+    (questId: GuildQuestId): [NpcId, number][] => {
       const qDef = GUILD_QUEST_DEFS[questId];
+      const startContract = saveRef.current.guildQuests?.[questId]?.contract;
+      const startParty: NpcId[] =
+        startContract?.acceptedNpcIds && startContract.acceptedNpcIds.length > 0
+          ? startContract.acceptedNpcIds
+          : [startContract?.acceptedNpcId || qDef.adventurerNpcId];
+      // Rolled once here so the guild panel can show exactly what each member got.
+      const gains: [NpcId, number][] = startParty.map((mId) => [mId, affectionGain(mId, 3)]);
       setSave((prev) => {
         const existingQ = prev.guildQuests?.[questId];
-        const contract = existingQ?.contract;
-        const partyIds: NpcId[] =
-          contract?.acceptedNpcIds && contract.acceptedNpcIds.length > 0
-            ? contract.acceptedNpcIds
-            : [contract?.acceptedNpcId || qDef.adventurerNpcId];
         const nextHearts = { ...prev.npcHearts };
-        for (const mId of partyIds) {
-          nextHearts[mId] = clampAffection((nextHearts[mId] || 0) + affectionGain(mId, 3));
+        for (const [mId, g] of gains) {
+          nextHearts[mId] = clampAffection((nextHearts[mId] || 0) + g);
         }
 
         const nextHerbs = { ...prev.herbs };
@@ -2393,9 +2407,10 @@ export default function App() {
       });
       showToast(
         qDef.kind === 'relic'
-          ? `Thu hồi thành công ${qDef.relicName}! Đã cất vào kho đồ trang trí tiệm (+${qDef.rewardReputation} Danh tiếng).`
-          : `Hoàn thành ủy thác ${qDef.relicName}! Nhận ${getQuestRewardSummaryText(qDef)} (+${qDef.rewardReputation} Danh tiếng).`,
+          ? `Thu hồi thành công ${qDef.relicName}! Đã cất vào kho đồ trang trí tiệm (+${qDef.rewardReputation} Danh tiếng, ${formatHeartGains(gains)}).`
+          : `Hoàn thành ủy thác ${qDef.relicName}! Nhận ${getQuestRewardSummaryText(qDef)} (+${qDef.rewardReputation} Danh tiếng, ${formatHeartGains(gains)}).`,
       );
+      return gains;
     },
     [showToast],
   );
@@ -2436,7 +2451,7 @@ export default function App() {
       if (!potion) return;
 
       const poster = NPCS[posting.posterNpcId];
-      const heartGain = posting.rewardHearts > 0 ? affectionGain(posting.posterNpcId, posting.rewardHearts * 2) : 0;
+      const heartGain = postingHeartGain(posting, current.day); // the same number the board shows
       setSave((prev) => {
         if (prev.completedVillagePostings?.[postingId] === prev.day) return prev;
         if (!prev.potions.some((p) => p.uid === potionUid)) return prev;

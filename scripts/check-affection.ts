@@ -36,3 +36,25 @@ console.log('affection self-check OK');
   if (affectionGain('gorm', 50, mid) !== MAX_GAIN_PER_EVENT) throw new Error('cap not applied');
   console.log('affection gain self-check OK');
 }
+
+// A shown amount is the amount given: the rolls behind buttons are fixed for the same key.
+{
+  const { storyListenGain, postingHeartGain, emergencyHeartGain, MAX_GAIN_PER_EVENT } = await import('../src/game/affection');
+  const seen = new Set<number>();
+  for (let day = 1; day <= 60; day++) {
+    const g = storyListenGain('rowan', day);
+    if (g !== storyListenGain('rowan', day)) throw new Error('story gain not fixed');
+    if (g !== 1 && g !== 2) throw new Error(`story gain ${g}`);
+    seen.add(g);
+  }
+  if (seen.size !== 2) throw new Error('story gain never varies');
+  const posting = { id: 'p1', posterNpcId: 'lyra' as const, rewardHearts: 1 };
+  if (postingHeartGain(posting, 5) !== postingHeartGain(posting, 5)) throw new Error('posting gain not fixed');
+  if (postingHeartGain({ ...posting, rewardHearts: 0 }, 5) !== 0) throw new Error('posting without hearts');
+  const bottle = { uid: 'u1', potionId: 'ruby_vitality' as const, quality: 'common' as const };
+  const paid = emergencyHeartGain('bram', bottle, false, 3);
+  const free = emergencyHeartGain('bram', bottle, true, 3);
+  if (paid !== emergencyHeartGain('bram', bottle, false, 3)) throw new Error('emergency gain not fixed');
+  if (free !== Math.min(MAX_GAIN_PER_EVENT, paid + 1)) throw new Error('free gift bonus');
+  console.log('fixed reward self-check OK');
+}

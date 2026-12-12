@@ -49,6 +49,7 @@ import { formatDayRelativeTime } from '../game/timeSystem';
 import { PotionBottleSVG } from './PotionSVG';
 import { soundEngine } from '../game/audio';
 import { VILLAGE_GUILD_POSTINGS } from '../game/villageGuildBoard';
+import { postingHeartGain } from '../game/affection';
 
 interface GuildHouseModalProps {
   initialQuestId?: GuildQuestId;
@@ -75,7 +76,8 @@ interface GuildHouseModalProps {
     message: string;
   };
   onBoostContractGold: (questId: GuildQuestId, extraGold: number) => void;
-  onCompleteExpedition: (questId: GuildQuestId) => void;
+  /** Returns the affection points each party member just got, to show them exactly. */
+  onCompleteExpedition: (questId: GuildQuestId) => [NpcId, number][];
   onResetBountyQuest?: (questId: GuildQuestId) => void;
   onFulfillVillagePosting?: (postingId: string, potionUid: string) => void;
   onGoToShopDecorate: () => void;
@@ -152,6 +154,7 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
   } | null>(null);
   const [expeditionStepIdx, setExpeditionStepIdx] = useState<number>(-1);
   const [justAwardedQuestId, setJustAwardedQuestId] = useState<GuildQuestId | null>(null);
+  const [awardedHeartGains, setAwardedHeartGains] = useState<[NpcId, number][]>([]);
 
   const handleSelectQuest = (qId: GuildQuestId) => {
     setSelectedQuestId(qId);
@@ -239,6 +242,9 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
         : [def.adventurerNpcId];
   const acceptedNpcId = contractPartyIds[0] || def.adventurerNpcId;
   const acceptedNpc = NPCS[acceptedNpcId];
+  const heartGainText = awardedHeartGains.length
+    ? awardedHeartGains.map(([id, g]) => `+${g} ♥ ${NPCS[id].name}`).join(', ')
+    : `cùng ${formatPartyNames(contractPartyIds)}`;
   const receptionist = NPCS.thao_chi;
   const sayNpc = (raw: string) => formatNpcDialogue(raw, playerGender, acceptedNpcId);
   const sayReceptionist = (raw: string) => formatNpcDialogue(raw, playerGender, 'thao_chi');
@@ -507,8 +513,8 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                             <span>Cần: 1 × {reqPotionDef.name}</span>
                           </div>
                           <span className="font-bold text-[#b45309] tabular-nums">
-                            +{posting.rewardGold}G · +{posting.rewardReputation} Uy tín · +
-                            ~{posting.rewardHearts * 2}♥
+                            +{posting.rewardGold}G · +{posting.rewardReputation} Uy tín
+                            {posting.rewardHearts > 0 && ` · +${postingHeartGain(posting, day)}♥`}
                           </span>
                         </div>
 
@@ -611,8 +617,8 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                 </div>
                 <div className="rounded-xl border border-[#a7f3d0] bg-white/80 p-3 text-xs text-[#065f46]">
                   {def.kind === 'relic'
-                    ? `Đã cất vào kho đồ trang trí tiệm · +2 ♥ cùng ${formatPartyNames(contractPartyIds)} · +${def.rewardReputation} Danh tiếng!`
-                    : `Đã chuyển chiến lợi phẩm vào túi · +2 ♥ cùng ${formatPartyNames(contractPartyIds)} · +${def.rewardReputation} Danh tiếng!`}
+                    ? `Đã cất vào kho đồ trang trí tiệm · ${heartGainText} · +${def.rewardReputation} Danh tiếng!`
+                    : `Đã chuyển chiến lợi phẩm vào túi · ${heartGainText} · +${def.rewardReputation} Danh tiếng!`}
                 </div>
                 <div className="flex flex-wrap items-center justify-center gap-2.5">
                   {def.kind === 'relic' && (
@@ -1011,7 +1017,7 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                                 setExpeditionStepIdx((i) => i + 1);
                               } else {
                                 soundEngine.playBrewSuccess(true);
-                                onCompleteExpedition(selectedQuestId);
+                                setAwardedHeartGains(onCompleteExpedition(selectedQuestId));
                                 setJustAwardedQuestId(selectedQuestId);
                               }
                             }}
