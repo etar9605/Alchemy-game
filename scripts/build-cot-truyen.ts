@@ -1,4 +1,4 @@
-// Builds public/cot-truyen.html: every NPC's dialogue (and the MC's lines) as one editable page.
+// Builds ../cot-truyen.html (next to the game folder): every NPC's dialogue (and the MC's lines) as one editable page.
 // Reads the game data only. Run: npx tsx scripts/build-cot-truyen.ts
 import { writeFileSync } from 'node:fs';
 import { NPCS, NpcId, NpcStoryLine } from '../src/types/game';
@@ -401,8 +401,7 @@ document.getElementById('reset').addEventListener('click', () => {
 </html>
 `;
 
-// Served by the dev server from public/, and kept as a stand-alone copy next to the game folder.
-for (const out of ['../public/cot-truyen.html', '../../cot-truyen.html']) {
-  writeFileSync(new URL(out, import.meta.url), html, 'utf8');
-}
-console.log(`cot-truyen.html: ${sections.length} NPC, ${total} dòng`);
+// The page lives outside the game folder, opened by double-clicking (no server needed).
+const outFile = new URL('../../cot-truyen.html', import.meta.url);
+writeFileSync(outFile, html, 'utf8');
+console.log(`${decodeURIComponent(outFile.pathname).replace(/^\//, '')}: ${sections.length} NPC, ${total} dòng`);
