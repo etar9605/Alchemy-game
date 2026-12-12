@@ -100,16 +100,18 @@ interface ShopRoomDecoratorProps {
   onGoToCarpenterShop: () => void;
   onGoToVendorShop?: (npcId: NpcId) => void;
   onDoneEditing: () => void;
+  /** False in the side rooms: the cauldron stays in the main brewing room. */
+  showCauldron?: boolean;
 }
 
 const DECOR_MAP: Record<string, ShopDecorDef> = Object.fromEntries(
   SHOP_DECOR_CATALOG.map((d) => [d.id, d]),
 );
 
-const PLAYER_BASE_HEIGHT_PX = 522; // 2.25x the original 232px
+const PLAYER_BASE_HEIGHT_PX = 313; // shrunk with the decor (0.6x) so seats and beds still fit
 // Furniture is drawn 2x its catalog size so it matches the larger characters.
 
-const MIN_SCALE = 0.4;
+const MIN_SCALE = 0.2;
 const MAX_SCALE = 3.5;
 
 const CLOTHES_SURFACE_PRIORITY = [
@@ -448,11 +450,12 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
   onGoToCarpenterShop,
   onGoToVendorShop,
   onDoneEditing,
+  showCauldron = true,
 }) => {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const trayScrollRef = useRef<HTMLDivElement | null>(null);
   // Stage height, for drawing what stands lower on the floor in front of what stands behind it.
-  const [stageSize, setStageSize] = useState({ w: 1280, h: 720 });
+  const [stageSize, setStageSize] = useState({ w: 1680, h: 720 });
   const stageW = stageSize.w;
   const stageH = stageSize.h;
   useEffect(() => {
@@ -937,7 +940,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
         },
       ];
     }),
-    ...(cauldronPlacement.locked
+    ...(showCauldron && cauldronPlacement.locked
       ? [{ key: 'cauldron', label: 'Vạc Giả Kim', target: { kind: 'cauldron' as const } }]
       : []),
     ...(playerPlacement.locked
@@ -1500,13 +1503,17 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
       const f = flipFootprint(DECOR_FOOTPRINT[item.decorId], item.flipped) ?? [0.08, 0.08, 0.92, 0.92];
       return [{ key: item.uid, x: item.xPercent, y: item.yPercent, size, f }];
     }),
-    {
-      key: '__cauldron',
-      x: cauldronPlacement.xPercent,
-      y: cauldronPlacement.yPercent,
-      size: cauldronSizePx,
-      f: flipFootprint(CAULDRON_FOOTPRINT, cauldronPlacement.flipped)!,
-    },
+    ...(showCauldron
+      ? [
+          {
+            key: '__cauldron',
+            x: cauldronPlacement.xPercent,
+            y: cauldronPlacement.yPercent,
+            size: cauldronSizePx,
+            f: flipFootprint(CAULDRON_FOOTPRINT, cauldronPlacement.flipped)!,
+          },
+        ]
+      : []),
   ].map((p) => {
     // Opaque area in px from the stage's top-left corner.
     const boxL = (p.x / 100) * stageW - p.size / 2;
@@ -1619,16 +1626,24 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
         },
       ];
     }),
-    {
-      key: 'cauldron',
-      target: { kind: 'cauldron' as const },
-      label: 'Vạc Giả Kim',
-      locked: Boolean(cauldronPlacement.locked),
-      thumb: { kind: 'img' as const, src: '/assets/sprites/cauldron.webp' },
-      currentZ: cauldronPlacement.zOrder ?? pieceZ('__cauldron'),
-      domOrder: domSeq++,
-      rect: makeSquareRect(cauldronPlacement.xPercent, cauldronPlacement.yPercent, cauldronSizePx),
-    },
+    ...(showCauldron
+      ? [
+          {
+            key: 'cauldron',
+            target: { kind: 'cauldron' as const },
+            label: 'Vạc Giả Kim',
+            locked: Boolean(cauldronPlacement.locked),
+            thumb: { kind: 'img' as const, src: '/assets/sprites/cauldron.webp' },
+            currentZ: cauldronPlacement.zOrder ?? pieceZ('__cauldron'),
+            domOrder: domSeq++,
+            rect: makeSquareRect(
+              cauldronPlacement.xPercent,
+              cauldronPlacement.yPercent,
+              cauldronSizePx,
+            ),
+          },
+        ]
+      : []),
     ...(isEditing
       ? [
           {
@@ -2322,7 +2337,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
       })}
 
       {/* 3. Alchemy Cauldron — Fixed at saved position in Shop (draggable/scalable/rotatable in Edit mode) */}
-      {(() => {
+      {showCauldron && (() => {
         const isCauldronSelected = isEditing && selected?.kind === 'cauldron';
         const isCauldronDragging = isEditing && dragTarget?.target.kind === 'cauldron';
         const isCauldronResizing = isEditing && resizeTarget?.target.kind === 'cauldron';
@@ -2438,14 +2453,18 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
               },
             ];
           }),
-          {
-            uid: '__cauldron',
-            decorId: 'cauldron',
-            xPercent: cauldronPlacement.xPercent,
-            yPercent: cauldronPlacement.yPercent,
-            sizePx: cauldronSizePx,
-            footprint: flipFootprint(CAULDRON_FOOTPRINT, cauldronPlacement.flipped),
-          },
+          ...(showCauldron
+            ? [
+                {
+                  uid: '__cauldron',
+                  decorId: 'cauldron',
+                  xPercent: cauldronPlacement.xPercent,
+                  yPercent: cauldronPlacement.yPercent,
+                  sizePx: cauldronSizePx,
+                  footprint: flipFootprint(CAULDRON_FOOTPRINT, cauldronPlacement.flipped),
+                },
+              ]
+            : []),
         ];
 
         const floorSeats: FloorSeat[] = items.flatMap((item) => {

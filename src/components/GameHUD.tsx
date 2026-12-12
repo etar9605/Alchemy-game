@@ -36,6 +36,7 @@ import {
   NPCS,
   PotionItem,
   SceneId,
+  ShopRoomId,
   TimePhase,
 } from '../types/game';
 import { HerbIconSVG } from './PotionSVG';
@@ -61,6 +62,8 @@ interface GameHUDProps {
   isPanoramic: boolean;
   isDecoratingShop: boolean;
   hasGuildAlert?: boolean;
+  shopRoom?: ShopRoomId;
+  onSelectShopRoom?: (room: ShopRoomId) => void;
   onSelectScene: (scene: SceneId) => void;
   onTogglePanoramic: () => void;
   onToggleNpcDirectory: () => void;
@@ -107,6 +110,8 @@ export const GameHUD: React.FC<GameHUDProps> = ({
   isPanoramic,
   isDecoratingShop,
   hasGuildAlert = false,
+  shopRoom = 'shop',
+  onSelectShopRoom,
   onSelectScene,
   onTogglePanoramic,
   onToggleNpcDirectory,
@@ -196,12 +201,12 @@ export const GameHUD: React.FC<GameHUDProps> = ({
       <div className="w-full flex flex-wrap items-center gap-1.5">
         {/* Group 1: Time / Day / Open-Night Status */}
         <div
-          className={`shrink-0 inline-flex items-stretch h-8 rounded-lg border overflow-hidden shadow-xs ${
+          className={`shrink-0 inline-flex items-stretch h-8 rounded-[10px] overflow-hidden ${
             hasNightEmergency
-              ? 'border-[#ef4444] bg-[#fee2e2] text-[#991b1b]'
+              ? 'bg-[#fee2e2] text-[#991b1b]'
               : isShopOpenNow
-                ? 'border-[#c8b28c] bg-[#f4e8d2] text-[#2c221a]'
-                : 'border-[#b7a5cf] bg-[#e6dcf3] text-[#33214a]'
+                ? 'bg-[#f4e8d2] text-[#2c221a]'
+                : 'bg-[#e6dcf3] text-[#33214a]'
           }`}
         >
           <button
@@ -245,7 +250,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
         </div>
 
         {/* Group 2: Treasury (Gold | Reputation) */}
-        <div className="shrink-0 inline-flex items-stretch h-8 rounded-lg border border-[#d1b682] bg-[#f4e6c7] divide-x divide-[#d5bc8d] overflow-hidden shadow-xs">
+        <div className="shrink-0 inline-flex items-stretch h-8 gap-0.5">
           <span
             className="inline-flex items-center justify-center gap-1 px-[clamp(6px,0.65vw,10px)] text-[clamp(10.5px,0.88vw,12px)] font-semibold text-[#2c221a] tabular-nums whitespace-nowrap"
             title="Vàng hiện có"
@@ -263,15 +268,16 @@ export const GameHUD: React.FC<GameHUDProps> = ({
         </div>
 
         {/* Group 3: Maps / Locations (flush 1px dividers, darker shade for active location) */}
-        <div className="flex-auto min-w-0 inline-flex items-stretch h-8 rounded-lg border border-[#c2aa83] bg-[#efe1c8] divide-x divide-[#cbb48f] overflow-hidden shadow-xs">
+        <div className="flex-auto min-w-0 inline-flex items-stretch h-8 gap-0.5">
           <button
             type="button"
             onClick={() => {
               closePopovers();
-              onSelectScene('shop');
+              if (onSelectShopRoom) onSelectShopRoom('shop');
+              else onSelectScene('shop');
             }}
-            className={`flex-1 min-w-0 relative inline-flex items-center justify-center px-[clamp(6px,0.7vw,10px)] text-[clamp(10.5px,0.86vw,12px)] transition-colors cursor-pointer whitespace-nowrap ${
-              scene === 'shop'
+            className={`flex-1 min-w-0 rounded-[10px] relative inline-flex items-center justify-center px-[clamp(6px,0.7vw,10px)] text-[clamp(10.5px,0.86vw,12px)] transition-colors cursor-pointer whitespace-nowrap ${
+              scene === 'shop' && shopRoom === 'shop'
                 ? 'bg-[#c7aa7b] text-[#1f140b] font-bold hover:bg-[#be9f6d]'
                 : 'bg-transparent text-[#5a4532] font-semibold hover:bg-[#e3cfa9] hover:text-[#2c221a]'
             }`}
@@ -290,13 +296,40 @@ export const GameHUD: React.FC<GameHUDProps> = ({
             )}
           </button>
 
+          {/* Side rooms of the shop, shown while inside it (like the guild beside the village) */}
+          {scene === 'shop' &&
+            onSelectShopRoom &&
+            (
+              [
+                ['tea_room', 'Phòng Trà', 'Phòng Trà — Góc lò sưởi tiếp khách'],
+                ['bedroom', 'Phòng Ngủ', 'Phòng Ngủ — Nơi nghỉ ngơi của chủ tiệm'],
+              ] as const
+            ).map(([room, label, title]) => (
+              <button
+                key={room}
+                type="button"
+                onClick={() => {
+                  closePopovers();
+                  onSelectShopRoom(room);
+                }}
+                className={`flex-1 min-w-0 rounded-[10px] inline-flex items-center justify-center px-[clamp(6px,0.7vw,10px)] text-[clamp(10.5px,0.86vw,12px)] transition-colors cursor-pointer whitespace-nowrap ${
+                  shopRoom === room
+                    ? 'bg-[#c7aa7b] text-[#1f140b] font-bold hover:bg-[#be9f6d]'
+                    : 'bg-transparent text-[#5a4532] font-semibold hover:bg-[#e3cfa9] hover:text-[#2c221a]'
+                }`}
+                title={title}
+              >
+                <span className="truncate">{label}</span>
+              </button>
+            ))}
+
           <button
             type="button"
             onClick={() => {
               closePopovers();
               onSelectScene('plaza');
             }}
-            className={`flex-1 min-w-0 inline-flex items-center justify-center px-[clamp(6px,0.7vw,10px)] text-[clamp(10.5px,0.86vw,12px)] transition-colors cursor-pointer whitespace-nowrap ${
+            className={`flex-1 min-w-0 rounded-[10px] inline-flex items-center justify-center px-[clamp(6px,0.7vw,10px)] text-[clamp(10.5px,0.86vw,12px)] transition-colors cursor-pointer whitespace-nowrap ${
               scene === 'plaza'
                 ? 'bg-[#c7aa7b] text-[#1f140b] font-bold hover:bg-[#be9f6d]'
                 : 'bg-transparent text-[#5a4532] font-semibold hover:bg-[#e3cfa9] hover:text-[#2c221a]'
@@ -312,7 +345,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               closePopovers();
               onSelectScene('guild');
             }}
-            className={`flex-1 min-w-0 relative inline-flex items-center justify-center px-[clamp(6px,0.7vw,10px)] text-[clamp(10.5px,0.86vw,12px)] transition-colors cursor-pointer whitespace-nowrap ${
+            className={`flex-1 min-w-0 rounded-[10px] relative inline-flex items-center justify-center px-[clamp(6px,0.7vw,10px)] text-[clamp(10.5px,0.86vw,12px)] transition-colors cursor-pointer whitespace-nowrap ${
               scene === 'guild'
                 ? 'bg-[#c7aa7b] text-[#1f140b] font-bold hover:bg-[#be9f6d]'
                 : 'bg-transparent text-[#5a4532] font-semibold hover:bg-[#e3cfa9] hover:text-[#2c221a]'
@@ -335,7 +368,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               setMoreMenuOpen(false);
               setMapMenuOpen((o) => !o);
             }}
-            className={`flex-1 min-w-0 inline-flex items-center justify-center gap-1 px-[clamp(6px,0.7vw,10px)] text-[clamp(10.5px,0.86vw,12px)] transition-colors cursor-pointer whitespace-nowrap ${
+            className={`flex-1 min-w-0 rounded-[10px] inline-flex items-center justify-center gap-1 px-[clamp(6px,0.7vw,10px)] text-[clamp(10.5px,0.86vw,12px)] transition-colors cursor-pointer whitespace-nowrap ${
               isGathering || mapMenuOpen
                 ? 'bg-[#c7aa7b] text-[#1f140b] font-bold hover:bg-[#be9f6d]'
                 : 'bg-transparent text-[#5a4532] font-semibold hover:bg-[#e3cfa9] hover:text-[#2c221a]'
@@ -355,14 +388,14 @@ export const GameHUD: React.FC<GameHUDProps> = ({
         </div>
 
         {/* Group 4: Shop & Alchemy Tools */}
-        <div className="flex-auto min-w-0 inline-flex items-stretch h-8 rounded-lg border border-[#bfb0d1] bg-[#ebe3f2] divide-x divide-[#c9bbd8] overflow-hidden shadow-xs">
+        <div className="flex-auto min-w-0 inline-flex items-stretch h-8 gap-0.5">
           <button
             type="button"
             onClick={() => {
               closePopovers();
               onToggleNpcDirectory();
             }}
-            className={`flex-1 min-w-0 inline-flex items-center justify-center gap-1 px-[clamp(6px,0.65vw,10px)] text-[clamp(10.5px,0.86vw,12px)] transition-colors whitespace-nowrap cursor-pointer ${
+            className={`flex-1 min-w-0 rounded-[10px] inline-flex items-center justify-center gap-1 px-[clamp(6px,0.65vw,10px)] text-[clamp(10.5px,0.86vw,12px)] transition-colors whitespace-nowrap cursor-pointer ${
               isNpcDirectoryOpen
                 ? 'bg-[#c5b2db] text-[#241635] font-bold hover:bg-[#b9a2d3]'
                 : 'bg-transparent text-[#463459] font-semibold hover:bg-[#ddd1ea] hover:text-[#241635]'
@@ -380,7 +413,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               closePopovers();
               onOpenGrimoire('recipes');
             }}
-            className="flex-1 min-w-0 inline-flex items-center justify-center gap-1 px-[clamp(6px,0.65vw,10px)] text-[clamp(10.5px,0.86vw,12px)] font-semibold bg-transparent text-[#463459] hover:bg-[#ddd1ea] hover:text-[#241635] transition-colors whitespace-nowrap cursor-pointer"
+            className="flex-1 min-w-0 rounded-[10px] inline-flex items-center justify-center gap-1 px-[clamp(6px,0.65vw,10px)] text-[clamp(10.5px,0.86vw,12px)] font-semibold bg-transparent text-[#463459] hover:bg-[#ddd1ea] hover:text-[#241635] transition-colors whitespace-nowrap cursor-pointer"
             title="Dược Thư — Công thức, cẩm nang kiếm nguyên liệu & dự báo (G)"
           >
             <BookOpen className="w-3.5 h-3.5 shrink-0" />
@@ -394,7 +427,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               onOpenBrew();
             }}
             disabled={isDecoratingShop}
-            className="flex-1 min-w-0 inline-flex items-center justify-center gap-1 px-[clamp(6px,0.65vw,10px)] text-[clamp(10.5px,0.86vw,12px)] font-bold bg-[#dfd4ec] text-[#3a2554] hover:bg-[#c5b2db] hover:text-[#201133] disabled:opacity-45 transition-colors whitespace-nowrap cursor-pointer"
+            className="flex-1 min-w-0 rounded-[10px] inline-flex items-center justify-center gap-1 px-[clamp(6px,0.65vw,10px)] text-[clamp(10.5px,0.86vw,12px)] font-bold bg-[#dfd4ec] text-[#3a2554] hover:bg-[#c5b2db] hover:text-[#201133] disabled:opacity-45 transition-colors whitespace-nowrap cursor-pointer"
             title="Mở Vạc Pha Chế (B)"
           >
             <FlaskConical className="w-3.5 h-3.5 shrink-0" />
@@ -407,7 +440,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               closePopovers();
               onToggleDecorateShop();
             }}
-            className={`flex-1 min-w-0 inline-flex items-center justify-center gap-1 px-[clamp(6px,0.65vw,10px)] text-[clamp(10.5px,0.86vw,12px)] transition-colors whitespace-nowrap cursor-pointer ${
+            className={`flex-1 min-w-0 rounded-[10px] inline-flex items-center justify-center gap-1 px-[clamp(6px,0.65vw,10px)] text-[clamp(10.5px,0.86vw,12px)] transition-colors whitespace-nowrap cursor-pointer ${
               isDecoratingShop
                 ? 'bg-[#b69cd2] text-[#1f1130] font-bold hover:bg-[#aa8cc9]'
                 : 'bg-transparent text-[#463459] font-semibold hover:bg-[#ddd1ea] hover:text-[#241635]'
@@ -425,7 +458,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               setMoreMenuOpen(false);
               setSatchelOpen((o) => !o);
             }}
-            className={`flex-1 min-w-0 inline-flex items-center justify-center gap-1 px-[clamp(6px,0.65vw,10px)] text-[clamp(10.5px,0.86vw,12px)] transition-colors whitespace-nowrap cursor-pointer ${
+            className={`flex-1 min-w-0 rounded-[10px] inline-flex items-center justify-center gap-1 px-[clamp(6px,0.65vw,10px)] text-[clamp(10.5px,0.86vw,12px)] transition-colors whitespace-nowrap cursor-pointer ${
               satchelOpen
                 ? 'bg-[#c5b2db] text-[#241635] font-bold hover:bg-[#b9a2d3]'
                 : 'bg-transparent text-[#463459] font-semibold hover:bg-[#ddd1ea] hover:text-[#241635]'
@@ -439,11 +472,11 @@ export const GameHUD: React.FC<GameHUDProps> = ({
         </div>
 
         {/* Group 5: Audio & More Utilities */}
-        <div className="shrink-0 inline-flex items-stretch h-8 rounded-lg border border-[#c6b292] bg-[#ede2ce] divide-x divide-[#cbb99a] overflow-hidden shadow-xs">
+        <div className="shrink-0 inline-flex items-stretch h-8 gap-0.5">
           <button
             type="button"
             onClick={onToggleMusic}
-            className={`w-8 inline-flex items-center justify-center transition-colors cursor-pointer ${
+            className={`w-8 inline-flex rounded-[10px] items-center justify-center transition-colors cursor-pointer ${
               musicOn && !muted
                 ? 'bg-[#ccb58f] text-[#261a0e] hover:bg-[#c2a87e]'
                 : 'bg-transparent text-[#6b5744] hover:bg-[#e1d1b5]'
@@ -461,7 +494,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               setSatchelOpen(false);
               setMoreMenuOpen((o) => !o);
             }}
-            className={`w-8 inline-flex items-center justify-center transition-colors cursor-pointer ${
+            className={`w-8 inline-flex rounded-[10px] items-center justify-center transition-colors cursor-pointer ${
               moreMenuOpen
                 ? 'bg-[#ccb58f] text-[#261a0e] hover:bg-[#c2a87e]'
                 : 'bg-transparent text-[#5c4938] hover:bg-[#e1d1b5]'

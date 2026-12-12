@@ -1,9 +1,11 @@
 import React from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { SceneId, TimePhase, UpgradeId } from '../types/game';
+import { SceneId, ShopRoomId, TimePhase, UpgradeId } from '../types/game';
+
+type BackdropId = SceneId | ShopRoomId;
 
 interface SceneBackdrop2DProps {
-  scene: SceneId;
+  scene: BackdropId;
   timePhase: TimePhase;
   upgrades: UpgradeId[];
 }
@@ -18,6 +20,8 @@ const SKY_GRADIENTS: Record<TimePhase, string> = {
 type LightingKey = 'day' | 'dusk' | 'night';
 type PaintedSceneId =
   | 'shop'
+  | 'tea_room'
+  | 'bedroom'
   | 'forest'
   | 'brook'
   | 'plaza'
@@ -38,6 +42,16 @@ const SCENE_BACKGROUNDS: Record<PaintedSceneId, Record<LightingKey, string>> = {
     day: '/assets/backgrounds/shop_day.webp',
     dusk: '/assets/backgrounds/shop_dusk.webp',
     night: '/assets/backgrounds/shop_night.webp',
+  },
+  tea_room: {
+    day: '/assets/backgrounds/tea_room_day.webp',
+    dusk: '/assets/backgrounds/tea_room_dusk.webp',
+    night: '/assets/backgrounds/tea_room_night.webp',
+  },
+  bedroom: {
+    day: '/assets/backgrounds/bedroom_day.webp',
+    dusk: '/assets/backgrounds/bedroom_dusk.webp',
+    night: '/assets/backgrounds/bedroom_night.webp',
   },
   forest: {
     day: '/assets/backgrounds/forest_day.webp',
@@ -98,6 +112,8 @@ const SCENE_BACKGROUNDS: Record<PaintedSceneId, Record<LightingKey, string>> = {
 
 const SCENE_ALT_NAMES: Record<PaintedSceneId, string> = {
   shop: 'Tiệm Thuốc Rừng Sương',
+  tea_room: 'Phòng Trà',
+  bedroom: 'Phòng Ngủ',
   forest: 'Rừng Sương Mù',
   brook: 'Cầu Gỗ Suối Ngọc',
   plaza: 'Quảng Trường Làng Sương',
@@ -149,9 +165,11 @@ const SCENIC_THEMES: Record<ScenicPlaceholderId, ScenicTheme> = {
   },
 };
 
-function isPaintedScene(scene: SceneId): scene is PaintedSceneId {
+const INDOOR_ROOMS = new Set<BackdropId>(['shop', 'tea_room', 'bedroom']);
+
+function isPaintedScene(scene: BackdropId): scene is PaintedSceneId {
   return (
-    scene === 'shop' ||
+    INDOOR_ROOMS.has(scene) ||
     scene === 'forest' ||
     scene === 'brook' ||
     scene === 'plaza' ||
@@ -332,7 +350,7 @@ export const SceneBackdrop2D: React.FC<SceneBackdrop2DProps> = ({
       </AnimatePresence>
 
       {/* Smoothly drifting ambient particles (fireflies, petals, frost motes, sparkles) for outdoor/cavern scenes */}
-      {scene !== 'shop' && (
+      {!INDOOR_ROOMS.has(scene) && (
         <div className="absolute inset-0">
           {AMBIENT_PARTICLES.map((f, i) => (
             <span

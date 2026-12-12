@@ -39,6 +39,7 @@ import {
   PotionItem,
   SHOP_DECOR_CATALOG,
   SceneId,
+  ShopRoomId,
   ShopEntityPlacement,
   TimePhase,
   UpgradeId,
@@ -240,6 +241,8 @@ interface VisualNovelStageProps {
   placedPotions: PlacedShopPotion[];
   shopDecor: PlacedShopItem[];
   ownedDecor: Record<string, number>;
+  /** Which room of the shop is shown while scene is 'shop'. */
+  shopRoom?: ShopRoomId;
   playerPlacement: ShopEntityPlacement;
   cauldronPlacement: ShopEntityPlacement;
   forageSpots: ForageSpot[];
@@ -304,6 +307,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
   placedPotions,
   shopDecor,
   ownedDecor,
+  shopRoom = 'shop',
   playerPlacement,
   cauldronPlacement,
   forageSpots,
@@ -376,7 +380,23 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
     dialogueObserverRef.current = ro;
   }, []);
   const standAboveDialogue = { bottom: `calc(${dialogueH}px + 1.5rem)` };
-  const VIRTUAL_SHOP_W = 1280;
+  const VIRTUAL_SHOP_W = 1680;
+  // Every room's pieces live in one list, tagged by room; each room edits only its own.
+  const isMainShopRoom = shopRoom === 'shop';
+  const inThisRoom = (it: PlacedShopItem) => (it.room ?? 'shop') === shopRoom;
+  const roomDecor = shopDecor.filter(inThisRoom);
+  const roomOwnedDecor = { ...ownedDecor };
+  for (const it of shopDecor) {
+    if (!inThisRoom(it)) roomOwnedDecor[it.decorId] = Math.max(0, (roomOwnedDecor[it.decorId] || 0) - 1);
+  }
+  const handleChangeRoomDecor = (next: PlacedShopItem[]) =>
+    onChangeShopDecor([
+      ...shopDecor.filter((it) => !inThisRoom(it)),
+      ...next.map((it) => {
+        const { room: _room, ...rest } = it;
+        return isMainShopRoom ? rest : { ...rest, room: shopRoom as Exclude<ShopRoomId, 'shop'> };
+      }),
+    ]);
   const VIRTUAL_SHOP_H = 720;
   const [stageSize, setStageSize] = useState({ w: 0, h: 0 });
   const stageObserverRef = useRef<ResizeObserver | null>(null);
@@ -878,7 +898,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
 
   return (
     <div ref={stageRef} className="relative isolate w-full h-full overflow-hidden">
-      {/* Shop uses a locked 16:9 (1280x720) world stage so walls, floor & furniture stay aligned on resize */}
+      {/* Shop uses a locked 21:9 (1680x720) world stage so walls, floor & furniture stay aligned on resize */}
       {scene === 'shop' ? (
         <>
           {isShopNarrowPan ? (
@@ -896,12 +916,12 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                   }}
                   className="relative"
                 >
-                  <SceneBackdrop2D scene="shop" timePhase={timePhase} upgrades={upgrades} />
+                  <SceneBackdrop2D scene={shopRoom} timePhase={timePhase} upgrades={upgrades} />
                   <ShopRoomDecorator
-                    items={shopDecor}
-                    ownedDecor={ownedDecor}
-                    potions={potions}
-                    placedPotions={placedPotions}
+                    items={roomDecor}
+                    ownedDecor={roomOwnedDecor}
+                    potions={isMainShopRoom ? potions : []}
+                    placedPotions={isMainShopRoom ? placedPotions : []}
                     playerGender={playerGender}
                     playerPlacement={playerPlacement}
                     cauldronPlacement={cauldronPlacement}
@@ -912,8 +932,9 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                     playerRestState={isEmergencyActiveInShop ? 'sleepy_undressed' : playerRestState}
                     stageScale={shopRoomScale}
                     hudHostEl={shopHudHostEl}
-                    onChangeItems={onChangeShopDecor}
-                    onChangePlacedPotions={onChangePlacedPotions}
+                    onChangeItems={handleChangeRoomDecor}
+                    onChangePlacedPotions={isMainShopRoom ? onChangePlacedPotions : () => {}}
+                    showCauldron={isMainShopRoom}
                     onChangePlayerPlacement={onChangePlayerPlacement}
                     onChangeCauldronPlacement={onChangeCauldronPlacement}
                     onOpenBrew={onOpenBrew}
@@ -946,12 +967,12 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                   }}
                   className="relative"
                 >
-                  <SceneBackdrop2D scene="shop" timePhase={timePhase} upgrades={upgrades} />
+                  <SceneBackdrop2D scene={shopRoom} timePhase={timePhase} upgrades={upgrades} />
                   <ShopRoomDecorator
-                    items={shopDecor}
-                    ownedDecor={ownedDecor}
-                    potions={potions}
-                    placedPotions={placedPotions}
+                    items={roomDecor}
+                    ownedDecor={roomOwnedDecor}
+                    potions={isMainShopRoom ? potions : []}
+                    placedPotions={isMainShopRoom ? placedPotions : []}
                     playerGender={playerGender}
                     playerPlacement={playerPlacement}
                     cauldronPlacement={cauldronPlacement}
@@ -962,8 +983,9 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                     playerRestState={isEmergencyActiveInShop ? 'sleepy_undressed' : playerRestState}
                     stageScale={shopRoomScale}
                     hudHostEl={shopHudHostEl}
-                    onChangeItems={onChangeShopDecor}
-                    onChangePlacedPotions={onChangePlacedPotions}
+                    onChangeItems={handleChangeRoomDecor}
+                    onChangePlacedPotions={isMainShopRoom ? onChangePlacedPotions : () => {}}
+                    showCauldron={isMainShopRoom}
                     onChangePlayerPlacement={onChangePlayerPlacement}
                     onChangeCauldronPlacement={onChangeCauldronPlacement}
                     onOpenBrew={onOpenBrew}

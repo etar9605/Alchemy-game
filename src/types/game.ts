@@ -12,6 +12,8 @@ export type GatheringSceneId =
   | 'harbor';
 
 export type SceneId = 'shop' | 'plaza' | 'guild' | GatheringSceneId;
+/** Rooms inside the shop scene: the main brewing room and its two side rooms. */
+export type ShopRoomId = 'shop' | 'tea_room' | 'bedroom';
 
 export interface GatheringSceneMeta {
   id: GatheringSceneId;
@@ -926,6 +928,8 @@ export interface PlacedShopItem {
   locked?: boolean;
   coatRackCloak?: CoatRackAccessoryPlacement;
   coatRackHat?: CoatRackAccessoryPlacement;
+  /** Side room the piece stands in; absent = the main shop room. */
+  room?: Exclude<ShopRoomId, 'shop'>;
 }
 
 export interface ShopEntityPlacement {
@@ -989,6 +993,8 @@ export interface SaveData {
   ownedDecor: Record<string, number>;
   playerPlacement: ShopEntityPlacement;
   cauldronPlacement: ShopEntityPlacement;
+  /** 2 = shop positions are % of the wide 1680x720 room; older saves used 1280x720. */
+  shopLayoutVersion?: number;
   emptyVials: number;
   emptyVialsByType?: Record<VialShapeId, number>;
   labelPaper: number;
@@ -8887,29 +8893,33 @@ export const SHOP_DECOR_CATALOG: ShopDecorDef[] = [
   { id: 'levitation_sphere', name: 'Hỗn Thiên Nghi Trọng Lực', img: '/assets/sprites/decor_levitation_sphere.webp', category: 'decor', defaultSizePx: 112, price: 0, relicOnly: true, isMagical: true },
 ];
 
+export const SHOP_LAYOUT_VERSION = 2;
+/** The shop room grew from 1280 to 1680px wide, with the old room in the middle (200px added each side). */
+export const wideShopX = (x: number) => Math.round(((x * 1280 + 20000) / 1680) * 10) / 10;
+
 export const DEFAULT_PLAYER_PLACEMENT: ShopEntityPlacement = {
-  xPercent: 18,
+  xPercent: wideShopX(18),
   yPercent: 64,
   scale: 1.0,
   flipped: false,
 };
 
 export const DEFAULT_CAULDRON_PLACEMENT: ShopEntityPlacement = {
-  xPercent: 32,
+  xPercent: wideShopX(32),
   yPercent: 72,
   scale: 1.0,
   flipped: false,
 };
 
 export const DEFAULT_SHOP_DECOR: PlacedShopItem[] = [
-  { uid: 'd_bookcase_1', decorId: 'tall_bookcase', xPercent: 14, yPercent: 42, scale: 1.05 },
-  { uid: 'd_plank_1', decorId: 'wall_plank', xPercent: 52, yPercent: 26, scale: 1.05 },
-  { uid: 'd_counter_1', decorId: 'wood_table', xPercent: 54, yPercent: 68, scale: 1.25 },
-  { uid: 'd_bundle_1', decorId: 'hanging_herbs', xPercent: 74, yPercent: 22, scale: 1.0 },
-  { uid: 'd_candle_1', decorId: 'candle', xPercent: 57, yPercent: 58, scale: 0.95 },
-  { uid: 'd_mortar_1', decorId: 'mortar', xPercent: 46, yPercent: 60, scale: 0.95 },
-  { uid: 'd_stool_1', decorId: 'wood_stool', xPercent: 67, yPercent: 72, scale: 0.95 },
-  { uid: 'd_bed_1', decorId: 'wood_bed', xPercent: 84, yPercent: 72, scale: 1.15 },
+  { uid: 'd_bookcase_1', decorId: 'tall_bookcase', xPercent: wideShopX(14), yPercent: 42, scale: 1.05 },
+  { uid: 'd_plank_1', decorId: 'wall_plank', xPercent: wideShopX(52), yPercent: 26, scale: 1.05 },
+  { uid: 'd_counter_1', decorId: 'wood_table', xPercent: wideShopX(54), yPercent: 68, scale: 1.25 },
+  { uid: 'd_bundle_1', decorId: 'hanging_herbs', xPercent: wideShopX(74), yPercent: 22, scale: 1.0 },
+  { uid: 'd_candle_1', decorId: 'candle', xPercent: wideShopX(57), yPercent: 58, scale: 0.95 },
+  { uid: 'd_mortar_1', decorId: 'mortar', xPercent: wideShopX(46), yPercent: 60, scale: 0.95 },
+  { uid: 'd_stool_1', decorId: 'wood_stool', xPercent: wideShopX(67), yPercent: 72, scale: 0.95 },
+  { uid: 'd_bed_1', decorId: 'wood_bed', xPercent: wideShopX(84), yPercent: 72, scale: 1.15 },
 ];
 
 export function buildOwnedDecorFromPlaced(items: PlacedShopItem[]): Record<string, number> {
@@ -8921,6 +8931,7 @@ export function buildOwnedDecorFromPlaced(items: PlacedShopItem[]): Record<strin
 }
 
 export const INITIAL_SAVE: SaveData = {
+  shopLayoutVersion: SHOP_LAYOUT_VERSION,
   gender: 'female',
   day: 1,
   gold: 75,

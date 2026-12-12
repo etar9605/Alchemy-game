@@ -19,6 +19,8 @@ import {
   HERBS,
   HerbId,
   INITIAL_SAVE,
+  SHOP_LAYOUT_VERSION,
+  wideShopX,
   NPCS,
   NpcGatheringCommission,
   NpcId,
@@ -34,6 +36,7 @@ import {
   STARTER_DECOR_IDS,
   SaveData,
   SceneId,
+  ShopRoomId,
   ShopEntityPlacement,
   TimePhase,
   UPGRADES,
@@ -148,7 +151,7 @@ function sanitizeEntityPlacement(
     yPercent: Math.max(-60, Math.min(160, raw.yPercent)),
     scale:
       typeof raw.scale === 'number' && Number.isFinite(raw.scale)
-        ? Math.max(0.4, Math.min(3.5, raw.scale))
+        ? Math.max(0.2, Math.min(3.5, raw.scale))
         : fallback.scale,
     flipped: typeof raw.flipped === 'boolean' ? raw.flipped : fallback.flipped,
     ...(typeof rotation === 'number' && rotation !== 0 ? { rotation } : {}),
@@ -198,11 +201,17 @@ function parseSave(raw: string | null): SaveData | null {
     const parsed = JSON.parse(raw) as Partial<SaveData>;
     if (!parsed || typeof parsed.gold !== 'number') return null;
 
+    // Saves from the narrow 1280px room keep their layout: shift positions into the middle of the wide room.
+    const isNarrowLayout = parsed.shopLayoutVersion !== SHOP_LAYOUT_VERSION;
+    const widenX = <T extends { xPercent?: number }>(p: T): T =>
+      isNarrowLayout && typeof p.xPercent === 'number' ? { ...p, xPercent: wideShopX(p.xPercent) } : p;
+
     const cleanedDecor =
       Array.isArray(parsed.shopDecor) && parsed.shopDecor.length > 0
         ? parsed.shopDecor
             .filter((item) => !REMOVED_DECOR_IDS.has(item.decorId))
             .map(migrateCounter)
+            .map(widenX)
         : DEFAULT_SHOP_DECOR;
     let finalDecor = cleanedDecor.length > 0 ? cleanedDecor : DEFAULT_SHOP_DECOR;
 
@@ -241,7 +250,7 @@ function parseSave(raw: string | null): SaveData | null {
     if (!hadAnyBedOwned && !finalDecor.some((d) => isBedDecorId(d.decorId))) {
       finalDecor = [
         ...finalDecor,
-        { uid: 'd_bed_1', decorId: 'wood_bed', xPercent: 84, yPercent: 72, scale: 1.05 },
+        { uid: 'd_bed_1', decorId: 'wood_bed', xPercent: wideShopX(84), yPercent: 72, scale: 1.05 },
       ];
     }
 
@@ -263,7 +272,7 @@ function parseSave(raw: string | null): SaveData | null {
     const validPotionUids = new Set(normalizedPotions.map((p) => p.uid));
 
     const cleanedPlacedPotions: PlacedShopPotion[] = Array.isArray(parsed.placedPotions)
-      ? parsed.placedPotions.filter((pp) => validPotionUids.has(pp.potionUid))
+      ? parsed.placedPotions.filter((pp) => validPotionUids.has(pp.potionUid)).map(widenX)
       : [];
 
     return {
@@ -296,11 +305,15 @@ function parseSave(raw: string | null): SaveData | null {
       npcStoryDay: { ...(parsed.npcStoryDay || {}) },
       shopDecor: finalDecor,
       ownedDecor: mergedOwnedDecor,
-      playerPlacement: sanitizeEntityPlacement(parsed.playerPlacement, DEFAULT_PLAYER_PLACEMENT),
+      playerPlacement: sanitizeEntityPlacement(
+        parsed.playerPlacement && widenX(parsed.playerPlacement),
+        DEFAULT_PLAYER_PLACEMENT,
+      ),
       cauldronPlacement: sanitizeEntityPlacement(
-        parsed.cauldronPlacement,
+        parsed.cauldronPlacement && widenX(parsed.cauldronPlacement),
         DEFAULT_CAULDRON_PLACEMENT,
       ),
+      shopLayoutVersion: SHOP_LAYOUT_VERSION,
       notebookChecks:
         parsed.notebookChecks && typeof parsed.notebookChecks === 'object'
           ? Object.fromEntries(
@@ -448,6 +461,7 @@ export default function App() {
   const [departedNpcs, setDepartedNpcs] = useState<NpcId[]>([]);
   const [departedOutdoorNpcs, setDepartedOutdoorNpcs] = useState<NpcId[]>([]);
   const [isDecoratingShop, setIsDecoratingShop] = useState<boolean>(false);
+  const [shopRoom, setShopRoom] = useState<ShopRoomId>('shop');
   const [isPanoramic, setIsPanoramic] = useState<boolean>(false);
   // The notebook opens beside the cauldron every time the brewing window opens.
   const [brewNotebookOpen, setBrewNotebookOpen] = useState<boolean>(true);
@@ -1140,7 +1154,11 @@ export default function App() {
       // Automatically place newly brewed bottle onto an open spot in the shop if room allows
       let nextPlacedPotions = prev.placedPotions;
       // Stand the new bottle on a free table or wooden shelf; with none free it stays in the bag.
-      const spot = findPotionShelfSpot(prev.shopDecor, prev.placedPotions, prev.cauldronPlacement);
+      const spot = findPotionShelfSpot(
+        prev.shopDecor.filter((d) => !d.room),
+        prev.placedPotions,
+        prev.cauldronPlacement,
+      );
       if (spot) {
         nextPlacedPotions = [...prev.placedPotions, { potionUid: result.uid, ...spot }];
       }
@@ -2195,6 +2213,7 @@ export default function App() {
         }
       }
       setScene(nextScene);
+      setShopRoom('shop');
       if (nextScene !== 'shop' && nextScene !== 'plaza' && nextScene !== 'guild') {
         maybeTriggerOutdoorEncounter(nextScene as GatheringSceneId, false);
       }
@@ -2209,6 +2228,16 @@ export default function App() {
       maybeTriggerOutdoorEncounter,
       rarePresentNpcs,
     ],
+  );
+
+  // Side rooms of the shop are part of the shop scene: entering one from outside goes to the shop first.
+  const selectShopRoom = useCallback(
+    (room: ShopRoomId) => {
+      if (scene !== 'shop') navigateScene('shop');
+      else soundEngine.playTalk();
+      setShopRoom(room);
+    },
+    [scene, navigateScene],
   );
 
   const handleToggleDecorateShop = useCallback(() => {
@@ -2238,6 +2267,7 @@ export default function App() {
       placedPotions={save.placedPotions}
       shopDecor={save.shopDecor}
       ownedDecor={save.ownedDecor}
+      shopRoom={shopRoom}
       playerPlacement={save.playerPlacement}
       cauldronPlacement={save.cauldronPlacement}
       forageSpots={forageSpots}
@@ -2354,6 +2384,8 @@ export default function App() {
           musicOn={musicOn}
           isPanoramic={isPanoramic}
           isDecoratingShop={isDecoratingShop}
+          shopRoom={shopRoom}
+          onSelectShopRoom={selectShopRoom}
           hasGuildAlert={hasGuildAlert}
           onSelectScene={navigateScene}
           onTogglePanoramic={() => setIsPanoramic((p) => !p)}

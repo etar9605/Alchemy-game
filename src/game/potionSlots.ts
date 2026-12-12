@@ -7,10 +7,10 @@ import {
 } from '../types/game';
 import { CAULDRON_FOOTPRINT, DECOR_FOOTPRINT } from './floorFootprints';
 
-/** Decor art is drawn at this multiple of its catalogue size. */
-export const DECOR_SIZE_MULT = 2;
+/** Decor art is drawn at this multiple of its catalogue size (100% in arrange mode). */
+export const DECOR_SIZE_MULT = 1.2;
 export const CAULDRON_BASE_SIZE_PX = 122 * DECOR_SIZE_MULT;
-export const POTION_BASE_SIZE_PX = 52;
+export const POTION_BASE_SIZE_PX = 31;
 
 /** Where the base of a potion box sits inside its square box (the art fills the box height). */
 const POTION_BASE_FRAC = 0.96;
@@ -80,7 +80,7 @@ function stageSizeNow(): { w: number; h: number } {
     }
   }
   if (typeof window !== 'undefined') return { w: window.innerWidth, h: window.innerHeight };
-  return { w: 1280, h: 720 };
+  return { w: 1680, h: 720 };
 }
 
 /**
