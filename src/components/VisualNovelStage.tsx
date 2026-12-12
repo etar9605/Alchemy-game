@@ -248,6 +248,7 @@ interface VisualNovelStageProps {
   onChangeCauldronPlacement: (next: ShopEntityPlacement) => void;
   onQuickSellPotion: (potionUid: string) => void;
   onGoToCarpenterShop: () => void;
+  onGoToVendorShop?: (npcId: NpcId) => void;
   onSelectScene: (scene: SceneId) => void;
   onSelectNpc: (npcId: NpcId) => void;
   onInviteNextCustomer: () => void;
@@ -308,6 +309,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
   onChangeCauldronPlacement,
   onQuickSellPotion,
   onGoToCarpenterShop,
+  onGoToVendorShop,
   onSelectScene,
   onSelectNpc,
   onInviteNextCustomer,
@@ -828,6 +830,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
           onOpenBrew={onOpenBrew}
           onQuickSellPotion={onQuickSellPotion}
           onGoToCarpenterShop={onGoToCarpenterShop}
+          onGoToVendorShop={onGoToVendorShop}
           onDoneEditing={() => onToggleDecorateShop(false)}
         />
       )}
@@ -1423,28 +1426,64 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                 <div className="flex items-start gap-2.5 text-xs sm:text-sm text-[#4a3b5c] flex-1 min-w-[220px]">
                   <Moon className="w-4 h-4 text-[#5d4677] shrink-0 mt-0.5" />
                   <div>
-                    {playerRestState === 'sleeping' ? (
-                      <>
-                        <span className="font-bold text-[#2c221a]">
-                          Đang ngủ say trên giường gỗ ({clockText} · {bedtimeText} – 07:00).
-                        </span>{' '}
-                        Mũ phù thủy và áo choàng đã gấp gọn đặt trên bàn ghế — tiệm sẽ mở cửa đón khách lại lúc 07:00, trừ phi có việc khẩn cấp gọi dậy ban đêm.
-                      </>
-                    ) : playerRestState === 'sleepy_undressed' ? (
-                      <>
-                        <span className="font-bold text-[#2c221a]">
-                          Chuẩn bị đi ngủ ({clockText} · giờ ngủ đêm nay {bedtimeText}).
-                        </span>{' '}
-                        Chủ tiệm đã cởi mũ, gấp gọn áo choàng đặt lên bàn ghế và sắp lên giường nghỉ ngơi.
-                      </>
-                    ) : playerRestState === 'sleepy_cloak' ? (
-                      <>
-                        <span className="font-bold text-[#2c221a]">
-                          Đã khuya rồi ({clockText} · sau 22:00).
-                        </span>{' '}
-                        Chủ tiệm bắt đầu buồn ngủ, lát nữa sẽ cởi áo choàng gấp gọn rồi lên giường ngủ lúc {bedtimeText}.
-                      </>
-                    ) : (
+                    {(() => {
+                      const hasBed = shopDecor.some((it) =>
+                        it.decorId === 'wood_bed' ||
+                        it.decorId === 'wood_bed_front' ||
+                        it.decorId === 'wood_bed_angled',
+                      );
+                      const hasRack = shopDecor.some((it) => it.decorId === 'coat_rack');
+                      const clothesSpotText = hasRack
+                        ? 'đã treo gọn trên giá treo áo'
+                        : 'đã gấp gọn đặt trên bàn ghế';
+                      if (playerRestState === 'sleeping') {
+                        return hasBed ? (
+                          <>
+                            <span className="font-bold text-[#2c221a]">
+                              Đang ngủ say trên giường gỗ ({clockText} · {bedtimeText} – 07:00).
+                            </span>{' '}
+                            Mũ phù thủy và áo choàng {clothesSpotText} — tiệm sẽ mở cửa đón khách lại lúc 07:00, trừ phi có việc khẩn cấp gọi dậy ban đêm.
+                          </>
+                        ) : (
+                          <>
+                            <span className="font-bold text-[#2c221a]">
+                              Đang ngủ tạm trên ghế ({clockText} · {bedtimeText} – 07:00).
+                            </span>{' '}
+                            Chưa đặt giường trong tiệm nên chủ tiệm vẫn mặc nguyên áo choàng và đội mũ ngủ tạm — tiệm mở cửa lại lúc 07:00.
+                          </>
+                        );
+                      }
+                      if (playerRestState === 'sleepy_undressed') {
+                        return hasBed ? (
+                          <>
+                            <span className="font-bold text-[#2c221a]">
+                              Chuẩn bị đi ngủ ({clockText} · giờ ngủ đêm nay {bedtimeText}).
+                            </span>{' '}
+                            Chủ tiệm đã cởi mũ, áo choàng {clothesSpotText} và sắp lên giường nghỉ ngơi.
+                          </>
+                        ) : (
+                          <>
+                            <span className="font-bold text-[#2c221a]">
+                              Đã khuya rồi ({clockText} · giờ nghỉ đêm nay {bedtimeText}).
+                            </span>{' '}
+                            Chưa đặt giường trong tiệm nên chủ tiệm vẫn giữ nguyên mũ và áo choàng, lát nữa sẽ ngả lưng trên ghế.
+                          </>
+                        );
+                      }
+                      if (playerRestState === 'sleepy_cloak') {
+                        return (
+                          <>
+                            <span className="font-bold text-[#2c221a]">
+                              Đã khuya rồi ({clockText} · sau 22:00).
+                            </span>{' '}
+                            {hasBed
+                              ? `Chủ tiệm bắt đầu buồn ngủ, lát nữa sẽ cởi áo choàng và lên giường ngủ lúc ${bedtimeText}.`
+                              : `Chủ tiệm bắt đầu buồn ngủ, lát nữa sẽ nghỉ tạm trên ghế lúc ${bedtimeText}.`}
+                          </>
+                        );
+                      }
+                      return null;
+                    })() || (
                       <>
                         <span className="font-bold text-[#2c221a]">
                           Giờ nghỉ đêm ({clockText} · 19:00 – 07:00).

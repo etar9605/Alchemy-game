@@ -24,6 +24,8 @@ import {
   BED_DECOR_IDS,
   DEFAULT_CAULDRON_PLACEMENT,
   DEFAULT_PLAYER_PLACEMENT,
+  NPCS,
+  NpcId,
   POTION_QUALITY_META,
   PlacedShopItem,
   PlacedShopPotion,
@@ -32,6 +34,7 @@ import {
   SHOP_DECOR_CATALOG,
   ShopDecorDef,
   ShopEntityPlacement,
+  getDecorVendorNpcId,
   getPotionDisplay,
   isBedDecorId,
   normalizePotionQuality,
@@ -80,6 +83,7 @@ interface ShopRoomDecoratorProps {
   onOpenBrew: () => void;
   onQuickSellPotion: (potionUid: string) => void;
   onGoToCarpenterShop: () => void;
+  onGoToVendorShop?: (npcId: NpcId) => void;
   onDoneEditing: () => void;
 }
 
@@ -262,6 +266,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
   onOpenBrew,
   onQuickSellPotion,
   onGoToCarpenterShop,
+  onGoToVendorShop,
   onDoneEditing,
 }) => {
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -863,16 +868,23 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
     return a.price - b.price;
   });
   const firstBedUid = items.find((it) => isBedDecorId(it.decorId))?.uid ?? null;
-  const clothesSurfaceItem = (() => {
-    for (const decorId of CLOTHES_SURFACE_PRIORITY) {
-      const found = items.find((it) => it.decorId === decorId);
-      if (found) return found;
-    }
-    return null;
-  })();
-  const clothesSurfaceUid = clothesSurfaceItem?.uid ?? firstBedUid;
+  const hasPlacedBed = Boolean(firstBedUid);
+  const coatRackUid = items.find((it) => it.decorId === 'coat_rack')?.uid ?? null;
+  const clothesSurfaceItem = coatRackUid
+    ? null
+    : (() => {
+        for (const decorId of CLOTHES_SURFACE_PRIORITY) {
+          const found = items.find((it) => it.decorId === decorId);
+          if (found) return found;
+        }
+        return null;
+      })();
+  const clothesSurfaceUid = coatRackUid ? null : (clothesSurfaceItem?.uid ?? firstBedUid);
+  // Only undress hat & cloak when the player actually has a bed placed in the shop.
   const showFoldedNightClothes =
-    !isEditing && (playerRestState === 'sleepy_undressed' || playerRestState === 'sleeping');
+    !isEditing &&
+    hasPlacedBed &&
+    (playerRestState === 'sleepy_undressed' || playerRestState === 'sleeping');
 
   const playerHeightPx = Math.round(PLAYER_BASE_HEIGHT_PX * playerPlacement.scale);
   const cauldronSizePx = Math.round(CAULDRON_BASE_SIZE_PX * cauldronPlacement.scale);
@@ -1218,7 +1230,32 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                 }`}
                 draggable={false}
               />
-              {/* Folded cloak & witch hat resting neatly on table/chair/bench/shelf once undressed for bed */}
+              {/* Hanging cloak & witch hat on the standing wooden coat rack when placed */}
+              {showFoldedNightClothes && item.uid === coatRackUid && (
+                <>
+                  <img
+                    src="/assets/sprites/decor_coat_rack_cloak.webp"
+                    alt="Áo choàng sao treo trên giá gỗ"
+                    referrerPolicy="no-referrer"
+                    draggable={false}
+                    style={{
+                      transform: item.flipped ? 'scaleX(-1)' : undefined,
+                    }}
+                    className="pointer-events-none absolute inset-0 w-full h-full object-contain drop-shadow-[0_4px_6px_rgba(24,16,10,0.28)]"
+                  />
+                  <img
+                    src="/assets/sprites/decor_coat_rack_hat.webp"
+                    alt="Mũ phù thủy treo trên giá gỗ"
+                    referrerPolicy="no-referrer"
+                    draggable={false}
+                    style={{
+                      transform: item.flipped ? 'scaleX(-1)' : undefined,
+                    }}
+                    className="pointer-events-none absolute inset-0 w-full h-full object-contain drop-shadow-[0_4px_6px_rgba(24,16,10,0.3)]"
+                  />
+                </>
+              )}
+              {/* Folded cloak & witch hat resting neatly on chair/table when no coat rack is placed */}
               {showFoldedNightClothes && item.uid === clothesSurfaceUid && (() => {
                 const anchor = CLOTHES_SURFACE_ANCHORS[item.decorId] ?? {
                   topPct: 68,
@@ -1242,26 +1279,26 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                       referrerPolicy="no-referrer"
                       draggable={false}
                       style={{
-                        transform: 'scaleY(0.66) rotate(-4deg)',
+                        transform: 'rotate(-2deg)',
                       }}
-                      className="w-[74%] h-auto object-contain drop-shadow-[0_3px_4px_rgba(24,16,10,0.34)]"
+                      className="w-[78%] h-auto object-contain drop-shadow-[0_3px_4px_rgba(24,16,10,0.34)]"
                     />
                     <img
-                      src="/assets/sprites/witch_hat.webp"
+                      src="/assets/sprites/witch_hat_silver.webp"
                       alt="Mũ phù thủy đặt gọn bên cạnh"
                       referrerPolicy="no-referrer"
                       draggable={false}
                       style={{
-                        marginLeft: '-36%',
-                        marginBottom: '6%',
-                        transform: 'rotate(7deg)',
+                        marginLeft: '-48%',
+                        marginBottom: '16%',
+                        transform: 'rotate(4deg)',
                       }}
-                      className="w-[54%] h-auto object-contain drop-shadow-[0_4px_5px_rgba(24,16,10,0.36)]"
+                      className="w-[56%] h-auto object-contain drop-shadow-[0_4px_5px_rgba(24,16,10,0.36)]"
                     />
                   </div>
                 );
               })()}
-              {/* Protagonist sleeping under blanket inside the bed mattress (strictly above footboard) */}
+              {/* Protagonist sleeping under blanket inside the bed mattress (aligned to pillow & above footboard) */}
               {!isEditing &&
                 !hideFloorPlayer &&
                 playerRestState === 'sleeping' &&
@@ -1279,7 +1316,10 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                     : useSide
                       ? Boolean(sleepPoseVariant.mirrored)
                       : Boolean(item.flipped);
-                  const leftPct = spec.flipWithBed && item.flipped ? 100 - spec.leftPct : spec.leftPct;
+                  const mirrorCoords = spec.flipWithBed ? Boolean(item.flipped) : isMirrored;
+                  const leftPct = mirrorCoords ? 100 - spec.leftPct : spec.leftPct;
+                  const baseRotate = spec.rotateDeg ?? 0;
+                  const rotateDeg = mirrorCoords ? -baseRotate : baseRotate;
                   const zzzOnLeft = Boolean(spec.flipWithBed && item.flipped);
 
                   return (
@@ -1297,9 +1337,8 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                           top: `${spec.topPct}%`,
                           left: `${leftPct}%`,
                           height: `${spec.heightPct}%`,
-                          transform: isMirrored
-                            ? 'translateX(-50%) scaleX(-1)'
-                            : 'translateX(-50%)',
+                          transformOrigin: 'center center',
+                          transform: `translateX(-50%)${rotateDeg ? ` rotate(${rotateDeg}deg)` : ''}${isMirrored ? ' scaleX(-1)' : ''}`,
                         }}
                         className="pointer-events-none absolute w-auto max-w-none object-contain drop-shadow-[0_3px_5px_rgba(24,16,10,0.28)]"
                       />
@@ -2114,6 +2153,15 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                       const totalOwned = ownedDecor[def.id] || 0;
                       const avail = getAvailableDecorCount(def.id);
                       const isUnowned = totalOwned <= 0;
+                      const vendorNpcId = getDecorVendorNpcId(def);
+                      const vendorLabel =
+                        vendorNpcId === 'lao_thao'
+                          ? 'Thương nhân Thảo Nguyên'
+                          : vendorNpcId === 'lyra'
+                            ? 'Pháp sư Lyra'
+                            : vendorNpcId
+                              ? `Tiệm Mộc ${NPCS[vendorNpcId].name}`
+                              : null;
                       return (
                         <button
                           key={def.id}
@@ -2131,9 +2179,10 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                           onClick={() => {
                             if (avail > 0) {
                               handleQuickAddDecor(def);
-                            } else if (isUnowned && !def.collectibleOnly) {
+                            } else if (isUnowned && vendorNpcId) {
                               onDoneEditing();
-                              onGoToCarpenterShop();
+                              if (onGoToVendorShop) onGoToVendorShop(vendorNpcId);
+                              else onGoToCarpenterShop();
                             }
                           }}
                           className={`relative shrink-0 w-24 rounded-xl border p-1.5 flex flex-col items-center transition-colors ${
@@ -2141,7 +2190,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                               ? 'border-[#5d4677]/45 bg-white hover:border-[#5d4677] hover:bg-[#f2f9f4] cursor-grab active:cursor-grabbing shadow-xs'
                               : totalOwned > 0
                                 ? 'border-dashed border-[#c7b396] bg-[#f5ecdc] opacity-75 cursor-default'
-                                : !def.collectibleOnly
+                                : vendorNpcId
                                   ? 'border-dashed border-[#d8cbb8] bg-[#f3ead8]/55 opacity-60 hover:opacity-90 hover:border-[#8a6d4b] cursor-pointer'
                                   : 'border-dashed border-[#d8cbb8] bg-[#f3ead8]/45 opacity-50 cursor-default'
                           }`}
@@ -2150,11 +2199,19 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                               ? `Kéo hoặc nhấn để đặt ${def.name} (Còn ${avail}/${totalOwned})`
                               : totalOwned > 0
                                 ? `${def.name} đã đặt hết (${totalOwned}/${totalOwned}) — ${
-                                    def.collectibleOnly ? 'Nhặt thêm ngoài rừng' : 'Mua thêm tại Tiệm Mộc'
+                                    def.starterOwned
+                                      ? 'Đồ cá nhân có sẵn'
+                                      : def.collectibleOnly
+                                        ? 'Nhặt thêm ngoài rừng'
+                                        : vendorLabel
+                                          ? `Mua thêm tại ${vendorLabel}`
+                                          : 'Vật phẩm độc nhất'
                                   }`
                                 : def.collectibleOnly
                                   ? `${def.name} (Chưa có) — Nhặt miễn phí khi đi thu thập thảo mộc ngoài 9 vùng`
-                                  : `${def.name} (Chưa có · ${def.price} Vàng) — Nhấn để sang Tiệm Mộc Bác Bá Tùng mua`
+                                  : vendorLabel
+                                    ? `${def.name} (Chưa có · ${def.price} Vàng) — Nhấn để sang ${vendorLabel} mua`
+                                    : `${def.name} (Có sẵn)`
                           }
                         >
                           <span
@@ -2165,14 +2222,18 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                                   ? 'bg-[#e5d8c3] text-[#5c4938]'
                                   : def.collectibleOnly
                                     ? 'bg-[#e7f4ec] text-[#2d6a4f]'
-                                    : 'bg-[#fef3c7] text-[#92400e]'
+                                    : def.starterOwned
+                                      ? 'bg-[#ede9fe] text-[#5d4677]'
+                                      : 'bg-[#fef3c7] text-[#92400e]'
                             }`}
                           >
                             {totalOwned > 0
                               ? `${avail}/${totalOwned}`
                               : def.collectibleOnly
                                 ? 'Nhặt rừng'
-                                : `${def.price}g`}
+                                : def.starterOwned
+                                  ? 'Có sẵn'
+                                  : `${def.price}g`}
                           </span>
                           <img
                             src={def.img}

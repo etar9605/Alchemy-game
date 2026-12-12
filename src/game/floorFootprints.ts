@@ -7,7 +7,7 @@ export const DECOR_FOOTPRINT: Record<string, [number, number, number, number]> =
   glass_cabinet: [0.18, 0.024, 0.82, 0.976],
   linen_chest: [0.03, 0.167, 0.97, 0.828],
   wood_bench: [0.036, 0.145, 0.969, 0.86],
-  coat_rack: [0.319, 0.024, 0.677, 0.976],
+  coat_rack: [0.335, 0.051, 0.593, 0.992],
   iron_stove: [0.25, 0.026, 0.75, 0.974],
   wood_cart: [0.03, 0.16, 0.97, 0.845],
   leather_trunks: [0.038, 0.067, 0.962, 0.933],
@@ -62,10 +62,10 @@ export const DECOR_FOOTPRINT: Record<string, [number, number, number, number]> =
   broom: [0.108, 0.026, 0.887, 0.97],
   mirror: [0.211, 0.031, 0.789, 0.974],
   scroll: [0.083, 0.034, 0.912, 0.971],
-  witch_hat: [0.053, 0.158, 0.951, 0.842],
+  witch_hat: [0.045, 0.199, 0.952, 0.798],
   satchel: [0.053, 0.188, 0.951, 0.812],
   boots: [0.064, 0.073, 0.941, 0.927],
-  cloak: [0.052, 0.157, 0.948, 0.835],
+  cloak: [0.011, 0.168, 0.957, 0.788],
   gloves: [0.079, 0.033, 0.916, 0.972],
   wood_bowl_scoops: [0.027, 0.083, 0.979, 0.922],
   brass_grinder: [0.245, 0.023, 0.75, 0.977],
@@ -301,6 +301,8 @@ export interface BedSleepPoseSpec {
   topPct: number;
   leftPct: number;
   heightPct: number;
+  /** Clockwise rotation in degrees to align body cleanly along the pillow-to-footboard mattress axis */
+  rotateDeg?: number;
   /** Whether sprite artwork is natively aligned with the unflipped bed angle */
   flipWithBed?: boolean;
 }
@@ -315,47 +317,48 @@ export interface BedSleepLayout {
 
 /**
  * Pixel-verified sleeping placements inside each bed's mattress bounds.
- * Every heightPct + topPct is strictly ABOVE the wooden footboard so feet NEVER protrude past the bed frame.
+ * Heads rest centered on the pillow and bodies rotate to follow each bed's perspective
+ * while staying strictly above the wooden footboard.
  */
 export const BED_SLEEP_LAYOUT: Record<string, BedSleepLayout> = {
-  // wood_bed: pillow top ~18%, footboard top ~71.5% -> strict safe bottom <= 69%
+  // wood_bed: symmetric bed, pillow centered (~49%, 24%), footboard top ~71.5%
   wood_bed: {
     allowStraight: true,
     straight: {
-      female: { topPct: 14, leftPct: 50, heightPct: 55 },
-      male: { topPct: 14, leftPct: 50, heightPct: 55 },
+      female: { topPct: 11, leftPct: 49, heightPct: 60, rotateDeg: 0 },
+      male: { topPct: 17, leftPct: 49, heightPct: 53, rotateDeg: 0 },
     },
     side: {
-      female: { topPct: 15, leftPct: 50, heightPct: 53 },
-      male: { topPct: 16, leftPct: 50, heightPct: 51 },
+      female: { topPct: 18, leftPct: 52, heightPct: 50, rotateDeg: -5 },
+      male: { topPct: 19, leftPct: 48, heightPct: 47, rotateDeg: -18 },
     },
     zzzTopPct: 6,
     zzzRightPct: 16,
   },
-  // wood_bed_front: pillow top ~16.5%, footboard top ~65.9% -> strict safe bottom <= 64%
+  // wood_bed_front: slight 3/4 tilt, pillow centered right of middle (~62%, 24%), footboard top ~66%
   wood_bed_front: {
     allowStraight: true,
     straight: {
-      female: { topPct: 13, leftPct: 50, heightPct: 50.5 },
-      male: { topPct: 13, leftPct: 50, heightPct: 50.5 },
+      female: { topPct: 10, leftPct: 59, heightPct: 55, rotateDeg: 10, flipWithBed: true },
+      male: { topPct: 16, leftPct: 59, heightPct: 48, rotateDeg: 10, flipWithBed: true },
     },
     side: {
-      female: { topPct: 14, leftPct: 50, heightPct: 49.5 },
-      male: { topPct: 15, leftPct: 50, heightPct: 48 },
+      female: { topPct: 16, leftPct: 61, heightPct: 48, rotateDeg: 6, flipWithBed: true },
+      male: { topPct: 18, leftPct: 56, heightPct: 45, rotateDeg: -8, flipWithBed: true },
     },
     zzzTopPct: 8,
-    zzzRightPct: 16,
+    zzzRightPct: 14,
   },
-  // wood_bed_angled: pillow upper-right (~22%), footboard lower-left top ~63.4% -> strict safe bottom <= 62.2%
+  // wood_bed_angled: diagonal bed, pillow upper-right (~72%, 29%), footboard lower-left top ~63.4%
   wood_bed_angled: {
     allowStraight: false,
     straight: {
-      female: { topPct: 17, leftPct: 54, heightPct: 44.5, flipWithBed: true },
-      male: { topPct: 18, leftPct: 53, heightPct: 43.5, flipWithBed: true },
+      female: { topPct: 20, leftPct: 61.5, heightPct: 44, rotateDeg: 36, flipWithBed: true },
+      male: { topPct: 20, leftPct: 60, heightPct: 41, rotateDeg: 20, flipWithBed: true },
     },
     side: {
-      female: { topPct: 17, leftPct: 54, heightPct: 44.5, flipWithBed: true },
-      male: { topPct: 18, leftPct: 53, heightPct: 43.5, flipWithBed: true },
+      female: { topPct: 20, leftPct: 61.5, heightPct: 44, rotateDeg: 36, flipWithBed: true },
+      male: { topPct: 20, leftPct: 60, heightPct: 41, rotateDeg: 20, flipWithBed: true },
     },
     zzzTopPct: 12,
     zzzRightPct: 14,

@@ -32,6 +32,7 @@ import {
   VIALS,
   VialShapeId,
   formatNpcDialogue,
+  getDecorVendorNpcId,
   getPotionDisplay,
   normalizePotionQuality,
 } from '../types/game';
@@ -121,9 +122,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
   const [storyStep, setStoryStep] = useState(0);
   const [soldFeedback, setSoldFeedback] = useState<string | null>(null);
   const [selectedShelfSlot, setSelectedShelfSlot] = useState<number>(0);
-  const [furnitureCat, setFurnitureCat] = useState<
-    'all' | 'furniture' | 'decor' | 'tool' | 'gear'
-  >('all');
+  const [furnitureCat, setFurnitureCat] = useState<'all' | 'furniture' | 'decor' | 'tool'>('all');
   const [furnitureSearch, setFurnitureSearch] = useState('');
 
   // Scripted topic conversation log inside modal
@@ -409,7 +408,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5 text-xs font-bold text-[#2c221a]">
                         <Hammer className="w-4 h-4 text-[#b45309]" />
-                        Đặt Mua Đồ Nội Thất &amp; Trang Trí Tiệm ({SHOP_DECOR_CATALOG.filter((d) => !d.collectibleOnly && !d.relicOnly).length} món)
+                        Đặt Mua Đồ Nội Thất &amp; Trang Trí Tiệm ({SHOP_DECOR_CATALOG.filter((d) => getDecorVendorNpcId(d) === npc.id).length} món)
                       </div>
                       <div className="relative min-w-[160px] flex-1 max-w-[220px]">
                         <Search className="w-3.5 h-3.5 text-[#7c6955] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -430,7 +429,6 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                           { id: 'furniture', label: 'Nội thất' },
                           { id: 'decor', label: 'Trang trí' },
                           { id: 'tool', label: 'Dụng cụ' },
-                          { id: 'gear', label: 'Hành trang' },
                         ] as const
                       ).map((c) => (
                         <button
@@ -450,7 +448,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-72 overflow-y-auto pr-1">
                       {SHOP_DECOR_CATALOG.filter((d) => {
-                        if (d.collectibleOnly || d.relicOnly) return false;
+                        if (getDecorVendorNpcId(d) !== npc.id) return false;
                         if (furnitureCat !== 'all' && d.category !== furnitureCat) return false;
                         const q = furnitureSearch.trim().toLowerCase();
                         return !q || d.name.toLowerCase().includes(q);
@@ -496,6 +494,70 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                     </div>
                   </div>
                 )}
+
+                {/* Vendor-specific gear/decor storefront (Merchant Thảo Nguyên & Mage Lyra) */}
+                {!npc.sellsFurniture && (() => {
+                  const vendorDecor = SHOP_DECOR_CATALOG.filter(
+                    (d) => getDecorVendorNpcId(d) === npc.id,
+                  );
+                  if (vendorDecor.length === 0) return null;
+                  const isMage = npc.id === 'lyra';
+                  return (
+                    <div className="space-y-2.5 rounded-xl border border-[#d6c2a5] bg-[#faf5ec] p-3.5">
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-[#2c221a]">
+                        {isMage ? (
+                          <Sparkles className="w-4 h-4 text-[#5d4677]" />
+                        ) : (
+                          <ShoppingBag className="w-4 h-4 text-[#b45309]" />
+                        )}
+                        {isMage
+                          ? `Hành Trang Phép Thuật (${vendorDecor.length} món)`
+                          : `Đồ Hành Trang Du Hành (${vendorDecor.length} món)`}
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        {vendorDecor.map((def) => {
+                          const ownedCount = ownedDecor[def.id] || 0;
+                          const canAfford = gold >= def.price;
+                          return (
+                            <div
+                              key={def.id}
+                              className="flex items-center gap-2.5 rounded-xl border border-[#dfd1ba] bg-white p-2.5 shadow-sm"
+                            >
+                              <img
+                                src={def.img}
+                                alt={def.name}
+                                referrerPolicy="no-referrer"
+                                className="w-12 h-12 object-contain shrink-0 rounded-lg bg-[#f6efe2] p-1 border border-[#e5d8c3]"
+                                draggable={false}
+                              />
+                              <div className="min-w-0 flex-1">
+                                <div className="text-xs font-bold text-[#2c221a] truncate">
+                                  {def.name}
+                                </div>
+                                <div className="mt-0.5 flex items-center gap-2 text-[11px]">
+                                  <span className="font-bold text-[#b45309] tabular-nums">
+                                    {def.price} Vàng
+                                  </span>
+                                  <span className="text-[#6d5a47] tabular-nums">
+                                    · Đang có: <strong>{ownedCount}</strong>
+                                  </span>
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                disabled={!canAfford}
+                                onClick={() => onBuyDecor(def.id)}
+                                className="shrink-0 rounded-lg bg-[#5d4677] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[#4a3761] disabled:opacity-45 transition-colors cursor-pointer"
+                              >
+                                Mua
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 {npc.shopGoods && npc.shopGoods.length > 0 && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

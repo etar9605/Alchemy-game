@@ -886,6 +886,10 @@ export interface ShopDecorDef {
   collectibleOnly?: boolean;
   /** True for unique magical artifacts unlocked only through Guild House expeditions. */
   relicOnly?: boolean;
+  /** True for personal starter belongings owned automatically by the protagonist (not sold in shops). */
+  starterOwned?: boolean;
+  /** Which NPC sells this decor item. Defaults to 'ba_tung' (carpenter) for purchasable items. */
+  vendorNpcId?: NpcId;
   /** Biomes where this collectible decor naturally spawns outdoors. */
   forageBiomes?: GatheringSceneId[];
 }
@@ -6202,6 +6206,7 @@ export const UPGRADES: UpgradeDef[] = [
     iconImg: '/assets/sprites/basket.webp',
     description: 'Đôi khi hái được 2 nhánh thảo mộc cùng lúc trong Rừng Sương.',
     effectLabel: '35% cơ hội hái x2 thảo mộc',
+    vendorOnlyNpcId: 'lyra',
   },
   {
     id: 'mortar_pestle',
@@ -6652,6 +6657,16 @@ export const NPCS: Record<NpcId, NpcDef> = {
         harvestNote: 'Tăng +15% tỷ lệ mọc nguyên liệu hiếm',
         rewards: [],
         upgradeUnlock: 'star_chime',
+      },
+      {
+        id: 'lyra_herb_satchel',
+        title: 'Giỏ Mây Phép Thuật',
+        cost: 85,
+        iconImg: '/assets/sprites/basket.webp',
+        description: 'Chiếc giỏ mây đan bùa bảo quản giúp giữ tươi linh khí và đôi khi nhân đôi nhánh thảo mộc vừa hái.',
+        harvestNote: '35% cơ hội hái x2 thảo mộc',
+        rewards: [],
+        upgradeUnlock: 'herb_satchel',
       },
       {
         id: 'lyra_heart_vials_3',
@@ -8456,6 +8471,12 @@ export const BED_DECOR_IDS = ['wood_bed', 'wood_bed_front', 'wood_bed_angled'] a
 export const isBedDecorId = (decorId: string): boolean =>
   (BED_DECOR_IDS as readonly string[]).includes(decorId);
 
+export const STARTER_DECOR_IDS = ['witch_hat', 'cloak'] as const;
+export function getDecorVendorNpcId(def: ShopDecorDef): NpcId | null {
+  if (def.collectibleOnly || def.relicOnly || def.starterOwned) return null;
+  return def.vendorNpcId ?? 'ba_tung';
+}
+
 export const SHOP_DECOR_CATALOG: ShopDecorDef[] = [
   { id: 'arched_door', name: 'Cửa Gỗ Vòm Dây Leo', img: '/assets/sprites/decor_arched_door.webp', category: 'furniture', defaultSizePx: 210, price: 85 },
   { id: 'wood_window', name: 'Cửa Sổ Gỗ Dây Leo', img: '/assets/sprites/decor_wood_window.webp', category: 'furniture', defaultSizePx: 145, price: 60 },
@@ -8516,16 +8537,16 @@ export const SHOP_DECOR_CATALOG: ShopDecorDef[] = [
   { id: 'seed_jar', name: 'Lọ Hạt Giống Phát Sáng', img: '/assets/sprites/seed_jar.webp', category: 'decor', defaultSizePx: 54, price: 24 },
   { id: 'clay_jug', name: 'Bình Gốm Nước Suối', img: '/assets/sprites/clay_jug.webp', category: 'decor', defaultSizePx: 60, price: 20 },
   { id: 'herb_bowl', name: 'Bát Gỗ Quả Mọng', img: '/assets/sprites/herb_bowl.webp', category: 'decor', defaultSizePx: 58, price: 22 },
-  { id: 'basket', name: 'Giỏ Mây Hái Thuốc', img: '/assets/sprites/basket.webp', category: 'gear', defaultSizePx: 68, price: 24 },
-  { id: 'pouch', name: 'Túi Vải Thảo Dược', img: '/assets/sprites/pouch.webp', category: 'gear', defaultSizePx: 54, price: 18 },
+  { id: 'basket', name: 'Giỏ Mây Phép Thuật', img: '/assets/sprites/basket.webp', category: 'gear', defaultSizePx: 68, price: 24, vendorNpcId: 'lyra' },
+  { id: 'pouch', name: 'Túi Vải Thảo Dược', img: '/assets/sprites/pouch.webp', category: 'gear', defaultSizePx: 54, price: 18, vendorNpcId: 'lao_thao' },
   { id: 'broom', name: 'Chổi Cỏ Phù Thủy', img: '/assets/sprites/broom.webp', category: 'tool', defaultSizePx: 82, price: 28 },
   { id: 'mirror', name: 'Gương Bạc Cổ Điển', img: '/assets/sprites/mirror.webp', category: 'decor', defaultSizePx: 56, price: 32 },
   { id: 'scroll', name: 'Cuộn Giấy Công Thức', img: '/assets/sprites/scroll.webp', category: 'tool', defaultSizePx: 56, price: 20 },
-  { id: 'witch_hat', name: 'Mũ Phù Thủy Dự Phòng', img: '/assets/sprites/witch_hat.webp', category: 'gear', defaultSizePx: 68, price: 34 },
-  { id: 'satchel', name: 'Túi Da Đeo Hông', img: '/assets/sprites/satchel.webp', category: 'gear', defaultSizePx: 62, price: 30 },
-  { id: 'boots', name: 'Ủng Da Đi Rừng', img: '/assets/sprites/boots.webp', category: 'gear', defaultSizePx: 62, price: 28 },
-  { id: 'cloak', name: 'Áo Choàng Sao Gấp Gọn', img: '/assets/sprites/cloak.webp', category: 'gear', defaultSizePx: 64, price: 36 },
-  { id: 'gloves', name: 'Găng Tay Hái Thảo Mộc', img: '/assets/sprites/gloves.webp', category: 'gear', defaultSizePx: 54, price: 22 },
+  { id: 'witch_hat', name: 'Mũ Phù Thủy Bạc', img: '/assets/sprites/witch_hat_silver.webp', category: 'gear', defaultSizePx: 68, price: 0, starterOwned: true },
+  { id: 'satchel', name: 'Túi Da Đeo Hông', img: '/assets/sprites/satchel.webp', category: 'gear', defaultSizePx: 62, price: 30, vendorNpcId: 'lao_thao' },
+  { id: 'boots', name: 'Ủng Da Đi Rừng', img: '/assets/sprites/boots.webp', category: 'gear', defaultSizePx: 62, price: 28, vendorNpcId: 'lao_thao' },
+  { id: 'cloak', name: 'Áo Choàng Sao Gấp Gọn', img: '/assets/sprites/cloak.webp', category: 'gear', defaultSizePx: 64, price: 0, starterOwned: true },
+  { id: 'gloves', name: 'Găng Tay Hái Thảo Mộc', img: '/assets/sprites/gloves.webp', category: 'gear', defaultSizePx: 54, price: 22, vendorNpcId: 'lao_thao' },
   { id: 'wood_bowl_scoops', name: 'Bát Gỗ & Muỗng Xúc Thảo Dược', img: '/assets/sprites/decor_wood_bowl_scoops.webp', category: 'tool', defaultSizePx: 76, price: 26 },
   { id: 'brass_grinder', name: 'Cối Xay Đồng Cổ Điển', img: '/assets/sprites/decor_brass_grinder.webp', category: 'tool', defaultSizePx: 70, price: 42 },
   { id: 'ceramic_pot', name: 'Nồi Gốm Hầm Dược Liệu', img: '/assets/sprites/decor_ceramic_pot.webp', category: 'tool', defaultSizePx: 78, price: 36 },
@@ -8951,6 +8972,8 @@ export const INITIAL_SAVE: SaveData = {
     ...buildOwnedDecorFromPlaced(DEFAULT_SHOP_DECOR),
     wood_bed_front: 1,
     wood_bed_angled: 1,
+    witch_hat: 1,
+    cloak: 1,
   },
   playerPlacement: DEFAULT_PLAYER_PLACEMENT,
   cauldronPlacement: DEFAULT_CAULDRON_PLACEMENT,

@@ -43,9 +43,9 @@ import { soundEngine } from '../game/audio';
 const WITCH_BELONGINGS = [
   {
     name: 'Mũ Phù Thủy Bạc',
-    img: '/assets/sprites/witch_hat.webp',
+    img: '/assets/sprites/witch_hat_silver.webp',
     tag: 'Trang phục',
-    note: 'Chiếc mũ dạ rộng vành đính dải ruy băng tím nhạt, che nắng che sương mỗi sớm vào rừng.',
+    note: 'Chiếc mũ dạ rộng vành quấn dải băng nâu cài trâm đồng, che nắng che sương mỗi sớm vào rừng.',
   },
   {
     name: 'Áo Choàng Đêm Sao',

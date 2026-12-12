@@ -30,6 +30,7 @@ import {
   RECIPE_LIST,
   RelicId,
   SHOP_DECOR_CATALOG,
+  STARTER_DECOR_IDS,
   SaveData,
   SceneId,
   ShopEntityPlacement,
@@ -217,13 +218,21 @@ function parseSave(raw: string | null): SaveData | null {
       }
     }
 
-    // Ensure returning players automatically receive wooden beds (including angle variants) for sleep
+    // Ensure returning players automatically receive wooden beds (including angle variants)
+    // and starter personal gear (silver witch hat & starry cloak). Only auto-place a bed if the
+    // legacy save didn't already own one, so players who intentionally remove beds stay bed-free.
+    const hadAnyBedOwned = BED_DECOR_IDS.some((bedId) => (mergedOwnedDecor[bedId] || 0) > 0);
     for (const bedId of BED_DECOR_IDS) {
       if (!(mergedOwnedDecor[bedId] > 0)) {
         mergedOwnedDecor[bedId] = 1;
       }
     }
-    if (!finalDecor.some((d) => isBedDecorId(d.decorId))) {
+    for (const starterId of STARTER_DECOR_IDS) {
+      if (!(mergedOwnedDecor[starterId] > 0)) {
+        mergedOwnedDecor[starterId] = 1;
+      }
+    }
+    if (!hadAnyBedOwned && !finalDecor.some((d) => isBedDecorId(d.decorId))) {
       finalDecor = [
         ...finalDecor,
         { uid: 'd_bed_1', decorId: 'wood_bed', xPercent: 84, yPercent: 72, scale: 1.05 },
@@ -1110,7 +1119,7 @@ export default function App() {
   const handleBuyDecor = useCallback(
     (decorId: string) => {
       const def = SHOP_DECOR_CATALOG.find((d) => d.id === decorId);
-      if (!def || def.collectibleOnly) return;
+      if (!def || def.collectibleOnly || def.relicOnly || def.starterOwned) return;
       if (save.gold < def.price) {
         showToast(`Chưa đủ ${def.price} Vàng để mua ${def.name}!`);
         return;
@@ -1857,6 +1866,7 @@ export default function App() {
       onChangeCauldronPlacement={handleChangeCauldronPlacement}
       onQuickSellPotion={handleQuickSellPotion}
       onGoToCarpenterShop={() => handleGoToNpcVendor('ba_tung')}
+      onGoToVendorShop={handleGoToNpcVendor}
       onSelectScene={navigateScene}
       onSelectNpc={(npcId) => {
         soundEngine.playTalk();

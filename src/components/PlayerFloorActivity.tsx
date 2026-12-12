@@ -16,9 +16,9 @@ import { PlayerRestState } from '../game/timeSystem';
  *
  * Nighttime progression:
  * - awake (07:00–22:00): standing work poses + sitting poses (reading, sorting herbs, resting)
- * - sleepy_cloak (22:00 until undressing): sleepy standing pose + sitting dozing pose
- * - sleepy_undressed (45m before bedtime): standing in home clothes (cloak & hat folded nearby)
- * - sleeping (bedtime–07:00): hides here while ShopRoomDecorator renders sleeping in bed
+ * - sleepy_cloak (22:00 until undressing, or pre-bed when no bed is placed): sleepy standing + sitting dozing (wearing cloak & hat)
+ * - sleepy_undressed (45m before bedtime, only if a bed is placed): standing in home clothes (cloak & hat hung/folded nearby)
+ * - sleeping (bedtime–07:00): hides here when a bed is placed; otherwise stays in cloak & hat and sleeps seated on any placed chair
  */
 const AWAKE_STAND_POSES = ['broom', 'book', 'open', 'wave', 'potion', 'spell', 'herbs', 'read'] as const;
 const SIT_POSES = ['sit_read', 'sit_herbs', 'sit_rest'] as const;
@@ -95,7 +95,7 @@ const STOOL_HIP_ANCHOR: Record<'female' | 'male', { x: number; y: number }> = {
 // Sitting character is ~80% of standing height (bent thighs shorten vertical height while keeping head/torso 1:1)
 const SIT_HEIGHT_RATIO = 0.8;
 
-type PoseStage = 'awake' | 'sleepy_cloak' | 'sleepy_home';
+type PoseStage = 'awake' | 'sleepy_cloak' | 'sleepy_home' | 'sleeping_chair';
 
 type Activity =
   | {
@@ -351,23 +351,24 @@ const nextActivity = (prev: Activity | null, ctx: FloorContext): Activity => {
   const sitPool: readonly SitPose[] =
     ctx.poseStage === 'awake'
       ? SIT_POSES
-      : ctx.poseStage === 'sleepy_cloak'
+      : ctx.poseStage === 'sleepy_cloak' || ctx.poseStage === 'sleeping_chair'
         ? ['sit_rest']
         : [];
 
   const wantSitFirst =
     sitPool.length > 0 &&
     ctx.seats.length > 0 &&
-    Math.random() < (ctx.poseStage === 'sleepy_cloak' ? 0.5 : 0.42);
+    (ctx.poseStage === 'sleeping_chair' ||
+      Math.random() < (ctx.poseStage === 'sleepy_cloak' ? 0.5 : 0.42));
 
   if (wantSitFirst) {
     const sat = pickSeatActivity(id, prev, ctx, sitPool);
     if (sat) return sat;
   }
 
-  // Search for a 100% obstacle-free standing spot
+  // Search for a 100% obstacle-free standing spot (stay dressed in hat & cloak when no bed is placed)
   const standPool: readonly StandPose[] =
-    ctx.poseStage === 'sleepy_cloak'
+    ctx.poseStage === 'sleepy_cloak' || ctx.poseStage === 'sleeping_chair'
       ? ['sleepy_cloak']
       : ctx.poseStage === 'sleepy_home'
         ? ['sleepy_home']
@@ -445,11 +446,13 @@ export const PlayerFloorActivity: React.FC<{
 
   const gender: 'female' | 'male' = playerGender === 'male' ? 'male' : 'female';
   const poseStage: PoseStage =
-    restState === 'sleepy_cloak'
-      ? 'sleepy_cloak'
-      : restState === 'sleepy_undressed' || (restState === 'sleeping' && !hasPlacedBed)
-        ? 'sleepy_home'
-        : 'awake';
+    restState === 'sleeping' && !hasPlacedBed
+      ? 'sleeping_chair'
+      : restState === 'sleepy_cloak' || (restState === 'sleepy_undressed' && !hasPlacedBed)
+        ? 'sleepy_cloak'
+        : restState === 'sleepy_undressed'
+          ? 'sleepy_home'
+          : 'awake';
 
   const ctx: FloorContext = { obstacles, seats, w: box.w, h: box.h, gender, poseStage };
   const ctxRef = useRef(ctx);
@@ -469,31 +472,36 @@ export const PlayerFloorActivity: React.FC<{
 
   const [activity, setActivity] = useState<Activity>(() => nextActivity(null, ctx));
 
-  // Transition immediately whenever rest stage changes (awake -> sleepy_cloak -> sleepy_home)
+  // Transition immediately whenever rest stage changes (or when box becomes measured so a chair can be picked)
   useEffect(() => {
+    const hasAnySeat = seats.length > 0 && box.w > 0 && box.h > 0;
     const matchesStage =
-      poseStage === 'sleepy_cloak'
-        ? (activity.mode === 'stand' && activity.pose === 'sleepy_cloak') ||
-          (activity.mode === 'sit' && activity.pose === 'sit_rest')
-        : poseStage === 'sleepy_home'
-          ? activity.mode === 'stand' && activity.pose === 'sleepy_home'
-          : (activity.mode === 'stand' &&
-              (AWAKE_STAND_POSES as readonly string[]).includes(activity.pose)) ||
-            (activity.mode === 'sit' && isSitPose(activity.pose));
+      poseStage === 'sleeping_chair'
+        ? (activity.mode === 'sit' && activity.pose === 'sit_rest') ||
+          (!hasAnySeat && activity.mode === 'stand' && activity.pose === 'sleepy_cloak')
+        : poseStage === 'sleepy_cloak'
+          ? (activity.mode === 'stand' && activity.pose === 'sleepy_cloak') ||
+            (activity.mode === 'sit' && activity.pose === 'sit_rest')
+          : poseStage === 'sleepy_home'
+            ? activity.mode === 'stand' && activity.pose === 'sleepy_home'
+            : (activity.mode === 'stand' &&
+                (AWAKE_STAND_POSES as readonly string[]).includes(activity.pose)) ||
+              (activity.mode === 'sit' && isSitPose(activity.pose));
     if (!matchesStage) {
       setActivity((prev) => nextActivity(prev, ctxRef.current));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [poseStage]);
+  }, [poseStage, seats.length, box.w > 0, box.h > 0]);
 
-  // Swap pose & location periodically
+  // Swap pose & location periodically (stay peacefully seated while sleeping on a chair)
   useEffect(() => {
+    if (poseStage === 'sleeping_chair' && activity.mode === 'sit') return;
     const timer = window.setTimeout(
       () => setActivity((prev) => nextActivity(prev, ctxRef.current)),
       SWAP_MIN_MS + Math.random() * SWAP_RANGE_MS,
     );
     return () => window.clearTimeout(timer);
-  }, [activity.id]);
+  }, [activity.id, activity.mode, poseStage]);
 
   // Re-validate current spot/seat whenever furniture layout or viewport size changes
   useEffect(() => {
@@ -522,10 +530,12 @@ export const PlayerFloorActivity: React.FC<{
   const poseAlt = (() => {
     const who = gender === 'male' ? 'Nam Phù Thủy' : 'Nữ Phù Thủy';
     if (activity.mode === 'sit') {
+      if (poseStage === 'sleeping_chair') return `${who} đang ngủ gật trên ghế trong trang phục phù thủy`;
       if (activity.pose === 'sit_read') return `${who} đang ngồi đọc sách chờ khách`;
       if (activity.pose === 'sit_herbs') return `${who} đang ngồi nhặt thảo dược`;
       return `${who} đang ngồi nhắm mắt nghỉ ngơi`;
     }
+    if (poseStage === 'sleeping_chair') return `${who} đang ngủ gật lúc đêm khuya`;
     if (poseStage === 'sleepy_home') return `${who} đã cởi mũ và áo choàng, chuẩn bị đi ngủ`;
     if (poseStage === 'sleepy_cloak') return `${who} đang ngái ngủ lúc đêm khuya`;
     return `${who} đang làm việc trong tiệm`;
@@ -579,6 +589,14 @@ export const PlayerFloorActivity: React.FC<{
                   'drop-shadow(0 0 6px rgba(232, 236, 240, 0.4)) drop-shadow(0 3px 5px rgba(40, 28, 18, 0.25))',
               }}
             />
+            {poseStage === 'sleeping_chair' && (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-[6%] right-[8%] rounded-full bg-[#1e1b4b]/80 border border-[#c4b5fd]/50 px-2 py-0.5 text-[11px] font-bold tracking-wider text-[#e9d5ff] shadow animate-pulse"
+              >
+                Zzz
+              </span>
+            )}
           </motion.div>
         );
       }
