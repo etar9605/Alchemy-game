@@ -373,15 +373,16 @@ export const BED_SLEEP_LAYOUT: Record<string, BedSleepLayout> = {
   // (52,32.5) (95,34.5) (66,52) (8,52.5) inside the square box. Each pose was composited pixel by pixel:
   // the head rests on the pillow and every part of the body and blanket stays on the mattress top.
   // The new art already lies along the bed's diagonal, so the poses barely need any tilt.
+  // All four poses show the MC at the same size (matched by the face).
   wood_bed_angled: {
     poses: {
       female: [
-        { style: 'angled_side', topPct: 26.9, leftPct: 54.7, heightPct: 24.7, rotateDeg: -3, flipWithBed: true },
+        { style: 'angled_side', topPct: 25.3, leftPct: 56.7, heightPct: 28.0, rotateDeg: -3, flipWithBed: true },
         { style: 'angled_back', topPct: 25.5, leftPct: 51.1, heightPct: 27.5, rotateDeg: 0, flipWithBed: true },
       ],
       male: [
-        { style: 'angled_side', topPct: 25.0, leftPct: 52.3, heightPct: 24.0, rotateDeg: 0, flipWithBed: true },
-        { style: 'angled_back', topPct: 25.2, leftPct: 56.3, heightPct: 25.2, rotateDeg: 0, flipWithBed: true },
+        { style: 'angled_side', topPct: 23.0, leftPct: 55.3, heightPct: 28.0, rotateDeg: 0, flipWithBed: true },
+        { style: 'angled_back', topPct: 22.1, leftPct: 55.0, heightPct: 30.8, rotateDeg: 6, flipWithBed: true },
       ],
     },
     zzzTopPct: 12,

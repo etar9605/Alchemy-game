@@ -96,6 +96,8 @@ interface ShopRoomDecoratorProps {
   hasLevitationRelic?: boolean;
   playerRestState?: PlayerRestState;
   stageScale?: number;
+  /** Stage px that the screen cuts off on each side (the room is scaled to cover the screen). */
+  visibleInset?: { x: number; y: number };
   hudHostEl?: HTMLElement | null;
   onChangeItems: (next: PlacedShopItem[]) => void;
   onChangePlacedPotions: (next: PlacedShopPotion[]) => void;
@@ -423,6 +425,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
   hasLevitationRelic = false,
   playerRestState = 'awake',
   stageScale = 1,
+  visibleInset,
   hudHostEl = null,
   onChangeItems,
   onChangePlacedPotions,
@@ -2743,6 +2746,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
             hasPlacedBed={Boolean(firstBedUid)}
             obstacles={floorObstacles}
             seats={floorSeats}
+            visibleInset={visibleInset}
           />
         );
       })()}

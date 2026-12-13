@@ -126,7 +126,71 @@ interface FloorContext {
   h: number;
   gender: 'female' | 'male';
   poseStage: PoseStage;
+  /** How much of the room is cut off at each side by the screen (stage px). */
+  insetX: number;
+  insetY: number;
 }
+
+// Generated from the keeper sprite files: [opaque left, opaque right, image width, opaque top],
+// each as a fraction of the sprite height. Used to keep the whole keeper inside the visible screen.
+const SPRITE_BOUNDS: Record<string, [number, number, number, number]> = {
+  female_broom: [0.0, 0.724, 0.724, 0.0],
+  female_book: [0.0, 0.55, 0.55, 0.0],
+  female_open: [0.001, 0.651, 0.651, 0.0],
+  female_wave: [0.0, 0.583, 0.583, 0.0],
+  female_potion: [0.004, 0.447, 0.451, 0.004],
+  female_spell: [0.0, 0.712, 0.715, 0.004],
+  female_herbs: [0.004, 0.696, 0.698, 0.004],
+  female_read: [0.004, 0.502, 0.506, 0.004],
+  female_sleepy_home: [0.177, 0.531, 0.709, 0.118],
+  female_sleepy_cloak: [0.174, 0.584, 0.751, 0.054],
+  female_sit: [0.0, 0.58, 0.58, 0.0],
+  female_stool: [0.0, 0.503, 0.503, 0.0],
+  female_bed: [0.005, 0.598, 0.671, 0.005],
+  male_broom: [0.0, 0.586, 0.587, 0.0],
+  male_book: [0.0, 0.552, 0.552, 0.001],
+  male_open: [0.0, 0.668, 0.668, 0.0],
+  male_wave: [0.0, 0.622, 0.622, 0.0],
+  male_potion: [0.004, 0.402, 0.405, 0.003],
+  male_spell: [0.004, 0.731, 0.735, 0.004],
+  male_herbs: [0.003, 0.676, 0.68, 0.003],
+  male_read: [0.004, 0.489, 0.493, 0.004],
+  male_sleepy_home: [0.005, 0.302, 0.308, 0.005],
+  male_sleepy_cloak: [0.006, 0.459, 0.464, 0.005],
+  male_sit: [0.0, 0.502, 0.502, 0.0],
+  male_stool: [0.0, 0.439, 0.439, 0.0],
+  male_bed: [0.005, 0.669, 0.709, 0.004],
+};
+const SCREEN_MARGIN = 6;
+
+/**
+ * Where the keeper's opaque pixels land, given where the sprite's left edge is drawn.
+ * The keeper is a person, not furniture: unlike decor (which may hang 2/3 outside the frame),
+ * the whole body has to stay inside the part of the room the player can actually see.
+ */
+const keeperFitsScreen = (
+  ctx: FloorContext,
+  key: string,
+  imgLeft: number,
+  imgTop: number,
+  spriteH: number,
+  flipped: boolean,
+): boolean => {
+  const b = SPRITE_BOUNDS[key];
+  if (!b) return true;
+  const [x0, x1, wFrac, y0] = b;
+  const imgW = wFrac * spriteH;
+  const opaqueL = imgLeft + (flipped ? imgW - x1 * spriteH : x0 * spriteH);
+  const opaqueR = imgLeft + (flipped ? imgW - x0 * spriteH : x1 * spriteH);
+  const opaqueT = imgTop + y0 * spriteH;
+  const opaqueB = imgTop + spriteH;
+  return (
+    opaqueL >= ctx.insetX + SCREEN_MARGIN &&
+    opaqueR <= ctx.w - ctx.insetX - SCREEN_MARGIN &&
+    opaqueT >= ctx.insetY + SCREEN_MARGIN &&
+    opaqueB <= ctx.h - ctx.insetY - 2
+  );
+};
 
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 
@@ -162,8 +226,9 @@ const standCollisionCost = (
   const fy = (spot.y / 100) * h;
   const keeperH = Math.min(FULL_HEIGHT_MAX_PX, h * FULL_HEIGHT_PCT) * spotDepth(spot.y);
 
-  // Keep shoulders/boots cleanly inside the left & right room borders
-  if (fx - 0.17 * keeperH < 4 || fx + 0.17 * keeperH > w - 4) {
+  // Keep the whole keeper (broom, book and hat included) inside the visible screen
+  const imgW = (SPRITE_BOUNDS[`${gender}_${pose}`]?.[2] ?? 0.5) * keeperH;
+  if (!keeperFitsScreen(ctx, `${gender}_${pose}`, fx - imgW / 2, fy - keeperH, keeperH, flipped)) {
     return 100_000;
   }
 
@@ -254,8 +319,10 @@ const computeSeatPlacement = (
   const headTopPxY = seatPxY - hipYFrac * sitH;
   const bootBottomPxY = seatPxY + (1 - hipYFrac) * sitH;
 
-  // Allow foreground beds/benches where boots reach slightly past the very bottom border
-  if (headTopPxY < -12 || bootBottomPxY > h * 1.12) return null;
+  // The whole seated keeper must stay inside the visible screen
+  const sitKey = `${gender}_${seat.seatStyle === 'bed' ? 'bed' : seat.seatStyle === 'stool' ? 'stool' : 'sit'}`;
+  const sitImgW = (SPRITE_BOUNDS[sitKey]?.[2] ?? 0.55) * sitH;
+  if (!keeperFitsScreen(ctx, sitKey, seatPxX - hipXFrac * sitImgW, headTopPxY, sitH, flipped)) return null;
 
   // Ensure no OTHER floor furniture sits directly on top of this cushion or blocks the seated legs
   const legL = seatPxX - 0.11 * sitH;
@@ -437,12 +504,15 @@ export const PlayerFloorActivity: React.FC<{
   seats?: FloorSeat[];
   restState?: PlayerRestState;
   hasPlacedBed?: boolean;
+  /** Stage px cut off by the screen on each side (left/right and top/bottom). */
+  visibleInset?: { x: number; y: number };
 }> = ({
   playerGender,
   obstacles = [],
   seats = [],
   restState = 'awake',
   hasPlacedBed = false,
+  visibleInset,
 }) => {
   const boxRef = useRef<HTMLDivElement | null>(null);
   const [box, setBox] = useState({ w: 0, h: 0 });
@@ -468,7 +538,9 @@ export const PlayerFloorActivity: React.FC<{
           ? 'sleepy_home'
           : 'awake';
 
-  const ctx: FloorContext = { obstacles, seats, w: box.w, h: box.h, gender, poseStage };
+  const insetX = Math.max(0, visibleInset?.x ?? 0);
+  const insetY = Math.max(0, visibleInset?.y ?? 0);
+  const ctx: FloorContext = { obstacles, seats, w: box.w, h: box.h, gender, poseStage, insetX, insetY };
   const ctxRef = useRef(ctx);
   ctxRef.current = ctx;
 
@@ -534,7 +606,7 @@ export const PlayerFloorActivity: React.FC<{
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [layoutKey, box.w, box.h, gender]);
+  }, [layoutKey, box.w, box.h, gender, Math.round(insetX), Math.round(insetY)]);
 
   // Once bedtime arrives and any wooden bed is placed, ShopRoomDecorator renders the sleeping character in bed
   if (restState === 'sleeping' && hasPlacedBed) {

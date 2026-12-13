@@ -499,6 +499,14 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
     : Math.max(stageW / VIRTUAL_SHOP_W, stageH / VIRTUAL_SHOP_H);
   const scaledShopW = Math.round(VIRTUAL_SHOP_W * shopRoomScale);
   const scaledShopH = Math.round(VIRTUAL_SHOP_H * shopRoomScale);
+  // In cover mode the room is wider (or taller) than the screen, so its edges are cut off.
+  // The keeper must stay inside what is visible; narrow screens can scroll, so nothing is cut there.
+  const shopVisibleInset = isShopNarrowPan
+    ? { x: 0, y: 0 }
+    : {
+        x: Math.max(0, (scaledShopW - stageW) / 2) / shopRoomScale,
+        y: Math.max(0, (scaledShopH - stageH) / 2) / shopRoomScale,
+      };
 
   useEffect(() => {
     if (!isShopNarrowPan || !shopPanRef.current) return;
@@ -1236,6 +1244,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                     hasLevitationRelic={hasLevitationRelic}
                     playerRestState={isEmergencyActiveInShop ? 'sleepy_undressed' : playerRestState}
                     stageScale={shopRoomScale}
+                    visibleInset={shopVisibleInset}
                     hudHostEl={shopHudHostEl}
                     onChangeItems={handleChangeRoomDecor}
                     onChangePlacedPotions={isMainShopRoom ? onChangePlacedPotions : () => {}}
@@ -1286,6 +1295,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                     hasLevitationRelic={hasLevitationRelic}
                     playerRestState={isEmergencyActiveInShop ? 'sleepy_undressed' : playerRestState}
                     stageScale={shopRoomScale}
+                    visibleInset={shopVisibleInset}
                     hudHostEl={shopHudHostEl}
                     onChangeItems={handleChangeRoomDecor}
                     onChangePlacedPotions={isMainShopRoom ? onChangePlacedPotions : () => {}}
