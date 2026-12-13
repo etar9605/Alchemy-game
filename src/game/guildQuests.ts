@@ -872,6 +872,30 @@ export const WILD_ENCOUNTERS: WildEncounterDef[] = [
   },
 ];
 
+// Illustrations of each guardian, monster and troublemaker (shown in the encounter popups).
+const MONSTER_ART = (name: string) => `/assets/sprites/monster_${name}.webp`;
+
+export const GUILD_QUEST_MONSTER_ART: Record<GuildQuestId, string> = {
+  hat_cauldron: MONSTER_ART('mud_spirit'),
+  levitation_sphere: MONSTER_ART('floating_stone_guardian'),
+  bounty_mist_wisp: MONSTER_ART('mist_wisps'),
+  bounty_shadow_wolf: MONSTER_ART('shadow_wolf'),
+  bounty_stone_beetle: MONSTER_ART('stone_beetle'),
+  bounty_orchard_thieves: MONSTER_ART('orchard_thieves'),
+  bounty_harbor_ruffians: MONSTER_ART('harbor_ruffians'),
+};
+
+export const WILD_ENCOUNTER_MONSTER_ART: Record<string, string> = {
+  event_orchard_thieves: MONSTER_ART('orchard_thieves'),
+  event_meadow_poachers: MONSTER_ART('meadow_poachers'),
+  event_harbor_ruffians: MONSTER_ART('harbor_ruffians'),
+  wild_mist_wisp: MONSTER_ART('mist_wisps'),
+  wild_shadow_wolf: MONSTER_ART('shadow_wolf'),
+  wild_stone_beetle: MONSTER_ART('stone_beetle'),
+  wild_alpha_shadow_wolf: MONSTER_ART('alpha_wolf'),
+  wild_ancient_crystal_golem: MONSTER_ART('crystal_golem'),
+};
+
 export type D100EncounterRollResult =
   | { kind: 'relic'; questId: RelicId; scene: GatheringSceneId; d100Roll: number }
   | { kind: 'wild'; event: WildEncounterDef; scene: GatheringSceneId; d100Roll: number }

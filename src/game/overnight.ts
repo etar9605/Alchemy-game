@@ -182,6 +182,8 @@ export interface CampEventDef {
   scenes: GatheringSceneId[];
   intro: OvernightLine[];
   choices: CampEventChoice[];
+  /** Hình minh họa hiện phía trên hộp thoại (nếu có). */
+  art?: string;
 }
 
 export const CAMP_EVENTS: CampEventDef[] = [
@@ -298,6 +300,7 @@ export const CAMP_EVENTS: CampEventDef[] = [
   },
   {
     id: 'raccoon',
+    art: '/assets/sprites/monster_night_raccoon.webp',
     tone: 'bad',
     title: 'Kẻ trộm đêm',
     scenes: ['forest', 'brook', 'meadow', 'marsh'],
@@ -383,6 +386,7 @@ export const CAMP_EVENTS: CampEventDef[] = [
   },
   {
     id: 'bats',
+    art: '/assets/sprites/monster_night_bats.webp',
     tone: 'bad',
     title: 'Đàn dơi đêm',
     scenes: ['cavern', 'mine'],

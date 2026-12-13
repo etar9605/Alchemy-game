@@ -2725,6 +2725,7 @@ export default function App() {
           tone: ev.tone,
           d100: st.d100,
           lines: ev.intro,
+          art: ev.art,
           choices: ev.choices.map((c) => ({ id: c.id, label: c.label })),
         };
       }
@@ -2738,6 +2739,7 @@ export default function App() {
           tone: ev.tone,
           d100: st.d100,
           lines: choice.outcome,
+          art: ev.art,
           summary: st.summary,
           finishLabel: 'Ngủ tiếp',
         };

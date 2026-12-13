@@ -21,6 +21,8 @@ export interface OvernightScript {
   /** Hiện dưới câu cuối, ví dụ "+1 Bạc hà sương". */
   summary?: string;
   finishLabel?: string;
+  /** Hình minh họa (ví dụ con vật gây chuyện) hiện phía trên hộp thoại. */
+  art?: string;
 }
 
 interface Props {
@@ -60,7 +62,7 @@ export const OvernightDialogue: React.FC<Props> = ({ script, onChoose, onFinish 
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.3 }}
-      className="absolute inset-0 z-[45] flex items-end justify-center px-3 pb-3 sm:px-6 sm:pb-5"
+      className="absolute inset-0 z-[45] flex flex-col items-center justify-end gap-2 px-3 pb-3 sm:px-6 sm:pb-5"
       style={{
         background:
           script.tone === 'morning'
@@ -68,6 +70,19 @@ export const OvernightDialogue: React.FC<Props> = ({ script, onChoose, onFinish 
             : 'linear-gradient(to top, rgba(8,10,28,0.72), rgba(8,10,28,0.18) 60%, rgba(8,10,28,0) 100%)',
       }}
     >
+      {script.art && (
+        <motion.img
+          key={`art-${script.art}`}
+          src={script.art}
+          alt=""
+          aria-hidden="true"
+          draggable={false}
+          initial={{ opacity: 0, y: 10, scale: 0.96 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+          className="pointer-events-none select-none w-auto max-w-[min(90%,520px)] h-[clamp(140px,34vh,300px)] object-contain drop-shadow-[0_8px_16px_rgba(0,0,0,0.5)]"
+        />
+      )}
       <motion.div
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}

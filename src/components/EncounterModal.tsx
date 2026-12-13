@@ -18,7 +18,12 @@ import {
   NPCS,
   NpcId,
 } from '../types/game';
-import { GUILD_QUEST_DEFS, WildEncounterDef } from '../game/guildQuests';
+import {
+  GUILD_QUEST_DEFS,
+  GUILD_QUEST_MONSTER_ART,
+  WILD_ENCOUNTER_MONSTER_ART,
+  WildEncounterDef,
+} from '../game/guildQuests';
 
 export type ActiveEncounter =
   | { kind: 'relic'; questId: GuildQuestId; scene: GatheringSceneId; d100Roll: number }
@@ -101,6 +106,17 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
                   draggable={false}
                 />
               </div>
+              {GUILD_QUEST_MONSTER_ART[encounter.questId] && (
+                <div className="relative w-24 h-24 rounded-xl border border-[#fecaca] bg-[#fdf3f0] flex items-center justify-center shrink-0 overflow-hidden">
+                  <img
+                    src={GUILD_QUEST_MONSTER_ART[encounter.questId]}
+                    alt={def.monsterName}
+                    referrerPolicy="no-referrer"
+                    className="relative w-[88px] h-[88px] object-contain drop-shadow-md"
+                    draggable={false}
+                  />
+                </div>
+              )}
               <div className="min-w-0 flex-1 space-y-1.5">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="inline-flex items-center gap-1 rounded-md bg-[#fef3c7] border border-[#f59e0b] px-2 py-0.5 text-[11px] font-bold text-[#92400e] tabular-nums">
@@ -246,7 +262,27 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
           </button>
         </div>
 
-        <div className="p-4 sm:p-5 space-y-4">
+        <div className="p-4 sm:p-5 space-y-4 max-h-[78vh] overflow-y-auto">
+          {WILD_ENCOUNTER_MONSTER_ART[event.id] && (
+            <div
+              className={`relative flex items-center justify-center rounded-xl border overflow-hidden h-44 sm:h-52 ${
+                isHuman ? 'border-[#fcd34d] bg-[#fdf6e3]' : 'border-[#fecaca] bg-[#f6efe6]'
+              }`}
+            >
+              <span
+                aria-hidden="true"
+                className="absolute inset-x-8 bottom-2 h-6 rounded-[50%] blur-md"
+                style={{ background: 'radial-gradient(ellipse at center, rgba(40,28,18,0.22) 0%, rgba(40,28,18,0) 70%)' }}
+              />
+              <img
+                src={WILD_ENCOUNTER_MONSTER_ART[event.id]}
+                alt={event.monsterName}
+                referrerPolicy="no-referrer"
+                className="relative h-full w-full object-contain p-2 drop-shadow-[0_4px_8px_rgba(24,16,10,0.3)]"
+                draggable={false}
+              />
+            </div>
+          )}
           <div className="rounded-xl border border-[#dfd1ba] bg-white p-3.5 space-y-2">
             <div className="flex flex-wrap items-center gap-1.5">
               <span
