@@ -4,8 +4,15 @@ import { NPCS, type NpcId, type PotionItem } from '../src/types/game';
 import {
   allShopVisitLines,
   applyPromisedVisits,
+  emptyVisitLog,
   findLieClue,
+  isNpcWithKeeper,
+  isSupplyGood,
+  isSupplyVendor,
   resolveFarewell,
+  shopLeaveBlockers,
+  supplyBackLine,
+  supplyWaitReply,
   type FarewellChoice,
 } from '../src/game/shopVisit';
 
@@ -88,5 +95,40 @@ assert.deepEqual(r.schedule.visitors, ['gorm'], 'made today: comes tomorrow');
 assert.ok(r.promises.rowan);
 r = applyPromisedVisits(sched, { illiasviel: { orderIdx: 0, fromDay: 5, tries: 1 } }, 6);
 assert.ok(r.schedule.visitors.includes('illiasviel') && r.schedule.rarePresent.includes('illiasviel'), 'ultra-rare keeps a promise');
+
+// Vials / label paper: bought face to face; customers may wait in the shop for the supply run.
+for (const id of ['lao_thao', 'linh_lan', 'lyra'] as NpcId[]) assert.ok(isSupplyVendor(id), `${id} sells vials or paper`);
+for (const id of Object.keys(NPCS) as NpcId[]) {
+  const sells = (NPCS[id].shopGoods ?? []).some((g) => isSupplyGood(g));
+  assert.equal(isSupplyVendor(id), sells, `${id}: vendor flag matches goods`);
+}
+assert.ok(!isSupplyVendor('rowan'), 'rowan sells no supplies');
+assert.ok(isSupplyGood({ supplyRewards: { labelPaper: 3 } }));
+assert.ok(isSupplyGood({ supplyRewards: { emptyVials: 2 } }));
+assert.ok(!isSupplyGood({ supplyRewards: undefined }), 'herbs / decor are not supplies');
+const wlog = (supplyWait: 'none' | 'told' | 'away') => ({ ...emptyVisitLog(), supplyWait });
+const two = ['rowan', 'gorm'] as NpcId[];
+assert.deepEqual(shopLeaveBlockers(two, {}, 'supply'), two, 'nobody told: both block');
+assert.deepEqual(shopLeaveBlockers(two, { rowan: wlog('told') }, 'supply'), ['gorm'], 'one told: the other still blocks');
+assert.deepEqual(shopLeaveBlockers(two, { rowan: wlog('told'), gorm: wlog('away') }, 'supply'), [], 'all agreed: supply run allowed');
+assert.deepEqual(shopLeaveBlockers(two, { rowan: wlog('told'), gorm: wlog('told') }, 'other'), two, 'other errands stay blocked');
+assert.deepEqual(shopLeaveBlockers(two, { rowan: wlog('none'), gorm: wlog('told') }, 'supply'), ['rowan'], 'back to none blocks again');
+const here = (over: Partial<Parameters<typeof isNpcWithKeeper>[0]>) =>
+  isNpcWithKeeper({ npcId: 'lao_thao', scene: 'shop', inShopWaiting: false, available: true, departedOutdoor: false, ...over });
+assert.equal(here({}), false, 'keeper in shop, seller at the stall: away');
+assert.equal(here({ inShopWaiting: true }), true, 'seller is a customer in the shop: here');
+assert.equal(here({ scene: 'plaza' }), true, 'keeper at the plaza stall: here');
+assert.equal(here({ scene: 'plaza', available: false }), false, 'stall closed at this hour');
+assert.equal(here({ scene: 'plaza', departedOutdoor: true }), false, 'already said goodbye at the stall');
+assert.equal(here({ scene: 'plaza', inShopWaiting: true }), false, 'seller is in the shop, not at the stall');
+assert.equal(here({ scene: 'guild' }), false, 'plaza seller is not in the guild');
+assert.equal(here({ scene: 'forest' }), false, 'gathering map: nobody sells there');
+assert.equal(here({ npcId: 'thao_chi', scene: 'guild' }), true, 'guild NPC at the guild');
+for (const id of ['rowan', 'ti_na', 'ba_may'] as NpcId[]) {
+  assert.ok(supplyWaitReply(id).length > 0);
+  assert.ok(supplyBackLine(id, false).length > 0 && supplyBackLine(id, true).length > 0);
+}
+assert.ok(allShopVisitLines().some((l) => l.key === 'mc.supplyWait'), 'story page lists the new line');
+assert.equal(emptyVisitLog().supplyWait ?? 'none', 'none', 'new visit starts with no supply wait');
 
 console.log('shop visit self-check OK');

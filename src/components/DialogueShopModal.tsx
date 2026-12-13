@@ -71,7 +71,16 @@ import {
 } from '../game/npcDialogueHelper';
 import { HerbIconSVG, PotionBottleSVG } from './PotionSVG';
 import { soundEngine } from '../game/audio';
-import { MC_FAREWELL_LINES, NUDGE_AFTER_TURNS, NUDGE_LINE, type FarewellChoice, type ShopVisitLog } from '../game/shopVisit';
+import {
+  MC_FAREWELL_LINES,
+  MC_SUPPLY_WAIT_LINE,
+  NUDGE_AFTER_TURNS,
+  NUDGE_LINE,
+  isSupplyGood,
+  supplyWaitReply,
+  type FarewellChoice,
+  type ShopVisitLog,
+} from '../game/shopVisit';
 
 interface DialogueShopModalProps {
   mode: 'npc' | 'counter';
@@ -102,6 +111,14 @@ interface DialogueShopModalProps {
   npcGatheringCommissions?: NpcGatheringCommission[];
   isShippingDelivery?: boolean;
   isShippingWaived?: boolean;
+  /** The NPC is standing with the keeper (in the shop, or at their stall where the keeper is).
+   *  Vials and label paper can only be bought face to face. */
+  isSellerHere?: boolean;
+  /** Walk to this NPC's stall to buy in person. */
+  onGoToSeller?: (npcId: NpcId) => void;
+  /** The customer is at the counter and can be asked to wait while the keeper runs out for supplies. */
+  canAskSupplyWait?: boolean;
+  onSupplyWait?: (npcId: NpcId) => void;
   onClose: () => void;
   onSellPotionToNpc: (npcId: NpcId, potionUid: string) => void;
   onBuyNpcGood: (npcId: NpcId, goodId: string) => void;
@@ -162,6 +179,10 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
   npcGatheringCommissions = [],
   isShippingDelivery = false,
   isShippingWaived = false,
+  isSellerHere = true,
+  onGoToSeller,
+  canAskSupplyWait = false,
+  onSupplyWait,
   onClose,
   onSellPotionToNpc,
   onBuyNpcGood,
@@ -245,6 +266,8 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
     const hasMatchingPotion = order
       ? potions.some((p) => order.acceptedPotions.includes(p.potionId))
       : false;
+    // Agreed to stand in the shop while the keeper runs out for vials / label paper.
+    const isWaitingForSupplies = visitLog?.supplyWait === 'told' || visitLog?.supplyWait === 'away';
 
     const handleNextStory = (choice?: RomanceState) => {
       soundEngine.playTalk();
@@ -686,13 +709,32 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                   );
                 })()}
 
+                {npc.shopGoods && npc.shopGoods.length > 0 && !isSellerHere && npc.shopGoods.some(isSupplyGood) && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#fde68a] bg-[#fffbeb] px-3.5 py-2.5 text-xs text-[#92400e]">
+                    <span>
+                      {npc.name} đang không ở đây. Lọ và giấy nhãn phải đến tận nơi gặp {npc.name} mới mua được.
+                    </span>
+                    {onGoToSeller && (
+                      <button
+                        type="button"
+                        onClick={() => onGoToSeller(npcId)}
+                        className="inline-flex items-center gap-1 rounded-lg bg-[#5d4677] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#4a3761] cursor-pointer whitespace-nowrap"
+                      >
+                        <Store className="w-3.5 h-3.5" />
+                        Đi gặp {npc.name}
+                      </button>
+                    )}
+                  </div>
+                )}
+
                 {npc.shopGoods && npc.shopGoods.length > 0 && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {npc.shopGoods.map((good) => {
                       const alreadyUnlocked = Boolean(
                         good.upgradeUnlock && upgrades.includes(good.upgradeUnlock),
                       );
-                      const canAfford = gold >= good.cost && !alreadyUnlocked;
+                      const sellerAway = !isSellerHere && isSupplyGood(good);
+                      const canAfford = gold >= good.cost && !alreadyUnlocked && !sellerAway;
                       return (
                         <div
                           key={good.id}
@@ -779,6 +821,13 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                                   <Check className="w-3.5 h-3.5" />
                                   Đã sở hữu
                                 </span>
+                              ) : sellerAway ? (
+                                <span
+                                  className="inline-flex items-center gap-1 rounded-lg bg-[#f3ead8] px-2.5 py-1 text-[11px] font-semibold text-[#7c6955]"
+                                  title={`Phải đến tận nơi gặp ${npc.name} mới mua được`}
+                                >
+                                  Cần gặp tận nơi
+                                </span>
                               ) : (
                                 <button
                                   type="button"
@@ -810,7 +859,9 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                     “
                     {soldFeedback
                       ? soldFeedback
-                      : order
+                      : order && isWaitingForSupplies
+                        ? say(supplyWaitReply(npcId))
+                        : order
                         ? say(order.requestText)
                         : getContextualTimeRemark(npc, timePhase, scene, day, playerGender, bondOf(npc.id))}
                     ”
@@ -965,6 +1016,18 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                         >
                           “{say(MC_FAREWELL_LINES.E)}”
                         </button>
+                        {canAskSupplyWait && onSupplyWait && !isWaitingForSupplies && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              soundEngine.playTalk();
+                              onSupplyWait(npcId);
+                            }}
+                            className="rounded-lg border border-[#cde5d5] bg-[#edf7f0] px-3 py-1.5 text-xs font-medium text-[#166534] hover:bg-[#dcfce7] cursor-pointer text-left"
+                          >
+                            “{say(MC_SUPPLY_WAIT_LINE)}”
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => {

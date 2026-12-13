@@ -44,6 +44,7 @@ import {
   MC_FAREWELL_LINES,
   MC_KEEP_LINE,
   MC_SEE_OFF_LINE,
+  MC_SUPPLY_WAIT_LINE,
   NO_ORDER_SILENT_FAREWELL,
   NUDGE_AFTER_TURNS,
   NUDGE_LINE,
@@ -59,6 +60,8 @@ import {
   getVisitTone,
   patienceLimit,
   resolveFarewell,
+  supplyBackLine,
+  supplyWaitReply,
   type CaughtResponse,
   type FarewellChoice,
   type LieClue,
@@ -635,6 +638,12 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
   // This visit so far (plan 3.1): served customers linger to say thanks before leaving.
   const visitLog = (currentNpcId && visitLogs[currentNpcId]) || emptyVisitLog();
   const pendingOrder = Boolean(activeOrder && !hasAlreadyBoughtToday && !isEmergencyActiveInShop);
+  /** "Wait here while I run out for vials / paper": only for a customer standing in the shop. */
+  const canAskSupplyWait =
+    scene === 'shop' &&
+    pendingOrder &&
+    visitLog.supplyWait !== 'told' &&
+    visitLog.supplyWait !== 'away';
   const isServedLingering =
     scene === 'shop' && !isEmergencyActiveInShop && !hasAlreadyBoughtToday && visitLog.sold !== 'none';
   const visitPromise = currentNpcId ? promisedOrders[currentNpcId] : undefined;
@@ -781,6 +790,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
       | 'out_of_potion'
       | 'out_of_ingredients'
       | 'out_of_supplies'
+      | 'supply_wait'
       | 'wait_brew',
   ) => {
     if (!currentNpcId || !npc) return;
@@ -807,6 +817,13 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
 
     if (kind === 'out_of_supplies') {
       handleFarewellChoice('E');
+      return;
+    }
+
+    if (kind === 'supply_wait') {
+      // The customer stays in the shop while the keeper runs out for vials / label paper.
+      setCustomNpcSpeech(say(supplyWaitReply(currentNpcId)));
+      onUpdateVisitLog(currentNpcId, { supplyWait: 'told', waitingBrew: false });
       return;
     }
 
@@ -889,6 +906,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
       log: {
         leftAfter: choice,
         waitingBrew: false,
+        supplyWait: 'none',
         liedOutOfStock: (choice === 'A' || choice === 'B') && hasMatchingPotion,
         ...extraLog,
       },
@@ -979,6 +997,15 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
     setCustomNpcSpeech(say(BREW_BACK_NOT_YET));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isBrewOpen]);
+
+  // Back from a supply run while the customer waited in the shop.
+  useEffect(() => {
+    if (scene !== 'shop' || !currentNpcId || !pendingOrder || visitLog.supplyWait !== 'away') return;
+    setCustomNpcSpeech(say(supplyBackLine(currentNpcId, hasMatchingPotion)));
+    if (hasMatchingPotion) setSellHighlight(true);
+    onUpdateVisitLog(currentNpcId, { supplyWait: 'none' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scene, currentNpcId, visitLog.supplyWait]);
 
   // "Sold out" / "missing ingredients" picked in the dialogue window plays out here.
   const handledFarewellSeqRef = useRef(0);
@@ -2455,6 +2482,15 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                             “{say(MC_FAREWELL_LINES[c])}”
                           </button>
                         ))}
+                        {canAskSupplyWait && (
+                          <button
+                            type="button"
+                            onClick={() => handleQuickReply('supply_wait')}
+                            className="sm:col-span-2 rounded-xl border border-[#cde5d5] bg-[#edf7f0] px-3 py-1.5 text-left text-xs font-medium text-[#166534] hover:bg-[#dcfce7] transition-colors cursor-pointer"
+                          >
+                            “{say(MC_SUPPLY_WAIT_LINE)}”
+                          </button>
+                        )}
                       </div>
                     </div>
                   ) : vnMode === 'caught' && lieCheck ? (
@@ -2533,6 +2569,15 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                             >
                               “{say(MC_FAREWELL_LINES.E)}”
                             </button>
+                            {canAskSupplyWait && (
+                              <button
+                                type="button"
+                                onClick={() => handleQuickReply('supply_wait')}
+                                className="sm:col-span-2 rounded-xl border border-[#cde5d5] bg-[#edf7f0] px-3 py-1.5 text-left text-xs font-medium text-[#166534] hover:bg-[#dcfce7] transition-colors cursor-pointer"
+                              >
+                                “{say(MC_SUPPLY_WAIT_LINE)}”
+                              </button>
+                            )}
                           </>
                         ) : (
                           <>

@@ -76,8 +76,14 @@ import {
   applyPromisedVisits,
   emptyVisitLog,
   getVisitTone,
+  isNpcWithKeeper,
+  isSupplyGood,
+  isSupplyVendor,
   resolveFarewell,
+  shopLeaveBlockers,
   type FarewellChoice,
+  type ShopLeavePurpose,
+  type SupplyWait,
   type ShopVisitLog,
 } from './game/shopVisit';
 import {
@@ -1372,7 +1378,8 @@ export default function App() {
           leftAfter === 'A' ||
           leftAfter === 'B' ||
           leftAfter === 'C' ||
-          leftAfter === 'E'),
+          leftAfter === 'E' ||
+          visitLog?.closedWhileSupplyWait),
     );
     const shippingFee =
       !lingers && !shippingWaived && item.sellPrice > 0
@@ -1411,7 +1418,13 @@ export default function App() {
     setNpcOrders((prev) => ({ ...prev, [npcId]: null }));
     setVisitLogs((prev) => ({
       ...prev,
-      [npcId]: { ...(prev[npcId] ?? emptyVisitLog()), sold: isMatch ? 'match' : 'wrong', waitingBrew: false, thanks },
+      [npcId]: {
+        ...(prev[npcId] ?? emptyVisitLog()),
+        sold: isMatch ? 'match' : 'wrong',
+        waitingBrew: false,
+        supplyWait: 'none',
+        thanks,
+      },
     }));
     setModal({ type: 'none' });
     if (lingers) {
@@ -1467,11 +1480,32 @@ export default function App() {
     [save.potions, save.upgrades, showToast],
   );
 
+  // Is this NPC standing with the keeper right now (in the shop as a customer, or at their
+  // stall in the plaza / guild while the keeper is there)? Vials and label paper are only
+  // sold face to face.
+  const isNpcWithKeeperNow = (npcId: NpcId): boolean =>
+    isNpcWithKeeper({
+      npcId,
+      scene,
+      inShopWaiting:
+        isShopOpenNow && !isResting && dailyShopVisitors.includes(npcId) && !departedNpcs.includes(npcId),
+      available: isNpcAvailableAtClock(npcId, clockMinute, { rarePresentNpcs }),
+      departedOutdoor: departedOutdoorNpcs.includes(npcId),
+    });
+  const npcWithKeeperRef = useRef(isNpcWithKeeperNow);
+  npcWithKeeperRef.current = isNpcWithKeeperNow;
+
   const handleBuyNpcGood = useCallback(
     (npcId: NpcId, goodId: string) => {
       const npc = NPCS[npcId];
       const good = npc.shopGoods?.find((g) => g.id === goodId);
       if (!good) return;
+      if (isSupplyGood(good) && !npcWithKeeperRef.current(npcId)) {
+        showToast(
+          `${npc.name} đang không ở đây — phải đến tận nơi gặp ${npc.name} mới mua được lọ và giấy nhãn.`,
+        );
+        return;
+      }
       if (good.upgradeUnlock && save.upgrades.includes(good.upgradeUnlock)) {
         showToast('Bạn đã sở hữu bảo vật này rồi!');
         return;
@@ -1574,15 +1608,32 @@ export default function App() {
     [isShopOpenNow, dailyShopVisitors, departedNpcs],
   );
 
+  /** Why the keeper cannot leave the shop yet, or null. A supply run (to a vial / paper seller)
+   *  is allowed once every customer inside has agreed to wait; any other errand is not. */
   const getShopBusyReason = useCallback(
-    (targetNpcId?: NpcId): string | null => {
+    (targetNpcId?: NpcId, purpose: ShopLeavePurpose = 'other'): string | null => {
       if (waitingShopVisitors.length === 0) return null;
       if (targetNpcId && waitingShopVisitors.includes(targetNpcId)) return null;
-      const names = waitingShopVisitors.map((id) => NPCS[id].name).join(', ');
+      const blockers = shopLeaveBlockers(waitingShopVisitors, visitLogs, purpose);
+      if (blockers.length === 0) return null;
+      const notTold = shopLeaveBlockers(blockers, visitLogs, 'supply');
+      if (notTold.length === 0) {
+        const names = blockers.map((id) => NPCS[id].name).join(', ');
+        return `${names} đang đứng trong tiệm chờ bạn đi mua lọ, giấy nhãn về — mua xong thì về tiệm tiếp khách đã, chưa đi việc khác được!`;
+      }
+      const names = notTold.map((id) => NPCS[id].name).join(', ');
+      if (purpose === 'supply') {
+        return `Trong tiệm đang có khách (${names}) — hãy nói với khách trước (Trò Chuyện → nhờ khách đứng chờ bạn chạy đi mua lọ, giấy) hoặc tiễn khách về, rồi mới chạy đi mua được!`;
+      }
       return `Trong tiệm đang có khách (${names}) — hãy xử lý xong khách trong tiệm trước rồi mới đi gặp khách khác được!`;
     },
-    [waitingShopVisitors],
+    [waitingShopVisitors, visitLogs],
   );
+
+  /** Every customer still inside has agreed to wait while the keeper runs out for supplies. */
+  const isSupplyRunAllowed =
+    waitingShopVisitors.length > 0 &&
+    shopLeaveBlockers(waitingShopVisitors, visitLogs, 'supply').length === 0;
 
   // NPCs keep their own hours: someone away or asleep cannot be visited, traded with or asked for favours.
   const getNpcAwayReason = (npcId: NpcId): string | null => {
@@ -1596,7 +1647,7 @@ export default function App() {
 
   const handleGoToNpcVendor = useCallback(
     (npcId: NpcId) => {
-      const busy = getShopBusyReason(npcId);
+      const busy = getShopBusyReason(npcId, isSupplyVendor(npcId) ? 'supply' : 'other');
       if (busy) {
         showToast(busy);
         return;
@@ -1891,6 +1942,33 @@ export default function App() {
     [activeNpcId, scene, dailyShopVisitors, departedNpcs, save, handleVisitOutcome, showToast],
   );
 
+  // Customers who agreed to wait for the supply run: once the keeper steps out of the shop
+  // they are waiting for the keeper to come back ('away'); the stage greets them on return.
+  const prevSceneRef = useRef(scene);
+  useEffect(() => {
+    const prevScene = prevSceneRef.current;
+    prevSceneRef.current = scene;
+    if (prevScene === scene) return;
+    // Leaving the shop: customers who agreed to wait are now waiting for the keeper to come back.
+    // Coming back: they have seen the keeper again (the stage greets the one in front), so the
+    // next trip out needs a new "please wait".
+    const from: SupplyWait | null =
+      prevScene === 'shop' ? 'told' : scene === 'shop' ? 'away' : null;
+    if (!from) return;
+    const to: SupplyWait = from === 'told' ? 'away' : 'none';
+    setVisitLogs((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const [id, log] of Object.entries(prev) as [NpcId, ShopVisitLog | undefined][]) {
+        if (log?.supplyWait === from) {
+          next[id] = { ...log, supplyWait: to };
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [scene]);
+
   // 19:00: customers still waiting say goodbye; their orders can still be delivered today.
   const wasShopOpenRef = useRef(isShopOpenNow);
   useEffect(() => {
@@ -1902,7 +1980,17 @@ export default function App() {
     setDepartedNpcs((prev) => [...prev, ...waiting.filter((id) => !prev.includes(id))]);
     setVisitLogs((prev) => {
       const next = { ...prev };
-      for (const id of waiting) next[id] = { ...(prev[id] ?? emptyVisitLog()), leftAfter: 'closing', waitingBrew: false };
+      for (const id of waiting) {
+        const log = prev[id] ?? emptyVisitLog();
+        const waitedForSupplies = log.supplyWait === 'told' || log.supplyWait === 'away';
+        next[id] = {
+          ...log,
+          leftAfter: 'closing',
+          waitingBrew: false,
+          supplyWait: 'none',
+          closedWhileSupplyWait: log.closedWhileSupplyWait || waitedForSupplies,
+        };
+      }
       return next;
     });
     const first = waiting[0];
@@ -2606,7 +2694,9 @@ export default function App() {
         return false;
       }
       if (nextScene === 'plaza' || nextScene === 'guild') {
-        const busy = getShopBusyReason();
+        // Walking to the plaza stalls (where vials and paper are sold) is allowed once the customers
+        // inside agreed to wait for the supply run; the guild sells neither.
+        const busy = getShopBusyReason(undefined, nextScene === 'plaza' ? 'supply' : 'other');
         if (busy) {
           showToast(busy);
           return false;
@@ -2622,7 +2712,9 @@ export default function App() {
       const waitingInShop = dailyShopVisitors.filter((id) => !departedNpcs.includes(id));
 
       if (nextScene === 'shop') {
-        setActiveNpcId(waitingInShop[0] || null);
+        // Back from a supply run: face the customer who waited first.
+        const waitedForSupplies = waitingInShop.find((id) => visitLogs[id]?.supplyWait === 'away');
+        setActiveNpcId(waitedForSupplies || waitingInShop[0] || null);
       } else if (nextScene === 'plaza') {
         const availablePlaza = (Object.keys(NPCS) as NpcId[]).filter(
           (id) =>
@@ -2631,9 +2723,15 @@ export default function App() {
             !waitingInShop.includes(id) &&
             !departedOutdoorNpcs.includes(id),
         );
-        setActiveNpcId((prev) =>
-          prev && availablePlaza.includes(prev) ? prev : availablePlaza[0] || null,
-        );
+        // On a supply run (customers wait in the shop) face a vial / paper seller first.
+        const plazaPick = (prev: NpcId | null) => {
+          if (waitingInShop.length > 0) {
+            if (prev && availablePlaza.includes(prev) && isSupplyVendor(prev)) return prev;
+            return availablePlaza.find((id) => isSupplyVendor(id)) || null;
+          }
+          return prev && availablePlaza.includes(prev) ? prev : availablePlaza[0] || null;
+        };
+        setActiveNpcId(plazaPick);
       } else if (nextScene === 'guild') {
         const availableGuild = (Object.keys(NPCS) as NpcId[]).filter(
           (id) =>
@@ -2669,6 +2767,7 @@ export default function App() {
       maybeTriggerOutdoorEncounter,
       rarePresentNpcs,
       showToast,
+      visitLogs,
     ],
   );
 
@@ -2965,6 +3064,14 @@ export default function App() {
       onGoToVendorShop={handleGoToNpcVendor}
       onSelectScene={navigateScene}
       onSelectNpc={(npcId) => {
+        // Out on a supply run while customers wait in the shop: only the vial / paper sellers.
+        if ((scene === 'plaza' || scene === 'guild') && !isSupplyVendor(npcId)) {
+          const busy = getShopBusyReason(npcId);
+          if (busy) {
+            showToast(busy);
+            return;
+          }
+        }
         soundEngine.playTalk();
         if (scene !== 'shop') {
           setDepartedOutdoorNpcs((prev) => prev.filter((id) => id !== npcId));
@@ -3142,8 +3249,9 @@ export default function App() {
                   npcRomance={save.npcRomance || {}}
                   npcOrders={npcOrders}
                   reputation={save.reputation}
+                  isSupplyRunAllowed={isSupplyRunAllowed}
                   onMeetNpc={(npcId, loc) => {
-                    const busy = getShopBusyReason(npcId);
+                    const busy = getShopBusyReason(npcId, isSupplyVendor(npcId) ? 'supply' : 'other');
                     if (busy) {
                       showToast(busy);
                       return;
@@ -3161,6 +3269,11 @@ export default function App() {
                     setActiveNpcId(npcId);
                   }}
                   onOpenNpcShop={(npcId, initialTab) => {
+                    // Vials and label paper are bought face to face: the keeper walks to the seller.
+                    if (initialTab === 'shop' && isSupplyVendor(npcId) && !isNpcWithKeeperNow(npcId)) {
+                      handleGoToNpcVendor(npcId);
+                      return;
+                    }
                     const busy = getShopBusyReason(npcId);
                     if (busy) {
                       showToast(busy);
@@ -3295,7 +3408,8 @@ export default function App() {
                     visitLogs[modal.npcId]?.leftAfter === 'A' ||
                     visitLogs[modal.npcId]?.leftAfter === 'B' ||
                     visitLogs[modal.npcId]?.leftAfter === 'C' ||
-                    visitLogs[modal.npcId]?.leftAfter === 'E',
+                    visitLogs[modal.npcId]?.leftAfter === 'E' ||
+                    visitLogs[modal.npcId]?.closedWhileSupplyWait,
                 )
               : false
           }
@@ -3311,6 +3425,18 @@ export default function App() {
             soundEngine.playBubble();
             setModal({ type: 'alchemy' });
           }}
+          isSellerHere={modal.type === 'npc' && modal.npcId ? isNpcWithKeeperNow(modal.npcId) : true}
+          onGoToSeller={handleGoToNpcVendor}
+          canAskSupplyWait={
+            modal.type === 'npc' && modal.npcId
+              ? scene === 'shop' &&
+                isShopOpenNow &&
+                !isResting &&
+                dailyShopVisitors.includes(modal.npcId) &&
+                !departedNpcs.includes(modal.npcId)
+              : false
+          }
+          onSupplyWait={(npcId) => handleUpdateVisitLog(npcId, { supplyWait: 'told', waitingBrew: false })}
           onWaitBrew={(npcId) => handleUpdateVisitLog(npcId, { waitingBrew: true })}
           onFarewell={handleModalFarewell}
           visitLog={modal.type === 'npc' && modal.npcId ? visitLogs[modal.npcId] : undefined}

@@ -2,7 +2,7 @@
 // how they answer each farewell choice (by personality and closeness), when they notice a
 // "sold out" that isn't true, and the next-day promise after "missing ingredients".
 // Plan: docs/ke-hoach-khach-ghe-tiem.md
-import type { NpcId, PlacedShopPotion, PotionId, PotionItem } from '../types/game';
+import type { NpcId, NpcShopGood, PlacedShopPotion, PotionId, PotionItem } from '../types/game';
 import { NPCS } from '../types/game';
 import { NPC_WARMTH, affectionLoss } from './affection';
 import { SHOP_CLOSE_MINUTE, SHOP_OPEN_MINUTE } from './timeSystem';
@@ -23,7 +23,14 @@ export interface ShopVisitLog {
   thanks?: string;
   /** The farewell choice used when they left without buying. */
   leftAfter?: FarewellChoice | 'patience' | 'closing';
+  /** Waiting in the shop while the keeper runs out for vials or label paper:
+   *  'told' = agreed to wait, keeper still inside; 'away' = keeper has left the shop. */
+  supplyWait?: SupplyWait;
+  /** Was waiting for the supply run when the shop closed (late delivery ships free). */
+  closedWhileSupplyWait?: boolean;
 }
+
+export type SupplyWait = 'none' | 'told' | 'away';
 
 export const emptyVisitLog = (): ShopVisitLog => ({
   turns: 0,
@@ -60,6 +67,9 @@ export const MC_FAREWELL_LINES: Record<FarewellChoice, string> = {
   D: '{Xung} chào {goi}{ạ}.',
   E: 'Tiệm vừa hết lọ thuốc với giấy nhãn rồi, để {xung} chạy đi mua thêm rồi mang giao lại cho {goi} sau nhé{ạ}!',
 };
+/** "Wait here while I run out for vials / label paper": the customer stays in the shop. */
+export const MC_SUPPLY_WAIT_LINE =
+  'Tiệm vừa hết lọ hay giấy nhãn rồi, {goi} đứng chờ {xung} chạy đi mua một lát, về {xung} pha ngay nhé{ạ}!';
 export const MC_SEE_OFF_LINE = 'Cảm ơn {goi} đã ghé, {goi} đi cẩn thận nhé{ạ}!';
 export const MC_CORRECT_LINE = 'À… {xung} nhầm mất, đúng là còn đây{ạ}!';
 export const MC_CORRECT_SUSPECT_LINE = 'À đúng rồi, là nó đấy{ạ}!';
@@ -133,6 +143,26 @@ const REPLY_E: ToneTable = {
   neutral: 'Hết lọ và giấy nhãn rồi à? Được, vậy {ban} mua thêm rồi giao cho {ta} nhé.',
   reserved: 'Hết lọ với giấy à? Được. Giao {ta} sau.',
 };
+
+const REPLY_SUPPLY_WAIT: ToneTable = {
+  warm: 'Được chứ! {Ban} cứ đi đi, {ta} đứng đây ngắm kệ thuốc chờ {ban} về.',
+  neutral: 'Ừ, {ta} chờ ở đây. {Ban} đi nhanh nhé.',
+  reserved: 'Được. {Ta} chờ.',
+};
+const SUPPLY_BACK: ToneTable = {
+  warm: '{Ban} về rồi! Mua được lọ với giấy chưa? {Ta} vẫn chờ đây nè.',
+  neutral: 'Về rồi à. {Ta} vẫn đợi lọ thuốc lúc nãy đây.',
+  reserved: 'Về rồi. {Ta} vẫn chờ.',
+};
+const SUPPLY_BACK_READY = 'Về rồi à! Có thuốc cho {ta} rồi chứ?';
+
+export function supplyWaitReply(npcId: NpcId): string {
+  return REPLY_SUPPLY_WAIT[getVisitTone(npcId)];
+}
+/** What a customer who waited says when the keeper walks back in. */
+export function supplyBackLine(npcId: NpcId, hasMatchingPotion: boolean): string {
+  return hasMatchingPotion ? SUPPLY_BACK_READY : SUPPLY_BACK[getVisitTone(npcId)];
+}
 
 /** Per-NPC lines that replace the table for that situation. */
 const OVERRIDES: Partial<Record<NpcId, Partial<Record<'D' | 'certain' | 'keep', string>>>> = {
@@ -402,6 +432,58 @@ export function applyPromisedVisits<S extends { visitors: NpcId[]; orders: Recor
   return { schedule: { ...schedule, visitors, orders, rarePresent }, promises: kept };
 }
 
+// ---- Running out for vials / label paper while customers wait ----
+
+/** A good that restocks empty vials or label paper. */
+export function isSupplyGood(good: Pick<NpcShopGood, 'supplyRewards'>): boolean {
+  const s = good.supplyRewards;
+  if (!s) return false;
+  const byType = s.emptyVialsByType ? Object.values(s.emptyVialsByType).some((n) => (n || 0) > 0) : false;
+  return byType || (s.emptyVials || 0) > 0 || (s.labelPaper || 0) > 0;
+}
+
+/** Sells vials or label paper. */
+export function isSupplyVendor(npcId: NpcId): boolean {
+  return (NPCS[npcId].shopGoods ?? []).some(isSupplyGood);
+}
+
+/** Why the keeper leaves the shop: a supply run to a vial / paper seller, or anything else. */
+export type ShopLeavePurpose = 'supply' | 'other';
+
+/** Customers in the shop who stop the keeper from leaving. A customer who agreed to wait
+ *  for the supply run does not block that run, but still blocks any other errand. */
+export function shopLeaveBlockers(
+  waiting: NpcId[],
+  logs: Partial<Record<NpcId, ShopVisitLog>>,
+  purpose: ShopLeavePurpose,
+): NpcId[] {
+  return waiting.filter((id) => {
+    if (purpose !== 'supply') return true;
+    const w = logs[id]?.supplyWait;
+    return !(w === 'told' || w === 'away');
+  });
+}
+
+/** Where the keeper and an NPC are. The keeper can only buy supplies from a seller standing
+ *  in the same place: in the shop (as a customer) or at their stall in the plaza / guild. */
+export function isNpcWithKeeper(params: {
+  npcId: NpcId;
+  scene: string;
+  /** The NPC is a customer waiting in the shop right now. */
+  inShopWaiting: boolean;
+  /** The NPC is out and about at this hour (their schedule). */
+  available: boolean;
+  /** The NPC already said goodbye at their stall today. */
+  departedOutdoor: boolean;
+}): boolean {
+  const { npcId, scene, inShopWaiting, available, departedOutdoor } = params;
+  if (scene === 'shop') return inShopWaiting;
+  if (scene !== 'plaza' && scene !== 'guild') return false;
+  if (inShopWaiting || !available || departedOutdoor) return false;
+  const home = NPCS[npcId].homeScene === 'guild' ? 'guild' : 'plaza';
+  return home === scene;
+}
+
 /** Every line here, for the story page. */
 export function allShopVisitLines(): { key: string; who: 'mc' | 'npc' | 'narr'; text: string }[] {
   const out: { key: string; who: 'mc' | 'npc' | 'narr'; text: string }[] = [];
@@ -413,6 +495,7 @@ export function allShopVisitLines(): { key: string; who: 'mc' | 'npc' | 'narr'; 
   };
   for (const c of ['A', 'B', 'C', 'D', 'E'] as FarewellChoice[]) out.push({ key: `mc.${c}`, who: 'mc', text: MC_FAREWELL_LINES[c] });
   out.push(
+    { key: 'mc.supplyWait', who: 'mc', text: MC_SUPPLY_WAIT_LINE },
     { key: 'mc.seeOff', who: 'mc', text: MC_SEE_OFF_LINE },
     { key: 'mc.correct', who: 'mc', text: MC_CORRECT_LINE },
     { key: 'mc.correctSuspect', who: 'mc', text: MC_CORRECT_SUSPECT_LINE },
@@ -425,6 +508,9 @@ export function allShopVisitLines(): { key: string; who: 'mc' | 'npc' | 'narr'; 
   tb('replyD', REPLY_D);
   out.push({ key: 'replyD.romance', who: 'npc', text: REPLY_D_ROMANCE });
   tt('replyE', REPLY_E);
+  tt('supplyWait', REPLY_SUPPLY_WAIT);
+  tt('supplyBack', SUPPLY_BACK);
+  out.push({ key: 'supplyBackReady', who: 'npc', text: SUPPLY_BACK_READY });
   tt('promiseArrival', PROMISE_ARRIVAL);
   tt('promiseKept', PROMISE_KEPT);
   tt('promiseBroken', PROMISE_BROKEN);
