@@ -15,7 +15,7 @@ export const DECOR_FOOTPRINT: Record<string, [number, number, number, number]> =
   candle_chandelier: [0.125, 0.025, 0.875, 0.971],
   ornate_mirror: [0.186, 0.025, 0.814, 0.971],
   key_rack: [0.034, 0.165, 0.966, 0.83],
-  hanging_plant: [0.254, 0.024, 0.746, 0.976],
+  hanging_plant: [0.242, 0.002, 0.758, 0.998],
   notice_board: [0.032, 0.118, 0.957, 0.893],
   fern_cloche: [0.176, 0.027, 0.829, 0.991],
   drying_tray: [0.036, 0.184, 0.969, 0.821],
@@ -24,7 +24,7 @@ export const DECOR_FOOTPRINT: Record<string, [number, number, number, number]> =
   leaf_frame: [0.08, 0.033, 0.926, 0.967],
   potted_herb: [0.15, 0.021, 0.85, 0.974],
   wall_sconce: [0.285, 0.028, 0.71, 0.967],
-  hanging_herbs: [0.258, 0.02, 0.742, 0.984],
+  hanging_herbs: [0.245, 0.004, 0.755, 0.998],
   terracotta_jar: [0.184, 0.025, 0.811, 0.975],
   ceramic_bowls: [0.072, 0.052, 0.935, 0.974],
   burlap_sack: [0.117, 0.0, 0.883, 1.0],
@@ -369,18 +369,19 @@ export const BED_SLEEP_LAYOUT: Record<string, BedSleepLayout> = {
     zzzTopPct: 8,
     zzzRightPct: 14,
   },
-  // wood_bed_angled (967x644): diagonal bed, pillow upper-right (~71%, 30%), mattress top ends ~56% at the foot.
-  // Body runs along the bed (head on the pillow ~71,28.5 toward the foot ~46,49), feet stay well inside the mattress;
-  // side poses tilt ~11° (a full tilt lifts the blanket off the bed), the MC is the same size in both poses.
+  // wood_bed_angled (967x644): diagonal bed, pillow upper-right (~70%, 26%), mattress top is the quad
+  // (52,32.5) (95,34.5) (66,52) (8,52.5) inside the square box. Each pose was composited pixel by pixel:
+  // the head rests on the pillow and every part of the body and blanket stays on the mattress top.
+  // The new art already lies along the bed's diagonal, so the poses barely need any tilt.
   wood_bed_angled: {
     poses: {
       female: [
-        { style: 'angled_side', topPct: 20.8, leftPct: 58.8, heightPct: 35.3, rotateDeg: 10.5, flipWithBed: true },
-        { style: 'angled_back', topPct: 25.0, leftPct: 57.4, heightPct: 28.0, rotateDeg: -0.7, flipWithBed: true },
+        { style: 'angled_side', topPct: 26.9, leftPct: 54.7, heightPct: 24.7, rotateDeg: -3, flipWithBed: true },
+        { style: 'angled_back', topPct: 25.5, leftPct: 51.1, heightPct: 27.5, rotateDeg: 0, flipWithBed: true },
       ],
       male: [
-        { style: 'angled_side', topPct: 19.0, leftPct: 59.1, heightPct: 37.1, rotateDeg: 11.8, flipWithBed: true },
-        { style: 'angled_back', topPct: 24.2, leftPct: 58.7, heightPct: 29.3, rotateDeg: 5.1, flipWithBed: true },
+        { style: 'angled_side', topPct: 25.0, leftPct: 52.3, heightPct: 24.0, rotateDeg: 0, flipWithBed: true },
+        { style: 'angled_back', topPct: 25.2, leftPct: 56.3, heightPct: 25.2, rotateDeg: 0, flipWithBed: true },
       ],
     },
     zzzTopPct: 12,
