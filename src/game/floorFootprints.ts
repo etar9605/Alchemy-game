@@ -287,14 +287,14 @@ export interface SeatAnchorPoint {
   forceFlip?: boolean;
 }
 
-export type SeatStyle = 'stool' | 'wide' | 'bed';
+export type SeatStyle = 'stool' | 'wide' | 'bed' | 'bed_front';
 
 export interface SeatLayoutSpec {
   /** One or more valid sitting spots on this piece (e.g. left/center/right cushion on a bench or bed) */
   anchors: SeatAnchorPoint[];
   /** Vertical floor line of the seat's front legs inside the item's square box [0..1] */
   floorY: number;
-  /** Narrow seats use downward-draping cloak sprites; benches use wide sprites; beds use dedicated bed-edge sitting sprites */
+  /** Narrow seats use downward-draping cloak sprites; benches use wide sprites; angled beds use 'bed'; front-facing beds use 'bed_front' */
   seatStyle?: SeatStyle;
   /** True for beds (sitting on the mattress edge rather than a chair/bench/stool) */
   isBed?: boolean;
@@ -327,22 +327,22 @@ export const SEAT_LAYOUT: Record<string, SeatLayoutSpec> = {
   },
   wood_bed: {
     anchors: [
-      { x: 0.29, y: 0.62, forceFlip: true },
-      { x: 0.5, y: 0.62 },
-      { x: 0.71, y: 0.62, forceFlip: false },
+      { x: 0.33, y: 0.64 },
+      { x: 0.5, y: 0.64 },
+      { x: 0.67, y: 0.64 },
     ],
     floorY: 0.92,
-    seatStyle: 'bed',
+    seatStyle: 'bed_front',
     isBed: true,
   },
   wood_bed_front: {
     anchors: [
-      { x: 0.28, y: 0.57, forceFlip: true },
-      { x: 0.5, y: 0.57 },
-      { x: 0.72, y: 0.57, forceFlip: false },
+      { x: 0.35, y: 0.6 },
+      { x: 0.52, y: 0.6 },
+      { x: 0.69, y: 0.6 },
     ],
     floorY: 0.91,
-    seatStyle: 'bed',
+    seatStyle: 'bed_front',
     isBed: true,
   },
   wood_bed_angled: {

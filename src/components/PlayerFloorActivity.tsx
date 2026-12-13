@@ -96,6 +96,10 @@ const BED_HIP_ANCHOR: Record<'female' | 'male', { x: number; y: number }> = {
   female: { x: 0.47, y: 0.665 },
   male: { x: 0.49, y: 0.675 },
 };
+const BED_FRONT_HIP_ANCHOR: Record<'female' | 'male', { x: number; y: number }> = {
+  female: { x: 0.5, y: 0.665 },
+  male: { x: 0.5, y: 0.675 },
+};
 
 // Sitting character is ~80% of standing height (bent thighs shorten vertical height while keeping head/torso 1:1)
 const SIT_HEIGHT_RATIO = 0.8;
@@ -147,6 +151,7 @@ const SPRITE_BOUNDS: Record<string, [number, number, number, number]> = {
   female_sit: [0.0, 0.58, 0.58, 0.0],
   female_stool: [0.0, 0.503, 0.503, 0.0],
   female_bed: [0.005, 0.598, 0.671, 0.005],
+  female_bed_front: [0.0, 0.6, 0.6, 0.0],
   male_broom: [0.0, 0.586, 0.587, 0.0],
   male_book: [0.0, 0.552, 0.552, 0.001],
   male_open: [0.0, 0.668, 0.668, 0.0],
@@ -160,6 +165,7 @@ const SPRITE_BOUNDS: Record<string, [number, number, number, number]> = {
   male_sit: [0.0, 0.502, 0.502, 0.0],
   male_stool: [0.0, 0.439, 0.439, 0.0],
   male_bed: [0.005, 0.669, 0.709, 0.004],
+  male_bed_front: [0.0, 0.602, 0.602, 0.0],
 };
 const SCREEN_MARGIN = 6;
 
@@ -308,11 +314,13 @@ const computeSeatPlacement = (
   const sitH = standingH * SIT_HEIGHT_RATIO;
 
   const hip =
-    seat.seatStyle === 'bed'
-      ? BED_HIP_ANCHOR[gender]
-      : seat.seatStyle === 'stool'
-        ? STOOL_HIP_ANCHOR[gender]
-        : SIT_HIP_ANCHOR[gender];
+    seat.seatStyle === 'bed_front'
+      ? BED_FRONT_HIP_ANCHOR[gender]
+      : seat.seatStyle === 'bed'
+        ? BED_HIP_ANCHOR[gender]
+        : seat.seatStyle === 'stool'
+          ? STOOL_HIP_ANCHOR[gender]
+          : SIT_HIP_ANCHOR[gender];
   const hipXFrac = flipped ? 1 - hip.x : hip.x;
   const hipYFrac = hip.y;
 
@@ -320,7 +328,15 @@ const computeSeatPlacement = (
   const bootBottomPxY = seatPxY + (1 - hipYFrac) * sitH;
 
   // The whole seated keeper must stay inside the visible screen
-  const sitKey = `${gender}_${seat.seatStyle === 'bed' ? 'bed' : seat.seatStyle === 'stool' ? 'stool' : 'sit'}`;
+  const sitStylePrefix =
+    seat.seatStyle === 'bed_front'
+      ? 'bed_front'
+      : seat.seatStyle === 'bed'
+        ? 'bed'
+        : seat.seatStyle === 'stool'
+          ? 'stool'
+          : 'sit';
+  const sitKey = `${gender}_${sitStylePrefix}`;
   const sitImgW = (SPRITE_BOUNDS[sitKey]?.[2] ?? 0.55) * sitH;
   if (!keeperFitsScreen(ctx, sitKey, seatPxX - hipXFrac * sitImgW, headTopPxY, sitH, flipped)) return null;
 
@@ -664,11 +680,13 @@ export const PlayerFloorActivity: React.FC<{
             <img
               src={`/assets/sprites/player_${gender}_${activity.pose.replace(
                 /^sit_/,
-                placed.seat.seatStyle === 'bed'
-                  ? 'bed_'
-                  : placed.seat.seatStyle === 'stool'
-                    ? 'stool_'
-                    : 'sit_',
+                placed.seat.seatStyle === 'bed_front'
+                  ? 'bed_front_'
+                  : placed.seat.seatStyle === 'bed'
+                    ? 'bed_'
+                    : placed.seat.seatStyle === 'stool'
+                      ? 'stool_'
+                      : 'sit_',
               )}.webp`}
               alt={poseAlt}
               draggable={false}
