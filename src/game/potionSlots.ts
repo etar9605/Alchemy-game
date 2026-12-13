@@ -5,7 +5,7 @@ import {
   ShopDecorDef,
   ShopEntityPlacement,
 } from '../types/game';
-import { CAULDRON_FOOTPRINT, DECOR_FOOTPRINT } from './floorFootprints';
+import { CAULDRON_FOOTPRINT, decorFootprintFor } from './floorFootprints';
 
 /** Decor art is drawn at this multiple of its catalogue size (100% in arrange mode). */
 export const DECOR_SIZE_MULT = 1.5;
@@ -102,7 +102,7 @@ export function findPotionShelfSpot(
     const def = DECOR_BY_ID[item.decorId];
     if (!def) return [];
     const size = def.defaultSizePx * DECOR_SIZE_MULT * item.scale;
-    let f = DECOR_FOOTPRINT[item.decorId] ?? [0.08, 0.08, 0.92, 0.92];
+    let f = decorFootprintFor(item.decorId, item.altStyle) ?? [0.08, 0.08, 0.92, 0.92];
     if (item.flipped) f = [1 - f[2], f[1], 1 - f[0], f[3]];
     const boxL = (item.xPercent / 100) * W - size / 2;
     const boxT = (item.yPercent / 100) * H - size / 2;

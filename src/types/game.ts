@@ -908,6 +908,10 @@ export interface ShopDecorDef {
   vendorNpcId?: NpcId;
   /** Biomes where this collectible decor naturally spawns outdoors. */
   forageBiomes?: GatheringSceneId[];
+  /** Optional second look of the same piece (e.g. herb bundle without its wall peg). */
+  altImg?: string;
+  /** Button labels in the decorator: [switch to alt look, switch back]. */
+  altLabels?: [string, string];
 }
 
 export interface CoatRackAccessoryPlacement {
@@ -924,6 +928,8 @@ export interface PlacedShopItem {
   yPercent: number;
   scale: number;
   flipped?: boolean;
+  /** Shows the def's altImg instead of img. */
+  altStyle?: boolean;
   rotation?: number;
   zOrder?: number;
   floating?: boolean;
@@ -8799,22 +8805,22 @@ export const SHOP_DECOR_CATALOG: ShopDecorDef[] = [
   { id: 'potted_herb', name: 'Chậu Cây Thảo Mộc', img: '/assets/sprites/decor_potted_herb.webp', category: 'decor', defaultSizePx: 86, price: 26 },
   { id: 'wall_sconce', name: 'Giá Nến Gắn Tường', img: '/assets/sprites/decor_wall_sconce.webp', category: 'decor', defaultSizePx: 68, price: 22 },
   { id: 'hanging_herbs', name: 'Bó Lá Thơm Treo Khô', img: '/assets/sprites/decor_hanging_herbs.webp', category: 'decor', defaultSizePx: 86, price: 24 },
-  { id: 'hanging_heather', name: 'Bó Thạch Nam Tím', img: '/assets/sprites/decor_hanging_heather.webp', category: 'decor', defaultSizePx: 86, price: 26 },
-  { id: 'hanging_myrtle', name: 'Bó Lá Sim Xanh', img: '/assets/sprites/decor_hanging_myrtle.webp', category: 'decor', defaultSizePx: 86, price: 22 },
-  { id: 'hanging_wormwood', name: 'Bó Ngải Cứu Gắn Thẻ', img: '/assets/sprites/decor_hanging_wormwood.webp', category: 'decor', defaultSizePx: 86, price: 22 },
-  { id: 'hanging_jasmine', name: 'Bó Hoa Nhài Trắng', img: '/assets/sprites/decor_hanging_jasmine.webp', category: 'decor', defaultSizePx: 86, price: 28 },
-  { id: 'hanging_spice_sage', name: 'Bó Xô Thơm Quế Hồi', img: '/assets/sprites/decor_hanging_spice_sage.webp', category: 'decor', defaultSizePx: 86, price: 30 },
-  { id: 'hanging_cornflower', name: 'Bó Hoa Thanh Cúc', img: '/assets/sprites/decor_hanging_cornflower.webp', category: 'decor', defaultSizePx: 86, price: 26 },
-  { id: 'hanging_bay_laurel', name: 'Bó Nguyệt Quế Khô', img: '/assets/sprites/decor_hanging_bay_laurel.webp', category: 'decor', defaultSizePx: 86, price: 24 },
-  { id: 'hanging_calendula', name: 'Bó Cúc Kim Tiền', img: '/assets/sprites/decor_hanging_calendula.webp', category: 'decor', defaultSizePx: 86, price: 26 },
-  { id: 'hanging_thyme', name: 'Bó Cỏ Xạ Hương', img: '/assets/sprites/decor_hanging_thyme.webp', category: 'decor', defaultSizePx: 86, price: 22 },
-  { id: 'hanging_eucalyptus', name: 'Bó Lá Bạch Đàn', img: '/assets/sprites/decor_hanging_eucalyptus.webp', category: 'decor', defaultSizePx: 86, price: 24 },
-  { id: 'hanging_dried_roses', name: 'Bó Hồng Khô', img: '/assets/sprites/decor_hanging_dried_roses.webp', category: 'decor', defaultSizePx: 86, price: 32 },
-  { id: 'hanging_mint', name: 'Bó Bạc Hà Tươi', img: '/assets/sprites/decor_hanging_mint.webp', category: 'decor', defaultSizePx: 86, price: 20 },
-  { id: 'hanging_sage', name: 'Bó Lá Xô Thơm', img: '/assets/sprites/decor_hanging_sage.webp', category: 'decor', defaultSizePx: 86, price: 22 },
-  { id: 'hanging_rosemary', name: 'Bó Hương Thảo', img: '/assets/sprites/decor_hanging_rosemary.webp', category: 'decor', defaultSizePx: 86, price: 22 },
-  { id: 'hanging_chamomile', name: 'Bó Hoa Cúc La Mã', img: '/assets/sprites/decor_hanging_chamomile.webp', category: 'decor', defaultSizePx: 86, price: 26 },
-  { id: 'hanging_lavender', name: 'Bó Oải Hương', img: '/assets/sprites/decor_hanging_lavender.webp', category: 'decor', defaultSizePx: 86, price: 28 },
+  { id: 'hanging_heather', name: 'Bó Thạch Nam Tím', img: '/assets/sprites/decor_hanging_heather.webp', category: 'decor', defaultSizePx: 86, price: 26, altImg: '/assets/sprites/decor_hanging_heather_nohook.webp', altLabels: ['Bỏ móc treo', 'Gắn móc treo'] },
+  { id: 'hanging_myrtle', name: 'Bó Lá Sim Xanh', img: '/assets/sprites/decor_hanging_myrtle.webp', category: 'decor', defaultSizePx: 86, price: 22, altImg: '/assets/sprites/decor_hanging_myrtle_nohook.webp', altLabels: ['Bỏ móc treo', 'Gắn móc treo'] },
+  { id: 'hanging_wormwood', name: 'Bó Ngải Cứu Gắn Thẻ', img: '/assets/sprites/decor_hanging_wormwood.webp', category: 'decor', defaultSizePx: 86, price: 22, altImg: '/assets/sprites/decor_hanging_wormwood_nohook.webp', altLabels: ['Bỏ móc treo', 'Gắn móc treo'] },
+  { id: 'hanging_jasmine', name: 'Bó Hoa Nhài Trắng', img: '/assets/sprites/decor_hanging_jasmine.webp', category: 'decor', defaultSizePx: 86, price: 28, altImg: '/assets/sprites/decor_hanging_jasmine_nohook.webp', altLabels: ['Bỏ móc treo', 'Gắn móc treo'] },
+  { id: 'hanging_spice_sage', name: 'Bó Xô Thơm Quế Hồi', img: '/assets/sprites/decor_hanging_spice_sage.webp', category: 'decor', defaultSizePx: 86, price: 30, altImg: '/assets/sprites/decor_hanging_spice_sage_nohook.webp', altLabels: ['Bỏ móc treo', 'Gắn móc treo'] },
+  { id: 'hanging_cornflower', name: 'Bó Hoa Thanh Cúc', img: '/assets/sprites/decor_hanging_cornflower.webp', category: 'decor', defaultSizePx: 86, price: 26, altImg: '/assets/sprites/decor_hanging_cornflower_nohook.webp', altLabels: ['Bỏ móc treo', 'Gắn móc treo'] },
+  { id: 'hanging_bay_laurel', name: 'Bó Nguyệt Quế Khô', img: '/assets/sprites/decor_hanging_bay_laurel.webp', category: 'decor', defaultSizePx: 86, price: 24, altImg: '/assets/sprites/decor_hanging_bay_laurel_nohook.webp', altLabels: ['Bỏ móc treo', 'Gắn móc treo'] },
+  { id: 'hanging_calendula', name: 'Bó Cúc Kim Tiền', img: '/assets/sprites/decor_hanging_calendula.webp', category: 'decor', defaultSizePx: 86, price: 26, altImg: '/assets/sprites/decor_hanging_calendula_nohook.webp', altLabels: ['Bỏ móc treo', 'Gắn móc treo'] },
+  { id: 'hanging_thyme', name: 'Bó Cỏ Xạ Hương', img: '/assets/sprites/decor_hanging_thyme.webp', category: 'decor', defaultSizePx: 86, price: 22, altImg: '/assets/sprites/decor_hanging_thyme_nohook.webp', altLabels: ['Bỏ móc treo', 'Gắn móc treo'] },
+  { id: 'hanging_eucalyptus', name: 'Bó Lá Bạch Đàn', img: '/assets/sprites/decor_hanging_eucalyptus.webp', category: 'decor', defaultSizePx: 86, price: 24, altImg: '/assets/sprites/decor_hanging_eucalyptus_nohook.webp', altLabels: ['Bỏ móc treo', 'Gắn móc treo'] },
+  { id: 'hanging_dried_roses', name: 'Bó Hồng Khô', img: '/assets/sprites/decor_hanging_dried_roses.webp', category: 'decor', defaultSizePx: 86, price: 32, altImg: '/assets/sprites/decor_hanging_dried_roses_nohook.webp', altLabels: ['Bỏ móc treo', 'Gắn móc treo'] },
+  { id: 'hanging_mint', name: 'Bó Bạc Hà Tươi', img: '/assets/sprites/decor_hanging_mint.webp', category: 'decor', defaultSizePx: 86, price: 20, altImg: '/assets/sprites/decor_hanging_mint_nohook.webp', altLabels: ['Bỏ móc treo', 'Gắn móc treo'] },
+  { id: 'hanging_sage', name: 'Bó Lá Xô Thơm', img: '/assets/sprites/decor_hanging_sage.webp', category: 'decor', defaultSizePx: 86, price: 22, altImg: '/assets/sprites/decor_hanging_sage_nohook.webp', altLabels: ['Bỏ móc treo', 'Gắn móc treo'] },
+  { id: 'hanging_rosemary', name: 'Bó Hương Thảo', img: '/assets/sprites/decor_hanging_rosemary.webp', category: 'decor', defaultSizePx: 86, price: 22, altImg: '/assets/sprites/decor_hanging_rosemary_nohook.webp', altLabels: ['Bỏ móc treo', 'Gắn móc treo'] },
+  { id: 'hanging_chamomile', name: 'Bó Hoa Cúc La Mã', img: '/assets/sprites/decor_hanging_chamomile.webp', category: 'decor', defaultSizePx: 86, price: 26, altImg: '/assets/sprites/decor_hanging_chamomile_nohook.webp', altLabels: ['Bỏ móc treo', 'Gắn móc treo'] },
+  { id: 'hanging_lavender', name: 'Bó Oải Hương', img: '/assets/sprites/decor_hanging_lavender.webp', category: 'decor', defaultSizePx: 86, price: 28, altImg: '/assets/sprites/decor_hanging_lavender_nohook.webp', altLabels: ['Bỏ móc treo', 'Gắn móc treo'] },
   { id: 'terracotta_jar', name: 'Bình Đất Nung Hai Quai', img: '/assets/sprites/decor_terracotta_jar.webp', category: 'decor', defaultSizePx: 96, price: 32 },
   { id: 'ceramic_bowls', name: 'Chồng Bát Gốm Mộc', img: '/assets/sprites/decor_ceramic_bowls.webp', category: 'tool', defaultSizePx: 70, price: 20 },
   { id: 'burlap_sack', name: 'Bao Tải Thảo Mộc', img: '/assets/sprites/decor_burlap_sack.webp', category: 'tool', defaultSizePx: 92, price: 24 },

@@ -32,7 +32,7 @@ export const DECOR_FOOTPRINT: Record<string, [number, number, number, number]> =
   hanging_spice_sage: [0.234, 0.002, 0.764, 0.996],
   hanging_cornflower: [0.245, 0.002, 0.755, 0.998],
   hanging_bay_laurel: [0.23, 0.002, 0.77, 0.998],
-  hanging_calendula: [0.245, 0.002, 0.754, 0.998],
+  hanging_calendula: [0.246, 0.002, 0.754, 0.998],
   hanging_thyme: [0.235, 0.002, 0.765, 0.998],
   hanging_eucalyptus: [0.233, 0.004, 0.765, 0.998],
   hanging_dried_roses: [0.258, 0.004, 0.744, 0.996],
@@ -148,6 +148,33 @@ export const DECOR_FOOTPRINT: Record<string, [number, number, number, number]> =
   wood_bed_front: [0.006, 0.085, 0.994, 0.914],
   wood_bed_angled: [0.0, 0.167, 1.0, 0.833],
 };
+// Footprints of the alternate look (ShopDecorDef.altImg), used when a placed piece has altStyle on.
+export const DECOR_FOOTPRINT_ALT: Record<string, [number, number, number, number]> = {
+  hanging_heather: [0.237, 0.139, 0.765, 0.998],
+  hanging_myrtle: [0.239, 0.134, 0.761, 0.998],
+  hanging_wormwood: [0.229, 0.13, 0.769, 0.998],
+  hanging_jasmine: [0.24, 0.132, 0.76, 0.996],
+  hanging_spice_sage: [0.234, 0.141, 0.764, 0.996],
+  hanging_cornflower: [0.245, 0.148, 0.755, 0.998],
+  hanging_bay_laurel: [0.23, 0.138, 0.77, 0.998],
+  hanging_calendula: [0.246, 0.127, 0.754, 0.998],
+  hanging_thyme: [0.235, 0.146, 0.765, 0.998],
+  hanging_eucalyptus: [0.233, 0.138, 0.765, 0.998],
+  hanging_dried_roses: [0.258, 0.138, 0.744, 0.996],
+  hanging_mint: [0.227, 0.148, 0.773, 0.996],
+  hanging_sage: [0.244, 0.13, 0.756, 0.998],
+  hanging_rosemary: [0.235, 0.139, 0.765, 0.996],
+  hanging_chamomile: [0.244, 0.145, 0.756, 0.998],
+  hanging_lavender: [0.249, 0.136, 0.749, 0.998],
+};
+
+export function decorFootprintFor(
+  decorId: string,
+  altStyle?: boolean,
+): [number, number, number, number] | undefined {
+  return (altStyle && DECOR_FOOTPRINT_ALT[decorId]) || DECOR_FOOTPRINT[decorId];
+}
+
 export const CAULDRON_FOOTPRINT: [number, number, number, number] = [0.061, 0.079, 0.943, 0.921];
 
 // Wall-mounted, ceiling-hanging, or botanical wall-clinging pieces never block floor walking space.

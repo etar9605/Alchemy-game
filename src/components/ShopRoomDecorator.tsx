@@ -64,6 +64,7 @@ import {
   getBedSleepSpriteSrc,
   CAULDRON_FOOTPRINT,
   DECOR_FOOTPRINT,
+  decorFootprintFor,
   NON_FLOOR_DECOR_IDS,
   SEAT_LAYOUT,
   getFloorOccupyTopFrac,
@@ -262,6 +263,7 @@ function snapshotsEqual(a: RoomArrangeSnapshot, b: RoomArrangeSnapshot): boolean
       x.yPercent !== y.yPercent ||
       x.scale !== y.scale ||
       Boolean(x.flipped) !== Boolean(y.flipped) ||
+      Boolean(x.altStyle) !== Boolean(y.altStyle) ||
       (x.rotation ?? 0) !== (y.rotation ?? 0) ||
       x.zOrder !== y.zOrder ||
       Boolean(x.floating) !== Boolean(y.floating) ||
@@ -1440,6 +1442,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
         locked: Boolean(it.locked),
         canCycleBedAngle: isBedDecorId(it.decorId),
         canEditRackClothes: it.decorId === 'coat_rack',
+        altLabel: def.altImg ? (def.altLabels ?? ['Đổi kiểu', 'Kiểu gốc'])[it.altStyle ? 1 : 0] : null,
       };
     }
     if (selected.kind === 'potion') {
@@ -1496,6 +1499,16 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
     const nextBedId = BED_DECOR_IDS[(curIdx + 1) % BED_DECOR_IDS.length];
     onChangeItems(
       items.map((item) => (item.uid === selected.uid ? { ...item, decorId: nextBedId } : item)),
+    );
+  };
+
+  const toggleSelectedAltStyle = () => {
+    if (!selected || selected.kind !== 'decor' || isTargetLocked(selected)) return;
+    const it = items.find((i) => i.uid === selected.uid);
+    if (!it || !DECOR_MAP[it.decorId]?.altImg) return;
+    pushUndoSnapshot();
+    onChangeItems(
+      items.map((item) => (item.uid === selected.uid ? { ...item, altStyle: !item.altStyle } : item)),
     );
   };
 
@@ -1639,7 +1652,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
       const def = DECOR_MAP[item.decorId];
       if (!def) return [];
       const size = def.defaultSizePx * DECOR_SIZE_MULT * item.scale;
-      const f = flipFootprint(DECOR_FOOTPRINT[item.decorId], item.flipped) ?? [0.08, 0.08, 0.92, 0.92];
+      const f = flipFootprint(decorFootprintFor(item.decorId, item.altStyle), item.flipped) ?? [0.08, 0.08, 0.92, 0.92];
       return [{ key: item.uid, x: item.xPercent, y: item.yPercent, size, f }];
     }),
     ...(showCauldron
@@ -1741,7 +1754,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
           target: { kind: 'decor' as const, uid: item.uid },
           label: def.name,
           locked: Boolean(item.locked),
-          thumb: { kind: 'img' as const, src: def.img },
+          thumb: { kind: 'img' as const, src: item.altStyle && def.altImg ? def.altImg : def.img },
           currentZ: item.zOrder ?? decorZ(item.uid),
           domOrder: domSeq++,
           rect: makeSquareRect(item.xPercent, item.yPercent, sizePx),
@@ -2061,7 +2074,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
           (isEditing && item.decorId === 'coat_rack' && (isEditingThisRack || (isSelected && !isLocked)));
 
         // Selection frame hugs the sprite's opaque pixels instead of its whole square box.
-        let fp = flipFootprint(DECOR_FOOTPRINT[item.decorId], item.flipped) ?? [0, 0, 1, 1];
+        let fp = flipFootprint(decorFootprintFor(item.decorId, item.altStyle), item.flipped) ?? [0, 0, 1, 1];
         if (item.decorId === 'coat_rack') {
           // Grow the frame to cover the hanging cloak & hat (their boxes are in % of the rack box).
           let [l, t, r, b] = fp;
@@ -2145,7 +2158,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                 />
               )}
               <img
-                src={def.img}
+                src={item.altStyle && def.altImg ? def.altImg : def.img}
                 alt={def.name}
                 referrerPolicy="no-referrer"
                 style={{
@@ -2647,7 +2660,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                 xPercent: item.xPercent,
                 yPercent: item.yPercent,
                 sizePx: def.defaultSizePx * DECOR_SIZE_MULT * item.scale,
-                footprint: flipFootprint(DECOR_FOOTPRINT[item.decorId], item.flipped),
+                footprint: flipFootprint(decorFootprintFor(item.decorId, item.altStyle), item.flipped),
               },
             ];
           }),
@@ -3227,6 +3240,16 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                       <span>Chỉnh mũ & áo treo</span>
                     </button>
                   )}
+                {'altLabel' in selectedMeta && selectedMeta.altLabel && (
+                  <button
+                    type="button"
+                    onClick={toggleSelectedAltStyle}
+                    className="inline-flex items-center gap-1 rounded-[5px] bg-[#b45309]/85 px-2 py-1 text-[11px] font-semibold text-white hover:bg-[#92400e] cursor-pointer whitespace-nowrap"
+                    title="Đổi giữa kiểu có móc treo và không móc treo"
+                  >
+                    <span>{selectedMeta.altLabel}</span>
+                  </button>
+                )}
                 {selectedMeta.canCycleBedAngle && (
                   <button
                     type="button"
