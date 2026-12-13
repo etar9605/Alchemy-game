@@ -327,9 +327,9 @@ export const SEAT_LAYOUT: Record<string, SeatLayoutSpec> = {
   },
   wood_bed: {
     anchors: [
-      { x: 0.33, y: 0.64 },
-      { x: 0.5, y: 0.64 },
-      { x: 0.67, y: 0.64 },
+      { x: 0.33, y: 0.625 },
+      { x: 0.5, y: 0.625 },
+      { x: 0.67, y: 0.625 },
     ],
     floorY: 0.92,
     seatStyle: 'bed_front',
@@ -337,9 +337,9 @@ export const SEAT_LAYOUT: Record<string, SeatLayoutSpec> = {
   },
   wood_bed_front: {
     anchors: [
-      { x: 0.35, y: 0.6 },
-      { x: 0.52, y: 0.6 },
-      { x: 0.69, y: 0.6 },
+      { x: 0.35, y: 0.585 },
+      { x: 0.52, y: 0.585 },
+      { x: 0.69, y: 0.585 },
     ],
     floorY: 0.91,
     seatStyle: 'bed_front',

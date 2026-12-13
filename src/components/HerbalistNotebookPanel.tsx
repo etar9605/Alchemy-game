@@ -8,10 +8,8 @@ import {
   Flame,
   FlaskConical,
   ListChecks,
-  Plus,
-  Search,
+  Lock,
   Store,
-  Trash2,
   X,
 } from 'lucide-react';
 import {
@@ -24,12 +22,11 @@ import {
   POTIONS,
   PotionId,
   PotionItem,
-  RECIPE_LIST,
   SceneId,
   getIngredientGuide,
 } from '../types/game';
 import { ActiveNightEmergency, NIGHT_EMERGENCY_DEFS } from '../game/nightEmergencies';
-import { HerbIconSVG, PotionBottleSVG } from './PotionSVG';
+import { HerbIconSVG } from './PotionSVG';
 import { soundEngine } from '../game/audio';
 
 interface HerbalistNotebookPanelProps {
@@ -39,12 +36,11 @@ interface HerbalistNotebookPanelProps {
   labelPaper: number;
   dailyShopVisitors: NpcId[];
   departedNpcs: NpcId[];
+  isShopOpenNow?: boolean;
   npcOrders: Record<NpcId, number | null>;
   activeNightEmergency?: ActiveNightEmergency | null;
   notebookChecks: Record<string, boolean>;
-  pinnedRecipes: PotionId[];
   onToggleCheck: (key: string, nextChecked: boolean) => void;
-  onTogglePinRecipe: (potionId: PotionId) => void;
   onGoToScene: (scene: SceneId) => void;
   onGoToNpcVendor: (npcId: NpcId) => void;
   onGoToNpcCustomer: (npcId: NpcId, location: 'shop' | 'plaza' | 'guild') => void;
@@ -75,12 +71,11 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
   labelPaper,
   dailyShopVisitors,
   departedNpcs,
+  isShopOpenNow = true,
   npcOrders,
   activeNightEmergency = null,
   notebookChecks,
-  pinnedRecipes,
   onToggleCheck,
-  onTogglePinRecipe,
   onGoToScene,
   onGoToNpcVendor,
   onGoToNpcCustomer,
@@ -95,8 +90,11 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
   );
   const [selectedEmergencyPotion, setSelectedEmergencyPotion] = useState<PotionId | null>(null);
   const [onlyMissing, setOnlyMissing] = useState(false);
-  const [showPinPicker, setShowPinPicker] = useState(false);
-  const [pinSearch, setPinSearch] = useState('');
+
+  const hasWaitingInShop = useMemo(
+    () => isShopOpenNow && dailyShopVisitors.some((id) => !departedNpcs.includes(id)),
+    [dailyShopVisitors, departedNpcs, isShopOpenNow],
+  );
 
   const emergencyEntry = useMemo(() => {
     if (!activeNightEmergency) return null;
@@ -160,10 +158,6 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
         addFromPotion(entry.targetPotionId, entry.npc.name);
       }
     }
-    for (const pId of pinnedRecipes) {
-      const pDef = POTIONS[pId];
-      if (pDef) addFromPotion(pId, pDef.name);
-    }
 
     const rows = Array.from(totals.entries()).map(([herbId, info]) => ({
       herbId,
@@ -181,23 +175,12 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
       return HERBS[a.herbId].name.localeCompare(HERBS[b.herbId].name, 'vi');
     });
     return rows;
-  }, [activeOrderEntries, emergencyEntry, herbs, pinnedRecipes]);
+  }, [activeOrderEntries, emergencyEntry, herbs]);
 
   const readyCount = aggregatedIngredients.filter((r) => r.held >= r.needed).length;
   const displayedSummaryRows = onlyMissing
     ? aggregatedIngredients.filter((r) => r.held < r.needed)
     : aggregatedIngredients;
-
-  const pinCandidates = useMemo(() => {
-    const q = pinSearch.trim().toLowerCase();
-    return RECIPE_LIST.filter((r) => {
-      if (!q) return true;
-      return (
-        r.name.toLowerCase().includes(q) ||
-        r.ingredients.some((h) => HERBS[h].name.toLowerCase().includes(q))
-      );
-    }).slice(0, 18);
-  }, [pinSearch]);
 
   const renderIngredientCheckRow = (
     checkKey: string,
@@ -364,7 +347,7 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
       </div>
 
       {/* Mode Switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e5d8c3] bg-[#f7f0e2] px-3 sm:px-4 py-2">
+      <div className="flex items-center border-b border-[#e5d8c3] bg-[#f7f0e2] px-3 sm:px-4 py-2">
         <div className="inline-flex rounded-lg border border-[#dfd1ba] bg-[#eee3cf] p-0.5 text-[11px] sm:text-xs font-semibold">
           <button
             type="button"
@@ -377,7 +360,7 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
           >
             <ClipboardList className="w-3.5 h-3.5" />
             <span>
-              Đơn ({(emergencyEntry ? 1 : 0) + activeOrderEntries.length + pinnedRecipes.length})
+              Đơn ({(emergencyEntry ? 1 : 0) + activeOrderEntries.length})
             </span>
           </button>
           <button
@@ -393,81 +376,19 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
             <span>Cần hái ({aggregatedIngredients.length})</span>
           </button>
         </div>
-
-        <button
-          type="button"
-          onClick={() => setShowPinPicker((v) => !v)}
-          className="inline-flex items-center gap-1 rounded-lg border border-[#d6c2a5] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#5d4677] hover:bg-[#edf7f0] transition-colors cursor-pointer whitespace-nowrap"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          <span>Ghim thuốc</span>
-        </button>
       </div>
-
-      {/* Optional Recipe Pin Picker */}
-      {showPinPicker && (
-        <div className="border-b border-[#e5d8c3] bg-[#f5eee0] p-3 space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold text-[#47382b]">
-              Ghim thêm công thức vào Sổ Hái Thuốc
-            </span>
-            <button
-              type="button"
-              onClick={() => setShowPinPicker(false)}
-              className="text-[11px] font-semibold text-[#6d5a47] hover:text-[#2c221a] cursor-pointer"
-            >
-              Đóng
-            </button>
-          </div>
-          <div className="relative">
-            <Search className="w-3.5 h-3.5 text-[#7c6955] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              value={pinSearch}
-              onChange={(e) => setPinSearch(e.target.value)}
-              placeholder="Tìm tên thuốc muốn theo dõi..."
-              className="w-full rounded-lg border border-[#d6c2a5] bg-white pl-8 pr-3 py-1.5 text-xs text-[#2c221a] placeholder:text-[#9c8770] focus:outline-none"
-            />
-          </div>
-          <div className="max-h-36 overflow-y-auto space-y-1 pr-1">
-            {pinCandidates.map((r) => {
-              const pinned = pinnedRecipes.includes(r.id);
-              return (
-                <button
-                  key={r.id}
-                  type="button"
-                  onClick={() => {
-                    soundEngine.playTalk();
-                    onTogglePinRecipe(r.id);
-                  }}
-                  className={`w-full flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left text-xs transition-colors cursor-pointer ${
-                    pinned
-                      ? 'border-[#5d4677] bg-[#edf7f0] text-[#166534] font-semibold'
-                      : 'border-[#e4d6c0] bg-white text-[#2c221a] hover:bg-[#f7f0e2]'
-                  }`}
-                >
-                  <span className="truncate">{r.name}</span>
-                  <span className="text-[10px] shrink-0">
-                    {pinned ? 'Đang ghim ✓' : `${r.ingredients.length} vị · + Ghim`}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
 
       {/* Body */}
       <div className="flex-1 overflow-y-auto p-3.5 space-y-3.5">
         {viewMode === 'orders' ? (
           <>
-            {!emergencyEntry && activeOrderEntries.length === 0 && pinnedRecipes.length === 0 ? (
+            {!emergencyEntry && activeOrderEntries.length === 0 ? (
               <div className="rounded-xl border border-dashed border-[#cbb99b] bg-[#f6efe2] p-5 text-center space-y-2">
                 <p className="text-xs font-semibold text-[#47382b]">
                   Hôm nay chưa còn đơn đặt thuốc nào đang chờ.
                 </p>
                 <p className="text-[11px] text-[#6d5a47] leading-relaxed">
-                  Bạn có thể nhấn <strong>Ghim thuốc</strong> ở trên để tự theo dõi nguyên liệu cần hái, hoặc qua ngày mới để đón thêm đơn từ dân làng.
+                  Hãy qua ngày mới để đón thêm đơn đặt thuốc từ dân làng.
                 </p>
               </div>
             ) : (
@@ -598,6 +519,7 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
                   const allIngredientsReady = grouped.every(
                     (g) => (herbs[g.herbId] || 0) >= g.needed,
                   );
+                  const blockedByShopCustomer = hasWaitingInShop && !isInShop;
 
                   return (
                     <div
@@ -642,20 +564,28 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
                                   : 'plaza',
                             );
                           }}
-                          className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                            hasMatchInBag
-                              ? 'bg-[#5d4677] text-white hover:bg-[#4a3761]'
-                              : 'border border-[#d6c2a5] bg-white text-[#47382b] hover:bg-[#f3ead8]'
+                          title={
+                            blockedByShopCustomer
+                              ? 'Trong tiệm đang có khách chờ — hãy xử lý xong khách trong tiệm trước!'
+                              : undefined
+                          }
+                          className={`shrink-0 inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                            blockedByShopCustomer
+                              ? 'border border-[#dfd1ba] bg-[#f3ead8] text-[#7c6955] opacity-75 hover:bg-[#e5d8c3]'
+                              : hasMatchInBag
+                                ? 'bg-[#5d4677] text-white hover:bg-[#4a3761]'
+                                : 'border border-[#d6c2a5] bg-white text-[#47382b] hover:bg-[#f3ead8]'
                           }`}
                         >
-                          {hasMatchInBag ? 'Giao thuốc ngay' : 'Đến gặp'}
+                          {blockedByShopCustomer && <Lock className="w-3 h-3 shrink-0" />}
+                          <span>{hasMatchInBag ? 'Giao thuốc ngay' : 'Đến gặp'}</span>
                         </button>
                       </div>
 
                       {/* Target Potion Selector */}
                       <div className="space-y-1">
                         <div className="flex items-center justify-between text-[11px] text-[#5c4938]">
-                          <span>Thuốc khách cần (chọn 1 công thức để xem):</span>
+                          <span>Thuốc khách cần:</span>
                           {hasMatchInBag && (
                             <span className="font-semibold text-[#15803d]">Đã có thuốc ✓</span>
                           )}
@@ -717,68 +647,6 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
                     </div>
                   );
                 })}
-
-                {/* Pinned Custom Recipes */}
-                {pinnedRecipes.map((pId) => {
-                  const pDef = POTIONS[pId];
-                  if (!pDef) return null;
-                  const grouped = groupRecipeIngredients(pDef.ingredients);
-                  const allReady = grouped.every((g) => (herbs[g.herbId] || 0) >= g.needed);
-
-                  return (
-                    <div
-                      key={`pin_${pId}`}
-                      className="rounded-xl border border-[#d4c4aa] bg-[#faf5eb] p-3 space-y-2.5"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <PotionBottleSVG
-                            vial="round"
-                            liquidColor={pDef.liquidColor}
-                            highlightColor={pDef.liquidHighlight}
-                            size={34}
-                          />
-                          <div className="min-w-0">
-                            <div className="text-xs font-bold text-[#2c221a] truncate">
-                              {pDef.name}
-                            </div>
-                            <div className="text-[11px] text-[#6d5a47] tabular-nums">
-                              Công thức tự ghim · {pDef.basePrice} Vàng
-                            </div>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                          {allReady && onOpenBrew && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                soundEngine.playBubble();
-                                onOpenBrew();
-                              }}
-                              className="rounded-md bg-[#5d4677] px-2 py-1 text-[10px] font-semibold text-white hover:bg-[#4a3761] cursor-pointer"
-                            >
-                              Pha ngay
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => onTogglePinRecipe(pId)}
-                            className="rounded-md p-1 text-[#7c6955] hover:bg-[#e5d8c3] hover:text-[#991b1b] cursor-pointer"
-                            title="Bỏ ghim"
-                            aria-label={`Bỏ ghim ${pDef.name}`}
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                      <div className="space-y-1.5 pt-1 border-t border-[#e5d8c3]">
-                        {grouped.map(({ herbId, needed }) =>
-                          renderIngredientCheckRow(`pin:${pId}:${herbId}`, herbId, needed),
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
               </>
             )}
           </>
@@ -832,7 +700,7 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
             {displayedSummaryRows.length === 0 ? (
               <div className="rounded-xl border border-dashed border-[#cbb99b] bg-[#f6efe2] p-5 text-center text-xs text-[#5c4938]">
                 {aggregatedIngredients.length === 0
-                  ? 'Chưa có nguyên liệu nào cần theo dõi. Hãy xem đơn đang có hoặc ghim thêm công thức!'
+                  ? 'Chưa có nguyên liệu nào cần theo dõi. Hãy đón thêm đơn đặt thuốc từ dân làng!'
                   : 'Tuyệt vời! Bạn đã gom đủ toàn bộ nguyên liệu cần thiết rồi.'}
               </div>
             ) : (

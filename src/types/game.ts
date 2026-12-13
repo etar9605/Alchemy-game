@@ -1020,7 +1020,6 @@ export interface SaveData {
   totalSold: number;
   totalBrewed: number;
   notebookChecks?: Record<string, boolean>;
-  pinnedRecipes?: PotionId[];
   unlockedRelics?: RelicId[];
   guildQuests?: Partial<Record<GuildQuestId, GuildQuestState>>;
   completedNightEmergencies?: string[];
@@ -8863,6 +8862,7 @@ export const SHOP_DECOR_CATALOG: ShopDecorDef[] = [
   { id: 'boots', name: 'Ủng Da Đi Rừng', img: '/assets/sprites/boots.webp', category: 'gear', defaultSizePx: 62, price: 28, vendorNpcId: 'lao_thao' },
   { id: 'cloak', name: 'Áo Choàng Sao Gấp Gọn', img: '/assets/sprites/cloak.webp', category: 'gear', defaultSizePx: 64, price: 0, starterOwned: true },
   { id: 'gloves', name: 'Găng Tay Hái Thảo Mộc', img: '/assets/sprites/gloves.webp', category: 'gear', defaultSizePx: 54, price: 22, vendorNpcId: 'lao_thao' },
+  { id: 'bracers', name: 'Bọc Cổ Tay Da Nâu', img: '/assets/sprites/bracers.webp', category: 'gear', defaultSizePx: 54, price: 24, vendorNpcId: 'lao_thao' },
   { id: 'wood_bowl_scoops', name: 'Bát Gỗ & Muỗng Xúc Thảo Dược', img: '/assets/sprites/decor_wood_bowl_scoops.webp', category: 'tool', defaultSizePx: 76, price: 26 },
   { id: 'brass_grinder', name: 'Cối Xay Đồng Cổ Điển', img: '/assets/sprites/decor_brass_grinder.webp', category: 'tool', defaultSizePx: 70, price: 42 },
   { id: 'ceramic_pot', name: 'Nồi Gốm Hầm Dược Liệu', img: '/assets/sprites/decor_ceramic_pot.webp', category: 'tool', defaultSizePx: 78, price: 36 },
@@ -9318,7 +9318,6 @@ export const INITIAL_SAVE: SaveData = {
   totalSold: 0,
   totalBrewed: 0,
   notebookChecks: {},
-  pinnedRecipes: [],
   unlockedRelics: [],
   guildQuests: {},
   completedNightEmergencies: [],

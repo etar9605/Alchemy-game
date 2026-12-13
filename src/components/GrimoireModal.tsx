@@ -81,6 +81,12 @@ const WITCH_BELONGINGS = [
     note: 'Bảo vệ đôi tay khi hái cành tầm xuân gai và hạt dẻ rừng gai.',
   },
   {
+    name: 'Bọc Cổ Tay Da Nâu',
+    img: '/assets/sprites/bracers.webp',
+    tag: 'Trang bị',
+    note: 'Đôi bọc cổ tay da khâu chỉ nổi có khóa đồng chắc chắn, giữ cổ tay gọn gàng khi hái thảo dược và khuấy vạc.',
+  },
+  {
     name: 'Kẹp Tóc Trăng Khuyết',
     img: '/assets/sprites/hairpin.webp',
     tag: 'Kỷ vật',

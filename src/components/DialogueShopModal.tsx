@@ -100,6 +100,8 @@ interface DialogueShopModalProps {
   npcHeartScenes: Partial<Record<NpcId, HeartSceneKind[]>>;
   npcActiveOrders: Record<NpcId, number | null>;
   npcGatheringCommissions?: NpcGatheringCommission[];
+  isShippingDelivery?: boolean;
+  isShippingWaived?: boolean;
   onClose: () => void;
   onSellPotionToNpc: (npcId: NpcId, potionUid: string) => void;
   onBuyNpcGood: (npcId: NpcId, goodId: string) => void;
@@ -158,6 +160,8 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
   npcHeartScenes,
   npcActiveOrders,
   npcGatheringCommissions = [],
+  isShippingDelivery = false,
+  isShippingWaived = false,
   onClose,
   onSellPotionToNpc,
   onBuyNpcGood,
@@ -853,9 +857,22 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                 ) : (
                   <div className="space-y-4">
                     <div>
-                      <h4 className="text-xs font-semibold text-[#5c4938] mb-2">
-                        Chọn lọ thuốc trong túi để bán cho {npc.name}:
-                      </h4>
+                      <div className="flex flex-wrap items-center justify-between gap-1.5 mb-2">
+                        <h4 className="text-xs font-semibold text-[#5c4938]">
+                          Chọn lọ thuốc trong túi để {isShippingDelivery ? 'giao (ship)' : 'bán'} cho {npc.name}:
+                        </h4>
+                        {isShippingDelivery && (
+                          <span
+                            className={`text-[11px] font-medium ${
+                              isShippingWaived ? 'text-[#15803d]' : 'text-[#9a3412]'
+                            }`}
+                          >
+                            {isShippingWaived
+                              ? 'Miễn phí ship (đã từng hẹn giao lại sau)'
+                              : 'Phí ship ngoài tiệm: 10% giá lọ thuốc'}
+                          </span>
+                        )}
+                      </div>
                       {potions.length === 0 ? (
                         <div className="rounded-xl border border-dashed border-[#cbb99b] bg-[#f6efe2] p-4 text-center text-xs text-[#6d5a47]">
                           Túi chưa có lọ thuốc nào.
@@ -866,8 +883,14 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                             const disp = getPotionDisplay(item);
                             const qMeta = POTION_QUALITY_META[normalizePotionQuality(item.quality)];
                             const isMatch = order.acceptedPotions.includes(item.potionId);
-                            const totalPay =
-                              item.sellPrice + (isMatch ? order.rewardBonus : 0) + bonusGold;
+                            const shippingFee =
+                              isShippingDelivery && !isShippingWaived && item.sellPrice > 0
+                                ? Math.max(1, Math.round(item.sellPrice * 0.1))
+                                : 0;
+                            const totalPay = Math.max(
+                              0,
+                              item.sellPrice + (isMatch ? order.rewardBonus : 0) + bonusGold - shippingFee,
+                            );
                             return (
                               <button
                                 key={item.uid}
@@ -898,6 +921,11 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                                       <span className="font-semibold text-[#b45309] tabular-nums">
                                         +{totalPay} Vàng
                                       </span>
+                                      {shippingFee > 0 && (
+                                        <span className="text-[#9a3412] tabular-nums">
+                                          {' '}(ship -{shippingFee})
+                                        </span>
+                                      )}
                                     </span>
                                   </div>
                                 </div>
@@ -929,6 +957,13 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                           className="rounded-lg border border-[#cbb99b] bg-white px-3 py-1.5 text-xs font-medium text-[#2c221a] hover:bg-[#f3ead8] cursor-pointer"
                         >
                           “{say(MC_FAREWELL_LINES.B)}”
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeclineOrder('E')}
+                          className="rounded-lg border border-[#cbb99b] bg-white px-3 py-1.5 text-xs font-medium text-[#2c221a] hover:bg-[#f3ead8] cursor-pointer text-left"
+                        >
+                          “{say(MC_FAREWELL_LINES.E)}”
                         </button>
                         <button
                           type="button"

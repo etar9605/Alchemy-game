@@ -398,9 +398,6 @@ function parseSave(raw: string | null): SaveData | null {
               ),
             )
           : {},
-      pinnedRecipes: Array.isArray(parsed.pinnedRecipes)
-        ? parsed.pinnedRecipes.filter((id): id is PotionId => ALL_RECIPE_IDS.includes(id))
-        : [],
       unlockedRelics: Array.isArray(parsed.unlockedRelics)
         ? parsed.unlockedRelics.filter(
             (id): id is RelicId => id === 'hat_cauldron' || id === 'levitation_sphere',
@@ -1333,6 +1330,7 @@ export default function App() {
         sparedHerb ? ` · Vạc Đội Mũ giữ lại 1 ${HERBS[sparedHerb].name}!` : ''
       }${matchesEmergency ? ' · Khớp đơn khẩn cấp đêm khuya — quay lại quầy giao ngay nhé!' : ''}`,
     );
+    return sparedHerb;
   };
 
   const handleSellPotionToNpc = (npcId: NpcId, potionUid: string) => {
@@ -1367,10 +1365,31 @@ export default function App() {
           : order.thankYouText;
     const lanternBonus = save.upgrades.includes('forest_lanterns') ? 3 : 0;
     const broomBonus = save.upgrades.includes('enchanted_broom') ? 4 : 0;
-    const earned =
-      item.sellPrice + (isMatch ? order.rewardBonus : 0) + lanternBonus + broomBonus;
+    const leftAfter = visitLog?.leftAfter;
+    const shippingWaived = Boolean(
+      !lingers &&
+        (promise ||
+          leftAfter === 'A' ||
+          leftAfter === 'B' ||
+          leftAfter === 'C' ||
+          leftAfter === 'E'),
+    );
+    const shippingFee =
+      !lingers && !shippingWaived && item.sellPrice > 0
+        ? Math.max(1, Math.round(item.sellPrice * 0.1))
+        : 0;
+    const earned = Math.max(
+      0,
+      item.sellPrice + (isMatch ? order.rewardBonus : 0) + lanternBonus + broomBonus - shippingFee,
+    );
     const heartGain = isMatch ? affectionGain(npcId, 3) + (lateDelivery ? affectionGain(npcId, 1) : 0) : 0;
-    const paid = heartGain > 0 ? `+${earned} Vàng · +${heartGain}♥` : `+${earned} Vàng`;
+    const paid = `${heartGain > 0 ? `+${earned} Vàng · +${heartGain}♥` : `+${earned} Vàng`}${
+      shippingFee > 0
+        ? ` (phí ship -${shippingFee})`
+        : !lingers && shippingWaived
+          ? ' (miễn phí ship)'
+          : ''
+    }`;
 
     setSave((prev) => ({
       ...prev,
@@ -1404,15 +1423,19 @@ export default function App() {
       });
       showToast(`${paid}! Giao tận nơi cho ${npc.name}: “${formatNpcDialogue(thanks, save.gender, npcId)}”`);
     } else if (scene === 'shop') {
-      setDepartedNpcs((prev) => (prev.includes(npcId) ? prev : [...prev, npcId]));
-      setActiveNpcId((prev) => {
-        if (prev !== npcId) return prev;
-        const nextVisitor = dailyShopVisitors.find(
-          (id) => id !== npcId && !departedNpcs.includes(id),
-        );
-        return nextVisitor || null;
-      });
-      showToast(`${paid}! ${npc.name} hài lòng cảm ơn rồi rời tiệm.`);
+      if (dailyShopVisitors.includes(npcId)) {
+        setDepartedNpcs((prev) => (prev.includes(npcId) ? prev : [...prev, npcId]));
+        setActiveNpcId((prev) => {
+          if (prev !== npcId) return prev;
+          const nextVisitor = dailyShopVisitors.find(
+            (id) => id !== npcId && !departedNpcs.includes(id),
+          );
+          return nextVisitor || null;
+        });
+      } else {
+        setDepartedOutdoorNpcs((prev) => (prev.includes(npcId) ? prev : [...prev, npcId]));
+      }
+      showToast(`${paid}! Đã giao tận nơi cho ${npc.name}: “${formatNpcDialogue(thanks, save.gender, npcId)}”`);
     } else {
       setDepartedOutdoorNpcs((prev) => (prev.includes(npcId) ? prev : [...prev, npcId]));
       setActiveNpcId((prev) => (prev === npcId ? null : prev));
@@ -1546,6 +1569,21 @@ export default function App() {
     [save.gold, showToast],
   );
 
+  const waitingShopVisitors = useMemo(
+    () => (isShopOpenNow ? dailyShopVisitors.filter((id) => !departedNpcs.includes(id)) : []),
+    [isShopOpenNow, dailyShopVisitors, departedNpcs],
+  );
+
+  const getShopBusyReason = useCallback(
+    (targetNpcId?: NpcId): string | null => {
+      if (waitingShopVisitors.length === 0) return null;
+      if (targetNpcId && waitingShopVisitors.includes(targetNpcId)) return null;
+      const names = waitingShopVisitors.map((id) => NPCS[id].name).join(', ');
+      return `Trong tiệm đang có khách (${names}) — hãy xử lý xong khách trong tiệm trước rồi mới đi gặp khách khác được!`;
+    },
+    [waitingShopVisitors],
+  );
+
   // NPCs keep their own hours: someone away or asleep cannot be visited, traded with or asked for favours.
   const getNpcAwayReason = (npcId: NpcId): string | null => {
     const inShopWaiting =
@@ -1558,6 +1596,11 @@ export default function App() {
 
   const handleGoToNpcVendor = useCallback(
     (npcId: NpcId) => {
+      const busy = getShopBusyReason(npcId);
+      if (busy) {
+        showToast(busy);
+        return;
+      }
       const away = npcAwayReasonRef.current(npcId);
       if (away) {
         showToast(away);
@@ -1579,11 +1622,16 @@ export default function App() {
       setActiveNpcId(npcId);
       setModal({ type: 'npc', npcId, initialTab: 'shop' });
     },
-    [dailyShopVisitors, departedNpcs, isShopOpenNow, showToast],
+    [dailyShopVisitors, departedNpcs, getShopBusyReason, isShopOpenNow, showToast],
   );
 
   const handleOpenNpcGather = useCallback(
     (npcId: NpcId, herbId?: HerbId) => {
+      const busy = getShopBusyReason(npcId);
+      if (busy) {
+        showToast(busy);
+        return;
+      }
       const away = npcAwayReasonRef.current(npcId);
       if (away) {
         showToast(away);
@@ -1605,7 +1653,7 @@ export default function App() {
       setActiveNpcId(npcId);
       setModal({ type: 'npc', npcId, initialTab: 'gather', initialHerbId: herbId });
     },
-    [dailyShopVisitors, departedNpcs, isShopOpenNow, showToast],
+    [dailyShopVisitors, departedNpcs, getShopBusyReason, isShopOpenNow, showToast],
   );
 
   const handleCreateNpcCommission = useCallback(
@@ -2133,19 +2181,6 @@ export default function App() {
     }));
   }, []);
 
-  const handleTogglePinRecipe = useCallback((potionId: PotionId) => {
-    setSave((prev) => {
-      const current = prev.pinnedRecipes || [];
-      const exists = current.includes(potionId);
-      return {
-        ...prev,
-        pinnedRecipes: exists
-          ? current.filter((id) => id !== potionId)
-          : [...current, potionId],
-      };
-    });
-  }, []);
-
   const activeOrderCount = useMemo(
     () =>
       (Object.keys(NPCS) as NpcId[]).filter(
@@ -2565,10 +2600,17 @@ export default function App() {
   );
 
   const navigateScene = useCallback(
-    (nextScene: SceneId) => {
+    (nextScene: SceneId): boolean => {
       if (campNightRef.current && nextScene !== campNightRef.current.scene) {
         showToast('Bạn đang ngủ bên đống lửa trại. Sáng mai mới thu dọn đi tiếp được.');
-        return;
+        return false;
+      }
+      if (nextScene === 'plaza' || nextScene === 'guild') {
+        const busy = getShopBusyReason();
+        if (busy) {
+          showToast(busy);
+          return false;
+        }
       }
       soundEngine.playTalk();
       if (isDecoratingShop && nextScene !== 'shop') {
@@ -2614,12 +2656,14 @@ export default function App() {
       if (nextScene !== 'shop' && nextScene !== 'plaza' && nextScene !== 'guild') {
         maybeTriggerOutdoorEncounter(nextScene as GatheringSceneId, false);
       }
+      return true;
     },
     [
       clockMinute,
       dailyShopVisitors,
       departedNpcs,
       departedOutdoorNpcs,
+      getShopBusyReason,
       isDecoratingShop,
       isResting,
       maybeTriggerOutdoorEncounter,
@@ -3080,46 +3124,6 @@ export default function App() {
             )}
           </AnimatePresence>
 
-          {/* Floating Toast Banner inside Scene Area — swipe in any direction to dismiss */}
-          <AnimatePresence>
-            {toast && (
-              <motion.div
-                key={toast.id}
-                drag
-                dragSnapToOrigin
-                dragElastic={0.85}
-                dragMomentum={false}
-                onDragStart={clearToastTimer}
-                onDragEnd={(_event, info) => {
-                  const dist = Math.hypot(info.offset.x, info.offset.y);
-                  const speed = Math.hypot(info.velocity.x, info.velocity.y);
-                  if (dist >= 40 || speed >= 260) {
-                    const angle = Math.atan2(
-                      info.offset.y || info.velocity.y,
-                      info.offset.x || info.velocity.x,
-                    );
-                    dismissToast({
-                      x: Math.round(Math.cos(angle) * 160),
-                      y: Math.round(Math.sin(angle) * 100),
-                    });
-                  } else {
-                    scheduleToastDismiss(4200);
-                  }
-                }}
-                onMouseEnter={clearToastTimer}
-                onMouseLeave={() => scheduleToastDismiss(3600)}
-                initial={{ opacity: 0, x: 0, y: -12, scale: 0.96 }}
-                animate={{ opacity: 1, x: 0, y: 0, scale: 1 }}
-                exit={{ opacity: 0, x: toastExit.x, y: toastExit.y, scale: 0.94 }}
-                transition={{ duration: 0.24 }}
-                title="Kéo trượt trái, phải, lên hoặc xuống để đóng thông báo"
-                className="pointer-events-auto touch-none select-none cursor-grab active:cursor-grabbing absolute top-3 left-1/2 -translate-x-1/2 z-40 rounded-xl border border-[#7c5c3c] bg-[#fbf6ec]/95 px-4 py-2 text-xs sm:text-sm font-semibold text-[#2c221a] shadow-lg backdrop-blur-md max-w-[92vw] text-center"
-              >
-                {toast.text}
-              </motion.div>
-            )}
-          </AnimatePresence>
-
           {/* Non-blocking NPC Directory Drawer */}
           <AnimatePresence>
 
@@ -3139,6 +3143,11 @@ export default function App() {
                   npcOrders={npcOrders}
                   reputation={save.reputation}
                   onMeetNpc={(npcId, loc) => {
+                    const busy = getShopBusyReason(npcId);
+                    if (busy) {
+                      showToast(busy);
+                      return;
+                    }
                     if (isDecoratingShop) setIsDecoratingShop(false);
                     const isWaitingInShop =
                       isShopOpenNow &&
@@ -3152,7 +3161,19 @@ export default function App() {
                     setActiveNpcId(npcId);
                   }}
                   onOpenNpcShop={(npcId, initialTab) => {
+                    const busy = getShopBusyReason(npcId);
+                    if (busy) {
+                      showToast(busy);
+                      return;
+                    }
                     if (isDecoratingShop) setIsDecoratingShop(false);
+                    const isWaitingInShop =
+                      isShopOpenNow &&
+                      dailyShopVisitors.includes(npcId) &&
+                      !departedNpcs.includes(npcId);
+                    if (isWaitingInShop && scene !== 'shop') {
+                      setScene('shop');
+                    }
                     setActiveNpcId(npcId);
                     setModal({ type: 'npc', npcId, initialTab });
                   }}
@@ -3189,22 +3210,24 @@ export default function App() {
                   labelPaper={save.labelPaper}
                   dailyShopVisitors={dailyShopVisitors}
                   departedNpcs={departedNpcs}
+                  isShopOpenNow={isShopOpenNow}
                   npcOrders={npcOrders}
                   activeNightEmergency={activeNightEmergency}
                   notebookChecks={save.notebookChecks || {}}
-                  pinnedRecipes={save.pinnedRecipes || []}
                   onToggleCheck={handleToggleNotebookCheck}
-                  onTogglePinRecipe={handleTogglePinRecipe}
                   onGoToScene={(nextScene) => {
+                    if (!navigateScene(nextScene)) return;
                     setModal({ type: 'none' });
-                    if (isDecoratingShop && nextScene !== 'shop') setIsDecoratingShop(false);
-                    setScene(nextScene);
                   }}
                   onGoToNpcVendor={(npcId) => {
-                    setModal({ type: 'none' });
                     handleGoToNpcVendor(npcId);
                   }}
                   onGoToNpcCustomer={(npcId, loc) => {
+                    const busy = getShopBusyReason(npcId);
+                    if (busy) {
+                      showToast(busy);
+                      return;
+                    }
                     setModal({ type: 'none' });
                     if (isDecoratingShop) setIsDecoratingShop(false);
                     setScene(loc);
@@ -3255,6 +3278,27 @@ export default function App() {
           npcHeartScenes={save.npcHeartScenes || {}}
           npcActiveOrders={npcOrders}
           npcGatheringCommissions={save.npcGatheringCommissions || []}
+          isShippingDelivery={
+            modal.type === 'npc' && modal.npcId
+              ? !(
+                  scene === 'shop' &&
+                  isShopOpenNow &&
+                  dailyShopVisitors.includes(modal.npcId) &&
+                  !departedNpcs.includes(modal.npcId)
+                )
+              : false
+          }
+          isShippingWaived={
+            modal.type === 'npc' && modal.npcId
+              ? Boolean(
+                  save.promisedOrders?.[modal.npcId] ||
+                    visitLogs[modal.npcId]?.leftAfter === 'A' ||
+                    visitLogs[modal.npcId]?.leftAfter === 'B' ||
+                    visitLogs[modal.npcId]?.leftAfter === 'C' ||
+                    visitLogs[modal.npcId]?.leftAfter === 'E',
+                )
+              : false
+          }
           onClose={() => setModal({ type: 'none' })}
           onSellPotionToNpc={handleSellPotionToNpc}
           onBuyNpcGood={handleBuyNpcGood}
@@ -3299,11 +3343,7 @@ export default function App() {
             setModal({ type: 'guild', focusQuestId });
           }}
           onGoToScene={(nextScene) => {
-            soundEngine.playTalk();
-            if (isDecoratingShop && nextScene !== 'shop') {
-              setIsDecoratingShop(false);
-            }
-            setScene(nextScene);
+            navigateScene(nextScene);
           }}
           onClose={() => setModal({ type: 'none' })}
         />
@@ -3359,6 +3399,12 @@ export default function App() {
               showToast(msg);
             }}
             onReturnToVillage={(suggestedNpcId) => {
+              const busy = getShopBusyReason(suggestedNpcId);
+              if (busy) {
+                setActiveEncounter(null);
+                showToast(`${busy} Manh mối đã được ghi nhớ.`);
+                return;
+              }
               const away = getNpcAwayReason(suggestedNpcId);
               if (away) {
                 setActiveEncounter(null);
@@ -3388,6 +3434,12 @@ export default function App() {
               );
             }}
             onGoToGuildHouse={(focusQuestId) => {
+              const busy = getShopBusyReason();
+              if (busy) {
+                setActiveEncounter(null);
+                showToast(`${busy} Manh mối đã được ghi nhớ.`);
+                return;
+              }
               setActiveEncounter(null);
               setIsDecoratingShop(false);
               setScene('guild');
@@ -3439,6 +3491,48 @@ export default function App() {
                 </button>
               </div>
             </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Floating Toast Banner above scenes & modals — swipe in any direction to dismiss */}
+      <AnimatePresence>
+        {toast && gamePhase !== 'TITLE_MENU' && (
+          <motion.div
+            key={toast.id}
+            drag
+            dragSnapToOrigin
+            dragElastic={0.85}
+            dragMomentum={false}
+            onDragStart={clearToastTimer}
+            onDragEnd={(_event, info) => {
+              const dist = Math.hypot(info.offset.x, info.offset.y);
+              const speed = Math.hypot(info.velocity.x, info.velocity.y);
+              if (dist >= 40 || speed >= 260) {
+                const angle = Math.atan2(
+                  info.offset.y || info.velocity.y,
+                  info.offset.x || info.velocity.x,
+                );
+                dismissToast({
+                  x: Math.round(Math.cos(angle) * 160),
+                  y: Math.round(Math.sin(angle) * 100),
+                });
+              } else {
+                scheduleToastDismiss(4200);
+              }
+            }}
+            onMouseEnter={clearToastTimer}
+            onMouseLeave={() => scheduleToastDismiss(3600)}
+            initial={{ opacity: 0, x: 0, y: -12, scale: 0.96 }}
+            animate={{ opacity: 1, x: 0, y: 0, scale: 1 }}
+            exit={{ opacity: 0, x: toastExit.x, y: toastExit.y, scale: 0.94 }}
+            transition={{ duration: 0.24 }}
+            title="Kéo trượt trái, phải, lên hoặc xuống để đóng thông báo"
+            className={`pointer-events-auto touch-none select-none cursor-grab active:cursor-grabbing fixed ${
+              isPanoramic ? 'top-3' : 'top-14'
+            } left-1/2 -translate-x-1/2 z-[60] rounded-xl border border-[#7c5c3c] bg-[#fbf6ec]/95 px-4 py-2 text-xs sm:text-sm font-semibold text-[#2c221a] shadow-lg backdrop-blur-md max-w-[92vw] text-center`}
+          >
+            {toast.text}
           </motion.div>
         )}
       </AnimatePresence>

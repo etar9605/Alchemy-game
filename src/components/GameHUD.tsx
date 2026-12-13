@@ -17,6 +17,7 @@ import {
   Move,
   Pause,
   ShoppingBag,
+  SkipForward,
   Star,
   Store,
   Sun,
@@ -40,6 +41,7 @@ import {
   TimePhase,
 } from '../types/game';
 import { HerbIconSVG } from './PotionSVG';
+import { soundEngine } from '../game/audio';
 
 // Places reachable from the top bar; add a new room or village map by adding a row here.
 const SHOP_PLACES: { id: ShopRoomId; label: string; title: string }[] = [
@@ -143,6 +145,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
   const [mapMenuOpen, setMapMenuOpen] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [placeMenu, setPlaceMenu] = useState<'shop' | 'village' | null>(null);
+  const [trackInfo, setTrackInfo] = useState(() => soundEngine.getTrackInfo());
   const headerRef = useRef<HTMLElement | null>(null);
 
   // Close the map / satchel / more popovers when the player clicks anywhere outside the HUD
@@ -496,6 +499,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               setMapMenuOpen(false);
               setSatchelOpen(false);
               setPlaceMenu(null);
+              setTrackInfo(soundEngine.getTrackInfo());
               setMoreMenuOpen((o) => !o);
             }}
             className={`w-8 inline-flex rounded-[10px] items-center justify-center transition-colors cursor-pointer ${
@@ -732,6 +736,20 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               />
               <span>{musicOn ? 'Tắt Nhạc Nền' : 'Bật Nhạc Nền'}</span>
             </button>
+            {musicOn && trackInfo.total > 1 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setTrackInfo(soundEngine.nextTrack());
+                }}
+                className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-semibold text-[#2c221a] hover:bg-[#efe4d0] transition-colors cursor-pointer"
+              >
+                <SkipForward className="w-4 h-4 text-[#7c5c3c]" />
+                <span>
+                  Đổi Bài Nhạc ({trackInfo.current}/{trackInfo.total})
+                </span>
+              </button>
+            )}
             <div className="my-1 border-t border-[#e5d8c3]" />
             <button
               type="button"

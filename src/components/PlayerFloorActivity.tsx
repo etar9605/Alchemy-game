@@ -100,9 +100,19 @@ const BED_FRONT_HIP_ANCHOR: Record<'female' | 'male', { x: number; y: number }> 
   female: { x: 0.5, y: 0.665 },
   male: { x: 0.5, y: 0.675 },
 };
+const BED_HOME_HIP_ANCHOR: Record<'female' | 'male', { x: number; y: number }> = {
+  female: { x: 0.47, y: 0.635 },
+  male: { x: 0.47, y: 0.635 },
+};
+const BED_FRONT_HOME_HIP_ANCHOR: Record<'female' | 'male', { x: number; y: number }> = {
+  female: { x: 0.5, y: 0.635 },
+  male: { x: 0.5, y: 0.645 },
+};
 
 // Sitting character is ~80% of standing height (bent thighs shorten vertical height while keeping head/torso 1:1)
 const SIT_HEIGHT_RATIO = 0.8;
+// Hatless home-clothes sprites are trimmed at the hair top (no tall witch hat), so scale by ~0.89 to match body size 1:1
+const HOME_SIT_HEIGHT_MULT = 0.89;
 
 type PoseStage = 'awake' | 'sleepy_cloak' | 'sleepy_home' | 'sleeping_chair';
 
@@ -152,6 +162,8 @@ const SPRITE_BOUNDS: Record<string, [number, number, number, number]> = {
   female_stool: [0.0, 0.503, 0.503, 0.0],
   female_bed: [0.005, 0.598, 0.671, 0.005],
   female_bed_front: [0.0, 0.6, 0.6, 0.0],
+  female_bed_home: [0.0, 0.471, 0.471, 0.0],
+  female_bed_front_home: [0.0, 0.449, 0.449, 0.0],
   male_broom: [0.0, 0.586, 0.587, 0.0],
   male_book: [0.0, 0.552, 0.552, 0.001],
   male_open: [0.0, 0.668, 0.668, 0.0],
@@ -166,6 +178,7 @@ const SPRITE_BOUNDS: Record<string, [number, number, number, number]> = {
   male_stool: [0.0, 0.439, 0.439, 0.0],
   male_bed: [0.005, 0.669, 0.709, 0.004],
   male_bed_front: [0.0, 0.602, 0.602, 0.0],
+  male_bed_front_home: [0.0, 0.418, 0.418, 0.0],
 };
 const SCREEN_MARGIN = 6;
 
@@ -311,10 +324,14 @@ const computeSeatPlacement = (
 
   const seatFloorPct = clamp((seatFloorPxY / h) * 100, 74, 96);
   const standingH = Math.min(FULL_HEIGHT_MAX_PX, h * FULL_HEIGHT_PCT) * spotDepth(seatFloorPct);
-  const sitH = standingH * SIT_HEIGHT_RATIO;
+  const isHomeBedSit = ctx.poseStage === 'sleepy_home' && Boolean(seat.isBed);
+  const sitH = standingH * SIT_HEIGHT_RATIO * (isHomeBedSit ? HOME_SIT_HEIGHT_MULT : 1);
 
-  const hip =
-    seat.seatStyle === 'bed_front'
+  const hip = isHomeBedSit
+    ? seat.seatStyle === 'bed_front'
+      ? BED_FRONT_HOME_HIP_ANCHOR[gender]
+      : BED_HOME_HIP_ANCHOR[gender]
+    : seat.seatStyle === 'bed_front'
       ? BED_FRONT_HIP_ANCHOR[gender]
       : seat.seatStyle === 'bed'
         ? BED_HIP_ANCHOR[gender]
@@ -328,8 +345,11 @@ const computeSeatPlacement = (
   const bootBottomPxY = seatPxY + (1 - hipYFrac) * sitH;
 
   // The whole seated keeper must stay inside the visible screen
-  const sitStylePrefix =
-    seat.seatStyle === 'bed_front'
+  const sitStylePrefix = isHomeBedSit
+    ? seat.seatStyle === 'bed_front'
+      ? 'bed_front_home'
+      : 'bed_home'
+    : seat.seatStyle === 'bed_front'
       ? 'bed_front'
       : seat.seatStyle === 'bed'
         ? 'bed'
@@ -377,18 +397,40 @@ const shuffled = <T,>(list: readonly T[]): T[] => {
   return out;
 };
 
+const getEligibleSitPoses = (
+  gender: 'female' | 'male',
+  poseStage: PoseStage,
+  seat: FloorSeat,
+): readonly SitPose[] => {
+  if (poseStage === 'sleepy_home') {
+    if (!seat.isBed) return [];
+    if (seat.seatStyle === 'bed_front') {
+      return gender === 'female' ? ['sit_rest'] : ['sit_rest', 'sit_herbs', 'sit_read'];
+    }
+    if (seat.seatStyle === 'bed') {
+      return gender === 'female' ? ['sit_read', 'sit_herbs'] : [];
+    }
+    return [];
+  }
+  if (poseStage === 'sleepy_cloak' || poseStage === 'sleeping_chair') {
+    return ['sit_rest'];
+  }
+  return seat.seatStyle === 'bed' ? SIT_POSES : STANDARD_SIT_POSES;
+};
+
 const pickSeatActivity = (
   id: number,
   prev: Activity | null,
   ctx: FloorContext,
-  sitPool: readonly SitPose[],
 ): Activity | null => {
   if (ctx.seats.length === 0 || ctx.w <= 0 || ctx.h <= 0) return null;
 
-  // Group valid cushion options per seat piece so EVERY seat (chair, bench, stool, bed) gets an equal fair chance!
-  const perSeatOptions: { seat: FloorSeat; anchorIdx: number; flipped: boolean }[][] = [];
+  // Group valid cushion options per seat piece so EVERY eligible seat gets an equal fair chance!
+  const perSeatOptions: { seat: FloorSeat; anchorIdx: number; flipped: boolean; poses: readonly SitPose[] }[][] = [];
   for (const seat of ctx.seats) {
-    const optionsForThisSeat: { seat: FloorSeat; anchorIdx: number; flipped: boolean }[] = [];
+    const poses = getEligibleSitPoses(ctx.gender, ctx.poseStage, seat);
+    if (poses.length === 0) continue;
+    const optionsForThisSeat: { seat: FloorSeat; anchorIdx: number; flipped: boolean; poses: readonly SitPose[] }[] = [];
     const anchorIndices = shuffled(seat.anchors.map((_, idx) => idx));
     for (const anchorIdx of anchorIndices) {
       const anchor = seat.anchors[anchorIdx];
@@ -398,7 +440,7 @@ const pickSeatActivity = (
           : shuffled([false, true]);
       for (const flipped of flipOrder) {
         if (computeSeatPlacement(seat, anchorIdx, ctx, flipped)) {
-          optionsForThisSeat.push({ seat, anchorIdx, flipped });
+          optionsForThisSeat.push({ seat, anchorIdx, flipped, poses });
           break;
         }
       }
@@ -419,11 +461,7 @@ const pickSeatActivity = (
   const seatGroup = freshSeats[Math.floor(Math.random() * freshSeats.length)];
   const chosenOption = seatGroup[Math.floor(Math.random() * seatGroup.length)];
 
-  const eligiblePoses =
-    chosenOption.seat.seatStyle === 'bed'
-      ? sitPool
-      : sitPool.filter((p) => (STANDARD_SIT_POSES as readonly string[]).includes(p));
-  const pool = eligiblePoses.length > 0 ? eligiblePoses : sitPool;
+  const pool = chosenOption.poses;
   const prevSitPose = prev?.mode === 'sit' ? prev.pose : null;
   const poseChoices = pool.filter((p) => p !== prevSitPose);
   const chosenPose =
@@ -444,22 +482,21 @@ const pickSeatActivity = (
 const nextActivity = (prev: Activity | null, ctx: FloorContext): Activity => {
   const id = (prev?.id ?? 0) + 1;
 
-  // Determine whether sitting is eligible for this stage
-  const sitPool: readonly SitPose[] =
-    ctx.poseStage === 'awake'
-      ? SIT_POSES
-      : ctx.poseStage === 'sleepy_cloak' || ctx.poseStage === 'sleeping_chair'
-        ? ['sit_rest']
-        : [];
-
-  const wantSitFirst =
-    sitPool.length > 0 &&
+  const canAttemptSit =
     ctx.seats.length > 0 &&
-    (ctx.poseStage === 'sleeping_chair' ||
-      Math.random() < (ctx.poseStage === 'sleepy_cloak' ? 0.5 : 0.42));
+    ctx.seats.some((s) => getEligibleSitPoses(ctx.gender, ctx.poseStage, s).length > 0);
 
-  if (wantSitFirst) {
-    const sat = pickSeatActivity(id, prev, ctx, sitPool);
+  const sitChance =
+    ctx.poseStage === 'sleeping_chair'
+      ? 1
+      : ctx.poseStage === 'sleepy_home'
+        ? 0.58
+        : ctx.poseStage === 'sleepy_cloak'
+          ? 0.5
+          : 0.42;
+
+  if (canAttemptSit && Math.random() < sitChance) {
+    const sat = pickSeatActivity(id, prev, ctx);
     if (sat) return sat;
   }
 
@@ -503,8 +540,8 @@ const nextActivity = (prev: Activity | null, ctx: FloorContext): Activity => {
 
   // If the entire floor is packed with furniture and no standing spot is completely clear,
   // prefer sitting on an available unblocked seat before falling back to minimum-cost standing!
-  if (sitPool.length > 0) {
-    const sat = pickSeatActivity(id, prev, ctx, sitPool);
+  if (canAttemptSit) {
+    const sat = pickSeatActivity(id, prev, ctx);
     if (sat) return sat;
   }
 
@@ -577,6 +614,8 @@ export const PlayerFloorActivity: React.FC<{
   // Transition immediately whenever rest stage changes (or when box becomes measured so a chair can be picked)
   useEffect(() => {
     const hasAnySeat = seats.length > 0 && box.w > 0 && box.h > 0;
+    const currentSitSeat =
+      activity.mode === 'sit' ? seats.find((s) => s.uid === activity.seatUid) : undefined;
     const matchesStage =
       poseStage === 'sleeping_chair'
         ? (activity.mode === 'sit' && activity.pose === 'sit_rest') ||
@@ -585,7 +624,10 @@ export const PlayerFloorActivity: React.FC<{
           ? (activity.mode === 'stand' && activity.pose === 'sleepy_cloak') ||
             (activity.mode === 'sit' && activity.pose === 'sit_rest')
           : poseStage === 'sleepy_home'
-            ? activity.mode === 'stand' && activity.pose === 'sleepy_home'
+            ? (activity.mode === 'stand' && activity.pose === 'sleepy_home') ||
+              (activity.mode === 'sit' &&
+                Boolean(currentSitSeat) &&
+                getEligibleSitPoses(gender, 'sleepy_home', currentSitSeat!).includes(activity.pose))
             : (activity.mode === 'stand' &&
                 (AWAKE_STAND_POSES as readonly string[]).includes(activity.pose)) ||
               (activity.mode === 'sit' && isSitPose(activity.pose));
@@ -593,17 +635,18 @@ export const PlayerFloorActivity: React.FC<{
       setActivity((prev) => nextActivity(prev, ctxRef.current));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [poseStage, seats.length, box.w > 0, box.h > 0]);
+  }, [poseStage, gender, seats.length, box.w > 0, box.h > 0]);
 
   // Swap pose & location periodically (stay peacefully seated while sleeping on a chair)
   useEffect(() => {
     if (poseStage === 'sleeping_chair' && activity.mode === 'sit') return;
+    if (restState === 'sleeping' && hasPlacedBed) return;
     const timer = window.setTimeout(
       () => setActivity((prev) => nextActivity(prev, ctxRef.current)),
       SWAP_MIN_MS + Math.random() * SWAP_RANGE_MS,
     );
     return () => window.clearTimeout(timer);
-  }, [activity.id, activity.mode, poseStage]);
+  }, [activity.id, activity.mode, poseStage, restState, hasPlacedBed]);
 
   // Re-validate current spot/seat whenever furniture layout or viewport size changes
   useEffect(() => {
@@ -616,6 +659,7 @@ export const PlayerFloorActivity: React.FC<{
       const targetSeat = seats.find((s) => s.uid === activity.seatUid);
       if (
         !targetSeat ||
+        !getEligibleSitPoses(gender, poseStage, targetSeat).includes(activity.pose) ||
         !computeSeatPlacement(targetSeat, activity.anchorIdx, ctxRef.current, activity.flipped)
       ) {
         setActivity((prev) => nextActivity(prev, ctxRef.current));
@@ -624,15 +668,17 @@ export const PlayerFloorActivity: React.FC<{
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [layoutKey, box.w, box.h, gender, Math.round(insetX), Math.round(insetY)]);
 
-  // Once bedtime arrives and any wooden bed is placed, ShopRoomDecorator renders the sleeping character in bed
-  if (restState === 'sleeping' && hasPlacedBed) {
-    return null;
-  }
+  const hideForBedSleep = restState === 'sleeping' && hasPlacedBed;
 
   const poseAlt = (() => {
     const who = gender === 'male' ? 'Nam Phù Thủy' : 'Nữ Phù Thủy';
     if (activity.mode === 'sit') {
       if (poseStage === 'sleeping_chair') return `${who} đang ngủ gật trên ghế trong trang phục phù thủy`;
+      if (poseStage === 'sleepy_home') {
+        if (activity.pose === 'sit_read') return `${who} đang ngồi đọc sách trên giường trước giờ ngủ`;
+        if (activity.pose === 'sit_herbs') return `${who} đang ngồi nhặt thảo dược trên giường trước giờ ngủ`;
+        return `${who} đang ngồi nghỉ trên mép giường chuẩn bị đi ngủ`;
+      }
       if (activity.pose === 'sit_idle') return `${who} đang ngồi thư giãn trên mép giường`;
       if (activity.pose === 'sit_read') return `${who} đang ngồi đọc sách chờ khách`;
       if (activity.pose === 'sit_herbs') return `${who} đang ngồi nhặt thảo dược`;
@@ -646,7 +692,7 @@ export const PlayerFloorActivity: React.FC<{
 
   let renderContent: React.ReactNode = null;
 
-  if (box.w > 0 && box.h > 0) {
+  if (!hideForBedSleep && box.w > 0 && box.h > 0) {
     if (activity.mode === 'sit') {
       const targetSeat = seats.find((s) => s.uid === activity.seatUid);
       const placed = targetSeat
@@ -680,13 +726,17 @@ export const PlayerFloorActivity: React.FC<{
             <img
               src={`/assets/sprites/player_${gender}_${activity.pose.replace(
                 /^sit_/,
-                placed.seat.seatStyle === 'bed_front'
-                  ? 'bed_front_'
-                  : placed.seat.seatStyle === 'bed'
-                    ? 'bed_'
-                    : placed.seat.seatStyle === 'stool'
-                      ? 'stool_'
-                      : 'sit_',
+                poseStage === 'sleepy_home' && placed.seat.isBed
+                  ? placed.seat.seatStyle === 'bed_front'
+                    ? 'bed_front_home_'
+                    : 'bed_home_'
+                  : placed.seat.seatStyle === 'bed_front'
+                    ? 'bed_front_'
+                    : placed.seat.seatStyle === 'bed'
+                      ? 'bed_'
+                      : placed.seat.seatStyle === 'stool'
+                        ? 'stool_'
+                        : 'sit_',
               )}.webp`}
               alt={poseAlt}
               draggable={false}

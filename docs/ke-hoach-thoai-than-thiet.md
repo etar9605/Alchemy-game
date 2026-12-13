@@ -46,7 +46,7 @@ Dùng đúng hai hàm của phần khách ghé tiệm để mọi chỗ trong ga
 - **Mức thân** `getVisitBand(điểm)`: **xa** dưới 150 (Xa lạ, Quen mặt), **quen** 150–579 (Quen biết, Thân thiện, Thân thiết), **thân** từ 580 (Tin cậy, Tri kỷ, Gắn bó).
 - **Hẹn hò**: `npcRomance[id] === 'romance'`, xét trước mức thân.
 - **Tính cách** `getVisitTone(id)` theo `NPC_WARMTH`:
-  - **Cởi mở** (11): Ti Na, Linnea, Mộc Lan, Bà Mây, Phong Vũ, Dạ Hương, Lancel, Rowan, Linh Lan, Bram, Hữu Điền.
+  - **Cởi mở** (11): Leif, Linnea, Mộc Lan, Bà Mây, Phong Vũ, Dạ Hương, Lancel, Rowan, Linh Lan, Bram, Hữu Điền.
   - **Kín đáo** (7): Tuyết Lan, Gorm, Garen, Tô Tâm, Kael, Ayinviel, Illiasviel.
   - **Bình thường** (11): những người còn lại.
 
@@ -76,7 +76,7 @@ Ví dụ (bản nháp):
 | **Rowan** (cởi mở) | Chào {ban}, {ta} là Rowan, lính gác cổng Bắc. Tiệm mới mở lại à? Mùi thảo mộc thơm thật. | Ê {ban}, mở cửa sớm thế? Sáng nay sương trên cầu mát rượi, đi dạo thích thật đấy. | {Ban} đây rồi! Đi tuần cả sáng, {ta} cứ tính đường vòng qua tiệm {ban} cho bằng được. | Sáng nào chưa ghé qua đây là {ta} thấy thiếu thiếu. Hôm nay {ban} có mệt không? |
 | **Lyra** (bình thường) | Chào {ban}. Tiệm thuốc này có người giữ lại rồi à, tốt quá. | (giữ nguyên) | {Ban} đến đúng lúc, {ta} vừa vẽ xong một tinh đồ mới, muốn cho {ban} xem đầu tiên. | Đêm qua sao sáng lắm, {ta} cứ nghĩ giá có {ban} cùng ngắm. |
 | **Gorm** (kín đáo) | Ừ. Cháu là chủ tiệm mới à. | Khà khà, mới sáng sớm mà mùi thảo mộc từ tiệm cháu đã thơm sang tận lò rèn của bác! | Cháu đấy à. Lò nguội rồi, bác ghé ngồi một lát. Ở đây yên hơn nhà bác. | (không có tuyến tình cảm) |
-| **Ti Na** (trẻ con, cởi mở) | {Chị\|Anh} là người mới mở tiệm hả? Em là Ti Na, em đi tuần cả làng đó! | (giữ nguyên) | {Chị\|Anh} ơi! Em để dành viên sỏi đẹp nhất cho {chị\|anh} nè, đừng nói ai nha! | (không có) |
+| **Leif** (trẻ con, cởi mở) | {Chị\|Anh} là người mới mở tiệm hả? Em là Leif, em đi tuần cả làng đó! | (giữ nguyên) | {Chị\|Anh} ơi! Em để dành viên sỏi đẹp nhất cho {chị\|anh} nè, đừng nói ai nha! | (không có) |
 
 ### 3.3 Trò chuyện (Công việc, Chuyện làng, Mời trà): giữ nội dung, đổi giọng
 
@@ -107,7 +107,7 @@ Ví dụ câu kết (bản nháp):
 
 Riêng **Mời trà** ở mức xa, người kín đáo nhận trà bằng một câu cảm ơn ngắn thay vì kể món yêu thích; từ mức quen mới nói "{Ta} thích nhất là …" như bây giờ.
 
-Trẻ con (Ti Na, Linnea) và người già (Bà Mây, Bà Lộc, lão Thảo…) có thể ghi đè câu kết cho hợp tuổi, giống cách `OVERRIDES` trong `shopVisit.ts`.
+Trẻ con (Leif, Linnea) và người già (Bà Mây, Bà Lộc, lão Thảo…) có thể ghi đè câu kết cho hợp tuổi, giống cách `OVERRIDES` trong `shopVisit.ts`.
 
 ### 3.4 Tạm biệt khi không có đơn
 

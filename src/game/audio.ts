@@ -1,12 +1,14 @@
 // Cozy Background Music (YouTube IFrame API with Web Audio lute fallback) & Procedural Potion SFX
 
-const BGM_YOUTUBE_VIDEO_ID = '_B4NpBJIKq0';
+const BGM_YOUTUBE_PLAYLIST = ['_B4NpBJIKq0', 'xqys7ZhFs_M'] as const;
 const BGM_DEFAULT_VOLUME = 42;
 
 interface YTPlayer {
   playVideo: () => void;
   pauseVideo: () => void;
   stopVideo: () => void;
+  loadVideoById?: (videoId: string) => void;
+  cueVideoById?: (videoId: string) => void;
   mute: () => void;
   unMute: () => void;
   setVolume: (volume: number) => void;
@@ -54,6 +56,8 @@ class CozyAudioEngine {
   private ytFailed = false;
   private ytContainer: HTMLDivElement | null = null;
   private unlockListenersBound = false;
+  private currentTrackIndex = 0;
+  private failedTrackIndices = new Set<number>();
 
   // D Dorian warm medieval fantasy progression (Hz) — used only as fallback if YouTube cannot load
   private readonly melodyPattern = [
@@ -121,18 +125,17 @@ class CozyAudioEngine {
         this.ytContainer = container;
       }
 
+      const initialTrackIndex = this.currentTrackIndex;
       try {
         this.ytPlayer = new window.YT.Player('cozy-yt-bgm-player', {
           width: 2,
           height: 2,
-          videoId: BGM_YOUTUBE_VIDEO_ID,
+          videoId: BGM_YOUTUBE_PLAYLIST[initialTrackIndex],
           playerVars: {
             autoplay: this.musicEnabled && !this.muted ? 1 : 0,
             controls: 0,
             disablekb: 1,
             fs: 0,
-            loop: 1,
-            playlist: BGM_YOUTUBE_VIDEO_ID,
             modestbranding: 1,
             playsinline: 1,
             rel: 0,
@@ -149,7 +152,14 @@ class CozyAudioEngine {
                 } else {
                   e.target.unMute();
                 }
-                if (this.musicEnabled && !this.muted) {
+                const targetVideoId = BGM_YOUTUBE_PLAYLIST[this.currentTrackIndex];
+                if (this.currentTrackIndex !== initialTrackIndex) {
+                  if (this.musicEnabled && !this.muted) {
+                    e.target.loadVideoById?.(targetVideoId);
+                  } else {
+                    e.target.cueVideoById?.(targetVideoId);
+                  }
+                } else if (this.musicEnabled && !this.muted) {
                   e.target.playVideo();
                 }
               } catch {
@@ -157,16 +167,28 @@ class CozyAudioEngine {
               }
             },
             onStateChange: (e) => {
-              // 0 === ENDED -> loop seamlessly
+              // 0 === ENDED -> advance to the next track in playlist seamlessly
               if (e.data === 0 && this.musicEnabled && !this.muted) {
-                try {
-                  e.target.playVideo();
-                } catch {
-                  // Ignore
-                }
+                this.advanceToNextTrack(true);
               }
             },
             onError: () => {
+              this.failedTrackIndices.add(this.currentTrackIndex);
+              const nextIdx = this.getNextPlayableTrackIndex(this.currentTrackIndex);
+              if (nextIdx !== null && this.ytPlayer && this.ytReady) {
+                this.currentTrackIndex = nextIdx;
+                const nextVideoId = BGM_YOUTUBE_PLAYLIST[nextIdx];
+                try {
+                  if (this.musicEnabled && !this.muted) {
+                    this.ytPlayer.loadVideoById?.(nextVideoId);
+                  } else {
+                    this.ytPlayer.cueVideoById?.(nextVideoId);
+                  }
+                  return;
+                } catch {
+                  // Fall through to lute fallback below
+                }
+              }
               this.ytFailed = true;
               this.ytLoading = false;
               if (this.musicEnabled && !this.muted) {
@@ -269,6 +291,58 @@ class CozyAudioEngine {
     this.musicEnabled = enabled;
     if (enabled) this.startMusic();
     else this.stopMusic();
+  }
+
+  private getNextPlayableTrackIndex(fromIndex: number): number | null {
+    const total = BGM_YOUTUBE_PLAYLIST.length;
+    for (let offset = 1; offset <= total; offset++) {
+      const idx = (fromIndex + offset) % total;
+      if (!this.failedTrackIndices.has(idx)) return idx;
+    }
+    return null;
+  }
+
+  private advanceToNextTrack(autoplay: boolean) {
+    const nextIdx = this.getNextPlayableTrackIndex(this.currentTrackIndex);
+    if (nextIdx === null) {
+      this.ytFailed = true;
+      this.ytLoading = false;
+      if (this.musicEnabled && !this.muted) {
+        this.startFallbackLute();
+      }
+      return;
+    }
+    this.currentTrackIndex = nextIdx;
+    const nextVideoId = BGM_YOUTUBE_PLAYLIST[nextIdx];
+    if (this.ytReady && this.ytPlayer && !this.ytFailed) {
+      try {
+        this.ytPlayer.setVolume(BGM_DEFAULT_VOLUME);
+        if (autoplay) {
+          this.ytPlayer.unMute();
+          if (this.ytPlayer.loadVideoById) {
+            this.ytPlayer.loadVideoById(nextVideoId);
+          } else {
+            this.ytPlayer.playVideo();
+          }
+        } else {
+          this.ytPlayer.cueVideoById?.(nextVideoId);
+        }
+      } catch {
+        // Ignore transient iframe errors
+      }
+    }
+  }
+
+  public getTrackInfo(): { current: number; total: number } {
+    return {
+      current: this.currentTrackIndex + 1,
+      total: BGM_YOUTUBE_PLAYLIST.length,
+    };
+  }
+
+  public nextTrack(): { current: number; total: number } {
+    this.advanceToNextTrack(this.musicEnabled && !this.muted);
+    return this.getTrackInfo();
   }
 
   public toggleMusic(): boolean {

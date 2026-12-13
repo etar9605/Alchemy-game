@@ -780,6 +780,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
       | ConversationTopic
       | 'out_of_potion'
       | 'out_of_ingredients'
+      | 'out_of_supplies'
       | 'wait_brew',
   ) => {
     if (!currentNpcId || !npc) return;
@@ -801,6 +802,11 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
 
     if (kind === 'out_of_ingredients') {
       handleFarewellChoice('B');
+      return;
+    }
+
+    if (kind === 'out_of_supplies') {
+      handleFarewellChoice('E');
       return;
     }
 
@@ -1073,15 +1079,19 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
   };
 
   // Characters are drawn 2.25x their original size (192 / 272 / 320 px by screen width),
-  // but never taller than the room they have.
+  // but never taller than the room they have. Reserve height/width for the tallest/typical
+  // adult NPC so the protagonist stays the exact same size regardless of who visits.
   const baseCharH = stageSize.w >= 768 ? 320 : stageSize.w >= 640 ? 272 : 192;
   const bigCharH = Math.round(baseCharH * 2.25);
   const roomAboveDialogue = Math.max(160, stageSize.h - dialogueH - 24 - 16);
   const npcFactor = npcHeightFactor(npcPortrait);
   const npcSecondFactor = npcHeightFactor(npc?.portraitImgSecondary);
   const npcTallest = Math.max(1, npcFactor, npc?.portraitImgSecondary ? npcSecondFactor : 0);
-  // The player shrinks a little when a taller grown-up would not fit otherwise.
-  const playerStandH = Math.min(bigCharH, roomAboveDialogue / npcTallest);
+  const MAX_NPC_HEIGHT_FACTOR = 1.2;
+  const playerStandH = Math.round(
+    Math.min(bigCharH, roomAboveDialogue / MAX_NPC_HEIGHT_FACTOR),
+  );
+  const npcStandScale = Math.min(1, roomAboveDialogue / Math.max(1, playerStandH * npcTallest));
 
   // On wide screens the conversation is shown visual-novel style: the player faces us from the
   // space between the left edge and the dialogue box, the NPC from the space between the box
@@ -1090,18 +1100,18 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
   const DIALOGUE_BOX_MIN_W = 480;
   const dialoguePadX = stageSize.w >= 640 ? 24 : 12;
   const PLAYER_SLOT = 0.52;
+  const REF_NPC_SLOT = 0.94;
   // NPC portrait width per pixel of player height (two sprites overlap by 2rem when paired).
   const npcWidthUnit =
     npcFactor * npcAspect(npcPortrait) +
     (npc?.portraitImgSecondary ? npcSecondFactor * npcAspect(npc.portraitImgSecondary) : 0);
-  const NPC_SLOT = npcWidthUnit + 0.06;
   const DEFAULT_GATHER_NPC_EQUIV_SLOT = 0.72;
   const roomForSlots = stageSize.w - 2 * dialoguePadX - DIALOGUE_BOX_MIN_W;
   const speakerH = Math.round(
     Math.min(
       bigCharH,
-      (stageSize.h - 16) / npcTallest,
-      roomForSlots / (PLAYER_SLOT + NPC_SLOT),
+      (stageSize.h - 16) / MAX_NPC_HEIGHT_FACTOR,
+      roomForSlots / (PLAYER_SLOT + REF_NPC_SLOT),
     ),
   );
   const gatherSpeakerH = Math.round(
@@ -1117,8 +1127,18 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
   const centeredGap =
     (stageSize.w - Math.min(DIALOGUE_BOX_MAX_W, stageSize.w - 2 * dialoguePadX)) / 2;
   const sideSlotW = Math.min(
-    Math.round(Math.min(bigCharH, stageSize.h - 16) * PLAYER_SLOT),
+    Math.round(speakerH * PLAYER_SLOT),
     Math.max(dialoguePadX, (stageSize.w - DIALOGUE_BOX_MIN_W) / 2),
+  );
+  const maxNpcAvailW = Math.max(120, roomForSlots - sideSlotW - 12);
+  const npcSpeakerScale = Math.min(
+    1,
+    (stageSize.h - 16) / Math.max(1, speakerH * npcTallest),
+    npcWidthUnit > 0 ? maxNpcAvailW / Math.max(1, speakerH * npcWidthUnit) : 1,
+  );
+  const npcRightSlotW = Math.min(
+    Math.round(speakerH * npcWidthUnit * npcSpeakerScale) + 16,
+    Math.max(dialoguePadX, roomForSlots - sideSlotW),
   );
   const gatherSideSlotW = Math.min(
     Math.round(Math.min(bigCharH, stageSize.h - 16) * GATHER_SPRITE_ASPECT),
@@ -1133,7 +1153,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
       ? gatherSideSlotW
       : dialoguePadX;
   const dialoguePadRight = useSidePortrait
-    ? dialoguePadSide
+    ? Math.max(dialoguePadSide, centeredGap < npcRightSlotW ? npcRightSlotW : dialoguePadX)
     : useGatherSidePortrait && gatherSide === 'right' && centeredGap < gatherSideSlotW
       ? gatherSideSlotW
       : dialoguePadX;
@@ -1145,7 +1165,8 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
 
   // Keep each portrait fully on screen.
   const playerPortraitW = speakerH * PLAYER_SPRITE_ASPECT;
-  const npcPortraitW = speakerH * npcWidthUnit - (npc?.portraitImgSecondary ? 32 : 0);
+  const npcPortraitW =
+    speakerH * npcWidthUnit * npcSpeakerScale - (npc?.portraitImgSecondary ? 32 : 0);
   const playerCenterX = Math.max(dialogueBoxLeft / 2, playerPortraitW / 2 + 8);
   const speakerCenterX = Math.min(
     (dialogueBoxRight + stageSize.w) / 2,
@@ -1366,7 +1387,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                 src={npcPortrait}
                 alt={npc.name}
                 heightClass=""
-                heightPx={Math.round(playerStandH * npcFactor)}
+                heightPx={Math.round(playerStandH * npcFactor * npcStandScale)}
                 dimmed={isPlayerSpeakingLine}
               />
               {npc.portraitImgSecondary && (
@@ -1374,7 +1395,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                   src={npc.portraitImgSecondary}
                   alt={npc.name}
                   heightClass=""
-                  heightPx={Math.round(playerStandH * npcSecondFactor)}
+                  heightPx={Math.round(playerStandH * npcSecondFactor * npcStandScale)}
                   dimmed={isPlayerSpeakingLine}
                 />
               )}
@@ -1430,7 +1451,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                 src={npcPortrait}
                 alt={npc.name}
                 heightClass=""
-                heightPx={Math.round(speakerH * npcFactor)}
+                heightPx={Math.round(speakerH * npcFactor * npcSpeakerScale)}
                 grounded={false}
                 dimmed={isPlayerSpeakingLine}
               />
@@ -1439,7 +1460,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                   src={npc.portraitImgSecondary}
                   alt={npc.name}
                   heightClass=""
-                  heightPx={Math.round(speakerH * npcSecondFactor)}
+                  heightPx={Math.round(speakerH * npcSecondFactor * npcSpeakerScale)}
                   grounded={false}
                   dimmed={isPlayerSpeakingLine}
                 />
@@ -2422,12 +2443,14 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                         </button>
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                        {(['A', 'B', 'C', 'D'] as FarewellChoice[]).map((c) => (
+                        {(['A', 'B', 'C', 'D', 'E'] as FarewellChoice[]).map((c) => (
                           <button
                             key={c}
                             type="button"
                             onClick={() => handleFarewellChoice(c)}
-                            className="rounded-xl border border-[#dfd1ba] bg-white px-3 py-1.5 text-left text-xs font-medium text-[#2c221a] hover:border-[#b45309] hover:bg-[#fffbeb] transition-colors cursor-pointer"
+                            className={`rounded-xl border border-[#dfd1ba] bg-white px-3 py-1.5 text-left text-xs font-medium text-[#2c221a] hover:border-[#b45309] hover:bg-[#fffbeb] transition-colors cursor-pointer ${
+                              c === 'E' ? 'sm:col-span-2' : ''
+                            }`}
                           >
                             “{say(MC_FAREWELL_LINES[c])}”
                           </button>
@@ -2502,6 +2525,13 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                               className="rounded-xl border border-[#dfd1ba] bg-white px-3 py-1.5 text-left text-xs font-medium text-[#2c221a] hover:border-[#b45309] hover:bg-[#fffbeb] transition-colors cursor-pointer"
                             >
                               “{say(MC_FAREWELL_LINES.B)}”
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleQuickReply('out_of_supplies')}
+                              className="sm:col-span-2 rounded-xl border border-[#dfd1ba] bg-white px-3 py-1.5 text-left text-xs font-medium text-[#2c221a] hover:border-[#b45309] hover:bg-[#fffbeb] transition-colors cursor-pointer"
+                            >
+                              “{say(MC_FAREWELL_LINES.E)}”
                             </button>
                           </>
                         ) : (

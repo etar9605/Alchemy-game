@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowDown,
   ArrowDownToLine,
@@ -2265,65 +2266,85 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                 </div>
               )}
               {/* Protagonist sleeping under blanket inside the bed mattress (aligned to pillow & above footboard) */}
-              {!isEditing &&
-                !hideFloorPlayer &&
-                playerRestState === 'sleeping' &&
-                item.uid === firstBedUid &&
-                (() => {
-                  const g: 'female' | 'male' = playerGender === 'male' ? 'male' : 'female';
-                  const bedLayout = BED_SLEEP_LAYOUT[item.decorId] ?? BED_SLEEP_LAYOUT.wood_bed;
-                  const poseList = bedLayout.poses[g];
-                  const spec = poseList[sleepPoseIndex % poseList.length];
-                  const spriteSrc = getBedSleepSpriteSrc(g, spec.style);
-                  const isMirrored = Boolean(spec.flipWithBed && item.flipped);
-                  const leftPct = isMirrored ? 100 - spec.leftPct : spec.leftPct;
-                  const baseRotate = spec.rotateDeg ?? 0;
-                  const rotateDeg = isMirrored ? -baseRotate : baseRotate;
-                  const zzzOnLeft = isMirrored && item.decorId !== 'wood_bed';
-                  const clipStyle =
-                    spec.clipBottomPct != null
-                      ? { clipPath: `inset(0 0 ${100 - spec.clipBottomPct}% 0)` }
-                      : undefined;
+              <AnimatePresence>
+                {!isEditing &&
+                  !hideFloorPlayer &&
+                  playerRestState === 'sleeping' &&
+                  item.uid === firstBedUid &&
+                  (() => {
+                    const g: 'female' | 'male' = playerGender === 'male' ? 'male' : 'female';
+                    const bedLayout = BED_SLEEP_LAYOUT[item.decorId] ?? BED_SLEEP_LAYOUT.wood_bed;
+                    const poseList = bedLayout.poses[g];
+                    const spec = poseList[sleepPoseIndex % poseList.length];
+                    const spriteSrc = getBedSleepSpriteSrc(g, spec.style);
+                    const isMirrored = Boolean(spec.flipWithBed && item.flipped);
+                    const leftPct = isMirrored ? 100 - spec.leftPct : spec.leftPct;
+                    const baseRotate = spec.rotateDeg ?? 0;
+                    const rotateDeg = isMirrored ? -baseRotate : baseRotate;
+                    const zzzOnLeft = isMirrored && item.decorId !== 'wood_bed';
+                    const clipStyle =
+                      spec.clipBottomPct != null
+                        ? { clipPath: `inset(0 0 ${100 - spec.clipBottomPct}% 0)` }
+                        : undefined;
 
-                  return (
-                    <>
-                      <div
+                    return (
+                      <motion.div
+                        key={`sleep_wrap_${item.uid}`}
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        transition={{ duration: 0.75, ease: 'easeInOut' }}
                         className="pointer-events-none absolute inset-0"
-                        style={clipStyle}
                       >
-                        <img
-                          src={spriteSrc}
-                          alt={
-                            g === 'male'
-                              ? 'Nam Phù Thủy đang ngủ say trên giường gỗ'
-                              : 'Nữ Phù Thủy đang ngủ say trên giường gỗ'
+                        <div
+                          className="pointer-events-none absolute inset-0"
+                          style={clipStyle}
+                        >
+                          <AnimatePresence initial={false}>
+                            <motion.div
+                              key={`sleep_pose_${g}_${item.decorId}_${spec.style}`}
+                              initial={{ opacity: 0 }}
+                              animate={{ opacity: 1 }}
+                              exit={{ opacity: 0 }}
+                              transition={{ duration: 0.85, ease: 'easeInOut' }}
+                              className="pointer-events-none absolute inset-0"
+                            >
+                              <img
+                                src={spriteSrc}
+                                alt={
+                                  g === 'male'
+                                    ? 'Nam Phù Thủy đang ngủ say trên giường gỗ'
+                                    : 'Nữ Phù Thủy đang ngủ say trên giường gỗ'
+                                }
+                                referrerPolicy="no-referrer"
+                                draggable={false}
+                                style={{
+                                  top: `${spec.topPct}%`,
+                                  left: `${leftPct}%`,
+                                  height: `${spec.heightPct}%`,
+                                  transformOrigin: 'center center',
+                                  transform: `translateX(-50%)${rotateDeg ? ` rotate(${rotateDeg}deg)` : ''}${isMirrored ? ' scaleX(-1)' : ''}`,
+                                }}
+                                className="pointer-events-none absolute w-auto max-w-none object-contain drop-shadow-[0_3px_5px_rgba(24,16,10,0.28)]"
+                              />
+                            </motion.div>
+                          </AnimatePresence>
+                        </div>
+                        <span
+                          aria-hidden="true"
+                          style={
+                            zzzOnLeft
+                              ? { top: `${bedLayout.zzzTopPct}%`, left: `${bedLayout.zzzRightPct}%` }
+                              : { top: `${bedLayout.zzzTopPct}%`, right: `${bedLayout.zzzRightPct}%` }
                           }
-                          referrerPolicy="no-referrer"
-                          draggable={false}
-                          style={{
-                            top: `${spec.topPct}%`,
-                            left: `${leftPct}%`,
-                            height: `${spec.heightPct}%`,
-                            transformOrigin: 'center center',
-                            transform: `translateX(-50%)${rotateDeg ? ` rotate(${rotateDeg}deg)` : ''}${isMirrored ? ' scaleX(-1)' : ''}`,
-                          }}
-                          className="pointer-events-none absolute w-auto max-w-none object-contain drop-shadow-[0_3px_5px_rgba(24,16,10,0.28)]"
-                        />
-                      </div>
-                      <span
-                        aria-hidden="true"
-                        style={
-                          zzzOnLeft
-                            ? { top: `${bedLayout.zzzTopPct}%`, left: `${bedLayout.zzzRightPct}%` }
-                            : { top: `${bedLayout.zzzTopPct}%`, right: `${bedLayout.zzzRightPct}%` }
-                        }
-                        className="pointer-events-none absolute rounded-full bg-[#1e1b4b]/80 border border-[#c4b5fd]/50 px-2 py-0.5 text-[11px] font-bold tracking-wider text-[#e9d5ff] shadow animate-pulse"
-                      >
-                        Zzz
-                      </span>
-                    </>
-                  );
-                })()}
+                          className="pointer-events-none absolute rounded-full bg-[#1e1b4b]/80 border border-[#c4b5fd]/50 px-2 py-0.5 text-[11px] font-bold tracking-wider text-[#e9d5ff] shadow animate-pulse"
+                        >
+                          Zzz
+                        </span>
+                      </motion.div>
+                    );
+                  })()}
+              </AnimatePresence>
             </div>
             <div
               style={frameStyle}

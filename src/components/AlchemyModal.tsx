@@ -4,7 +4,6 @@ import {
   BookOpen,
   CheckCircle2,
   ClipboardList,
-  Flame,
   FlaskConical,
   ScrollText,
   Search,
@@ -51,7 +50,11 @@ interface AlchemyModalProps {
   hasHatCauldron?: boolean;
   onClose: () => void;
   onGoToNpcVendor: (npcId: NpcId) => void;
-  onBrewComplete: (usedHerbs: HerbId[], result: PotionItem, isNewDiscovery: boolean) => void;
+  onBrewComplete: (
+    usedHerbs: HerbId[],
+    result: PotionItem,
+    isNewDiscovery: boolean,
+  ) => HerbId | null | void;
   /** The herbalist's notebook, shown beside the cauldron or stacked below on narrow screens. */
   sidePanel?: React.ReactNode;
   isSidePanelOpen?: boolean;
@@ -118,12 +121,19 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
     description: string;
     isNew: boolean;
   } | null>(null);
+  const [deductionFeed, setDeductionFeed] = useState<{
+    batchId: number;
+    items: Array<
+      | { key: string; kind: 'vial'; label: string; amount: number; img: string }
+      | { key: string; kind: 'paper'; label: string; amount: number }
+      | { key: string; kind: 'herb'; label: string; amount: number; herbId: HerbId }
+    >;
+  } | null>(null);
 
   const [categoryFilter, setCategoryFilter] = useState<'all' | IngredientSubType>('all');
   const [herbSearchQuery, setHerbSearchQuery] = useState('');
 
   const [recipeSearchQuery, setRecipeSearchQuery] = useState('');
-  const [recipeFilter, setRecipeFilter] = useState<'all' | 'brewable'>('all');
 
   const timerRef = useRef<number | null>(null);
   const sidePanelRef = useRef<HTMLDivElement | null>(null);
@@ -173,8 +183,7 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
   const filteredRecipes = useMemo(() => {
     const q = recipeSearchQuery.trim().toLowerCase();
     return enrichedRecipes
-      .filter(({ def, canMake }) => {
-        if (recipeFilter === 'brewable' && !canMake) return false;
+      .filter(({ def }) => {
         if (!q) return true;
         if (
           def.name.toLowerCase().includes(q) ||
@@ -186,7 +195,7 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
         return def.ingredients.some((ing) => HERBS[ing].name.toLowerCase().includes(q));
       })
       .sort((a, b) => Number(b.canMake) - Number(a.canMake));
-  }, [enrichedRecipes, recipeFilter, recipeSearchQuery]);
+  }, [enrichedRecipes, recipeSearchQuery]);
 
   const hasCopperCauldron = upgrades.includes('copper_cauldron');
   const hasStarVials = upgrades.includes('star_vials');
@@ -349,7 +358,41 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
       description: synth ? synth.description : def.description,
       isNew,
     });
-    onBrewComplete(selectedHerbs, newItem, isNew);
+    const sparedHerb = onBrewComplete(selectedHerbs, newItem, isNew) ?? null;
+
+    const herbCounts = new Map<HerbId, number>();
+    for (const h of selectedHerbs) {
+      herbCounts.set(h, (herbCounts.get(h) || 0) + 1);
+    }
+    if (sparedHerb) {
+      const rem = (herbCounts.get(sparedHerb) || 0) - 1;
+      if (rem > 0) herbCounts.set(sparedHerb, rem);
+      else herbCounts.delete(sparedHerb);
+    }
+    const feedItems: NonNullable<typeof deductionFeed>['items'] = [
+      {
+        key: 'vial',
+        kind: 'vial',
+        label: vialDef.name,
+        amount: 1,
+        img: vialDef.emptyImg,
+      },
+      {
+        key: 'paper',
+        kind: 'paper',
+        label: 'Giấy nhãn',
+        amount: 1,
+      },
+      ...Array.from(herbCounts.entries()).map(([herbId, amount]) => ({
+        key: `herb_${herbId}`,
+        kind: 'herb' as const,
+        label: HERBS[herbId].name,
+        amount,
+        herbId,
+      })),
+    ];
+    setDeductionFeed({ batchId: Date.now(), items: feedItems });
+
     // No "brew again / done" step: the cauldron is ready for the next batch at once,
     // and the result shows as a short note above it.
     setSelectedHerbs([]);
@@ -362,6 +405,12 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
     const id = window.setTimeout(() => setBrewedResult(null), 5200);
     return () => window.clearTimeout(id);
   }, [brewedResult]);
+
+  useEffect(() => {
+    if (!deductionFeed) return;
+    const id = window.setTimeout(() => setDeductionFeed(null), 3200);
+    return () => window.clearTimeout(id);
+  }, [deductionFeed]);
 
   useEffect(() => {
     return () => {
@@ -389,18 +438,13 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
       >
         {/* Clean Header with Supplies */}
         <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#dfd1ba] bg-[#f3ead8] px-4 sm:px-5 py-3">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl border border-[#cbb99b] bg-[#fbf6ec] flex items-center justify-center shrink-0">
-              <Flame className="w-5 h-5 text-[#c2410c]" />
-            </div>
-            <div>
-              <h2 className="font-display text-lg sm:text-xl font-bold text-[#2c221a] leading-tight">
-                Vạc Giả Kim
-              </h2>
-              <p className="text-[11px] text-[#6d5a47]">
-                Phối 2–16 nguyên liệu · {RECIPE_LIST.length} công thức định danh · Tốn 1 Lọ &amp; 1 Giấy mỗi mẻ
-              </p>
-            </div>
+          <div>
+            <h2 className="font-display text-lg sm:text-xl font-bold text-[#2c221a] leading-tight">
+              Vạc Giả Kim
+            </h2>
+            <p className="text-[11px] text-[#6d5a47]">
+              Mỗi thuốc tốn 1 lọ và 1 nhãn giấy
+            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -486,91 +530,59 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
           {/* LEFT WORKSPACE: Fast Recipe Search OR Manual Herb Selection + Vial Picker */}
           <div className="lg:col-span-7 flex flex-col lg:min-h-0 border-b lg:border-b-0 lg:border-r border-[#dfd1ba] bg-[#fbf6ec]">
             {/* Clean Mode Switcher */}
-            <div className="flex items-center justify-between gap-2 px-3 sm:px-5 pt-3 pb-2.5 border-b border-[#ebe0ce] bg-[#f8f1e4]">
-              <div className="grid grid-cols-2 gap-1 rounded-xl border border-[#dfd1ba] bg-[#efe5d2] p-1 w-full sm:w-auto">
+            <div className="px-3 sm:px-5 pt-3 pb-2.5 border-b border-[#ebe0ce] bg-[#f8f1e4]">
+              <div className="flex flex-wrap items-stretch gap-1 rounded-xl border border-[#dfd1ba] bg-[#efe5d2] p-1 w-full">
                 <button
                   type="button"
                   onClick={() => setWorkspaceTab('recipes')}
-                  className={`inline-flex items-center justify-center gap-1 rounded-lg px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`flex-1 min-w-fit max-w-full inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold leading-snug text-center transition-colors cursor-pointer ${
                     workspaceTab === 'recipes'
                       ? 'bg-white text-[#2c221a] shadow-sm ring-1 ring-[#cbb99b]'
                       : 'text-[#5c4938] hover:bg-[#e5d8c3]'
                   }`}
                 >
                   <BookOpen className="w-3.5 h-3.5 shrink-0" />
-                  Tìm Công Thức ({brewableCount}/{RECIPE_LIST.length})
+                  <span>Tìm Công Thức ({brewableCount}/{RECIPE_LIST.length})</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setWorkspaceTab('herbs')}
-                  className={`inline-flex items-center justify-center gap-1 rounded-lg px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`flex-1 min-w-fit max-w-full inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold leading-snug text-center transition-colors cursor-pointer ${
                     workspaceTab === 'herbs'
                       ? 'bg-white text-[#2c221a] shadow-sm ring-1 ring-[#cbb99b]'
                       : 'text-[#5c4938] hover:bg-[#e5d8c3]'
                   }`}
                 >
                   <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                  Chọn Nguyên Liệu ({allHerbIds.length})
+                  <span>Chọn Nguyên Liệu ({allHerbIds.length})</span>
                 </button>
               </div>
-              <span className="hidden xl:inline text-[11px] font-medium text-[#6d5a47] text-right">
-                {workspaceTab === 'recipes'
-                  ? 'Gõ tên thuốc hoặc nguyên liệu để nạp nhanh'
-                  : 'Nhấn nguyên liệu để thả vào vạc'}
-              </span>
             </div>
 
             {/* Active Workspace Content */}
             <div className="flex-1 min-h-0 flex flex-col p-4 sm:px-5 sm:py-3.5 overflow-hidden">
               {workspaceTab === 'recipes' ? (
                 <>
-                  {/* Fast Recipe Search & Brewable Filter */}
-                  <div className="flex flex-wrap items-center gap-2 mb-3">
-                    <div className="relative flex-1 min-w-[190px]">
-                      <Search className="w-4 h-4 text-[#7c6955] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <input
-                        type="text"
-                        value={recipeSearchQuery}
-                        onChange={(e) => setRecipeSearchQuery(e.target.value)}
-                        placeholder="Tìm thuốc hoặc nguyên liệu..."
-                        className="w-full rounded-xl border border-[#d6c6ab] bg-white pl-9 pr-8 py-2 text-xs sm:text-sm text-[#2c221a] placeholder:text-[#9c8770] focus:outline-none focus:border-[#5d4677]"
-                      />
-                      {recipeSearchQuery && (
-                        <button
-                          type="button"
-                          onClick={() => setRecipeSearchQuery('')}
-                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#7c6955] hover:text-[#2c221a] cursor-pointer"
-                          aria-label="Xóa từ khóa tìm kiếm"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-1 rounded-xl border border-[#dfd1ba] bg-[#f3ead8] p-1 text-[11px] font-bold">
+                  {/* Fast Recipe Search */}
+                  <div className="relative mb-3">
+                    <Search className="w-4 h-4 text-[#7c6955] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={recipeSearchQuery}
+                      onChange={(e) => setRecipeSearchQuery(e.target.value)}
+                      placeholder="Tìm thuốc hoặc nguyên liệu..."
+                      className="w-full rounded-xl border border-[#d6c6ab] bg-white pl-9 pr-8 py-2 text-xs sm:text-sm text-[#2c221a] placeholder:text-[#9c8770] focus:outline-none focus:border-[#5d4677]"
+                    />
+                    {recipeSearchQuery && (
                       <button
                         type="button"
-                        onClick={() => setRecipeFilter('all')}
-                        className={`rounded-lg px-2.5 py-1.5 transition-colors cursor-pointer whitespace-nowrap ${
-                          recipeFilter === 'all'
-                            ? 'bg-white text-[#2c221a] shadow-sm ring-1 ring-[#cbb99b]'
-                            : 'text-[#5c4938] hover:bg-[#e5d8c3]'
-                        }`}
+                        onClick={() => setRecipeSearchQuery('')}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#7c6955] hover:text-[#2c221a] cursor-pointer"
+                        aria-label="Xóa từ khóa tìm kiếm"
                       >
-                        Tất cả ({RECIPE_LIST.length})
+                        <X className="w-3.5 h-3.5" />
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => setRecipeFilter('brewable')}
-                        className={`rounded-lg px-2.5 py-1.5 transition-colors cursor-pointer whitespace-nowrap ${
-                          recipeFilter === 'brewable'
-                            ? 'bg-white text-[#2c221a] shadow-sm ring-1 ring-[#cbb99b]'
-                            : 'text-[#5c4938] hover:bg-[#e5d8c3]'
-                        }`}
-                      >
-                        Pha được ngay ({brewableCount})
-                      </button>
-                    </div>
+                    )}
                   </div>
 
                   {/* Scrollable Recipe Cards */}
@@ -594,24 +606,24 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
                             }`}
                           >
                             <div className="flex items-start justify-between gap-2.5">
-                              <div className="flex items-start gap-2.5 min-w-0">
-                                <div className="w-10 h-10 rounded-lg border border-[#e5d8c3] bg-[#faf4e8] flex items-center justify-center shrink-0">
+                              <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                                <div className="w-10 h-10 flex items-center justify-center shrink-0">
                                   <PotionBottleSVG
                                     vial={selectedVial}
                                     liquidColor={def.liquidColor}
                                     highlightColor={def.liquidHighlight}
-                                    size={32}
+                                    size={36}
                                   />
                                 </div>
-                                <div className="min-w-0">
-                                  <div className="flex flex-wrap items-center gap-1.5">
-                                    <span className="text-xs sm:text-sm font-bold text-[#2c221a]">
-                                      {def.name}
-                                    </span>
-                                    <span className="rounded-md bg-[#f3ead8] px-1.5 py-0.5 text-[10px] font-semibold text-[#5c4938]">
+                                <div className="min-w-0 flex-1">
+                                  <div className="text-xs sm:text-sm font-bold text-[#2c221a] leading-snug">
+                                    {def.name}
+                                  </div>
+                                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                                    <span className="rounded-md bg-[#f3ead8] px-1.5 py-0.5 text-[10px] font-semibold text-[#5c4938] whitespace-nowrap">
                                       {def.effectTag}
                                     </span>
-                                    <span className="text-[11px] font-bold text-[#b45309] tabular-nums">
+                                    <span className="text-[11px] font-bold text-[#b45309] tabular-nums whitespace-nowrap">
                                       ~{def.basePrice} Vàng
                                     </span>
                                   </div>
@@ -625,7 +637,7 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
                                 type="button"
                                 onClick={() => loadKnownRecipe(def)}
                                 disabled={!canMake || isBrewing}
-                                className={`shrink-0 inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition-colors whitespace-nowrap ${
+                                className={`shrink-0 inline-flex items-center justify-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition-colors max-w-[108px] sm:max-w-[118px] text-center leading-tight ${
                                   isLoaded
                                     ? 'bg-[#5d4677] text-white cursor-default'
                                     : canMake
@@ -635,11 +647,11 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
                               >
                                 {isLoaded ? (
                                   <>
-                                    <CheckCircle2 className="w-3.5 h-3.5" />
-                                    Đã nạp
+                                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                                    <span>Đã cho nguyên liệu</span>
                                   </>
                                 ) : canMake ? (
-                                  'Nạp vào vạc'
+                                  'Chế thuốc này'
                                 ) : (
                                   'Thiếu vị'
                                 )}
@@ -931,20 +943,21 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
                       <div className="text-[11px] font-semibold uppercase tracking-wide text-[#7c6955]">
                         Dự kiến thành phẩm
                       </div>
-                      <div className="mt-0.5 text-sm font-bold text-[#2c221a] leading-snug">
-                        {selectedHerbs.length === 0 && 'Chọn công thức hoặc thả 2–16 nguyên liệu'}
-                        {selectedHerbs.length === 1 && 'Cần thêm ít nhất 1 nguyên liệu nữa'}
-                        {selectedHerbs.length >= 2 &&
-                          isExactNamed &&
-                          matchedExact &&
-                          (isAlreadyKnown
-                            ? matchedExact.name
-                            : `Công thức mới: ${matchedExact.name}`)}
-                        {selectedHerbs.length >= 2 &&
-                          !isExactNamed &&
-                          customPreview &&
-                          customPreview.name}
-                      </div>
+                      {selectedHerbs.length > 0 && (
+                        <div className="mt-0.5 text-sm font-bold text-[#2c221a] leading-snug">
+                          {selectedHerbs.length === 1 && 'Cần thêm ít nhất 1 nguyên liệu nữa'}
+                          {selectedHerbs.length >= 2 &&
+                            isExactNamed &&
+                            matchedExact &&
+                            (isAlreadyKnown
+                              ? matchedExact.name
+                              : `Công thức mới: ${matchedExact.name}`)}
+                          {selectedHerbs.length >= 2 &&
+                            !isExactNamed &&
+                            customPreview &&
+                            customPreview.name}
+                        </div>
+                      )}
                       {selectedHerbs.length >= 2 && (
                         <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
                           {isExactNamed && matchedExact ? (
@@ -1070,7 +1083,51 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
                 </div>
 
                 {/* Progress & Brew CTA */}
-                <div className="mt-4">
+                <div className="mt-4 relative">
+                  <AnimatePresence>
+                    {deductionFeed && (
+                      <motion.div
+                        key={deductionFeed.batchId}
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 0.72, y: 0 }}
+                        exit={{ opacity: 0, y: -10 }}
+                        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                        className="pointer-events-none absolute bottom-full left-0 right-0 mb-2 z-10 flex flex-col items-end gap-1"
+                      >
+                        {deductionFeed.items.map((entry, idx) => (
+                          <motion.div
+                            key={`${deductionFeed.batchId}_${entry.key}`}
+                            initial={{ opacity: 0, y: 6, scale: 0.96 }}
+                            animate={{ opacity: 1, y: 0, scale: 1 }}
+                            transition={{
+                              duration: 0.2,
+                              delay: Math.min(idx * 0.045, 0.28),
+                              ease: [0.22, 1, 0.36, 1],
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-[#7c5c3c]/50 bg-[#2c221a]/80 px-2.5 py-1 text-[11px] font-semibold text-[#fdf8f0] shadow-sm backdrop-blur-[2px]"
+                          >
+                            {entry.kind === 'vial' ? (
+                              <img
+                                src={entry.img}
+                                alt=""
+                                draggable={false}
+                                className="w-3.5 h-3.5 object-contain shrink-0"
+                              />
+                            ) : entry.kind === 'paper' ? (
+                              <ScrollText className="w-3.5 h-3.5 text-[#f3ead8] shrink-0" />
+                            ) : (
+                              <HerbIconSVG herbId={entry.herbId} size={15} />
+                            )}
+                            <span className="font-bold text-[#fca5a5] tabular-nums">
+                              -{entry.amount}
+                            </span>
+                            <span>{entry.label}</span>
+                          </motion.div>
+                        ))}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+
                   {isBrewing && (
                     <div className="mb-2.5">
                       <div className="flex justify-between text-xs font-medium text-[#5c4938] mb-1">
@@ -1106,7 +1163,7 @@ export const AlchemyModal: React.FC<AlchemyModalProps> = ({
                       ? 'Đang khuấy vạc...'
                       : !hasEnoughSupplies
                         ? 'Thiếu Lọ rỗng hoặc Giấy nhãn'
-                        : `Khuấy Vạc (${selectedHerbs.length} vị · -1 Lọ, -1 Giấy)`}
+                        : 'Khuấy Vạc'}
                   </button>
                 </div>
               </>

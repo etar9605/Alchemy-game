@@ -38,7 +38,7 @@ export const emptyVisitLog = (): ShopVisitLog => ({
 
 export type VisitTone = 'warm' | 'neutral' | 'reserved';
 export type VisitBand = 'far' | 'known' | 'close';
-export type FarewellChoice = 'A' | 'B' | 'C' | 'D';
+export type FarewellChoice = 'A' | 'B' | 'C' | 'D' | 'E';
 
 export function getVisitTone(npcId: NpcId): VisitTone {
   const w = NPC_WARMTH[npcId] ?? 1;
@@ -58,6 +58,7 @@ export const MC_FAREWELL_LINES: Record<FarewellChoice, string> = {
   B: 'Mẻ này {xung} chưa đủ nguyên liệu, mai {goi} ghé lại nhé{ạ}?',
   C: 'Hôm nay {xung} hơi bận, {goi} thông cảm ghé lại sau nhé{ạ}.',
   D: '{Xung} chào {goi}{ạ}.',
+  E: 'Tiệm vừa hết lọ thuốc với giấy nhãn rồi, để {xung} chạy đi mua thêm rồi mang giao lại cho {goi} sau nhé{ạ}!',
 };
 export const MC_SEE_OFF_LINE = 'Cảm ơn {goi} đã ghé, {goi} đi cẩn thận nhé{ạ}!';
 export const MC_CORRECT_LINE = 'À… {xung} nhầm mất, đúng là còn đây{ạ}!';
@@ -126,6 +127,12 @@ const REPLY_D: ToneBandTable = {
   },
 };
 const REPLY_D_ROMANCE = '{Ban} đuổi {ta} về thật đấy à? …Thôi được, tối nay {ta} ghé lại xem {ban} có ổn không.';
+
+const REPLY_E: ToneTable = {
+  warm: 'À, hết lọ với giấy nhãn hả? Không sao đâu, {ban} cứ chạy đi mua rồi mang giao cho {ta} sau cũng được nhé!',
+  neutral: 'Hết lọ và giấy nhãn rồi à? Được, vậy {ban} mua thêm rồi giao cho {ta} nhé.',
+  reserved: 'Hết lọ với giấy à? Được. Giao {ta} sau.',
+};
 
 /** Per-NPC lines that replace the table for that situation. */
 const OVERRIDES: Partial<Record<NpcId, Partial<Record<'D' | 'certain' | 'keep', string>>>> = {
@@ -350,6 +357,7 @@ export function resolveFarewell(choice: FarewellChoice, ctx: FarewellContext): F
     return { line: REPLY_B[tone], affectionDelta: 0, promise: 'create', clearOrder: false };
   }
   if (choice === 'C') return { line: REPLY_C[tone][band], affectionDelta: 0, promise: 'clear', clearOrder: false };
+  if (choice === 'E') return { line: REPLY_E[tone], affectionDelta: 0, promise: 'create', clearOrder: false };
   const line = OVERRIDES[ctx.npcId]?.D ?? (ctx.isRomance ? REPLY_D_ROMANCE : REPLY_D[tone][band]);
   let loss = 0;
   if (!ctx.forgiveD && !NEVER_OFFENDED.has(ctx.npcId)) {
@@ -403,7 +411,7 @@ export function allShopVisitLines(): { key: string; who: 'mc' | 'npc' | 'narr'; 
   const tt = (key: string, t: ToneTable) => {
     for (const tone of Object.keys(t) as VisitTone[]) out.push({ key: `${key}.${tone}`, who: 'npc', text: t[tone] });
   };
-  for (const c of ['A', 'B', 'C', 'D'] as FarewellChoice[]) out.push({ key: `mc.${c}`, who: 'mc', text: MC_FAREWELL_LINES[c] });
+  for (const c of ['A', 'B', 'C', 'D', 'E'] as FarewellChoice[]) out.push({ key: `mc.${c}`, who: 'mc', text: MC_FAREWELL_LINES[c] });
   out.push(
     { key: 'mc.seeOff', who: 'mc', text: MC_SEE_OFF_LINE },
     { key: 'mc.correct', who: 'mc', text: MC_CORRECT_LINE },
@@ -416,6 +424,7 @@ export function allShopVisitLines(): { key: string; who: 'mc' | 'npc' | 'narr'; 
   tb('replyC', REPLY_C);
   tb('replyD', REPLY_D);
   out.push({ key: 'replyD.romance', who: 'npc', text: REPLY_D_ROMANCE });
+  tt('replyE', REPLY_E);
   tt('promiseArrival', PROMISE_ARRIVAL);
   tt('promiseKept', PROMISE_KEPT);
   tt('promiseBroken', PROMISE_BROKEN);

@@ -54,6 +54,10 @@ export const NpcDirectoryPanel: React.FC<NpcDirectoryPanelProps> = ({
   const [search, setSearch] = useState('');
 
   const allNpcs = useMemo(() => Object.values(NPCS), []);
+  const hasWaitingInShop = useMemo(
+    () => dailyShopVisitors.some((id) => !departedNpcs.includes(id)),
+    [dailyShopVisitors, departedNpcs],
+  );
 
   const counts = useMemo(() => {
     let orders = 0;
@@ -192,6 +196,7 @@ export const NpcDirectoryPanel: React.FC<NpcDirectoryPanelProps> = ({
             const activeOrder = orderIdx !== null ? v.orders[orderIdx % v.orders.length] : null;
             const isVendor = Boolean((v.shopGoods && v.shopGoods.length > 0) || v.sellsFurniture);
             const hearts = npcHearts[v.id] || 0;
+            const blockedByShopCustomer = hasWaitingInShop && !inShopWaiting;
 
             const vendorLabel =
               v.id === 'ba_tung'
@@ -313,11 +318,24 @@ export const NpcDirectoryPanel: React.FC<NpcDirectoryPanelProps> = ({
                               ? 'guild'
                               : 'plaza';
                           onMeetNpc(v.id, targetLoc);
-                          onClose();
+                          if (!blockedByShopCustomer) onClose();
                         }}
-                        className="inline-flex items-center gap-1 rounded-lg bg-[#5d4677] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#4a3761] transition-colors cursor-pointer"
+                        title={
+                          blockedByShopCustomer
+                            ? 'Trong tiệm đang có khách chờ — hãy xử lý xong khách trong tiệm trước!'
+                            : undefined
+                        }
+                        className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                          blockedByShopCustomer
+                            ? 'border border-[#dfd1ba] bg-[#f3ead8] text-[#7c6955] opacity-70 hover:bg-[#e5d8c3]'
+                            : 'bg-[#5d4677] text-white hover:bg-[#4a3761]'
+                        }`}
                       >
-                        <MapPin className="w-3 h-3" />
+                        {blockedByShopCustomer ? (
+                          <Lock className="w-3 h-3" />
+                        ) : (
+                          <MapPin className="w-3 h-3" />
+                        )}
                         {inShopWaiting
                           ? 'Tiếp tại Tiệm'
                           : v.homeScene === 'guild'
@@ -331,9 +349,18 @@ export const NpcDirectoryPanel: React.FC<NpcDirectoryPanelProps> = ({
                           onClick={() => {
                             soundEngine.playTalk();
                             onOpenNpcShop(v.id, 'shop');
-                            onClose();
+                            if (!blockedByShopCustomer) onClose();
                           }}
-                          className="inline-flex items-center gap-1 rounded-lg bg-[#5d4677] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#4a3761] transition-colors cursor-pointer"
+                          title={
+                            blockedByShopCustomer
+                              ? 'Trong tiệm đang có khách chờ — hãy xử lý xong khách trong tiệm trước!'
+                              : undefined
+                          }
+                          className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                            blockedByShopCustomer
+                              ? 'border border-[#dfd1ba] bg-[#f3ead8] text-[#7c6955] opacity-70 hover:bg-[#e5d8c3]'
+                              : 'bg-[#5d4677] text-white hover:bg-[#4a3761]'
+                          }`}
                         >
                           <Store className="w-3 h-3" />
                           Mở Sạp
@@ -346,11 +373,24 @@ export const NpcDirectoryPanel: React.FC<NpcDirectoryPanelProps> = ({
                           onClick={() => {
                             soundEngine.playTalk();
                             onOpenNpcShop(v.id, 'order');
-                            onClose();
+                            if (!blockedByShopCustomer) onClose();
                           }}
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#bfa98a] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#2c221a] hover:bg-[#f3ead8] transition-colors cursor-pointer"
+                          title={
+                            blockedByShopCustomer
+                              ? 'Trong tiệm đang có khách chờ — hãy xử lý xong khách trong tiệm trước!'
+                              : undefined
+                          }
+                          className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                            blockedByShopCustomer
+                              ? 'border-[#dfd1ba] bg-[#f3ead8] text-[#7c6955] opacity-70 hover:bg-[#e5d8c3]'
+                              : 'border-[#bfa98a] bg-white text-[#2c221a] hover:bg-[#f3ead8]'
+                          }`}
                         >
-                          <ShoppingBag className="w-3 h-3" />
+                          {blockedByShopCustomer ? (
+                            <Lock className="w-3 h-3" />
+                          ) : (
+                            <ShoppingBag className="w-3 h-3" />
+                          )}
                           Giao Thuốc
                         </button>
                       )}
@@ -360,13 +400,19 @@ export const NpcDirectoryPanel: React.FC<NpcDirectoryPanelProps> = ({
                         onClick={() => {
                           soundEngine.playTalk();
                           onOpenNpcShop(v.id, 'gather');
-                          onClose();
+                          if (!blockedByShopCustomer) onClose();
                         }}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#bfa98a] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#2c221a] hover:bg-[#f3ead8] transition-colors cursor-pointer"
+                        className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                          blockedByShopCustomer
+                            ? 'border-[#dfd1ba] bg-[#f3ead8] text-[#7c6955] opacity-70 hover:bg-[#e5d8c3]'
+                            : 'border-[#bfa98a] bg-white text-[#2c221a] hover:bg-[#f3ead8]'
+                        }`}
                         title={
-                          reputation < MIN_COMMISSION_REPUTATION
-                            ? `Cần ${MIN_COMMISSION_REPUTATION} Uy tín để nhờ thu thập`
-                            : `Nhờ ${v.name} đi thu thập nguyên liệu`
+                          blockedByShopCustomer
+                            ? 'Trong tiệm đang có khách chờ — hãy xử lý xong khách trong tiệm trước!'
+                            : reputation < MIN_COMMISSION_REPUTATION
+                              ? `Cần ${MIN_COMMISSION_REPUTATION} Uy tín để nhờ thu thập`
+                              : `Nhờ ${v.name} đi thu thập nguyên liệu`
                         }
                       >
                         {reputation < MIN_COMMISSION_REPUTATION ? (
@@ -385,10 +431,18 @@ export const NpcDirectoryPanel: React.FC<NpcDirectoryPanelProps> = ({
                       onClick={() => {
                         soundEngine.playTalk();
                         onOpenNpcShop(v.id, 'story');
-                        onClose();
+                        if (!blockedByShopCustomer) onClose();
                       }}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#dfd1ba] bg-[#f6efe2] px-2.5 py-1 text-[11px] font-semibold text-[#47382b] hover:bg-[#e5d8c3] transition-colors cursor-pointer ml-auto"
-                      title="Đọc cốt truyện & trò chuyện"
+                      className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ml-auto ${
+                        blockedByShopCustomer
+                          ? 'border-[#dfd1ba] bg-[#f3ead8] text-[#7c6955] opacity-70 hover:bg-[#e5d8c3]'
+                          : 'border-[#dfd1ba] bg-[#f6efe2] text-[#47382b] hover:bg-[#e5d8c3]'
+                      }`}
+                      title={
+                        blockedByShopCustomer
+                          ? 'Trong tiệm đang có khách chờ — hãy xử lý xong khách trong tiệm trước!'
+                          : 'Đọc cốt truyện & trò chuyện'
+                      }
                     >
                       <BookOpen className="w-3 h-3" />
                       Trò chuyện
