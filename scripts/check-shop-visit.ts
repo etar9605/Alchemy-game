@@ -12,7 +12,11 @@ import {
   resolveFarewell,
   shopLeaveBlockers,
   supplyBackLine,
+  supplyGraceMinutes,
+  supplyLatePenalty,
+  supplyLateness,
   supplyWaitReply,
+  supplyWaitedMinutes,
   type FarewellChoice,
 } from '../src/game/shopVisit';
 
@@ -111,7 +115,28 @@ const two = ['rowan', 'gorm'] as NpcId[];
 assert.deepEqual(shopLeaveBlockers(two, {}, 'supply'), two, 'nobody told: both block');
 assert.deepEqual(shopLeaveBlockers(two, { rowan: wlog('told') }, 'supply'), ['gorm'], 'one told: the other still blocks');
 assert.deepEqual(shopLeaveBlockers(two, { rowan: wlog('told'), gorm: wlog('away') }, 'supply'), [], 'all agreed: supply run allowed');
-assert.deepEqual(shopLeaveBlockers(two, { rowan: wlog('told'), gorm: wlog('told') }, 'other'), two, 'other errands stay blocked');
+assert.deepEqual(shopLeaveBlockers(two, { rowan: wlog('told'), gorm: wlog('told') }, 'other'), [], 'agreed to wait: other errands allowed too');
+assert.deepEqual(shopLeaveBlockers(two, { rowan: wlog('told') }, 'other'), ['gorm'], 'not told: still blocks other errands');
+
+// Coming back late: grumble and lose affection by personality and time waited.
+assert.equal(supplyWaitedMinutes(undefined, 700), 0);
+assert.equal(supplyWaitedMinutes(600, 650), 50);
+assert.ok(supplyGraceMinutes('ti_na') > supplyGraceMinutes('rowan'), 'warm waits longer');
+assert.ok(supplyGraceMinutes('rowan') > supplyGraceMinutes('illiasviel'), 'guarded waits less');
+for (const id of ids) {
+  const g = supplyGraceMinutes(id);
+  assert.equal(supplyLateness(id, 0), 'ok');
+  assert.equal(supplyLateness(id, g), 'ok', `${id}: on time at the grace limit`);
+  assert.equal(supplyLateness(id, g + 1), 'late');
+  assert.equal(supplyLateness(id, g * 2), 'late');
+  assert.equal(supplyLateness(id, g * 2 + 1), 'long');
+  assert.equal(supplyLatePenalty(id, 'ok'), 0, `${id}: no loss on time`);
+  const late = supplyLatePenalty(id, 'late');
+  const long = supplyLatePenalty(id, 'long');
+  assert.ok(late >= 1 && late <= 3 && long >= late && long <= 3, `${id}: loss 1..3, longer costs more`);
+  assert.notEqual(supplyBackLine(id, true, 'late'), supplyBackLine(id, true, 'ok'), `${id}: late line differs`);
+}
+assert.ok(supplyLatePenalty('illiasviel', 'late') > supplyLatePenalty('ti_na', 'late'), 'guarded takes it harder');
 assert.deepEqual(shopLeaveBlockers(two, { rowan: wlog('none'), gorm: wlog('told') }, 'supply'), ['rowan'], 'back to none blocks again');
 const here = (over: Partial<Parameters<typeof isNpcWithKeeper>[0]>) =>
   isNpcWithKeeper({ npcId: 'lao_thao', scene: 'shop', inShopWaiting: false, available: true, departedOutdoor: false, ...over });

@@ -61,7 +61,9 @@ import {
   patienceLimit,
   resolveFarewell,
   supplyBackLine,
+  supplyLateness,
   supplyWaitReply,
+  supplyWaitedMinutes,
   type CaughtResponse,
   type FarewellChoice,
   type LieClue,
@@ -998,12 +1000,16 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isBrewOpen]);
 
-  // Back from a supply run while the customer waited in the shop.
+  // Back in the shop while the customer waited: on time they carry on, late they grumble
+  // (the affection loss itself is applied once by the app for everyone who waited).
   useEffect(() => {
     if (scene !== 'shop' || !currentNpcId || !pendingOrder || visitLog.supplyWait !== 'away') return;
-    setCustomNpcSpeech(say(supplyBackLine(currentNpcId, hasMatchingPotion)));
+    const lateness = supplyLateness(
+      currentNpcId,
+      supplyWaitedMinutes(visitLog.supplyLeftAt, clockMinute),
+    );
+    setCustomNpcSpeech(say(supplyBackLine(currentNpcId, hasMatchingPotion, lateness)));
     if (hasMatchingPotion) setSellHighlight(true);
-    onUpdateVisitLog(currentNpcId, { supplyWait: 'none' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scene, currentNpcId, visitLog.supplyWait]);
 

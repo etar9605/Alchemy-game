@@ -81,9 +81,11 @@ import {
   isSupplyVendor,
   resolveFarewell,
   shopLeaveBlockers,
+  supplyLatePenalty,
+  supplyLateness,
+  supplyWaitedMinutes,
   type FarewellChoice,
   type ShopLeavePurpose,
-  type SupplyWait,
   type ShopVisitLog,
 } from './game/shopVisit';
 import {
@@ -1608,29 +1610,24 @@ export default function App() {
     [isShopOpenNow, dailyShopVisitors, departedNpcs],
   );
 
-  /** Why the keeper cannot leave the shop yet, or null. A supply run (to a vial / paper seller)
-   *  is allowed once every customer inside has agreed to wait; any other errand is not. */
+  /** Why the keeper cannot leave the shop yet, or null. Once every customer inside has agreed
+   *  to wait, the keeper may go out; coming back late costs affection (see the scene effect). */
   const getShopBusyReason = useCallback(
     (targetNpcId?: NpcId, purpose: ShopLeavePurpose = 'other'): string | null => {
       if (waitingShopVisitors.length === 0) return null;
       if (targetNpcId && waitingShopVisitors.includes(targetNpcId)) return null;
       const blockers = shopLeaveBlockers(waitingShopVisitors, visitLogs, purpose);
       if (blockers.length === 0) return null;
-      const notTold = shopLeaveBlockers(blockers, visitLogs, 'supply');
-      if (notTold.length === 0) {
-        const names = blockers.map((id) => NPCS[id].name).join(', ');
-        return `${names} đang đứng trong tiệm chờ bạn đi mua lọ, giấy nhãn về — mua xong thì về tiệm tiếp khách đã, chưa đi việc khác được!`;
-      }
-      const names = notTold.map((id) => NPCS[id].name).join(', ');
+      const names = blockers.map((id) => NPCS[id].name).join(', ');
       if (purpose === 'supply') {
         return `Trong tiệm đang có khách (${names}) — hãy nói với khách trước (Trò Chuyện → nhờ khách đứng chờ bạn chạy đi mua lọ, giấy) hoặc tiễn khách về, rồi mới chạy đi mua được!`;
       }
-      return `Trong tiệm đang có khách (${names}) — hãy xử lý xong khách trong tiệm trước rồi mới đi gặp khách khác được!`;
+      return `Trong tiệm đang có khách (${names}) — hãy xử lý xong khách, hoặc nhờ khách đứng chờ (Trò Chuyện), rồi mới ra ngoài được!`;
     },
     [waitingShopVisitors, visitLogs],
   );
 
-  /** Every customer still inside has agreed to wait while the keeper runs out for supplies. */
+  /** Every customer still inside has agreed to wait while the keeper is out. */
   const isSupplyRunAllowed =
     waitingShopVisitors.length > 0 &&
     shopLeaveBlockers(waitingShopVisitors, visitLogs, 'supply').length === 0;
@@ -1942,31 +1939,67 @@ export default function App() {
     [activeNpcId, scene, dailyShopVisitors, departedNpcs, save, handleVisitOutcome, showToast],
   );
 
-  // Customers who agreed to wait for the supply run: once the keeper steps out of the shop
-  // they are waiting for the keeper to come back ('away'); the stage greets them on return.
+  // Customers who agreed to wait: once the keeper steps out of the shop they are waiting for
+  // the keeper to come back ('away', with the time they left). Coming back, each of them
+  // judges how long it took: past their patience they grumble and lose affection (the
+  // stage shows the grumble of the one in front). The next trip out needs a new "please wait".
+  const clockMinuteRef = useRef(clockMinute);
+  clockMinuteRef.current = clockMinute;
   const prevSceneRef = useRef(scene);
   useEffect(() => {
     const prevScene = prevSceneRef.current;
     prevSceneRef.current = scene;
     if (prevScene === scene) return;
-    // Leaving the shop: customers who agreed to wait are now waiting for the keeper to come back.
-    // Coming back: they have seen the keeper again (the stage greets the one in front), so the
-    // next trip out needs a new "please wait".
-    const from: SupplyWait | null =
-      prevScene === 'shop' ? 'told' : scene === 'shop' ? 'away' : null;
-    if (!from) return;
-    const to: SupplyWait = from === 'told' ? 'away' : 'none';
+    const now = clockMinuteRef.current;
+    if (prevScene === 'shop') {
+      setVisitLogs((prev) => {
+        let changed = false;
+        const next = { ...prev };
+        for (const [id, log] of Object.entries(prev) as [NpcId, ShopVisitLog | undefined][]) {
+          if (log?.supplyWait === 'told') {
+            next[id] = { ...log, supplyWait: 'away', supplyLeftAt: now };
+            changed = true;
+          }
+        }
+        return changed ? next : prev;
+      });
+      return;
+    }
+    if (scene !== 'shop') return;
+    const returning = (Object.entries(visitLogs) as [NpcId, ShopVisitLog | undefined][]).filter(
+      ([id, log]) => log?.supplyWait === 'away' && !departedNpcs.includes(id),
+    );
+    if (returning.length === 0) return;
+    const penalties: [NpcId, number][] = returning
+      .map(([id, log]): [NpcId, number] => [
+        id,
+        supplyLatePenalty(id, supplyLateness(id, supplyWaitedMinutes(log?.supplyLeftAt, now))),
+      ])
+      .filter(([, p]) => p > 0);
+    if (penalties.length > 0) {
+      setSave((prev) => {
+        const hearts = { ...prev.npcHearts };
+        for (const [id, p] of penalties) hearts[id] = clampAffection((hearts[id] || 0) - p);
+        return { ...prev, npcHearts: hearts };
+      });
+      showToast(
+        `Khách phải chờ lâu nên phật ý: ${penalties
+          .map(([id, p]) => `${NPCS[id].name} -${p} thiện cảm`)
+          .join(', ')}.`,
+      );
+    }
     setVisitLogs((prev) => {
       let changed = false;
       const next = { ...prev };
       for (const [id, log] of Object.entries(prev) as [NpcId, ShopVisitLog | undefined][]) {
-        if (log?.supplyWait === from) {
-          next[id] = { ...log, supplyWait: to };
+        if (log?.supplyWait === 'away') {
+          next[id] = { ...log, supplyWait: 'none', supplyLeftAt: undefined };
           changed = true;
         }
       }
       return changed ? next : prev;
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scene]);
 
   // 19:00: customers still waiting say goodbye; their orders can still be delivered today.
@@ -2694,8 +2727,7 @@ export default function App() {
         return false;
       }
       if (nextScene === 'plaza' || nextScene === 'guild') {
-        // Walking to the plaza stalls (where vials and paper are sold) is allowed once the customers
-        // inside agreed to wait for the supply run; the guild sells neither.
+        // Allowed once every customer inside agreed to wait.
         const busy = getShopBusyReason(undefined, nextScene === 'plaza' ? 'supply' : 'other');
         if (busy) {
           showToast(busy);
@@ -3064,14 +3096,6 @@ export default function App() {
       onGoToVendorShop={handleGoToNpcVendor}
       onSelectScene={navigateScene}
       onSelectNpc={(npcId) => {
-        // Out on a supply run while customers wait in the shop: only the vial / paper sellers.
-        if ((scene === 'plaza' || scene === 'guild') && !isSupplyVendor(npcId)) {
-          const busy = getShopBusyReason(npcId);
-          if (busy) {
-            showToast(busy);
-            return;
-          }
-        }
         soundEngine.playTalk();
         if (scene !== 'shop') {
           setDepartedOutdoorNpcs((prev) => prev.filter((id) => id !== npcId));

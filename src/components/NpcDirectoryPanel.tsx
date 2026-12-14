@@ -16,7 +16,6 @@ import { MIN_COMMISSION_REPUTATION } from '../game/npcCommissions';
 import { getNpcScheduleStatus } from '../game/npcSchedules';
 import { SHOP_OPEN_MINUTE } from '../game/timeSystem';
 import { soundEngine } from '../game/audio';
-import { isSupplyVendor } from '../game/shopVisit';
 import { AffectionBadge } from './AffectionBadge';
 import type { RomanceState } from '../game/affection';
 
@@ -31,7 +30,7 @@ interface NpcDirectoryPanelProps {
   npcRomance?: Partial<Record<NpcId, RomanceState>>;
   npcOrders: Record<NpcId, number | null>;
   reputation?: number;
-  /** Every customer in the shop agreed to wait while the keeper runs out for vials / paper. */
+  /** Every customer in the shop agreed to wait while the keeper is out. */
   isSupplyRunAllowed?: boolean;
   onMeetNpc: (npcId: NpcId, scene: 'shop' | 'plaza' | 'guild') => void;
   onOpenNpcShop: (npcId: NpcId, tab: 'shop' | 'order' | 'story' | 'gather') => void;
@@ -200,11 +199,8 @@ export const NpcDirectoryPanel: React.FC<NpcDirectoryPanelProps> = ({
             const activeOrder = orderIdx !== null ? v.orders[orderIdx % v.orders.length] : null;
             const isVendor = Boolean((v.shopGoods && v.shopGoods.length > 0) || v.sellsFurniture);
             const hearts = npcHearts[v.id] || 0;
-            const blockedByShopCustomer = hasWaitingInShop && !inShopWaiting;
-            // Customers who agreed to wait for the supply run still let the keeper go meet / buy from
-            // a vial or paper seller. Every other errand stays locked.
-            const blockedForSupply =
-              blockedByShopCustomer && !(isSupplyRunAllowed && isSupplyVendor(v.id));
+            // Customers who agreed to wait let the keeper go out (coming back late costs affection).
+            const blockedByShopCustomer = hasWaitingInShop && !inShopWaiting && !isSupplyRunAllowed;
 
             const vendorLabel =
               v.id === 'ba_tung'
@@ -326,20 +322,20 @@ export const NpcDirectoryPanel: React.FC<NpcDirectoryPanelProps> = ({
                               ? 'guild'
                               : 'plaza';
                           onMeetNpc(v.id, targetLoc);
-                          if (!blockedForSupply) onClose();
+                          if (!blockedByShopCustomer) onClose();
                         }}
                         title={
-                          blockedForSupply
+                          blockedByShopCustomer
                             ? 'Trong tiệm đang có khách chờ — hãy xử lý xong khách trong tiệm trước!'
                             : undefined
                         }
                         className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
-                          blockedForSupply
+                          blockedByShopCustomer
                             ? 'border border-[#dfd1ba] bg-[#f3ead8] text-[#7c6955] opacity-70 hover:bg-[#e5d8c3]'
                             : 'bg-[#5d4677] text-white hover:bg-[#4a3761]'
                         }`}
                       >
-                        {blockedForSupply ? (
+                        {blockedByShopCustomer ? (
                           <Lock className="w-3 h-3" />
                         ) : (
                           <MapPin className="w-3 h-3" />
@@ -357,15 +353,15 @@ export const NpcDirectoryPanel: React.FC<NpcDirectoryPanelProps> = ({
                           onClick={() => {
                             soundEngine.playTalk();
                             onOpenNpcShop(v.id, 'shop');
-                            if (!blockedForSupply) onClose();
+                            if (!blockedByShopCustomer) onClose();
                           }}
                           title={
-                            blockedForSupply
+                            blockedByShopCustomer
                               ? 'Trong tiệm đang có khách chờ — hãy xử lý xong khách trong tiệm trước!'
                               : undefined
                           }
                           className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
-                            blockedForSupply
+                            blockedByShopCustomer
                               ? 'border border-[#dfd1ba] bg-[#f3ead8] text-[#7c6955] opacity-70 hover:bg-[#e5d8c3]'
                               : 'bg-[#5d4677] text-white hover:bg-[#4a3761]'
                           }`}

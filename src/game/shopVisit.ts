@@ -26,6 +26,8 @@ export interface ShopVisitLog {
   /** Waiting in the shop while the keeper runs out for vials or label paper:
    *  'told' = agreed to wait, keeper still inside; 'away' = keeper has left the shop. */
   supplyWait?: SupplyWait;
+  /** Clock minute the keeper stepped out while this customer agreed to wait. */
+  supplyLeftAt?: number;
   /** Was waiting for the supply run when the shop closed (late delivery ships free). */
   closedWhileSupplyWait?: boolean;
 }
@@ -156,11 +158,50 @@ const SUPPLY_BACK: ToneTable = {
 };
 const SUPPLY_BACK_READY = 'Về rồi à! Có thuốc cho {ta} rồi chứ?';
 
+/** Back later than they hoped: a grumble. */
+const SUPPLY_BACK_LATE: ToneTable = {
+  warm: '{Ban} về rồi à… {Ta} chờ hơi lâu đấy nhé, mỏi cả chân. Lọ thuốc của {ta} sao rồi?',
+  neutral: 'Đi đâu mà lâu thế? {Ta} đứng chờ mãi. Lọ thuốc của {ta} đâu?',
+  reserved: 'Lâu đấy. {Ta} không thích phải chờ.',
+};
+/** Back far too late: annoyed, and it shows. */
+const SUPPLY_BACK_LONG: ToneTable = {
+  warm: 'Trời ơi, {ban} đi đâu mà mãi mới về? {Ta} tưởng {ban} quên {ta} luôn rồi… Buồn ghê.',
+  neutral: 'Bảo đi mua lọ một lát mà đi cả buổi. {Ta} bỏ cả việc để đứng đây chờ {ban} đấy.',
+  reserved: '{Ban} nói đi một lát. {Ta} đã chờ quá lâu rồi.',
+};
+
 export function supplyWaitReply(npcId: NpcId): string {
   return REPLY_SUPPLY_WAIT[getVisitTone(npcId)];
 }
+
+/** How long the customer was gone from the keeper's sight, in game minutes. */
+export type SupplyLateness = 'ok' | 'late' | 'long';
+/** Game minutes the run should take; the clock runs 2 game min per real second in the day. */
+export const SUPPLY_GRACE_BASE_MINUTES = 60;
+/** Warm people wait longer before they mind; guarded ones less (by personality). */
+export function supplyGraceMinutes(npcId: NpcId): number {
+  return Math.round(SUPPLY_GRACE_BASE_MINUTES * (NPC_WARMTH[npcId] ?? 1));
+}
+export function supplyLateness(npcId: NpcId, waitedMinutes: number): SupplyLateness {
+  const grace = supplyGraceMinutes(npcId);
+  if (waitedMinutes <= grace) return 'ok';
+  return waitedMinutes <= grace * 2 ? 'late' : 'long';
+}
+/** Affection lost for keeping them waiting: 0 on time, otherwise 1..3 by personality. */
+export function supplyLatePenalty(npcId: NpcId, lateness: SupplyLateness): number {
+  if (lateness === 'ok') return 0;
+  return affectionLoss(npcId, lateness === 'late' ? 1 : 2);
+}
+/** Minutes waited between stepping out and coming back (same shop day). */
+export function supplyWaitedMinutes(leftAt: number | undefined, now: number): number {
+  return leftAt === undefined ? 0 : Math.max(0, now - leftAt);
+}
+
 /** What a customer who waited says when the keeper walks back in. */
-export function supplyBackLine(npcId: NpcId, hasMatchingPotion: boolean): string {
+export function supplyBackLine(npcId: NpcId, hasMatchingPotion: boolean, lateness: SupplyLateness = 'ok'): string {
+  if (lateness === 'late') return SUPPLY_BACK_LATE[getVisitTone(npcId)];
+  if (lateness === 'long') return SUPPLY_BACK_LONG[getVisitTone(npcId)];
   return hasMatchingPotion ? SUPPLY_BACK_READY : SUPPLY_BACK[getVisitTone(npcId)];
 }
 
@@ -450,15 +491,16 @@ export function isSupplyVendor(npcId: NpcId): boolean {
 /** Why the keeper leaves the shop: a supply run to a vial / paper seller, or anything else. */
 export type ShopLeavePurpose = 'supply' | 'other';
 
-/** Customers in the shop who stop the keeper from leaving. A customer who agreed to wait
- *  for the supply run does not block that run, but still blocks any other errand. */
+/** Customers in the shop who stop the keeper from leaving. Once a customer agreed to wait,
+ *  the keeper may go out (supply run or any other errand); taking too long costs affection
+ *  when the keeper comes back (supplyLateness). */
 export function shopLeaveBlockers(
   waiting: NpcId[],
   logs: Partial<Record<NpcId, ShopVisitLog>>,
-  purpose: ShopLeavePurpose,
+  // Kept for callers; every errand is allowed once the customer agreed to wait.
+  _purpose: ShopLeavePurpose = 'other',
 ): NpcId[] {
   return waiting.filter((id) => {
-    if (purpose !== 'supply') return true;
     const w = logs[id]?.supplyWait;
     return !(w === 'told' || w === 'away');
   });
@@ -510,6 +552,8 @@ export function allShopVisitLines(): { key: string; who: 'mc' | 'npc' | 'narr'; 
   tt('replyE', REPLY_E);
   tt('supplyWait', REPLY_SUPPLY_WAIT);
   tt('supplyBack', SUPPLY_BACK);
+  tt('supplyBackLate', SUPPLY_BACK_LATE);
+  tt('supplyBackLong', SUPPLY_BACK_LONG);
   out.push({ key: 'supplyBackReady', who: 'npc', text: SUPPLY_BACK_READY });
   tt('promiseArrival', PROMISE_ARRIVAL);
   tt('promiseKept', PROMISE_KEPT);
