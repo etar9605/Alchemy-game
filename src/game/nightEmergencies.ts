@@ -235,4 +235,5 @@ export interface ActiveNightEmergency {
   d100Roll: number;
   storyStep: number;
   storyCompleted: boolean;
+  wokeFromSleep?: boolean;
 }

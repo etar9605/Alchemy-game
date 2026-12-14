@@ -98,6 +98,7 @@ interface ShopRoomDecoratorProps {
   cauldronPlacement: ShopEntityPlacement;
   isEditing: boolean;
   hideFloorPlayer?: boolean;
+  sleepsInOtherRoom?: boolean;
   hasLevitationRelic?: boolean;
   playerRestState?: PlayerRestState;
   stageScale?: number;
@@ -441,6 +442,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
   cauldronPlacement,
   isEditing,
   hideFloorPlayer = false,
+  sleepsInOtherRoom = false,
   hasLevitationRelic = false,
   playerRestState = 'awake',
   stageScale = 1,
@@ -1712,7 +1714,9 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
   });
   // Only undress hat & cloak when the player actually has a bed placed in the shop.
   const isUndressedBedtime =
-    hasPlacedBed && (playerRestState === 'sleepy_undressed' || playerRestState === 'sleeping');
+    hasPlacedBed &&
+    !sleepsInOtherRoom &&
+    (playerRestState === 'sleepy_undressed' || playerRestState === 'sleeping');
   const showFoldedNightClothes = !isEditing && isUndressedBedtime;
   // With no coat rack the clothes go on a stool by the bed; while arranging at bedtime it can be moved.
   const showNightStool = isUndressedBedtime && !coatRackUid && Boolean(firstBedUid);
@@ -2467,6 +2471,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
               <AnimatePresence>
                 {!isEditing &&
                   !hideFloorPlayer &&
+                  !sleepsInOtherRoom &&
                   playerRestState === 'sleeping' &&
                   item.uid === firstBedUid &&
                   (() => {
@@ -2976,6 +2981,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
             playerGender={playerGender}
             restState={playerRestState}
             hasPlacedBed={Boolean(firstBedUid)}
+            sleepsInOtherRoom={sleepsInOtherRoom}
             obstacles={floorObstacles}
             seats={floorSeats}
             visibleInset={visibleInset}

@@ -90,6 +90,14 @@ import {
   type ShopVisitLog,
 } from './game/shopVisit';
 import {
+  DOOR_NOTE_DELIVERY_LINES,
+  buildShopArrivalSchedule,
+  getVisibleNpcOrders,
+  stepShopArrivals,
+  type DoorNote,
+  type ScheduledShopVisit,
+} from './game/shopTraffic';
+import {
   SHOP_CLOSE_MINUTE,
   SHOP_OPEN_MINUTE,
   advanceClockMinute,
@@ -482,6 +490,14 @@ function generateDailySchedule(isFirstDay = false): DailySchedule {
 
   const visitors: NpcId[] = shuffled.slice(0, visitorCount);
 
+  // On Day 1, guarantee at least 1 visitor is awake at 07:00 so the shop opens smoothly with 1 customer
+  if (isFirstDay && visitors.length > 0 && !visitors.some((id) => isNpcAvailableAtClock(id, SHOP_OPEN_MINUTE))) {
+    const morningCandidate = shuffled.find(
+      (id) => !visitors.includes(id) && isNpcAvailableAtClock(id, SHOP_OPEN_MINUTE),
+    );
+    if (morningCandidate) visitors[0] = morningCandidate;
+  }
+
   // Roll ultra-rare travelers (~3.5% each on days after Day 1, max 1 ultra-rare per day)
   const rarePresent: NpcId[] = [];
   if (!isFirstDay) {
@@ -516,10 +532,10 @@ function generateDailySchedule(isFirstDay = false): DailySchedule {
     }
   });
 
-  // On Day 1, ensure at least 1 visiting customer needs a potion so the player can test selling
-  if (isFirstDay && visitors.length > 0 && visitors.every((id) => orders[id] === null)) {
-    const first = visitors[0];
-    orders[first] = 0;
+  // On Day 1, ensure the opening 07:00 visitor needs a potion so the player can test selling right away
+  if (isFirstDay && visitors.length > 0) {
+    const opener = visitors.find((id) => isNpcAvailableAtClock(id, SHOP_OPEN_MINUTE)) ?? visitors[0];
+    if (orders[opener] === null) orders[opener] = 0;
   }
 
   return { visitors, orders, rarePresent };
@@ -533,12 +549,50 @@ export default function App() {
   );
   const [gamePhase, setGamePhase] = useState<GamePhase>('TITLE_MENU');
   const [scene, setScene] = useState<SceneId>('shop');
-  const [initialSchedule] = useState<DailySchedule>(() => generateDailySchedule(true));
-  const [dailyShopVisitors, setDailyShopVisitors] = useState<NpcId[]>(initialSchedule.visitors);
-  const [rarePresentNpcs, setRarePresentNpcs] = useState<NpcId[]>(initialSchedule.rarePresent);
-  const [npcOrders, setNpcOrders] = useState<Record<NpcId, number | null>>(initialSchedule.orders);
+  const [initialDayPlan] = useState(() => {
+    const schedule = generateDailySchedule(true);
+    const arrivals = buildShopArrivalSchedule({
+      visitors: schedule.visitors,
+      orders: schedule.orders,
+      rarePresent: schedule.rarePresent,
+      isFirstDay: true,
+      initialInShop: true,
+      initialClockMinute: SHOP_OPEN_MINUTE,
+    });
+    return { schedule, arrivals };
+  });
+  const [plannedShopVisitors, setPlannedShopVisitors] = useState<NpcId[]>(
+    initialDayPlan.schedule.visitors,
+  );
+  const [shopArrivalSchedule, setShopArrivalSchedule] = useState<ScheduledShopVisit[]>(
+    initialDayPlan.arrivals,
+  );
+  const [doorNotes, setDoorNotes] = useState<DoorNote[]>([]);
+  const doorNotesRef = useRef<DoorNote[]>(doorNotes);
+  doorNotesRef.current = doorNotes;
+  const dailyShopVisitors = useMemo(
+    () => shopArrivalSchedule.filter((v) => v.status === 'present').map((v) => v.npcId),
+    [shopArrivalSchedule],
+  );
+  const [rarePresentNpcs, setRarePresentNpcs] = useState<NpcId[]>(initialDayPlan.schedule.rarePresent);
+  const [npcOrders, setNpcOrders] = useState<Record<NpcId, number | null>>(
+    initialDayPlan.schedule.orders,
+  );
+  const visibleNpcOrders = useMemo(
+    () =>
+      getVisibleNpcOrders({
+        npcOrders,
+        schedule: shopArrivalSchedule,
+        doorNotes,
+      }),
+    [npcOrders, shopArrivalSchedule, doorNotes],
+  );
+  const readDoorNoteNpcIds = useMemo(
+    () => doorNotes.filter((n) => n.read && !n.fulfilled).map((n) => n.npcId),
+    [doorNotes],
+  );
   const [activeNpcId, setActiveNpcId] = useState<NpcId | null>(
-    initialSchedule.visitors[0] || null,
+    initialDayPlan.arrivals.find((v) => v.status === 'present')?.npcId || null,
   );
   const [departedNpcs, setDepartedNpcs] = useState<NpcId[]>([]);
   // What happened in each customer's visit today (docs/ke-hoach-khach-ghe-tiem.md 3.1).
@@ -790,10 +844,28 @@ export default function App() {
         nextDayNum,
       );
       const schedule = promised.schedule;
+      const promisedIds = (Object.keys(promised.promises) as NpcId[]).filter(
+        (id) => (promised.promises[id]?.fromDay ?? nextDayNum) < nextDayNum,
+      );
       const camp = campNightRef.current;
+      const wakeMinute = camp?.wakeMinute ?? SHOP_OPEN_MINUTE;
+      const nextArrivals = buildShopArrivalSchedule({
+        visitors: schedule.visitors,
+        orders: schedule.orders,
+        rarePresent: schedule.rarePresent,
+        promisedIds,
+        isFirstDay: false,
+        initialInShop: !camp,
+        initialClockMinute: wakeMinute,
+      });
+      const openingPresent = nextArrivals
+        .filter((v) => v.status === 'present')
+        .map((v) => v.npcId);
+
       setVisitLogs({});
+      setDoorNotes([]);
       // After a night at camp the keeper wakes there, later if the night was rough.
-      setClockMinute(camp?.wakeMinute ?? SHOP_OPEN_MINUTE);
+      setClockMinute(wakeMinute);
       if (camp) {
         setCampNight(null);
         setOvernightStage({
@@ -809,12 +881,13 @@ export default function App() {
       setActiveNightEmergency(null);
       setHarvestedSpotIds([]);
       setHarvestedDecorSpotIds([]);
-      setDailyShopVisitors(schedule.visitors);
+      setPlannedShopVisitors(schedule.visitors);
+      setShopArrivalSchedule(nextArrivals);
       setRarePresentNpcs(schedule.rarePresent);
       setNpcOrders(schedule.orders);
       setDepartedNpcs([]);
       setDepartedOutdoorNpcs([]);
-      setActiveNpcId(schedule.visitors[0] || null);
+      setActiveNpcId(openingPresent[0] || null);
       setSave((prev) => {
         const paid = Math.min(prev.gold, totalLivingExpense);
         return {
@@ -829,26 +902,15 @@ export default function App() {
         schedule.rarePresent.length > 0
           ? `✦ Lời đồn hiếm gặp: Hình như ${npcTitle(schedule.rarePresent[0], false)} vừa xuất hiện quanh Làng Sương hôm nay!`
           : '';
-      const buyerCount = schedule.visitors.filter((id) => schedule.orders[id] !== null).length;
-      if (schedule.visitors.length === 0) {
-        showToast([
-          `${isAuto ? 'Trời đã sang' : 'Bình minh'} Ngày ${nextDayNum} (07:00)! Tiệm mở cửa — hôm nay tiệm yên tĩnh, chưa có khách ghé mua thuốc.`,
-          expenseSummary,
-          rareNotice,
-        ]);
-      } else if (buyerCount === 0) {
-        showToast([
-          `${isAuto ? 'Trời đã sang' : 'Bình minh'} Ngày ${nextDayNum} (07:00)! Tiệm mở cửa — có ${schedule.visitors.length} dân làng ghé tiệm trò chuyện.`,
-          expenseSummary,
-          rareNotice,
-        ]);
-      } else {
-        showToast([
-          `${isAuto ? 'Trời đã sang' : 'Bình minh'} Ngày ${nextDayNum} (07:00)! Tiệm mở cửa — có ${schedule.visitors.length} khách ghé tiệm (${buyerCount} khách cần mua thuốc).`,
-          expenseSummary,
-          rareNotice,
-        ]);
-      }
+      const openerText =
+        openingPresent.length > 0
+          ? ` ${openingPresent.map((id, i) => npcTitle(id, i === 0)).join(', ')} vừa ghé tiệm từ sáng sớm.`
+          : '';
+      showToast([
+        `${isAuto ? 'Trời đã sang' : 'Bình minh'} Ngày ${nextDayNum} (07:00)! Tiệm mở cửa đón khách (07:00 – 19:00).${openerText}`,
+        expenseSummary,
+        rareNotice,
+      ]);
     },
     [showToast],
   );
@@ -1015,9 +1077,69 @@ export default function App() {
       d100Roll,
       storyStep: 0,
       storyCompleted: false,
+      wokeFromSleep: playerRestState === 'sleeping' && !isOutAtBedtime,
     });
     showToast(`[d100: ${d100Roll}] ${def.knockToast}`);
-  }, [activeNightEmergency, clockMinute, gamePhase, isNightClosed, save.day, showToast]);
+  }, [activeNightEmergency, clockMinute, gamePhase, isNightClosed, isOutAtBedtime, playerRestState, save.day, showToast]);
+
+  // Spaced customer arrivals across 07:00–19:00: customers enter when the keeper is in the shop,
+  // or silently leave (optionally slipping an order note into the door crack) when the keeper is away.
+  useEffect(() => {
+    if (gamePhase !== 'PLAYING') return;
+    const step = stepShopArrivals({
+      schedule: shopArrivalSchedule,
+      clockMinute,
+      isShopOpenNow,
+      inShop: scene === 'shop',
+      isResting,
+      orders: npcOrders,
+      departedNpcs,
+      day: save.day,
+    });
+    if (!step.changed) return;
+
+    setShopArrivalSchedule(step.schedule);
+    if (step.newDoorNotes.length > 0) {
+      // Silently slipped into the door crack while away — no toast or notification outside!
+      setDoorNotes((prev) => {
+        const existingIds = new Set(prev.map((n) => n.id));
+        const added = step.newDoorNotes.filter((n) => !existingIds.has(n.id));
+        return added.length > 0 ? [...prev, ...added] : prev;
+      });
+    }
+    if (step.missedWithoutNote.length > 0) {
+      // Visitor left without leaving a note — clear their hidden order so MC never magically learns it.
+      setNpcOrders((prev) => {
+        const next = { ...prev };
+        for (const id of step.missedWithoutNote) next[id] = null;
+        return next;
+      });
+    }
+    if (step.justEntered.length > 0) {
+      soundEngine.playTalk();
+      const names = step.justEntered.map((id, i) => npcTitle(id, i === 0)).join(', ');
+      showToast(`Chuông cửa rung nhẹ — ${names} vừa ghé tiệm!`);
+      const currentPresent = step.schedule
+        .filter((v) => v.status === 'present' && !departedNpcs.includes(v.npcId))
+        .map((v) => v.npcId);
+      if (!isDecoratingShop) setShopRoom('shop');
+      setActiveNpcId((prev) =>
+        prev && currentPresent.includes(prev) ? prev : step.justEntered[0],
+      );
+    }
+  }, [
+    clockMinute,
+    departedNpcs,
+    gamePhase,
+    isDecoratingShop,
+    isResting,
+    isShopOpenNow,
+    npcOrders,
+    save.day,
+    scene,
+    shopArrivalSchedule,
+    showToast,
+  ]);
 
   const handleStartResting = useCallback(() => {
     if (campNightRef.current) {
@@ -1123,14 +1245,31 @@ export default function App() {
     const savedMusic = resolvedSave.musicEnabled === true;
     // Customers who promised to come back today are in the shop again after a reload.
     const promised = applyPromisedVisits(
-      { visitors: dailyShopVisitors, orders: npcOrders, rarePresent: rarePresentNpcs },
+      { visitors: plannedShopVisitors, orders: npcOrders, rarePresent: rarePresentNpcs },
       resolvedSave.promisedOrders ?? {},
       resolvedSave.day,
     );
-    setDailyShopVisitors(promised.schedule.visitors);
+    const promisedIds = (Object.keys(promised.promises) as NpcId[]).filter(
+      (id) => (promised.promises[id]?.fromDay ?? resolvedSave.day) < resolvedSave.day,
+    );
+    const rebuiltArrivals = buildShopArrivalSchedule({
+      visitors: promised.schedule.visitors,
+      orders: promised.schedule.orders,
+      rarePresent: promised.schedule.rarePresent,
+      promisedIds,
+      isFirstDay: resolvedSave.day === 1,
+      initialInShop: true,
+      initialClockMinute: clockMinuteRef.current,
+    });
+    const openingPresent = rebuiltArrivals
+      .filter((v) => v.status === 'present')
+      .map((v) => v.npcId);
+    setPlannedShopVisitors(promised.schedule.visitors);
+    setShopArrivalSchedule(rebuiltArrivals);
+    setDoorNotes([]);
     setNpcOrders(promised.schedule.orders);
     setRarePresentNpcs(promised.schedule.rarePresent);
-    setActiveNpcId((prev) => prev ?? promised.schedule.visitors[0] ?? null);
+    setActiveNpcId(openingPresent[0] ?? null);
     setSave({
       ...resolvedSave,
       discoveredPotions: ALL_RECIPE_IDS,
@@ -1141,17 +1280,28 @@ export default function App() {
     setMusicOn(savedMusic);
     setGamePhase('PLAYING');
     showToast('Chào mừng trở lại Tiệm Thuốc Rừng Sương!');
-  }, [showToast, dailyShopVisitors, npcOrders, rarePresentNpcs]);
+  }, [showToast, plannedShopVisitors, npcOrders, rarePresentNpcs]);
 
   const startNew = useCallback(() => {
     const schedule = generateDailySchedule(true);
+    const arrivals = buildShopArrivalSchedule({
+      visitors: schedule.visitors,
+      orders: schedule.orders,
+      rarePresent: schedule.rarePresent,
+      isFirstDay: true,
+      initialInShop: true,
+      initialClockMinute: SHOP_OPEN_MINUTE,
+    });
+    const openingPresent = arrivals.filter((v) => v.status === 'present').map((v) => v.npcId);
     setSave({
       ...INITIAL_SAVE,
       gender: selectedGender,
       discoveredPotions: ALL_RECIPE_IDS,
       musicEnabled: false,
     });
-    setDailyShopVisitors(schedule.visitors);
+    setPlannedShopVisitors(schedule.visitors);
+    setShopArrivalSchedule(arrivals);
+    setDoorNotes([]);
     setRarePresentNpcs(schedule.rarePresent);
     setNpcOrders(schedule.orders);
     setHarvestedSpotIds([]);
@@ -1165,7 +1315,7 @@ export default function App() {
     resolvedMapEventsRef.current = {};
     setIsDecoratingShop(false);
     setScene('shop');
-    setActiveNpcId(schedule.visitors[0] || null);
+    setActiveNpcId(openingPresent[0] || null);
     setClockMinute(SHOP_OPEN_MINUTE);
     setBedtimeDayMinute(pickDailyBedtimeDayMinute());
     soundEngine.setMusicEnabled(false);
@@ -1381,7 +1531,7 @@ export default function App() {
     const item = save.potions.find((p) => p.uid === potionUid);
     if (!item) return;
     const npc = NPCS[npcId];
-    const orderIdx = npcOrders[npcId];
+    const orderIdx = visibleNpcOrders[npcId];
     if (orderIdx === null) return;
     const order = npc.orders[orderIdx % npc.orders.length];
     const isMatch = order.acceptedPotions.includes(item.potionId);
@@ -1392,27 +1542,31 @@ export default function App() {
       dailyShopVisitors.includes(npcId) &&
       !departedNpcs.includes(npcId);
     const lateDelivery = departedNpcs.includes(npcId);
+    const fromDoorNote = doorNotes.some((n) => n.npcId === npcId && n.read && !n.fulfilled);
     const visitLog = visitLogs[npcId];
     const promise = save.promisedOrders?.[npcId];
     const keptPromise = Boolean(promise && promise.fromDay < save.day);
     const tone = getVisitTone(npcId);
     const thanks = !isMatch
       ? WRONG_KIND_LINES[tone]
-      : lateDelivery
-        ? visitLog?.leftAfter === 'D'
-          ? LATE_DELIVERY_AFTER_D
-          : visitLog?.caughtLie
-            ? LATE_DELIVERY_CAUGHT
-            : LATE_DELIVERY_LINE
-        : keptPromise
-          ? PROMISE_KEPT[tone]
-          : order.thankYouText;
+      : fromDoorNote
+        ? DOOR_NOTE_DELIVERY_LINES[tone]
+        : lateDelivery
+          ? visitLog?.leftAfter === 'D'
+            ? LATE_DELIVERY_AFTER_D
+            : visitLog?.caughtLie
+              ? LATE_DELIVERY_CAUGHT
+              : LATE_DELIVERY_LINE
+          : keptPromise
+            ? PROMISE_KEPT[tone]
+            : order.thankYouText;
     const lanternBonus = save.upgrades.includes('forest_lanterns') ? 3 : 0;
     const broomBonus = save.upgrades.includes('enchanted_broom') ? 4 : 0;
     const leftAfter = visitLog?.leftAfter;
     const shippingWaived = Boolean(
       !lingers &&
         (promise ||
+          fromDoorNote ||
           leftAfter === 'A' ||
           leftAfter === 'B' ||
           leftAfter === 'C' ||
@@ -1452,6 +1606,11 @@ export default function App() {
     }));
 
     setNpcOrders((prev) => ({ ...prev, [npcId]: null }));
+    if (fromDoorNote) {
+      setDoorNotes((prev) =>
+        prev.map((n) => (n.npcId === npcId ? { ...n, fulfilled: true } : n)),
+      );
+    }
     setVisitLogs((prev) => ({
       ...prev,
       [npcId]: {
@@ -2015,6 +2174,10 @@ export default function App() {
       return;
     }
     if (scene !== 'shop') return;
+    // Only upon returning to the shop does the keeper notice folded paper slipped in the door crack.
+    if (doorNotesRef.current.some((n) => !n.read)) {
+      showToast('Bạn thấy có mẩu giấy nhắn gài trên khe cửa tiệm.', 'door_note_notice');
+    }
     const returning = (Object.entries(visitLogs) as [NpcId, ShopVisitLog | undefined][]).filter(
       ([id, log]) => log?.supplyWait === 'away' && !departedNpcs.includes(id),
     );
@@ -2357,12 +2520,39 @@ export default function App() {
     }));
   }, []);
 
+  const handleReadDoorNotes = useCallback(() => {
+    setDoorNotes((prev) =>
+      prev.some((n) => !n.read) ? prev.map((n) => (n.read ? n : { ...n, read: true })) : prev,
+    );
+  }, []);
+
+  const handleMeetDoorNoteAuthor = useCallback(
+    (npcId: NpcId, location: 'plaza' | 'guild') => {
+      const busy = getShopBusyReason(npcId);
+      if (busy) {
+        showToast(busy);
+        return;
+      }
+      const away = npcAwayReasonRef.current(npcId);
+      if (away) {
+        showToast(away);
+        return;
+      }
+      soundEngine.playTalk();
+      setIsDecoratingShop(false);
+      setDepartedOutdoorNpcs((prev) => prev.filter((id) => id !== npcId));
+      setScene(location);
+      setActiveNpcId(npcId);
+    },
+    [getShopBusyReason, showToast],
+  );
+
   const activeOrderCount = useMemo(
     () =>
       (Object.keys(NPCS) as NpcId[]).filter(
-        (id) => npcOrders[id] !== null && !departedNpcs.includes(id),
+        (id) => visibleNpcOrders[id] !== null && !departedNpcs.includes(id),
       ).length,
-    [departedNpcs, npcOrders],
+    [departedNpcs, visibleNpcOrders],
   );
 
   const handlePostGuildContract = useCallback(
@@ -3134,7 +3324,10 @@ export default function App() {
       npcStoryDay={save.npcStoryDay || {}}
           npcRomance={save.npcRomance || {}}
           npcHeartScenes={save.npcHeartScenes || {}}
-      npcOrders={npcOrders}
+      npcOrders={visibleNpcOrders}
+      doorNotes={doorNotes}
+      onReadDoorNotes={handleReadDoorNotes}
+      onMeetDoorNoteAuthor={handleMeetDoorNoteAuthor}
       isDecoratingShop={isDecoratingShop}
       isPanoramic={isPanoramic || gamePhase === 'TITLE_MENU'}
       hasLevitationRelic={hasLevitationRelic}
@@ -3333,7 +3526,8 @@ export default function App() {
                   departedNpcs={departedNpcs}
                   npcHearts={save.npcHearts}
                   npcRomance={save.npcRomance || {}}
-                  npcOrders={npcOrders}
+                  npcOrders={visibleNpcOrders}
+                  doorNoteNpcIds={readDoorNoteNpcIds}
                   reputation={save.reputation}
                   isSupplyRunAllowed={isSupplyRunAllowed}
                   onMeetNpc={(npcId, loc) => {
@@ -3410,7 +3604,8 @@ export default function App() {
                   dailyShopVisitors={dailyShopVisitors}
                   departedNpcs={departedNpcs}
                   isShopOpenNow={isShopOpenNow}
-                  npcOrders={npcOrders}
+                  npcOrders={visibleNpcOrders}
+                  doorNoteNpcIds={readDoorNoteNpcIds}
                   activeNightEmergency={activeNightEmergency}
                   notebookChecks={save.notebookChecks || {}}
                   onToggleCheck={handleToggleNotebookCheck}
@@ -3475,7 +3670,7 @@ export default function App() {
           npcStoryDay={save.npcStoryDay || {}}
           npcRomance={save.npcRomance || {}}
           npcHeartScenes={save.npcHeartScenes || {}}
-          npcActiveOrders={npcOrders}
+          npcActiveOrders={visibleNpcOrders}
           npcGatheringCommissions={save.npcGatheringCommissions || []}
           isShippingDelivery={
             modal.type === 'npc' && modal.npcId
@@ -3491,6 +3686,7 @@ export default function App() {
             modal.type === 'npc' && modal.npcId
               ? Boolean(
                   save.promisedOrders?.[modal.npcId] ||
+                    doorNotes.some((n) => n.npcId === modal.npcId && n.read && !n.fulfilled) ||
                     visitLogs[modal.npcId]?.leftAfter === 'A' ||
                     visitLogs[modal.npcId]?.leftAfter === 'B' ||
                     visitLogs[modal.npcId]?.leftAfter === 'C' ||

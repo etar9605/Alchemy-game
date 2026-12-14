@@ -29,6 +29,7 @@ interface NpcDirectoryPanelProps {
   npcHearts: Record<NpcId, number>;
   npcRomance?: Partial<Record<NpcId, RomanceState>>;
   npcOrders: Record<NpcId, number | null>;
+  doorNoteNpcIds?: NpcId[];
   reputation?: number;
   /** Every customer in the shop agreed to wait while the keeper is out. */
   isSupplyRunAllowed?: boolean;
@@ -47,6 +48,7 @@ export const NpcDirectoryPanel: React.FC<NpcDirectoryPanelProps> = ({
   npcHearts,
   npcRomance = {},
   npcOrders,
+  doorNoteNpcIds = [],
   reputation = 0,
   isSupplyRunAllowed = false,
   onMeetNpc,
@@ -267,6 +269,7 @@ export const NpcDirectoryPanel: React.FC<NpcDirectoryPanelProps> = ({
                       )}
                       {activeOrder && (
                         <span className="font-semibold text-[#b45309]">
+                          {doorNoteNpcIds.includes(v.id) ? '✉ Giấy nhắn · ' : ''}
                           Cần: {activeOrder.acceptedPotions.slice(0, 2).map((p) => POTIONS[p].name).join(' / ')}
                         </span>
                       )}

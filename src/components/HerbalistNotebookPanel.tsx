@@ -38,6 +38,7 @@ interface HerbalistNotebookPanelProps {
   departedNpcs: NpcId[];
   isShopOpenNow?: boolean;
   npcOrders: Record<NpcId, number | null>;
+  doorNoteNpcIds?: NpcId[];
   activeNightEmergency?: ActiveNightEmergency | null;
   notebookChecks: Record<string, boolean>;
   onToggleCheck: (key: string, nextChecked: boolean) => void;
@@ -73,6 +74,7 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
   departedNpcs,
   isShopOpenNow = true,
   npcOrders,
+  doorNoteNpcIds = [],
   activeNightEmergency = null,
   notebookChecks,
   onToggleCheck,
@@ -543,9 +545,11 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
                             <div className="text-[11px] text-[#6d5a47] tabular-nums">
                               {isInShop
                                 ? 'Khách trong tiệm'
-                                : npc.homeScene === 'guild'
-                                  ? 'Hội Mạo Hiểm Giả'
-                                  : 'Ngoài Quảng Trường'}{' '}
+                                : doorNoteNpcIds.includes(npc.id)
+                                  ? `Giấy nhắn khe cửa (${npc.homeScene === 'guild' ? 'Hội' : 'Quảng Trường'})`
+                                  : npc.homeScene === 'guild'
+                                    ? 'Hội Mạo Hiểm Giả'
+                                    : 'Ngoài Quảng Trường'}{' '}
                               · +{order.rewardBonus} Vàng
                             </div>
                           </div>

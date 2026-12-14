@@ -19,6 +19,13 @@ import {
   supplyWaitedMinutes,
   type FarewellChoice,
 } from '../src/game/shopVisit';
+import {
+  allShopTrafficLines,
+  buildShopArrivalSchedule,
+  getVisibleNpcOrders,
+  stepShopArrivals,
+  type ScheduledShopVisit,
+} from '../src/game/shopTraffic';
 
 const ids = Object.keys(NPCS) as NpcId[];
 
@@ -155,5 +162,130 @@ for (const id of ['rowan', 'ti_na', 'ba_may'] as NpcId[]) {
 }
 assert.ok(allShopVisitLines().some((l) => l.key === 'mc.supplyWait'), 'story page lists the new line');
 assert.equal(emptyVisitLog().supplyWait ?? 'none', 'none', 'new visit starts with no supply wait');
+
+// Spaced customer arrivals & door-crack notes
+for (const l of allShopTrafficLines()) {
+  assert.ok(l.text.trim().length > 0, `empty traffic line ${l.key}`);
+  for (const tok of l.text.match(/\{[^}]*\}/g) ?? []) {
+    assert.match(tok, /^\{(ta|Ta|ban|Ban|xung|Xung|goi|Goi|ạ|[^{}|]+\|[^{}|]+)\}$/, `${l.key}: bad token ${tok}`);
+  }
+}
+
+// 1) Spaced waves: 3 visitors on Day 1 don't all dump at 07:00
+{
+  let seed = 0.23;
+  const rng = () => {
+    seed = (seed * 9301 + 49297) % 233280;
+    return seed / 233280;
+  };
+  const visitors: NpcId[] = ['rowan', 'ba_may', 'kael'];
+  const orders = Object.fromEntries(ids.map((id) => [id, null])) as Record<NpcId, number | null>;
+  orders.rowan = 0;
+  orders.ba_may = 1;
+  orders.kael = 0;
+  const sched = buildShopArrivalSchedule({
+    visitors,
+    orders,
+    rarePresent: [],
+    isFirstDay: true,
+    initialInShop: true,
+    initialClockMinute: 420,
+    rng,
+  });
+  assert.equal(sched.length, 3);
+  const atOpen = sched.filter((v) => v.status === 'present');
+  assert.equal(atOpen.length, 1, 'Day 1 opens with 1 customer, not all 3 at once');
+  const spread = sched[sched.length - 1].arriveAt - sched[0].arriveAt;
+  assert.ok(spread >= 180, `visitors spaced across the day (spread=${spread}m)`);
+  // Hidden orders for unarrived visitors
+  const vis = getVisibleNpcOrders({ npcOrders: orders, schedule: sched, doorNotes: [] });
+  assert.equal(vis[atOpen[0].npcId], orders[atOpen[0].npcId], 'arrived customer order is visible');
+  for (const v of sched.filter((x) => x.status === 'scheduled')) {
+    assert.equal(vis[v.npcId], null, `unarrived ${v.npcId} order must stay hidden`);
+  }
+}
+
+// 2) Visitor arriving while keeper is away: leaves a door note (hidden until read) or leaves nothing
+{
+  const orders = Object.fromEntries(ids.map((id) => [id, null])) as Record<NpcId, number | null>;
+  orders.rowan = 0;
+  orders.gorm = 0;
+  const initial: ScheduledShopVisit[] = [
+    { npcId: 'rowan', arriveAt: 600, leaveIfAwayAt: 630, status: 'scheduled', willLeaveNote: true },
+    { npcId: 'gorm', arriveAt: 610, leaveIfAwayAt: 640, status: 'scheduled', willLeaveNote: false },
+  ];
+  // At 605 while away: rowan is knocking (silent), gorm still scheduled
+  const s1 = stepShopArrivals({
+    schedule: initial,
+    clockMinute: 605,
+    isShopOpenNow: true,
+    inShop: false,
+    isResting: false,
+    orders,
+    departedNpcs: [],
+    day: 2,
+  });
+  assert.equal(s1.justEntered.length, 0);
+  assert.equal(s1.newDoorNotes.length, 0);
+  assert.equal(s1.schedule[0].status, 'knocking');
+
+  // At 650 still away: both missed — rowan left an unread note, gorm left nothing
+  const s2 = stepShopArrivals({
+    schedule: s1.schedule,
+    clockMinute: 650,
+    isShopOpenNow: true,
+    inShop: false,
+    isResting: false,
+    orders,
+    departedNpcs: [],
+    day: 2,
+  });
+  assert.equal(s2.justEntered.length, 0);
+  assert.equal(s2.newDoorNotes.length, 1);
+  assert.equal(s2.newDoorNotes[0].npcId, 'rowan');
+  assert.equal(s2.newDoorNotes[0].read, false);
+  assert.deepEqual(s2.missedWithoutNote, ['gorm']);
+
+  // Before reading the note in the shop: MC still cannot see rowan's or gorm's order
+  const visBeforeRead = getVisibleNpcOrders({
+    npcOrders: orders,
+    schedule: s2.schedule,
+    doorNotes: s2.newDoorNotes,
+  });
+  assert.equal(visBeforeRead.rowan, null, 'unread door note must not leak order');
+  assert.equal(visBeforeRead.gorm, null, 'missed without note must not leak order');
+
+  // After returning to shop and reading the door note: rowan's order becomes visible
+  const readNotes = s2.newDoorNotes.map((n) => ({ ...n, read: true }));
+  const visAfterRead = getVisibleNpcOrders({
+    npcOrders: orders,
+    schedule: s2.schedule,
+    doorNotes: readNotes,
+  });
+  assert.equal(visAfterRead.rowan, 0, 'read door note reveals order');
+  assert.equal(visAfterRead.gorm, null, 'visitor who left no note stays unknown');
+}
+
+// 3) Returning while visitor is still knocking catches them at the door
+{
+  const orders = Object.fromEntries(ids.map((id) => [id, null])) as Record<NpcId, number | null>;
+  orders.ba_may = 0;
+  const knocking: ScheduledShopVisit[] = [
+    { npcId: 'ba_may', arriveAt: 600, leaveIfAwayAt: 635, status: 'knocking', willLeaveNote: true },
+  ];
+  const caught = stepShopArrivals({
+    schedule: knocking,
+    clockMinute: 615,
+    isShopOpenNow: true,
+    inShop: true,
+    isResting: false,
+    orders,
+    departedNpcs: [],
+    day: 2,
+  });
+  assert.deepEqual(caught.justEntered, ['ba_may']);
+  assert.equal(caught.schedule[0].status, 'present');
+  assert.equal(caught.newDoorNotes.length, 0);
+}
 
 console.log('shop visit self-check OK');

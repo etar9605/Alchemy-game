@@ -12,6 +12,8 @@ import {
   Heart,
   Lock,
   LogOut,
+  Mail,
+  MailOpen,
   MessageCircle,
   ScrollText,
   ShoppingBag,
@@ -22,6 +24,8 @@ import {
   Users,
 } from 'lucide-react';
 import { AffectionBadge } from './AffectionBadge';
+import { DoorNotesModal } from './DoorNotesModal';
+import type { DoorNote } from '../game/shopTraffic';
 import {
   emergencyHeartGain,
   emergencySecondaryGain,
@@ -125,6 +129,7 @@ import { SceneBackdrop2D } from './SceneBackdrop2D';
 import { HerbIconSVG, PotionBottleSVG } from './PotionSVG';
 import { ShopRoomDecorator } from './ShopRoomDecorator';
 import { ShopAmbientEffects } from './ShopAmbientEffects';
+import { soundEngine } from '../game/audio';
 
 export interface ForageSpot {
   id: string;
@@ -311,6 +316,9 @@ interface VisualNovelStageProps {
   npcRomance: Partial<Record<NpcId, RomanceState>>;
   npcHeartScenes: Partial<Record<NpcId, HeartSceneKind[]>>;
   npcOrders: Record<NpcId, number | null>;
+  doorNotes?: DoorNote[];
+  onReadDoorNotes?: () => void;
+  onMeetDoorNoteAuthor?: (npcId: NpcId, location: 'plaza' | 'guild') => void;
   isDecoratingShop: boolean;
   isPanoramic: boolean;
   hasLevitationRelic?: boolean;
@@ -393,6 +401,9 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
   npcRomance,
   npcHeartScenes,
   npcOrders,
+  doorNotes = [],
+  onReadDoorNotes,
+  onMeetDoorNoteAuthor,
   isDecoratingShop,
   isPanoramic,
   hasLevitationRelic = false,
@@ -449,6 +460,14 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
   const [sellHighlight, setSellHighlight] = useState(false);
   const [storyLineIdx, setStoryLineIdx] = useState(0);
   const [isDialogueCollapsed, setIsDialogueCollapsed] = useState(false);
+  const [isDoorNotesOpen, setIsDoorNotesOpen] = useState(false);
+  const unreadDoorNotesCount = doorNotes.filter((n) => !n.read).length;
+  const openDoorNotesCount = doorNotes.filter((n) => !n.fulfilled).length;
+  useEffect(() => {
+    if (scene !== 'shop' || doorNotes.length === 0) {
+      setIsDoorNotesOpen(false);
+    }
+  }, [scene, doorNotes.length]);
   const [gatherSide, setGatherSide] = useState<'left' | 'right'>('left');
   const [customNpcSpeech, setCustomNpcSpeech] = useState<string | null>(null);
   const [pendingLeaveNpcId, setPendingLeaveNpcId] = useState<NpcId | null>(null);
@@ -655,7 +674,13 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
     (npc?.shopGoods && npc.shopGoods.length > 0) || npc?.sellsFurniture,
   );
 
-  const playerPortrait = isEmergencyActiveInShop
+  const isEmergencyWokenFromSleep =
+    isEmergencyActiveInShop &&
+    (activeNightEmergency?.wokeFromSleep ?? playerRestState === 'sleeping');
+  const sleepsInOtherRoom =
+    sleepsInBedroom && !isEmergencyActiveInShop && shopRoom !== 'bedroom';
+
+  const playerPortrait = isEmergencyWokenFromSleep
     ? `/assets/sprites/player_${playerGender}_woken.webp`
     : playerGender === 'male'
       ? '/assets/sprites/player_witch_male.webp'
@@ -1339,9 +1364,10 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                     playerPlacement={playerPlacement}
                     cauldronPlacement={cauldronPlacement}
                     isEditing={isDecoratingShop}
-                    hideFloorPlayer={isVnDialoguePairActive || (sleepsInBedroom && !isEmergencyActiveInShop && shopRoom !== 'bedroom')}
+                    hideFloorPlayer={isVnDialoguePairActive}
+                    sleepsInOtherRoom={sleepsInOtherRoom}
                     hasLevitationRelic={hasLevitationRelic}
-                    playerRestState={isEmergencyActiveInShop ? 'sleepy_undressed' : playerRestState}
+                    playerRestState={isEmergencyWokenFromSleep ? 'sleepy_undressed' : playerRestState}
                     stageScale={shopRoomScale}
                     visibleInset={shopVisibleInset}
                     hudHostEl={shopHudHostEl}
@@ -1390,9 +1416,10 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                     playerPlacement={playerPlacement}
                     cauldronPlacement={cauldronPlacement}
                     isEditing={isDecoratingShop}
-                    hideFloorPlayer={isVnDialoguePairActive || (sleepsInBedroom && !isEmergencyActiveInShop && shopRoom !== 'bedroom')}
+                    hideFloorPlayer={isVnDialoguePairActive}
+                    sleepsInOtherRoom={sleepsInOtherRoom}
                     hasLevitationRelic={hasLevitationRelic}
-                    playerRestState={isEmergencyActiveInShop ? 'sleepy_undressed' : playerRestState}
+                    playerRestState={isEmergencyWokenFromSleep ? 'sleepy_undressed' : playerRestState}
                     stageScale={shopRoomScale}
                     visibleInset={shopVisibleInset}
                     hudHostEl={shopHudHostEl}
@@ -1414,6 +1441,76 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
           )}
           {/* Viewport-anchored unscaled host for Arrange Toolbars, Layers Panel & Inventory Tray */}
           <div ref={setShopHudHostEl} className="pointer-events-none absolute inset-0 z-[8500]" />
+          {/* Folded parchment notes tucked in the shop door crack (visible ONLY inside the shop) */}
+          {shopRoom === 'shop' &&
+            !isDecoratingShop &&
+            !isPanoramic &&
+            !isPlayerAsleep &&
+            doorNotes.length > 0 && (
+              <motion.button
+                type="button"
+                initial={{ opacity: 0, x: -12 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -12 }}
+                transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+                onClick={() => {
+                  soundEngine.playTalk();
+                  onReadDoorNotes?.();
+                  setIsDoorNotesOpen(true);
+                }}
+                className={`pointer-events-auto absolute top-3 left-3 sm:left-4 z-25 flex items-center gap-2.5 rounded-xl border-2 px-3 py-2 text-left shadow-lg backdrop-blur-[2px] transition-all cursor-pointer ${
+                  unreadDoorNotesCount > 0
+                    ? 'border-[#b45309] bg-[#fff9eb]/96 text-[#2c221a] hover:bg-[#fef3d6] shadow-[0_6px_20px_rgba(180,83,9,0.28)]'
+                    : 'border-[#bfa98a] bg-[#fbf6ec]/92 text-[#4a392a] hover:bg-[#f3ead8]'
+                }`}
+                title="Nhặt và đọc giấy nhắn gài trên khe cửa tiệm"
+              >
+                <span
+                  className={`relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${
+                    unreadDoorNotesCount > 0
+                      ? 'border-[#d97706] bg-[#fef3c7] text-[#b45309]'
+                      : 'border-[#d6c2a1] bg-[#f3ead8] text-[#7c5c3c]'
+                  }`}
+                >
+                  {unreadDoorNotesCount > 0 ? (
+                    <Mail className="w-4 h-4" />
+                  ) : (
+                    <MailOpen className="w-4 h-4" />
+                  )}
+                  {unreadDoorNotesCount > 0 && (
+                    <span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-[#dc2626] ring-2 ring-[#fff9eb] animate-pulse" />
+                  )}
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-xs font-bold leading-tight">
+                    {unreadDoorNotesCount > 0
+                      ? `Có ${unreadDoorNotesCount} mẩu giấy gài trên khe cửa`
+                      : `Giấy nhắn khe cửa (${doorNotes.length})`}
+                  </span>
+                  <span className="block text-[10.5px] text-[#6d5a47] mt-0.5">
+                    {unreadDoorNotesCount > 0
+                      ? 'Nhấn để nhặt và đọc lời nhắn'
+                      : openDoorNotesCount > 0
+                        ? `${openDoorNotesCount} đơn chưa giao hôm nay`
+                        : 'Đã xem & xử lý hết'}
+                  </span>
+                </span>
+              </motion.button>
+            )}
+          <AnimatePresence>
+            {isDoorNotesOpen && doorNotes.length > 0 && (
+              <DoorNotesModal
+                notes={doorNotes}
+                playerGender={playerGender}
+                potions={potions}
+                clockMinute={clockMinute}
+                rarePresentNpcs={rarePresentNpcs}
+                onOpenBrew={onOpenBrew}
+                onMeetNoteAuthor={(npcId, loc) => onMeetDoorNoteAuthor?.(npcId, loc)}
+                onClose={() => setIsDoorNotesOpen(false)}
+              />
+            )}
+          </AnimatePresence>
         </>
       ) : (
         <SceneBackdrop2D scene={scene} timePhase={timePhase} upgrades={upgrades} />

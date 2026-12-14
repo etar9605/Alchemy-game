@@ -557,6 +557,7 @@ export const PlayerFloorActivity: React.FC<{
   seats?: FloorSeat[];
   restState?: PlayerRestState;
   hasPlacedBed?: boolean;
+  sleepsInOtherRoom?: boolean;
   /** Stage px cut off by the screen on each side (left/right and top/bottom). */
   visibleInset?: { x: number; y: number };
 }> = ({
@@ -565,6 +566,7 @@ export const PlayerFloorActivity: React.FC<{
   seats = [],
   restState = 'awake',
   hasPlacedBed = false,
+  sleepsInOtherRoom = false,
   visibleInset,
 }) => {
   const boxRef = useRef<HTMLDivElement | null>(null);
@@ -582,8 +584,9 @@ export const PlayerFloorActivity: React.FC<{
   }, []);
 
   const gender: 'female' | 'male' = playerGender === 'male' ? 'male' : 'female';
+  const sleepsInBed = hasPlacedBed || sleepsInOtherRoom;
   const poseStage: PoseStage =
-    restState === 'sleeping' && !hasPlacedBed
+    restState === 'sleeping' && !sleepsInBed
       ? 'sleeping_chair'
       : restState === 'sleepy_cloak' || (restState === 'sleepy_undressed' && !hasPlacedBed)
         ? 'sleepy_cloak'
@@ -640,13 +643,13 @@ export const PlayerFloorActivity: React.FC<{
   // Swap pose & location periodically (stay peacefully seated while sleeping on a chair)
   useEffect(() => {
     if (poseStage === 'sleeping_chair' && activity.mode === 'sit') return;
-    if (restState === 'sleeping' && hasPlacedBed) return;
+    if (restState === 'sleeping' && sleepsInBed) return;
     const timer = window.setTimeout(
       () => setActivity((prev) => nextActivity(prev, ctxRef.current)),
       SWAP_MIN_MS + Math.random() * SWAP_RANGE_MS,
     );
     return () => window.clearTimeout(timer);
-  }, [activity.id, activity.mode, poseStage, restState, hasPlacedBed]);
+  }, [activity.id, activity.mode, poseStage, restState, sleepsInBed]);
 
   // Re-validate current spot/seat whenever furniture layout or viewport size changes
   useEffect(() => {
@@ -668,7 +671,7 @@ export const PlayerFloorActivity: React.FC<{
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [layoutKey, box.w, box.h, gender, Math.round(insetX), Math.round(insetY)]);
 
-  const hideForBedSleep = restState === 'sleeping' && hasPlacedBed;
+  const hideForBedSleep = restState === 'sleeping' && sleepsInBed;
 
   const poseAlt = (() => {
     const who = gender === 'male' ? 'Nam Phù Thủy' : 'Nữ Phù Thủy';
