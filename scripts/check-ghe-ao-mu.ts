@@ -1,5 +1,12 @@
 // Kiểm tra chỗ đặt ghế áo mũ cạnh giường lúc ngủ. Run: npx tsx scripts/check-ghe-ao-mu.ts
-import { NIGHT_STOOL_ASPECT, NIGHT_STOOL_BASE_HEIGHT_PX, pickNightStoolSpot, type FloorRect } from '../src/game/nightClothesStool';
+import {
+  NIGHT_STOOL_ASPECT,
+  NIGHT_STOOL_MAX_SCALE,
+  keeperStandingHeightPx,
+  nightStoolHeightPx,
+  pickNightStoolSpot,
+  type FloorRect,
+} from '../src/game/nightClothesStool';
 
 let fail = 0;
 const ok = (cond: boolean, msg: string) => {
@@ -12,7 +19,7 @@ const ok = (cond: boolean, msg: string) => {
 const stageW = 1680;
 const stageH = 720;
 const floorLineY = 0.62 * stageH;
-const stoolH = NIGHT_STOOL_BASE_HEIGHT_PX;
+const stoolH = nightStoolHeightPx(stageH, 650);
 const stoolW = stoolH * NIGHT_STOOL_ASPECT;
 const band = (r: FloorRect): FloorRect => ({ ...r, top: r.top + 0.16 * (r.bottom - r.top) });
 const overlaps = (a: FloorRect, b: FloorRect) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
@@ -44,6 +51,17 @@ ok(pickNightStoolSpot({ bed, obstacles: full, stoolW, stoolH, stageW, stageH, fl
 
 // 5. Chân ghế luôn đứng trên sàn và không đè lên đồ nào.
 for (const s of [s1, s2, s3]) if (s) ok(s.bottom - 0.22 * stoolH >= floorLineY && s.bottom <= stageH, 'chân ghế trên sàn');
+
+// 6. Ghế nhỏ hơn hẳn chủ tiệm ở mọi độ sâu, kể cả khi phóng to hết cỡ; mặt ghế tầm đầu gối.
+for (const y of [460, 560, 650, 715]) {
+  const keeper = keeperStandingHeightPx(stageH, y);
+  const h = nightStoolHeightPx(stageH, y);
+  ok(h < 0.55 * keeper, `ghế thấp hơn nửa chủ tiệm (y=${y}: ${h.toFixed(0)} / ${keeper.toFixed(0)})`);
+  ok(nightStoolHeightPx(stageH, y, NIGHT_STOOL_MAX_SCALE) < 0.8 * keeper, `phóng to hết cỡ vẫn thấp hơn chủ tiệm (y=${y})`);
+  const seat = 0.57 * h;
+  ok(seat > 0.2 * keeper && seat < 0.32 * keeper, `mặt ghế tầm đầu gối (y=${y})`);
+}
+ok(nightStoolHeightPx(stageH, 650, 99) === nightStoolHeightPx(stageH, 650, NIGHT_STOOL_MAX_SCALE), 'cỡ ghế bị chặn trên');
 
 console.log(fail ? `${fail} lỗi` : 'Ghế áo mũ: mọi kiểm tra đều qua');
 process.exit(fail ? 1 : 0);

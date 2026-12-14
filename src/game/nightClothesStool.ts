@@ -1,11 +1,35 @@
 // At bedtime (when no coat rack is placed) the keeper's folded cloak and witch hat rest on a
-// small stool that appears on an empty patch of floor right beside the bed.
+// small stool that appears on an empty patch of floor right beside the bed. While arranging the
+// shop the player can drag it elsewhere; that spot is saved on the bed (PlacedShopItem.nightStool).
 
 export const NIGHT_STOOL_SRC = '/assets/sprites/decor_stool_night_clothes.webp';
 /** Width / height of the stool sprite (250x349). */
 export const NIGHT_STOOL_ASPECT = 250 / 349;
-/** Sprite height in px at bed scale 1 (the stool itself is about as tall as the Ghế Đẩu Gỗ). */
-export const NIGHT_STOOL_BASE_HEIGHT_PX = 175;
+/**
+ * Sprite height (stool + folded cloak + hat) as a share of the keeper's standing height at the
+ * same floor depth: the seat then comes up to about the keeper's knee.
+ */
+export const NIGHT_STOOL_KEEPER_RATIO = 0.5;
+/** Limits for the player's own size tweak while arranging. */
+export const NIGHT_STOOL_MIN_SCALE = 0.6;
+export const NIGHT_STOOL_MAX_SCALE = 1.5;
+
+// Keep in step with FULL_HEIGHT_MAX_PX / FULL_HEIGHT_PCT / spotDepth in PlayerFloorActivity.
+const KEEPER_MAX_PX = 391;
+const KEEPER_STAGE_PCT = 0.48;
+const keeperDepth = (yPct: number) => 0.86 + Math.min(1, Math.max(0, (yPct - 79) / 16)) * 0.14;
+
+/** The keeper's standing height (px) when their feet are at `floorY` px on a stage `stageH` px tall. */
+export function keeperStandingHeightPx(stageH: number, floorY: number): number {
+  if (stageH <= 0) return 0;
+  return Math.min(KEEPER_MAX_PX, stageH * KEEPER_STAGE_PCT) * keeperDepth((floorY / stageH) * 100);
+}
+
+/** Stool sprite height (px) for legs standing at `floorY`, sized against the keeper rather than the bed. */
+export function nightStoolHeightPx(stageH: number, floorY: number, scale = 1): number {
+  const s = Math.min(NIGHT_STOOL_MAX_SCALE, Math.max(NIGHT_STOOL_MIN_SCALE, scale || 1));
+  return keeperStandingHeightPx(stageH, floorY) * NIGHT_STOOL_KEEPER_RATIO * s;
+}
 /** Bottom share of the sprite that is the legs standing on the floor. */
 const STOOL_FLOOR_BAND = 0.22;
 const PAD = 6;

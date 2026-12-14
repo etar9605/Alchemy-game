@@ -938,8 +938,19 @@ export interface PlacedShopItem {
   coatRackHat?: CoatRackAccessoryPlacement;
   /** Player-adjusted offset of the folded cloak & hat resting on this piece at bedtime. */
   foldedClothes?: CoatRackAccessoryPlacement;
+  /** Beds only: where the player put the bedtime clothes stool (absent = picked next to the bed). */
+  nightStool?: NightStoolPlacement;
   /** Side room the piece stands in; absent = the main shop room. */
   room?: Exclude<ShopRoomId, 'shop'>;
+}
+
+/** Bedtime clothes stool, saved on its bed. x/y are where its legs stand (bottom centre), in stage %. */
+export interface NightStoolPlacement {
+  xPercent: number;
+  yPercent: number;
+  /** Size on top of the keeper-matched default (1 = default). */
+  scale?: number;
+  flipped?: boolean;
 }
 
 export interface ShopEntityPlacement {

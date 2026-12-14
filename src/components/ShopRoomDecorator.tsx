@@ -46,6 +46,7 @@ import {
   PotionItem,
   SHOP_DECOR_CATALOG,
   ShopDecorDef,
+  NightStoolPlacement,
   ShopEntityPlacement,
   getDecorVendorNpcId,
   getPotionDisplay,
@@ -72,8 +73,10 @@ import {
 } from '../game/floorFootprints';
 import {
   NIGHT_STOOL_ASPECT,
-  NIGHT_STOOL_BASE_HEIGHT_PX,
+  NIGHT_STOOL_MAX_SCALE,
+  NIGHT_STOOL_MIN_SCALE,
   NIGHT_STOOL_SRC,
+  nightStoolHeightPx,
   pickNightStoolSpot,
 } from '../game/nightClothesStool';
 import { CAULDRON_BASE_SIZE_PX, DECOR_SIZE_MULT, POTION_BASE_SIZE_PX } from '../game/potionSlots';
@@ -211,6 +214,7 @@ function cloneArrangeSnapshot(
       coatRackCloak: it.coatRackCloak ? { ...it.coatRackCloak } : undefined,
       coatRackHat: it.coatRackHat ? { ...it.coatRackHat } : undefined,
       foldedClothes: it.foldedClothes ? { ...it.foldedClothes } : undefined,
+      nightStool: it.nightStool ? { ...it.nightStool } : undefined,
     })),
     placedPotions: placedPotions.map((pp) => ({ ...pp })),
     playerPlacement: { ...playerPlacement },
@@ -229,6 +233,17 @@ function sameRackAcc(
     a.yPct === b.yPct &&
     a.scale === b.scale &&
     (a.rotation ?? 0) === (b.rotation ?? 0)
+  );
+}
+
+function sameNightStool(a: NightStoolPlacement | undefined, b: NightStoolPlacement | undefined): boolean {
+  if (!a && !b) return true;
+  if (!a || !b) return false;
+  return (
+    a.xPercent === b.xPercent &&
+    a.yPercent === b.yPercent &&
+    (a.scale ?? 1) === (b.scale ?? 1) &&
+    Boolean(a.flipped) === Boolean(b.flipped)
   );
 }
 
@@ -271,7 +286,8 @@ function snapshotsEqual(a: RoomArrangeSnapshot, b: RoomArrangeSnapshot): boolean
       Boolean(x.locked) !== Boolean(y.locked) ||
       !sameRackAcc(x.coatRackCloak, y.coatRackCloak) ||
       !sameRackAcc(x.coatRackHat, y.coatRackHat) ||
-      !sameRackAcc(x.foldedClothes, y.foldedClothes)
+      !sameRackAcc(x.foldedClothes, y.foldedClothes) ||
+      !sameNightStool(x.nightStool, y.nightStool)
     ) {
       return false;
     }
@@ -495,6 +511,19 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
     rackRotationDeg: number;
     rackFlipped: boolean;
   } | null>(null);
+  // The bedtime clothes stool (no coat rack): selected / being dragged while arranging.
+  const [nightStoolSelected, setNightStoolSelected] = useState(false);
+  const [nightStoolDrag, setNightStoolDrag] = useState<{
+    bedUid: string;
+    startClientX: number;
+    startClientY: number;
+    startCx: number;
+    startBottom: number;
+    stoolW: number;
+    stoolH: number;
+    scale: number;
+    flipped: boolean;
+  } | null>(null);
   const [sleepPoseIndex, setSleepPoseIndex] = useState<number>(() => (Math.random() < 0.5 ? 0 : 1));
 
   // Gently turn over in sleep every ~35s on beds that have multiple sleeping poses
@@ -619,6 +648,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
     setRotateTarget(null);
     setDragNew(null);
     setDragRackPart(null);
+    setNightStoolDrag(null);
     pendingBeforeSnapshotRef.current = null;
     sliderBeforeSnapshotRef.current = null;
     onChangeItems(snap.items);
@@ -695,6 +725,8 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
       setDragOverLayerKey(null);
       setEditingRackUid(null);
       setDragRackPart(null);
+      setNightStoolSelected(false);
+      setNightStoolDrag(null);
       selectOriginRef.current = 'other';
       undoStackRef.current = [];
       redoStackRef.current = [];
@@ -810,6 +842,48 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
       window.removeEventListener('pointercancel', onUp);
     };
   }, [dragRackPart, onChangeItems, stageScale]);
+
+  // Selecting anything else lets go of the clothes stool.
+  useEffect(() => {
+    if (selected || multiSel.length > 0) setNightStoolSelected(false);
+  }, [selected, multiSel.length]);
+
+  useEffect(() => {
+    if (!nightStoolDrag) return;
+    const d = nightStoolDrag;
+    const onMove = (e: PointerEvent) => {
+      const k = stageScale > 0 ? stageScale : 1;
+      const sw = stageW;
+      const sh = stageH;
+      if (sw <= 0 || sh <= 0) return;
+      // Keep the whole stool inside the room, legs on the floor.
+      const cx = clamp(d.startCx + (e.clientX - d.startClientX) / k, d.stoolW / 2 + 4, sw - d.stoolW / 2 - 4);
+      const bottom = clamp(
+        d.startBottom + (e.clientY - d.startClientY) / k,
+        Math.max(d.stoolH + 2, FLOOR_LINE * sh + 0.22 * d.stoolH),
+        sh - 2,
+      );
+      const next: NightStoolPlacement = {
+        xPercent: Math.round((cx / sw) * 1000) / 10,
+        yPercent: Math.round((bottom / sh) * 1000) / 10,
+        ...(d.scale !== 1 ? { scale: d.scale } : {}),
+        ...(d.flipped ? { flipped: true } : {}),
+      };
+      onChangeItems(itemsRef.current.map((it) => (it.uid === d.bedUid ? { ...it, nightStool: next } : it)));
+    };
+    const onUp = () => {
+      commitPendingBeforeSnapshot();
+      setNightStoolDrag(null);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+    };
+  }, [nightStoolDrag, onChangeItems, stageScale, stageW, stageH]);
 
   const updateRackAccessory = (
     rackUid: string,
@@ -1637,10 +1711,11 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
     return a.price - b.price;
   });
   // Only undress hat & cloak when the player actually has a bed placed in the shop.
-  const showFoldedNightClothes =
-    !isEditing &&
-    hasPlacedBed &&
-    (playerRestState === 'sleepy_undressed' || playerRestState === 'sleeping');
+  const isUndressedBedtime =
+    hasPlacedBed && (playerRestState === 'sleepy_undressed' || playerRestState === 'sleeping');
+  const showFoldedNightClothes = !isEditing && isUndressedBedtime;
+  // With no coat rack the clothes go on a stool by the bed; while arranging at bedtime it can be moved.
+  const showNightStool = isUndressedBedtime && !coatRackUid && Boolean(firstBedUid);
 
   const playerHeightPx = Math.round(PLAYER_BASE_HEIGHT_PX * playerPlacement.scale);
   const cauldronSizePx = Math.round(CAULDRON_BASE_SIZE_PX * cauldronPlacement.scale);
@@ -1971,6 +2046,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
           if (isEditing) {
             setSelected(null);
             setMultiSel([]);
+            setNightStoolSelected(false);
             setShowLockedMenu(false);
             const p = toStagePct(e.clientX, e.clientY);
             setMarquee({ x0: p.x, y0: p.y, x1: p.x, y1: p.y });
@@ -1995,10 +2071,10 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
           }}
         />
       )}
-      {/* 0. At bedtime (no coat rack placed) the folded cloak and hat rest on a stool that appears
-          on an empty patch of floor right beside the bed. */}
-      {showFoldedNightClothes &&
-        !coatRackUid &&
+      {/* 0. At bedtime (no coat rack placed) the folded cloak and hat rest on a stool. It first
+          appears on an empty patch of floor beside the bed; while arranging the shop the player can
+          move, flip and resize it, and that spot is saved on the bed. */}
+      {showNightStool &&
         firstBedUid &&
         stageW > 0 &&
         stageH > 0 &&
@@ -2006,46 +2082,168 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
           const bedItem = items.find((it) => it.uid === firstBedUid);
           const bedPiece = pieces.find((p) => p.key === firstBedUid);
           if (!bedItem || !bedPiece) return null;
-          const stoolH = NIGHT_STOOL_BASE_HEIGHT_PX * bedItem.scale;
+          const saved = bedItem.nightStool;
+          let cx: number;
+          let bottom: number;
+          let flipped: boolean;
+          let scale = 1;
+          if (saved) {
+            cx = (saved.xPercent / 100) * stageW;
+            bottom = (saved.yPercent / 100) * stageH;
+            flipped = Boolean(saved.flipped);
+            scale = clamp(saved.scale ?? 1, NIGHT_STOOL_MIN_SCALE, NIGHT_STOOL_MAX_SCALE);
+          } else {
+            const autoH = nightStoolHeightPx(stageH, bedPiece.bottom);
+            const floorBands = [
+              ...items.flatMap((item) => {
+                if (item.floating || NON_FLOOR_DECOR_IDS.has(item.decorId)) return [];
+                const p = pieces.find((q) => q.key === item.uid);
+                if (!p || supportOf(item.uid, p.cx, p.bottom)) return [];
+                const occTop = p.top + getFloorOccupyTopFrac(item.decorId) * (p.bottom - p.top);
+                return [{ left: p.left, right: p.right, top: occTop, bottom: p.bottom }];
+              }),
+              ...pieces
+                .filter((p) => p.key === '__cauldron')
+                .map((p) => ({ left: p.left, right: p.right, top: p.top + 0.24 * (p.bottom - p.top), bottom: p.bottom })),
+            ];
+            const spot = pickNightStoolSpot({
+              bed: bedPiece,
+              obstacles: floorBands,
+              stoolW: autoH * NIGHT_STOOL_ASPECT,
+              stoolH: autoH,
+              stageW,
+              stageH,
+              floorLineY: FLOOR_LINE * stageH,
+            });
+            // While arranging, show it even when the floor is full so it can still be placed by hand.
+            const fallback = isEditing
+              ? { cx: clamp(bedPiece.right + 20, 40, stageW - 40), bottom: Math.min(stageH - 2, bedPiece.bottom + 10), leftOfBed: false }
+              : null;
+            const pick = spot ?? fallback;
+            if (!pick) return null;
+            cx = pick.cx;
+            bottom = pick.bottom;
+            flipped = pick.leftOfBed;
+          }
+          const stoolH = nightStoolHeightPx(stageH, bottom, scale);
           const stoolW = stoolH * NIGHT_STOOL_ASPECT;
-          const floorBands = [
-            ...items.flatMap((item) => {
-              if (item.floating || NON_FLOOR_DECOR_IDS.has(item.decorId)) return [];
-              const p = pieces.find((q) => q.key === item.uid);
-              if (!p || supportOf(item.uid, p.cx, p.bottom)) return [];
-              const occTop = p.top + getFloorOccupyTopFrac(item.decorId) * (p.bottom - p.top);
-              return [{ left: p.left, right: p.right, top: occTop, bottom: p.bottom }];
-            }),
-            ...pieces
-              .filter((p) => p.key === '__cauldron')
-              .map((p) => ({ left: p.left, right: p.right, top: p.top + 0.24 * (p.bottom - p.top), bottom: p.bottom })),
-          ];
-          const spot = pickNightStoolSpot({
-            bed: bedPiece,
-            obstacles: floorBands,
-            stoolW,
-            stoolH,
-            stageW,
-            stageH,
-            floorLineY: FLOOR_LINE * stageH,
+          const isDraggingStool = isEditing && nightStoolDrag?.bedUid === bedItem.uid;
+          const isStoolSelected = isEditing && nightStoolSelected;
+          const placementNow = (): NightStoolPlacement => ({
+            xPercent: Math.round((cx / stageW) * 1000) / 10,
+            yPercent: Math.round((bottom / stageH) * 1000) / 10,
+            ...(scale !== 1 ? { scale } : {}),
+            ...(flipped ? { flipped: true } : {}),
           });
-          if (!spot) return null;
+          const saveStool = (next: NightStoolPlacement | undefined) => {
+            pushUndoSnapshot();
+            onChangeItems(items.map((it) => (it.uid === bedItem.uid ? { ...it, nightStool: next } : it)));
+          };
+          const stepScale = (delta: number) => {
+            const next = clamp(Math.round((scale + delta) * 100) / 100, NIGHT_STOOL_MIN_SCALE, NIGHT_STOOL_MAX_SCALE);
+            if (next === scale) return;
+            const now = placementNow();
+            delete now.scale;
+            saveStool({ ...now, ...(next !== 1 ? { scale: next } : {}) });
+          };
+          const toolBtn =
+            'pointer-events-auto rounded-md bg-[#fbf6ec] px-2 py-1 text-[11px] font-bold text-[#5d4677] shadow hover:bg-white disabled:opacity-40';
           return (
-            <img
-              src={NIGHT_STOOL_SRC}
-              alt="Ghế đẩu với áo choàng gấp và mũ phù thủy"
-              referrerPolicy="no-referrer"
-              draggable={false}
+            <div
+              key="__night_stool"
+              onPointerDown={(e) => {
+                if (!isEditing) return;
+                e.stopPropagation();
+                e.preventDefault();
+                setSelected(null);
+                setMultiSel([]);
+                setNightStoolSelected(true);
+                pendingBeforeSnapshotRef.current = captureCurrentSnapshot();
+                setNightStoolDrag({
+                  bedUid: bedItem.uid,
+                  startClientX: e.clientX,
+                  startClientY: e.clientY,
+                  startCx: cx,
+                  startBottom: bottom,
+                  stoolW,
+                  stoolH,
+                  scale,
+                  flipped,
+                });
+              }}
+              title={isEditing ? 'Kéo để đặt ghế để áo choàng và mũ khi ngủ' : undefined}
               style={{
-                left: `${spot.cx - stoolW / 2}px`,
-                top: `${spot.bottom - stoolH}px`,
+                left: `${cx - stoolW / 2}px`,
+                top: `${bottom - stoolH}px`,
                 width: `${stoolW}px`,
                 height: `${stoolH}px`,
-                zIndex: floorDepthZ((spot.bottom / stageH) * 100),
-                transform: spot.leftOfBed ? 'scaleX(-1)' : undefined,
+                zIndex: isDraggingStool ? DRAG_Z : floorDepthZ((bottom / stageH) * 100),
               }}
-              className="pointer-events-none absolute select-none object-contain drop-shadow-[0_4px_6px_rgba(24,16,10,0.3)]"
-            />
+              className={`absolute select-none ${
+                isEditing
+                  ? `pointer-events-auto touch-none cursor-grab active:cursor-grabbing rounded-md ${
+                      isStoolSelected
+                        ? 'outline-2 outline-dashed outline-[#fbbf24]'
+                        : 'hover:outline-1 hover:outline-dashed hover:outline-[#fbbf24]/80'
+                    }`
+                  : 'pointer-events-none'
+              }`}
+            >
+              <img
+                src={NIGHT_STOOL_SRC}
+                alt="Ghế đẩu với áo choàng gấp và mũ phù thủy"
+                referrerPolicy="no-referrer"
+                draggable={false}
+                style={{ transform: flipped ? 'scaleX(-1)' : undefined }}
+                className="pointer-events-none h-full w-full object-contain drop-shadow-[0_4px_6px_rgba(24,16,10,0.3)]"
+              />
+              {isStoolSelected && !isDraggingStool && (
+                <div
+                  onPointerDown={(e) => e.stopPropagation()}
+                  className="absolute bottom-full left-1/2 mb-2 flex -translate-x-1/2 gap-1 whitespace-nowrap rounded-lg bg-[#2c221a]/85 p-1 shadow-lg"
+                >
+                  <button
+                    type="button"
+                    className={toolBtn}
+                    title="Lật ghế"
+                    onClick={() => {
+                      const now = placementNow();
+                      delete now.flipped;
+                      saveStool({ ...now, ...(!flipped ? { flipped: true } : {}) });
+                    }}
+                  >
+                    Lật
+                  </button>
+                  <button
+                    type="button"
+                    className={toolBtn}
+                    title="Thu nhỏ ghế"
+                    disabled={scale <= NIGHT_STOOL_MIN_SCALE}
+                    onClick={() => stepScale(-0.1)}
+                  >
+                    −
+                  </button>
+                  <button
+                    type="button"
+                    className={toolBtn}
+                    title="Phóng to ghế"
+                    disabled={scale >= NIGHT_STOOL_MAX_SCALE}
+                    onClick={() => stepScale(0.1)}
+                  >
+                    +
+                  </button>
+                  <button
+                    type="button"
+                    className={toolBtn}
+                    title="Để ghế tự đứng cạnh giường như cũ"
+                    disabled={!saved}
+                    onClick={() => saveStool(undefined)}
+                  >
+                    Tự đặt
+                  </button>
+                </div>
+              )}
+            </div>
           );
         })()}
       {/* 1. Placed Room Decor & Furniture Items — 1:1 exact dimensions in Edit & Play modes */}
