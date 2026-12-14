@@ -598,7 +598,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
     if (!here || !prev || prev.scene !== scene) return;
     for (const id of prev.ids) {
       if (here.includes(id) || departedOutdoorNpcs.includes(id) || waitingShopVisitors.includes(id)) continue;
-      onNotify(`${NPCS[id].name} đã hết giờ ở đây và rời đi.`, `leave_${id}`);
+      onNotify(`${NPCS[id].name} đã rời đi.`, `leave_${id}`);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scene, plazaNpcIds, guildNpcIds]);
