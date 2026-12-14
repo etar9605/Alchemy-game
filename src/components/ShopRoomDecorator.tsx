@@ -81,7 +81,7 @@ import {
 } from '../game/nightClothesStool';
 import { CAULDRON_BASE_SIZE_PX, DECOR_SIZE_MULT, POTION_BASE_SIZE_PX } from '../game/potionSlots';
 import { PlayerRestState } from '../game/timeSystem';
-import { hasWallLook, wallImgFor, wallKFromScale, wallKFromX, wallPlacement } from '../game/wallDecor';
+import { hasWallLook, wallImgFor } from '../game/wallDecor';
 
 /** The art a placed piece shows: its wall look, its alternate look, or its normal look. */
 const decorImgFor = (item: PlacedShopItem, def: ShopDecorDef) =>
@@ -91,13 +91,6 @@ const decorImgFor = (item: PlacedShopItem, def: ShopDecorDef) =>
       ? def.altImg
       : def.img;
 
-/** A wall piece resized or dragged slides along its wall: keep it on the wall plane. */
-const slideAlongWall = (item: PlacedShopItem, k: number): PlacedShopItem => {
-  const def = DECOR_MAP[item.decorId];
-  if (!def || !item.wallSide) return item;
-  const p = wallPlacement(item.decorId, item.wallSide, k, def.defaultSizePx, DECOR_SIZE_MULT);
-  return p ? { ...item, ...p } : item;
-};
 
 // A mirrored piece's opaque area is mirrored too.
 const flipFootprint = (
@@ -1089,14 +1082,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
       const s = clamp(Math.round(nextScale * 100) / 100, MIN_SCALE, MAX_SCALE);
       if (t.kind === 'decor') {
         onChangeItems(
-          itemsRef.current.map((it) => {
-            if (it.uid !== t.uid) return it;
-            const def = DECOR_MAP[it.decorId];
-            if (it.wallSide && def) {
-              return slideAlongWall(it, wallKFromScale(it.decorId, nextScale, def.defaultSizePx, DECOR_SIZE_MULT));
-            }
-            return { ...it, scale: s };
-          }),
+          itemsRef.current.map((it) => (it.uid === t.uid ? { ...it, scale: s } : it)),
         );
       } else if (t.kind === 'potion') {
         onChangePlacedPotions(
@@ -1200,11 +1186,9 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
 
         if (t.kind === 'decor') {
           onChangeItems(
-            itemsRef.current.map((it) => {
-              if (it.uid !== t.uid) return it;
-              if (it.wallSide) return slideAlongWall(it, wallKFromX(it.decorId, it.wallSide, xPct));
-              return { ...it, xPercent: roundedX, yPercent: roundedY };
-            }),
+            itemsRef.current.map((it) =>
+              it.uid === t.uid ? { ...it, xPercent: roundedX, yPercent: roundedY } : it,
+            ),
           );
         } else if (t.kind === 'potion') {
           onChangePlacedPotions(
@@ -1551,10 +1535,10 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
         altLabel: def.altImg ? (def.altLabels ?? ['Đổi kiểu', 'Kiểu gốc'])[it.altStyle ? 1 : 0] : null,
         wallLabel: hasWallLook(it.decorId)
           ? it.wallSide === 'left'
-            ? 'Sang tường phải'
+            ? 'Kiểu tường phải'
             : it.wallSide === 'right'
-              ? 'Đặt chính diện'
-              : 'Sát tường trái'
+              ? 'Kiểu chính diện'
+              : 'Kiểu tường trái'
           : null,
       };
     }
@@ -1615,27 +1599,19 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
     );
   };
 
-  /** Front view -> left wall -> right wall -> front view. Entering a wall snaps the piece onto it. */
+  /** Front view -> left-wall look -> right-wall look -> front view. The piece stays where it is. */
   const cycleSelectedWallSide = () => {
     if (!selected || selected.kind !== 'decor' || isTargetLocked(selected)) return;
     const it = items.find((i) => i.uid === selected.uid);
-    const def = it ? DECOR_MAP[it.decorId] : null;
-    if (!it || !def || !hasWallLook(it.decorId)) return;
+    if (!it || !hasWallLook(it.decorId)) return;
     pushUndoSnapshot();
     const next: PlacedShopItem['wallSide'] =
       it.wallSide === undefined ? 'left' : it.wallSide === 'left' ? 'right' : undefined;
     onChangeItems(
       items.map((item) => {
         if (item.uid !== it.uid) return item;
-        if (!next) {
-          // Back to the front view, standing where it was, at its catalogue size.
-          const { wallSide: _w, ...rest } = item;
-          return { ...rest, scale: 1, rotation: 0 };
-        }
-        const { flipped: _f, ...rest } = item;
-        const placed = { ...rest, wallSide: next, rotation: 0 };
-        const k = item.wallSide ? wallKFromScale(item.decorId, item.scale, def.defaultSizePx, DECOR_SIZE_MULT) : 1;
-        return slideAlongWall(placed, k);
+        const { wallSide: _w, flipped: _f, ...rest } = item;
+        return next ? { ...rest, wallSide: next } : rest;
       }),
     );
   };
@@ -1712,9 +1688,8 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
         items.map((it) => {
           if (it.uid !== selected.uid) return it;
           if (it.wallSide) {
-            // A wall piece flips onto the opposite wall, at the same depth.
-            const side = it.wallSide === 'left' ? 'right' : 'left';
-            return { ...it, wallSide: side, xPercent: Math.round((100 - it.xPercent) * 100) / 100 };
+            // A side-view piece flips to face the other way, where it stands.
+            return { ...it, wallSide: it.wallSide === 'left' ? 'right' : 'left' };
           }
           return { ...it, flipped: !it.flipped };
         }),
@@ -3549,7 +3524,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                     type="button"
                     onClick={cycleSelectedWallSide}
                     className="inline-flex items-center gap-1 rounded-[5px] bg-[#b45309]/85 px-2 py-1 text-[11px] font-semibold text-white hover:bg-[#92400e] cursor-pointer whitespace-nowrap"
-                    title="Đổi giữa nhìn chính diện, sát tường trái và sát tường phải. Khi sát tường, kéo để trượt dọc theo tường."
+                    title="Đổi giữa hình nhìn chính diện, hình nghiêng hợp tường trái và hình nghiêng hợp tường phải."
                   >
                     <span>{selectedMeta.wallLabel}</span>
                   </button>
