@@ -69,6 +69,9 @@ import {
   decorFootprintFor,
   NON_FLOOR_DECOR_IDS,
   SEAT_LAYOUT,
+  WALL_SEAT_LAYOUT,
+  WALL_BED_ZZZ,
+  wallBedSleepSrc,
   getFloorOccupyTopFrac,
 } from '../game/floorFootprints';
 import {
@@ -2520,6 +2523,41 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                   item.uid === firstBedUid &&
                   (() => {
                     const g: 'female' | 'male' = playerGender === 'male' ? 'male' : 'female';
+                    if (item.wallSide && WALL_BED_ZZZ[item.decorId]) {
+                      // Side-view bed: the MC asleep is drawn in the bed's own frame, so it fills the same box.
+                      const onRight = item.wallSide === 'right';
+                      const zzz = WALL_BED_ZZZ[item.decorId];
+                      return (
+                        <motion.div
+                          key={`sleep_wall_${item.uid}_${g}`}
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: 1 }}
+                          exit={{ opacity: 0 }}
+                          transition={{ duration: 0.75, ease: 'easeInOut' }}
+                          className="pointer-events-none absolute inset-0"
+                        >
+                          <img
+                            src={wallBedSleepSrc(item.decorId, g)}
+                            alt={g === 'male' ? 'Nam Phù Thủy đang ngủ say trên giường gỗ' : 'Nữ Phù Thủy đang ngủ say trên giường gỗ'}
+                            referrerPolicy="no-referrer"
+                            draggable={false}
+                            style={{ transform: onRight ? 'scaleX(-1)' : undefined }}
+                            className="pointer-events-none absolute inset-0 h-full w-full object-contain"
+                          />
+                          <span
+                            aria-hidden="true"
+                            style={
+                              onRight
+                                ? { top: `${zzz.topPct}%`, left: `${zzz.rightPct}%` }
+                                : { top: `${zzz.topPct}%`, right: `${zzz.rightPct}%` }
+                            }
+                            className="pointer-events-none absolute rounded-full bg-[#1e1b4b]/80 border border-[#c4b5fd]/50 px-2 py-0.5 text-[11px] font-bold tracking-wider text-[#e9d5ff] shadow animate-pulse"
+                          >
+                            Zzz
+                          </span>
+                        </motion.div>
+                      );
+                    }
                     const bedLayout = BED_SLEEP_LAYOUT[item.decorId] ?? BED_SLEEP_LAYOUT.wood_bed;
                     const poseList = bedLayout.poses[g];
                     const spec = poseList[sleepPoseIndex % poseList.length];
@@ -2948,8 +2986,8 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
 
         const floorSeats: FloorSeat[] = items.flatMap((item) => {
           const def = DECOR_MAP[item.decorId];
-          const seatSpec = SEAT_LAYOUT[item.decorId];
-          if (!def || !seatSpec || item.floating || item.wallSide) return [];
+          const seatSpec = item.wallSide ? WALL_SEAT_LAYOUT[item.decorId] : SEAT_LAYOUT[item.decorId];
+          if (!def || !seatSpec || item.floating) return [];
           const p = pieceMap.get(item.uid);
           if (p && stageW > 0 && stageH > 0 && supportOf(item.uid, p.cx, p.bottom)) return [];
 
@@ -3010,7 +3048,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
               yPercent: item.yPercent,
               sizePx: def.defaultSizePx * DECOR_SIZE_MULT * item.scale,
               scale: item.scale,
-              flipped: item.flipped,
+              flipped: item.wallSide ? item.wallSide === 'right' : item.flipped,
               zIndex: item.zOrder ?? decorZ(item.uid),
               anchors: seatSpec.anchors,
               floorY: seatSpec.floorY,

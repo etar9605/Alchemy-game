@@ -372,6 +372,53 @@ export const SEAT_LAYOUT: Record<string, SeatLayoutSpec> = {
   },
 };
 
+/**
+ * Sitting spots on the side-view ("wall") look of a piece, inside its square box, measured on the
+ * wall sprites. Beds seat the MC facing out on the near edge of the mattress.
+ */
+export const WALL_SEAT_LAYOUT: Record<string, SeatLayoutSpec> = {
+  wood_chair: { anchors: [{ x: 0.528, y: 0.49 }], floorY: 0.97, seatStyle: 'stool' },
+  wood_bench: {
+    anchors: [
+      { x: 0.28, y: 0.438, forceFlip: true },
+      { x: 0.51, y: 0.425 },
+      { x: 0.75, y: 0.406, forceFlip: false },
+    ],
+    floorY: 0.95,
+    seatStyle: 'wide',
+  },
+  step_stool: { anchors: [{ x: 0.464, y: 0.124 }], floorY: 0.94, seatStyle: 'stool' },
+  wood_bed: {
+    anchors: [{ x: 0.225, y: 0.534 }, { x: 0.41, y: 0.534 }, { x: 0.594, y: 0.534 }],
+    floorY: 0.76,
+    seatStyle: 'bed_front',
+    isBed: true,
+  },
+  wood_bed_front: {
+    anchors: [{ x: 0.221, y: 0.531 }, { x: 0.402, y: 0.531 }, { x: 0.582, y: 0.531 }],
+    floorY: 0.76,
+    seatStyle: 'bed_front',
+    isBed: true,
+  },
+  wood_bed_angled: {
+    anchors: [{ x: 0.28, y: 0.585 }, { x: 0.51, y: 0.58 }],
+    floorY: 0.83,
+    seatStyle: 'bed_front',
+    isBed: true,
+  },
+};
+
+/** The side-view bed with the MC asleep in it, drawn over the bed sprite in the same box. */
+export const wallBedSleepSrc = (decorId: string, gender: 'female' | 'male') =>
+  `/assets/sprites/decor_${decorId}_wall_sleep_${gender}.webp`;
+
+/** Where the Zzz bubble sits on a side-view bed (near the pillow, before mirroring). */
+export const WALL_BED_ZZZ: Record<string, { topPct: number; rightPct: number }> = {
+  wood_bed: { topPct: 22, rightPct: 24 },
+  wood_bed_front: { topPct: 24, rightPct: 24 },
+  wood_bed_angled: { topPct: 21, rightPct: 20 },
+};
+
 export type BedSleepPoseStyle = 'straight' | 'side' | 'angled_side' | 'angled_back';
 
 export const getBedSleepSpriteSrc = (
