@@ -584,7 +584,9 @@ export default function App() {
   // Background music defaults to OFF on boot and syncs to player save data when entering/toggling.
   const [musicOn, setMusicOn] = useState<boolean>(false);
   // Notices stack as a short faded list (same look as the cauldron's -1 lọ / giấy / nguyên liệu list).
-  const [toasts, setToasts] = useState<{ id: number; text: string; exit: { x: number; y: number } }[]>([]);
+  const [toasts, setToasts] = useState<
+    { id: number; text: string; key?: string; exit: { x: number; y: number } }[]
+  >([]);
   const [activeEncounter, setActiveEncounter] = useState<ActiveEncounter | null>(null);
 
   const toastTimersRef = useRef<Map<number, number>>(new Map());
@@ -680,15 +682,19 @@ export default function App() {
     [clearToastTimer],
   );
 
+  /** `key`: a row with the same key is replaced in place (e.g. "đang rời đi" becomes "đã rời đi"). */
   const showToast = useCallback(
-    (msg: string) => {
+    (msg: string, key?: string) => {
       toastSeqRef.current += 1;
       const id = toastSeqRef.current;
       // The same notice again moves to the bottom instead of showing twice; the oldest rows
       // drop off once the list is full. Timers of rows that are gone are harmless no-ops.
-      setToasts((prev) =>
-        [...prev.filter((t) => t.text !== msg), { id, text: msg, exit: { x: 0, y: -10 } }].slice(-TOAST_MAX),
-      );
+      setToasts((prev) => {
+        const row = { id, text: msg, key, exit: { x: 0, y: -10 } };
+        const at = key ? prev.findIndex((t) => t.key === key) : -1;
+        if (at >= 0) return prev.map((t, i) => (i === at ? row : t));
+        return [...prev.filter((t) => t.text !== msg), row].slice(-TOAST_MAX);
+      });
       scheduleToastDismiss(id, TOAST_DURATION_MS);
     },
     [scheduleToastDismiss],
@@ -1853,11 +1859,11 @@ export default function App() {
           );
           return nextWaiting || null;
         });
-        showToast(toastNote || `${NPCS[npcId].name} đã chào tạm biệt và rời khỏi tiệm.`);
+        showToast(toastNote || `${NPCS[npcId].name} đã chào tạm biệt và rời khỏi tiệm.`, `leave_${npcId}`);
       } else {
         setDepartedOutdoorNpcs((prev) => (prev.includes(npcId) ? prev : [...prev, npcId]));
         setActiveNpcId((prev) => (prev === npcId ? null : prev));
-        showToast(toastNote || `${NPCS[npcId].name} đã chào tạm biệt và rời đi.`);
+        showToast(toastNote || `${NPCS[npcId].name} đã chào tạm biệt và rời đi.`, `leave_${npcId}`);
       }
     },
     [dailyShopVisitors, departedNpcs, showToast],
@@ -3115,6 +3121,7 @@ export default function App() {
       }}
       shopClosed={isResting}
       onNpcLeaveScene={handleNpcLeaveScene}
+      onNotify={showToast}
       visitLogs={visitLogs}
       onUpdateVisitLog={handleUpdateVisitLog}
       onVisitOutcome={handleVisitOutcome}
@@ -3455,6 +3462,7 @@ export default function App() {
           onCreateNpcCommission={handleCreateNpcCommission}
           onAdvanceStory={handleAdvanceStory}
           onNpcLeaveScene={handleNpcLeaveScene}
+          onNotify={showToast}
           onRewardHeart={handleRewardHeart}
           onOpenBrew={() => {
             soundEngine.playBubble();

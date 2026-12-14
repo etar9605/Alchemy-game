@@ -326,6 +326,8 @@ interface VisualNovelStageProps {
   onSelectNpc: (npcId: NpcId) => void;
   shopClosed?: boolean;
   onNpcLeaveScene: (npcId: NpcId, leaveScene: SceneId, toastNote?: string) => void;
+  /** A short line in the notice list; a row with the same key is replaced in place. */
+  onNotify: (msg: string, key?: string) => void;
   visitLogs: Partial<Record<NpcId, ShopVisitLog>>;
   onUpdateVisitLog: (npcId: NpcId, patch: Partial<ShopVisitLog>) => void;
   onVisitOutcome: (
@@ -406,6 +408,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
   onSelectNpc,
   shopClosed = false,
   onNpcLeaveScene,
+  onNotify,
   visitLogs,
   onUpdateVisitLog,
   onVisitOutcome,
@@ -448,6 +451,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
   const [gatherSide, setGatherSide] = useState<'left' | 'right'>('left');
   const [customNpcSpeech, setCustomNpcSpeech] = useState<string | null>(null);
   const [pendingLeaveNpcId, setPendingLeaveNpcId] = useState<NpcId | null>(null);
+  const pendingLeaveRef = useRef<(() => void) | null>(null);
   const [topicTurnOffset, setTopicTurnOffset] = useState(0);
   const leaveTimerRef = useRef<number | null>(null);
   // Characters stand just above the dialogue box so it never covers their feet.
@@ -524,10 +528,22 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
       window.clearTimeout(leaveTimerRef.current);
       leaveTimerRef.current = null;
     }
+    pendingLeaveRef.current = null;
+  };
+
+  /** Switching NPC or scene mid-goodbye: the NPC still leaves (at once) instead of staying. */
+  const flushPendingLeave = () => {
+    if (leaveTimerRef.current) {
+      window.clearTimeout(leaveTimerRef.current);
+      leaveTimerRef.current = null;
+    }
+    const leave = pendingLeaveRef.current;
+    pendingLeaveRef.current = null;
+    leave?.();
   };
 
   useEffect(() => {
-    clearLeaveTimer();
+    flushPendingLeave();
     setVnMode('greeting');
     setStoryLineIdx(0);
     setCustomNpcSpeech(null);
@@ -538,8 +554,9 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
 
   useEffect(() => {
     return () => {
-      clearLeaveTimer();
+      flushPendingLeave();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const waitingShopVisitors = useMemo(
@@ -570,6 +587,21 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
       ),
     [waitingShopVisitors, departedOutdoorNpcs, rarePresentNpcs, clockMinute],
   );
+
+  // NPCs whose day at the plaza / guild ends while you are there: say they left, so nobody
+  // vanishes without a word.
+  const scheduledHereRef = useRef<{ scene: SceneId; ids: NpcId[] } | null>(null);
+  useEffect(() => {
+    const here = scene === 'plaza' ? plazaNpcIds : scene === 'guild' ? guildNpcIds : null;
+    const prev = scheduledHereRef.current;
+    scheduledHereRef.current = here ? { scene, ids: here } : null;
+    if (!here || !prev || prev.scene !== scene) return;
+    for (const id of prev.ids) {
+      if (here.includes(id) || departedOutdoorNpcs.includes(id) || waitingShopVisitors.includes(id)) continue;
+      onNotify(`${NPCS[id].name} đã hết giờ ở đây và rời đi.`, `leave_${id}`);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scene, plazaNpcIds, guildNpcIds]);
 
   const emergencyDef = activeNightEmergency
     ? NIGHT_EMERGENCY_DEFS[activeNightEmergency.id]
@@ -610,6 +642,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
               ? activeNpcId
               : null;
   const npc = currentNpcId ? NPCS[currentNpcId] : null;
+  const isCurrentNpcLeaving = Boolean(currentNpcId) && pendingLeaveNpcId === currentNpcId;
   const npcPortrait = npc ? npc.portraitImg || '/assets/sprites/npc_lyra.webp' : '';
   const npcScheduleInfo = currentNpcId
     ? getNpcScheduleStatus(currentNpcId, clockMinute, {
@@ -693,20 +726,33 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
   );
   const availableDecorCount = sceneDecorSpots.filter((s) => s.available).length;
 
-  const scheduleDeparture = (targetNpcId: NpcId, speech: string, toastMsg: string) => {
+  /**
+   * The NPC says goodbye, then leaves ~2 s later. Meanwhile the notice list says they are
+   * leaving and the dialogue buttons fade and lock. `speech` null keeps the line on screen.
+   */
+  const scheduleDeparture = (targetNpcId: NpcId, speech: string | null, toastMsg: string) => {
     clearLeaveTimer();
-    setCustomNpcSpeech(speech);
+    if (speech !== null) setCustomNpcSpeech(speech);
     setPendingLeaveNpcId(targetNpcId);
     const leaveScene = scene;
+    onNotify(
+      leaveScene === 'shop'
+        ? `${NPCS[targetNpcId].name} đang rời tiệm...`
+        : `${NPCS[targetNpcId].name} đang rời đi...`,
+      `leave_${targetNpcId}`,
+    );
+    pendingLeaveRef.current = () => onNpcLeaveScene(targetNpcId, leaveScene, toastMsg);
     leaveTimerRef.current = window.setTimeout(() => {
       leaveTimerRef.current = null;
       setPendingLeaveNpcId(null);
-      onNpcLeaveScene(targetNpcId, leaveScene, toastMsg);
+      const leave = pendingLeaveRef.current;
+      pendingLeaveRef.current = null;
+      leave?.();
     }, 2200);
   };
 
   const handleSwitchNpc = (nextId: NpcId) => {
-    clearLeaveTimer();
+    flushPendingLeave();
     setVnMode('greeting');
     setStoryLineIdx(0);
     setCustomNpcSpeech(null);
@@ -1031,8 +1077,12 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
   useEffect(() => {
     if (!isServedLingering || !currentNpcId || vnMode !== 'greeting' || pendingLeaveNpcId === currentNpcId) return;
     const id = currentNpcId;
-    const t = window.setTimeout(() => onNpcLeaveScene(id, 'shop', `${NPCS[id].name} cảm ơn rồi rời tiệm.`), 8000);
+    const t = window.setTimeout(
+      () => scheduleDeparture(id, null, `${NPCS[id].name} cảm ơn rồi rời tiệm.`),
+      8000,
+    );
     return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isServedLingering, currentNpcId, vnMode, pendingLeaveNpcId, topicTurnOffset, onNpcLeaveScene]);
 
   const emergencyLine =
@@ -2262,24 +2312,10 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                   </div>
                   <div className="flex items-center gap-1.5">
                     {!isPlayerAsleep && pendingLeaveNpcId === currentNpcId ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          clearLeaveTimer();
-                          setPendingLeaveNpcId(null);
-                          onNpcLeaveScene(
-                            currentNpcId,
-                            scene,
-                            scene === 'shop'
-                              ? `${npc.name} đã rời khỏi tiệm.`
-                              : `${npc.name} đã chào tạm biệt và rời đi.`,
-                          );
-                        }}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#dfd1ba] bg-[#f3ead8] px-2.5 py-1 text-[11px] font-semibold text-[#47382b] hover:bg-[#e5d8c3] cursor-pointer whitespace-nowrap"
-                      >
+                      <span className="inline-flex items-center gap-1 rounded-lg border border-[#dfd1ba] bg-[#f3ead8] px-2.5 py-1 text-[11px] font-semibold text-[#6d5a47] whitespace-nowrap">
                         <LogOut className="w-3 h-3" />
                         {scene === 'shop' ? 'Đang rời tiệm...' : 'Đang rời đi...'}
-                      </button>
+                      </span>
                     ) : activeOrder && !hasAlreadyBoughtToday && !isPlayerAsleep ? (
                       <span className="text-[11px] font-semibold text-[#5d4677] hidden sm:inline">
                         {hasMatchingPotion ? 'Cần mua thuốc (Có sẵn)' : 'Cần mua thuốc (Chưa có)'}
@@ -2299,8 +2335,9 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                     {!isPlayerAsleep && scene === 'guild' && currentNpcId !== 'thao_chi' && onOpenGuildHouse && (
                       <button
                         type="button"
+                        disabled={isCurrentNpcLeaving}
                         onClick={() => onOpenGuildHouse()}
-                        className="inline-flex items-center gap-1 rounded-lg bg-[#5d4677] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#4a3761] transition-colors cursor-pointer whitespace-nowrap"
+                        className="inline-flex items-center gap-1 rounded-lg bg-[#5d4677] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#4a3761] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-45 disabled:cursor-not-allowed"
                         title="Mở bảng & quầy ủy thác của lễ tân Thảo Chi"
                       >
                         <ScrollText className="w-3 h-3" />
@@ -2345,8 +2382,14 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                   {isPlayerAsleep && scene !== 'shop' ? displayedSpeech : `“${displayedSpeech}”`}
                 </p>
 
-                {/* Interactive Scripted VN Replies & Actions (locked when protagonist is asleep) */}
-                <div className="mt-2.5 pt-2.5 border-t border-[#e5d8c3]">
+                {/* Interactive Scripted VN Replies & Actions (locked when protagonist is asleep,
+                    faded and locked while the NPC is leaving) */}
+                <div
+                  inert={isCurrentNpcLeaving}
+                  className={`mt-2.5 pt-2.5 border-t border-[#e5d8c3] transition-opacity ${
+                    isCurrentNpcLeaving ? 'opacity-45' : ''
+                  }`}
+                >
                   {isPlayerAsleep && scene !== 'shop' ? (
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5d4677]">

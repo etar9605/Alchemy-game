@@ -138,6 +138,8 @@ interface DialogueShopModalProps {
   }) => void;
   onAdvanceStory: (npcId: NpcId, result?: StoryResult) => void;
   onNpcLeaveScene: (npcId: NpcId, leaveScene: SceneId, toastNote?: string) => void;
+  /** A short line in the notice list; a row with the same key is replaced in place. */
+  onNotify: (msg: string, key?: string) => void;
   onRewardHeart: (npcId: NpcId, delta: number) => void;
   onOpenBrew: () => void;
   /** The customer waits at the counter while you brew (plan 3.7). */
@@ -190,6 +192,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
   onCreateNpcCommission,
   onAdvanceStory,
   onNpcLeaveScene,
+  onNotify,
   onRewardHeart,
   onWaitBrew,
   onFarewell,
@@ -235,9 +238,16 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
   const [rewardedModalChat, setRewardedModalChat] = useState(false);
   const [storyGoodbye, setStoryGoodbye] = useState<string | null>(null);
   const leaveTimerRef = useRef<number | null>(null);
+  // The NPC is saying goodbye: buttons fade and lock until they are gone. Closing the
+  // window early still lets them leave (the pending leave runs at once).
+  const [isLeaving, setIsLeaving] = useState(false);
+  const pendingLeaveRef = useRef<(() => void) | null>(null);
   useEffect(
     () => () => {
       if (leaveTimerRef.current !== null) window.clearTimeout(leaveTimerRef.current);
+      const leave = pendingLeaveRef.current;
+      pendingLeaveRef.current = null;
+      leave?.();
     },
     [],
   );
@@ -305,16 +315,26 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
             bond: bondOf(npc.id),
           });
         setStoryGoodbye(goodbye);
-        if (leaveTimerRef.current !== null) window.clearTimeout(leaveTimerRef.current);
-        leaveTimerRef.current = window.setTimeout(() => {
-          leaveTimerRef.current = null;
+        setIsLeaving(true);
+        onNotify(
+          scene === 'shop' ? `${npc.name} đang rời tiệm...` : `${npc.name} đang rời đi...`,
+          `leave_${npcId}`,
+        );
+        const leaveScene = scene;
+        pendingLeaveRef.current = () =>
           onNpcLeaveScene(
             npcId,
-            scene,
-            scene === 'shop'
+            leaveScene,
+            leaveScene === 'shop'
               ? `${npc.name} kể chuyện xong, chào bạn rồi rời tiệm.`
               : `${npc.name} kể chuyện xong, chào tạm biệt rồi rời đi.`,
           );
+        if (leaveTimerRef.current !== null) window.clearTimeout(leaveTimerRef.current);
+        leaveTimerRef.current = window.setTimeout(() => {
+          leaveTimerRef.current = null;
+          const leave = pendingLeaveRef.current;
+          pendingLeaveRef.current = null;
+          leave?.();
           onClose();
         }, 2200);
       }
@@ -428,7 +448,12 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
           </div>
 
           {/* Segmented Tabs */}
-          <div className="flex flex-wrap gap-2 border-b border-[#e5d8c3] bg-[#f7f0e2] px-6 py-2.5">
+          <div
+            inert={isLeaving}
+            className={`flex flex-wrap gap-2 border-b border-[#e5d8c3] bg-[#f7f0e2] px-6 py-2.5 transition-opacity ${
+              isLeaving ? 'opacity-45' : ''
+            }`}
+          >
             {hasVendorGoods && (
               <button
                 onClick={() => {
@@ -506,8 +531,11 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
             </button>
           </div>
 
-          {/* Content */}
-          <div className="p-6 overflow-y-auto space-y-4">
+          {/* Content (the goodbye line itself stays readable; only the buttons fade) */}
+          <div
+            inert={isLeaving}
+            className={`p-6 overflow-y-auto space-y-4 ${isLeaving ? '[&_button]:opacity-45' : ''}`}
+          >
             {tab === 'shop' && (npc.shopGoods || npc.sellsFurniture) && (
               <div className="space-y-4">
                 <div className="rounded-xl border border-[#dfd1ba] bg-[#f7f0e2] p-4">
