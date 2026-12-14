@@ -405,7 +405,7 @@ export interface BedSleepLayout {
  * and front-facing blankets tuck cleanly behind the horizontal wooden footboard rail.
  */
 export const BED_SLEEP_LAYOUT: Record<string, BedSleepLayout> = {
-  // wood_bed (634x640): symmetric front-facing bed, pillow centered (~49%, 25.5%), footboard top ~71.2%
+  // wood_bed (992x1001, same layout as the old 634x640 art): symmetric front-facing bed, pillow centered (~49%, 25.5%), footboard top ~71.2%
   // Two poses per gender: on the back, or curled on the side. The MC turns over between them while asleep.
   // Every pose puts the head in the middle of the pillow and keeps the feet on the mattress top (above ~60%).
   // On-the-back poses are not rotated here: the bed is symmetric, and a tilt makes the blanket look crooked.
