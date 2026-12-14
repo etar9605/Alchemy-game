@@ -648,7 +648,7 @@ export default function App() {
   }, [save.day, timePhase]);
 
   const TOAST_DURATION_MS = 7200;
-  const TOAST_MAX = 5;
+  const TOAST_MAX = 6;
 
   const clearToastTimer = useCallback((id: number) => {
     const t = toastTimersRef.current.get(id);
@@ -682,8 +682,7 @@ export default function App() {
     [clearToastTimer],
   );
 
-  /** `key`: a row with the same key is replaced in place (e.g. "đang rời đi" becomes "đã rời đi"). */
-  const showToast = useCallback(
+  const addToastRow = useCallback(
     (msg: string, key?: string) => {
       toastSeqRef.current += 1;
       const id = toastSeqRef.current;
@@ -698,6 +697,19 @@ export default function App() {
       scheduleToastDismiss(id, TOAST_DURATION_MS);
     },
     [scheduleToastDismiss],
+  );
+
+  /**
+   * Adds notice rows. Give a list to put each kind (what happened, Vàng, ♥, Uy tín...) on its
+   * own row; empty entries are skipped. `key`: a row with the same key is replaced in place
+   * (e.g. "đang rời đi" becomes "đã rời đi"); it applies to the first row only.
+   */
+  const showToast = useCallback(
+    (msg: string | (string | false | null | undefined)[], key?: string) => {
+      const lines = (Array.isArray(msg) ? msg : [msg]).filter((l): l is string => Boolean(l));
+      lines.forEach((text, i) => addToastRow(text, i === 0 ? key : undefined));
+    },
+    [addToastRow],
   );
 
   useEffect(() => {
@@ -768,8 +780,8 @@ export default function App() {
       const actualPaid = Math.min(prevSave.gold, totalLivingExpense);
       const expenseSummary =
         actualPaid > 0
-          ? ` Sinh hoạt phí: -${actualPaid} Vàng (ăn uống ${mealCost}g, thuế vệ binh ${guardTax}g).`
-          : ` Sinh hoạt phí: 0 Vàng (miễn thuế do quỹ tiệm đang cạn).`;
+          ? `-${actualPaid} Vàng sinh hoạt phí (ăn uống ${mealCost}g, thuế vệ binh ${guardTax}g)`
+          : `Sinh hoạt phí: 0 Vàng (miễn thuế do quỹ tiệm đang cạn)`;
 
       const promised = applyPromisedVisits(
         generateDailySchedule(false),
@@ -814,21 +826,27 @@ export default function App() {
 
       const rareNotice =
         schedule.rarePresent.length > 0
-          ? ` ✦ Lời đồn hiếm gặp: Hình như ${NPCS[schedule.rarePresent[0]].name} vừa xuất hiện quanh Làng Sương hôm nay!`
+          ? `✦ Lời đồn hiếm gặp: Hình như ${NPCS[schedule.rarePresent[0]].name} vừa xuất hiện quanh Làng Sương hôm nay!`
           : '';
       const buyerCount = schedule.visitors.filter((id) => schedule.orders[id] !== null).length;
       if (schedule.visitors.length === 0) {
-        showToast(
-          `${isAuto ? 'Trời đã sang' : 'Bình minh'} Ngày ${nextDayNum} (07:00)! Tiệm mở cửa — hôm nay tiệm yên tĩnh, chưa có khách ghé mua thuốc.${expenseSummary}${rareNotice}`,
-        );
+        showToast([
+          `${isAuto ? 'Trời đã sang' : 'Bình minh'} Ngày ${nextDayNum} (07:00)! Tiệm mở cửa — hôm nay tiệm yên tĩnh, chưa có khách ghé mua thuốc.`,
+          expenseSummary,
+          rareNotice,
+        ]);
       } else if (buyerCount === 0) {
-        showToast(
-          `${isAuto ? 'Trời đã sang' : 'Bình minh'} Ngày ${nextDayNum} (07:00)! Tiệm mở cửa — có ${schedule.visitors.length} dân làng ghé tiệm trò chuyện.${expenseSummary}${rareNotice}`,
-        );
+        showToast([
+          `${isAuto ? 'Trời đã sang' : 'Bình minh'} Ngày ${nextDayNum} (07:00)! Tiệm mở cửa — có ${schedule.visitors.length} dân làng ghé tiệm trò chuyện.`,
+          expenseSummary,
+          rareNotice,
+        ]);
       } else {
-        showToast(
-          `${isAuto ? 'Trời đã sang' : 'Bình minh'} Ngày ${nextDayNum} (07:00)! Tiệm mở cửa — có ${schedule.visitors.length} khách ghé tiệm (${buyerCount} khách cần mua thuốc).${expenseSummary}${rareNotice}`,
-        );
+        showToast([
+          `${isAuto ? 'Trời đã sang' : 'Bình minh'} Ngày ${nextDayNum} (07:00)! Tiệm mở cửa — có ${schedule.visitors.length} khách ghé tiệm (${buyerCount} khách cần mua thuốc).`,
+          expenseSummary,
+          rareNotice,
+        ]);
       }
     },
     [showToast],
@@ -1349,11 +1367,12 @@ export default function App() {
       setActiveNightEmergency((prev) => (prev ? { ...prev, storyCompleted: true } : null));
     }
 
-    showToast(
-      `Đã đóng ${vialDef.name} & dán nhãn ${disp.name} (${qMeta.label} · ${qMeta.colorName})! (-1 ${vialDef.name}, -1 giấy nhãn)${
-        sparedHerb ? ` · Vạc Đội Mũ giữ lại 1 ${HERBS[sparedHerb].name}!` : ''
-      }${matchesEmergency ? ' · Khớp đơn khẩn cấp đêm khuya — quay lại quầy giao ngay nhé!' : ''}`,
-    );
+    // The vial / label paper used up already show in the cauldron's own list.
+    showToast([
+      `Đã đóng ${vialDef.name} & dán nhãn ${disp.name} (${qMeta.label})!`,
+      sparedHerb && `Vạc Đội Mũ giữ lại 1 ${HERBS[sparedHerb].name}!`,
+      matchesEmergency && 'Khớp đơn khẩn cấp đêm khuya — quay lại quầy giao ngay nhé!',
+    ]);
     return sparedHerb;
   };
 
@@ -1408,13 +1427,11 @@ export default function App() {
       item.sellPrice + (isMatch ? order.rewardBonus : 0) + lanternBonus + broomBonus - shippingFee,
     );
     const heartGain = isMatch ? affectionGain(npcId, 3) + (lateDelivery ? affectionGain(npcId, 1) : 0) : 0;
-    const paid = `${heartGain > 0 ? `+${earned} Vàng · +${heartGain}♥` : `+${earned} Vàng`}${
-      shippingFee > 0
-        ? ` (phí ship -${shippingFee})`
-        : !lingers && shippingWaived
-          ? ' (miễn phí ship)'
-          : ''
+    // Gold and hearts each get their own notice row.
+    const goldRow = `+${earned} Vàng${
+      shippingFee > 0 ? ` (phí ship -${shippingFee})` : !lingers && shippingWaived ? ' (miễn phí ship)' : ''
     }`;
+    const heartRow = heartGain > 0 ? `+${heartGain}♥ ${npc.name}` : null;
 
     setSave((prev) => ({
       ...prev,
@@ -1447,13 +1464,17 @@ export default function App() {
     setModal({ type: 'none' });
     if (lingers) {
       // The thanks line already shows in the dialogue box, so the notice keeps only the numbers.
-      showToast(`${paid}! ${npc.name} đã nhận thuốc.`);
+      showToast([`${npc.name} đã nhận thuốc.`, goldRow, heartRow]);
     } else if (lateDelivery) {
       setActiveNpcId((prev) => {
         if (prev !== npcId) return prev;
         return dailyShopVisitors.find((id) => id !== npcId && !departedNpcs.includes(id)) || null;
       });
-      showToast(`${paid}! Giao tận nơi cho ${npc.name}: “${formatNpcDialogue(thanks, save.gender, npcId)}”`);
+      showToast([
+        `Giao tận nơi cho ${npc.name}: “${formatNpcDialogue(thanks, save.gender, npcId)}”`,
+        goldRow,
+        heartRow,
+      ]);
     } else if (scene === 'shop') {
       if (dailyShopVisitors.includes(npcId)) {
         setDepartedNpcs((prev) => (prev.includes(npcId) ? prev : [...prev, npcId]));
@@ -1467,11 +1488,15 @@ export default function App() {
       } else {
         setDepartedOutdoorNpcs((prev) => (prev.includes(npcId) ? prev : [...prev, npcId]));
       }
-      showToast(`${paid}! Đã giao tận nơi cho ${npc.name}: “${formatNpcDialogue(thanks, save.gender, npcId)}”`);
+      showToast([
+        `Đã giao tận nơi cho ${npc.name}: “${formatNpcDialogue(thanks, save.gender, npcId)}”`,
+        goldRow,
+        heartRow,
+      ]);
     } else {
       setDepartedOutdoorNpcs((prev) => (prev.includes(npcId) ? prev : [...prev, npcId]));
       setActiveNpcId((prev) => (prev === npcId ? null : prev));
-      showToast(`${paid}! ${npc.name} hài lòng cảm ơn, chào tạm biệt rồi rời đi.`);
+      showToast([`${npc.name} hài lòng cảm ơn, chào tạm biệt rồi rời đi.`, goldRow, heartRow]);
     }
   };
 
@@ -1494,7 +1519,7 @@ export default function App() {
         shelfPotionIds: prev.shelfPotionIds.map((id) => (id === potionUid ? null : id)),
         totalSold: prev.totalSold + 1,
       }));
-      showToast(`Khách qua đường đã mua ${disp.name} trưng bày trong tiệm (+${earned} Vàng)!`);
+      showToast([`Khách qua đường đã mua ${disp.name} trưng bày trong tiệm!`, `+${earned} Vàng`]);
     },
     [save.potions, save.upgrades, showToast],
   );
@@ -1592,7 +1617,7 @@ export default function App() {
       for (const r of good.rewards) {
         parts.push(`+${r.amount} ${HERBS[r.herbId].name}`);
       }
-      showToast(`Đã mua ${good.title} (-${good.cost} Vàng) → ${parts.join(', ')}!`);
+      showToast([`Đã mua ${good.title} → ${parts.join(', ')}!`, `-${good.cost} Vàng`]);
     },
     [save.gold, save.upgrades, showToast],
   );
@@ -1617,7 +1642,7 @@ export default function App() {
           },
         };
       });
-      showToast(`Đã mua ${def.name} (-${def.price} Vàng)! Vào "Sắp Xếp Tiệm" để đặt vào quán.`);
+      showToast([`Đã mua ${def.name}! Vào "Sắp Xếp Tiệm" để đặt vào quán.`, `-${def.price} Vàng`]);
     },
     [save.gold, showToast],
   );
@@ -1780,9 +1805,11 @@ export default function App() {
       const brokerNote = params.brokerNpcId
         ? ` (qua ${NPCS[params.brokerNpcId].name})`
         : '';
-      showToast(
-        `Đã nhờ ${who}${brokerNote} thu thập ${params.amount} ${HERBS[params.herbId].name} (-${params.paidGold} Vàng · ${formatHeartGains(gains)} · Hẹn: ${params.etaLabel})`,
-      );
+      showToast([
+        `Đã nhờ ${who}${brokerNote} thu thập ${params.amount} ${HERBS[params.herbId].name} (Hẹn: ${params.etaLabel})`,
+        `-${params.paidGold} Vàng`,
+        formatHeartGains(gains),
+      ]);
     },
     [clockMinute, showToast],
   );
@@ -1835,11 +1862,13 @@ export default function App() {
         ? `${NPCS[target.npcId].name} & ${NPCS[target.partnerNpcId].name}`
         : NPCS[target.npcId].name;
       if (qty > 0 && refund > 0) {
-        showToast(
-          `${who} đã giao ${qty} ${HERBS[target.herbId].name} và hoàn lại ${refund} Vàng vào quỹ tiệm (${formatHeartGains(gains)}).`,
-        );
+        showToast([
+          `${who} đã giao ${qty} ${HERBS[target.herbId].name}.`,
+          `+${refund} Vàng hoàn lại vào quỹ tiệm`,
+          formatHeartGains(gains),
+        ]);
       } else if (qty > 0) {
-        showToast(`Đã nhận đủ +${qty} ${HERBS[target.herbId].name} từ ${who}! (${formatHeartGains(gains)})`);
+        showToast([`Đã nhận đủ +${qty} ${HERBS[target.herbId].name} từ ${who}!`, formatHeartGains(gains)]);
       } else {
         showToast(`${who} đã hoàn lại ${refund} Vàng tiền cọc vì chuyến thu thập gặp trở ngại.`);
       }
@@ -1879,7 +1908,7 @@ export default function App() {
         [npcId]: clampAffection((prev.npcHearts[npcId] || 0) + gain),
       },
     }));
-    showToast(`Thiện cảm với ${NPCS[npcId].name} +${gain}`);
+    showToast(`+${gain}♥ ${NPCS[npcId].name}`);
   }, [showToast]);
 
   const handleUpdateVisitLog = useCallback((npcId: NpcId, patch: Partial<ShopVisitLog>) => {
@@ -1949,9 +1978,10 @@ export default function App() {
         clearOrder: r.clearOrder,
         log: { leftAfter: choice },
       });
-      showToast(
-        `${NPCS[npcId].name}: “${formatNpcDialogue(r.line, save.gender, npcId)}”${r.affectionDelta < 0 ? ` (${r.affectionDelta} thiện cảm)` : ''}`,
-      );
+      showToast([
+        `${NPCS[npcId].name}: “${formatNpcDialogue(r.line, save.gender, npcId)}”`,
+        r.affectionDelta < 0 && `${r.affectionDelta}♥ ${NPCS[npcId].name}`,
+      ]);
     },
     [activeNpcId, scene, dailyShopVisitors, departedNpcs, save, handleVisitOutcome, showToast],
   );
@@ -2080,11 +2110,10 @@ export default function App() {
         },
       };
     });
-    showToast(
-      choice === 'romance'
-        ? `Bạn và ${NPCS[npcId].name} đã bắt đầu hẹn hò ♥ (thiện cảm +${gain})`
-        : `Thiện cảm với ${NPCS[npcId].name} +${gain}`,
-    );
+    showToast([
+      choice === 'romance' && `Bạn và ${NPCS[npcId].name} đã bắt đầu hẹn hò ♥`,
+      `+${gain}♥ ${NPCS[npcId].name}`,
+    ]);
   };
 
   const handleUpdateShelf = (slotIndex: number, potionUid: string | null) => {
@@ -2114,7 +2143,7 @@ export default function App() {
       shelfPotionIds: prev.shelfPotionIds.map((id, i) => (i === slotIndex ? null : id)),
       totalSold: prev.totalSold + 1,
     }));
-    showToast(`Khách qua đường đã mua lọ thuốc trên quầy (+${earned} Vàng)!`);
+    showToast(['Khách qua đường đã mua lọ thuốc trên quầy!', `+${earned} Vàng`]);
   };
 
   const handleBuyUpgrade = (id: UpgradeId) => {
@@ -2261,11 +2290,16 @@ export default function App() {
         save.gender,
         def.npcId,
       );
-      showToast(
+      showToast([
         declineGold
-          ? `Đã trao thuốc miễn phí (+${def.rewardReputation} Uy tín, +${heartGain}♥${secondaryNote}, quà cảm ơn: ${herbRewardParts.join(', ')})! ${NPCS[def.npcId].name}: “${closingSpeech}”`
-          : `Đã cứu nguy đêm khuya (+${earnedGold} Vàng, +${def.rewardReputation} Uy tín, +${heartGain}♥${secondaryNote}, ${herbRewardParts.join(', ')})! ${NPCS[def.npcId].name}: “${closingSpeech}”`,
-      );
+          ? `Đã trao thuốc miễn phí! ${NPCS[def.npcId].name}: “${closingSpeech}”`
+          : `Đã cứu nguy đêm khuya! ${NPCS[def.npcId].name}: “${closingSpeech}”`,
+        !declineGold && `+${earnedGold} Vàng`,
+        `+${def.rewardReputation} Uy tín`,
+        `+${heartGain}♥ ${NPCS[def.npcId].name}${secondaryNote}`,
+        herbRewardParts.length > 0 &&
+          (declineGold ? `Quà cảm ơn: ${herbRewardParts.join(', ')}` : herbRewardParts.join(', ')),
+      ]);
     },
     [activeNightEmergency, save.gender, save.potions, showToast],
   );
@@ -2293,9 +2327,11 @@ export default function App() {
 
     setActiveNightEmergency(null);
     const firstAidMsg = formatNpcDialogue(def.firstAidDialogue, save.gender, def.npcId);
-    showToast(
-      `Đã sơ cứu tạm (+1 Uy tín, +${heartGain}♥). ${NPCS[def.npcId].name}: “${firstAidMsg}”`,
-    );
+    showToast([
+      `Đã sơ cứu tạm. ${NPCS[def.npcId].name}: “${firstAidMsg}”`,
+      '+1 Uy tín',
+      `+${heartGain}♥ ${NPCS[def.npcId].name}`,
+    ]);
   }, [activeNightEmergency, save.gender, showToast]);
 
   const handleToggleMute = () => {
@@ -2409,9 +2445,10 @@ export default function App() {
           },
         };
       });
-      showToast(
-        `Đã nhờ Thảo Chi niêm yết "${qDef.relicName}" (-${totalCost} Vàng gồm ${appeal.postingFeeGold}g phí bảng · Dự kiến có đội nhận: ${schedule.etaLabel})!`,
-      );
+      showToast([
+        `Đã nhờ Thảo Chi niêm yết "${qDef.relicName}" (Dự kiến có đội nhận: ${schedule.etaLabel})!`,
+        `-${totalCost} Vàng (gồm ${appeal.postingFeeGold}g phí bảng)`,
+      ]);
     },
     [clockMinute, showToast, timePhase],
   );
@@ -2470,7 +2507,7 @@ export default function App() {
         };
       });
       soundEngine.playCoin();
-      showToast(`${NPCS[npcId].name} đã nhận lời giúp (-${total} Vàng). Ghé Hội để bàn manh mối rồi lên đường.`);
+      showToast([`${NPCS[npcId].name} đã nhận lời giúp. Ghé Hội để bàn manh mối rồi lên đường.`, `-${total} Vàng`]);
       return true;
     },
     [clockMinute, showToast, timePhase],
@@ -2661,11 +2698,14 @@ export default function App() {
           },
         };
       });
-      showToast(
+      showToast([
         qDef.kind === 'relic'
-          ? `Thu hồi thành công ${qDef.relicName}! Đã cất vào kho đồ trang trí tiệm (+${qDef.rewardReputation} Danh tiếng, ${formatHeartGains(gains)}).`
-          : `Hoàn thành ủy thác ${qDef.relicName}! Nhận ${getQuestRewardSummaryText(qDef)} (+${qDef.rewardReputation} Danh tiếng, ${formatHeartGains(gains)}).`,
-      );
+          ? `Thu hồi thành công ${qDef.relicName}! Đã cất vào kho đồ trang trí tiệm.`
+          : `Hoàn thành ủy thác ${qDef.relicName}!`,
+        qDef.kind !== 'relic' && `Nhận ${getQuestRewardSummaryText(qDef)}`,
+        `+${qDef.rewardReputation} Danh tiếng`,
+        formatHeartGains(gains),
+      ]);
       return gains;
     },
     [showToast],
@@ -2730,9 +2770,12 @@ export default function App() {
           },
         };
       });
-      showToast(
-        `Đã giao thuốc ủy thác cho ${poster.name} qua quầy Thảo Chi! (+${posting.rewardGold} Vàng, +${posting.rewardReputation} Uy tín, +${heartGain}♥)`,
-      );
+      showToast([
+        `Đã giao thuốc ủy thác cho ${poster.name} qua quầy Thảo Chi!`,
+        `+${posting.rewardGold} Vàng`,
+        `+${posting.rewardReputation} Uy tín`,
+        heartGain > 0 && `+${heartGain}♥ ${poster.name}`,
+      ]);
     },
     [showToast],
   );
