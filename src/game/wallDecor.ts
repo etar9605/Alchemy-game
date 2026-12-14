@@ -41,7 +41,7 @@ const WALL_LOOKS: Record<string, WallLook> = {
   step_stool: { x: 70.0, y: 368.3, w: 165.3, h: 151.0, zNear: 0.74, zFar: 0.828 },
   wood_cart: { x: 83.0, y: 358.0, w: 194.7, h: 142.0, zNear: 0.74, zFar: 0.905 },
   double_rack: { x: 63.0, y: 242.7, w: 160.7, h: 202.3, zNear: 0.74, zFar: 0.887 },
-  wall_plank: { x: 66.0, y: 260.3, w: 161.0, h: 71.7, zNear: 0.74, zFar: 0.895 },
+  wall_plank: { x: 66.3, y: 260.7, w: 151.3, h: 48.3, zNear: 0.74, zFar: 0.895 },
   wall_clock: { x: 117.6, y: 140.5, w: 62.7, h: 170.7, zNear: 0.8, zFar: 0.890 },
   arched_door: { x: 66.6, y: 155.6, w: 153.0, h: 359.3, zNear: 0.74, zFar: 0.957 },
   wood_window: { x: 66.3, y: 108.2, w: 130.7, h: 244.7, zNear: 0.74, zFar: 0.890 },
