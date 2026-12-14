@@ -5,7 +5,9 @@ import {
   KEEPER_FEET_EXTENT,
   SeatAnchorPoint,
   SeatStyle,
+  WALL_BED_SIT_BOX,
   getFloorOccupyTopFrac,
+  wallBedSitSrc,
 } from '../game/floorFootprints';
 import { PlayerRestState } from '../game/timeSystem';
 
@@ -92,27 +94,8 @@ const STOOL_HIP_ANCHOR: Record<'female' | 'male', { x: number; y: number }> = {
   female: { x: 0.44, y: 0.65 },
   male: { x: 0.57, y: 0.64 },
 };
-const BED_HIP_ANCHOR: Record<'female' | 'male', { x: number; y: number }> = {
-  female: { x: 0.47, y: 0.665 },
-  male: { x: 0.49, y: 0.675 },
-};
-const BED_FRONT_HIP_ANCHOR: Record<'female' | 'male', { x: number; y: number }> = {
-  female: { x: 0.5, y: 0.665 },
-  male: { x: 0.5, y: 0.675 },
-};
-const BED_HOME_HIP_ANCHOR: Record<'female' | 'male', { x: number; y: number }> = {
-  female: { x: 0.47, y: 0.635 },
-  male: { x: 0.47, y: 0.635 },
-};
-const BED_FRONT_HOME_HIP_ANCHOR: Record<'female' | 'male', { x: number; y: number }> = {
-  female: { x: 0.5, y: 0.635 },
-  male: { x: 0.5, y: 0.645 },
-};
-
 // Sitting character is ~80% of standing height (bent thighs shorten vertical height while keeping head/torso 1:1)
 const SIT_HEIGHT_RATIO = 0.8;
-// Hatless home-clothes sprites are trimmed at the hair top (no tall witch hat), so scale by ~0.89 to match body size 1:1
-const HOME_SIT_HEIGHT_MULT = 0.89;
 
 type PoseStage = 'awake' | 'sleepy_cloak' | 'sleepy_home' | 'sleeping_chair';
 
@@ -160,10 +143,6 @@ const SPRITE_BOUNDS: Record<string, [number, number, number, number]> = {
   female_sleepy_cloak: [0.012, 0.424, 0.43, 0.053],
   female_sit: [0.0, 0.58, 0.58, 0.0],
   female_stool: [0.0, 0.503, 0.503, 0.0],
-  female_bed: [0.005, 0.598, 0.671, 0.005],
-  female_bed_front: [0.0, 0.6, 0.6, 0.0],
-  female_bed_home: [0.0, 0.471, 0.471, 0.0],
-  female_bed_front_home: [0.0, 0.449, 0.449, 0.0],
   male_broom: [0.0, 0.586, 0.587, 0.0],
   male_book: [0.0, 0.552, 0.552, 0.001],
   male_open: [0.0, 0.668, 0.668, 0.0],
@@ -176,9 +155,6 @@ const SPRITE_BOUNDS: Record<string, [number, number, number, number]> = {
   male_sleepy_cloak: [0.006, 0.459, 0.464, 0.005],
   male_sit: [0.0, 0.502, 0.502, 0.0],
   male_stool: [0.0, 0.439, 0.439, 0.0],
-  male_bed: [0.005, 0.669, 0.709, 0.004],
-  male_bed_front: [0.0, 0.602, 0.602, 0.0],
-  male_bed_front_home: [0.0, 0.418, 0.418, 0.0],
 };
 const SCREEN_MARGIN = 6;
 
@@ -322,43 +298,48 @@ const computeSeatPlacement = (
   if (seatPxX < w * 0.06 || seatPxX > w * 0.94) return null;
   if (seatPxY < h * 0.3 || seatPxY > h * 0.89) return null;
 
-  const seatFloorPct = clamp((seatFloorPxY / h) * 100, 74, 96);
-  const standingH = Math.min(FULL_HEIGHT_MAX_PX, h * FULL_HEIGHT_PCT) * spotDepth(seatFloorPct);
-  const isHomeBedSit = ctx.poseStage === 'sleepy_home' && Boolean(seat.isBed);
-  const sitH = standingH * SIT_HEIGHT_RATIO * (isHomeBedSit ? HOME_SIT_HEIGHT_MULT : 1);
+  let sitH: number;
+  let hipXFrac: number;
+  let hipYFrac: number;
+  let bootBottomPxY: number;
+  if (seat.seatStyle === 'bed_wall') {
+    // A wall-look bed swaps in a whole picture of itself with the MC on it: the body's place is fixed in the box.
+    const kind = ctx.poseStage === 'sleepy_home' ? 'home' : 'read';
+    const body = WALL_BED_SIT_BOX[seat.decorId]?.[kind];
+    if (!body) return null;
+    const [bx0, bx1, by0, by1] = body;
+    const left = boxL + (seat.flipped ? 1 - bx1 : bx0) * seat.sizePx;
+    const right = boxL + (seat.flipped ? 1 - bx0 : bx1) * seat.sizePx;
+    const top = boxT + by0 * seat.sizePx;
+    bootBottomPxY = boxT + by1 * seat.sizePx;
+    if (
+      left < ctx.insetX + SCREEN_MARGIN ||
+      right > w - ctx.insetX - SCREEN_MARGIN ||
+      top < ctx.insetY + SCREEN_MARGIN ||
+      bootBottomPxY > h - ctx.insetY - 2
+    ) {
+      return null;
+    }
+    sitH = bootBottomPxY - top;
+    hipXFrac = 0.5;
+    hipYFrac = (seatPxY - top) / Math.max(sitH, 1);
+  } else {
+    const seatFloorPct = clamp((seatFloorPxY / h) * 100, 74, 96);
+    const standingH = Math.min(FULL_HEIGHT_MAX_PX, h * FULL_HEIGHT_PCT) * spotDepth(seatFloorPct);
+    sitH = standingH * SIT_HEIGHT_RATIO;
 
-  const hip = isHomeBedSit
-    ? seat.seatStyle === 'bed_front'
-      ? BED_FRONT_HOME_HIP_ANCHOR[gender]
-      : BED_HOME_HIP_ANCHOR[gender]
-    : seat.seatStyle === 'bed_front'
-      ? BED_FRONT_HIP_ANCHOR[gender]
-      : seat.seatStyle === 'bed'
-        ? BED_HIP_ANCHOR[gender]
-        : seat.seatStyle === 'stool'
-          ? STOOL_HIP_ANCHOR[gender]
-          : SIT_HIP_ANCHOR[gender];
-  const hipXFrac = flipped ? 1 - hip.x : hip.x;
-  const hipYFrac = hip.y;
+    const hip = seat.seatStyle === 'stool' ? STOOL_HIP_ANCHOR[gender] : SIT_HIP_ANCHOR[gender];
+    hipXFrac = flipped ? 1 - hip.x : hip.x;
+    hipYFrac = hip.y;
 
-  const headTopPxY = seatPxY - hipYFrac * sitH;
-  const bootBottomPxY = seatPxY + (1 - hipYFrac) * sitH;
+    const headTopPxY = seatPxY - hipYFrac * sitH;
+    bootBottomPxY = seatPxY + (1 - hipYFrac) * sitH;
 
-  // The whole seated keeper must stay inside the visible screen
-  const sitStylePrefix = isHomeBedSit
-    ? seat.seatStyle === 'bed_front'
-      ? 'bed_front_home'
-      : 'bed_home'
-    : seat.seatStyle === 'bed_front'
-      ? 'bed_front'
-      : seat.seatStyle === 'bed'
-        ? 'bed'
-        : seat.seatStyle === 'stool'
-          ? 'stool'
-          : 'sit';
-  const sitKey = `${gender}_${sitStylePrefix}`;
-  const sitImgW = (SPRITE_BOUNDS[sitKey]?.[2] ?? 0.55) * sitH;
-  if (!keeperFitsScreen(ctx, sitKey, seatPxX - hipXFrac * sitImgW, headTopPxY, sitH, flipped)) return null;
+    // The whole seated keeper must stay inside the visible screen
+    const sitKey = `${gender}_${seat.seatStyle === 'stool' ? 'stool' : 'sit'}`;
+    const sitImgW = (SPRITE_BOUNDS[sitKey]?.[2] ?? 0.55) * sitH;
+    if (!keeperFitsScreen(ctx, sitKey, seatPxX - hipXFrac * sitImgW, headTopPxY, sitH, flipped)) return null;
+  }
 
   // Ensure no OTHER floor furniture sits directly on top of this cushion or blocks the seated legs
   const legL = seatPxX - 0.11 * sitH;
@@ -402,20 +383,17 @@ const getEligibleSitPoses = (
   poseStage: PoseStage,
   seat: FloorSeat,
 ): readonly SitPose[] => {
-  if (poseStage === 'sleepy_home') {
-    if (!seat.isBed) return [];
-    if (seat.seatStyle === 'bed_front') {
-      return gender === 'female' ? ['sit_rest'] : ['sit_rest', 'sit_herbs', 'sit_read'];
-    }
-    if (seat.seatStyle === 'bed') {
-      return gender === 'female' ? ['sit_read', 'sit_herbs'] : [];
-    }
+  if (seat.seatStyle === 'bed_wall') {
+    // Beds have two pictures: resting in home clothes before bed, and reading in the witch outfit by day.
+    if (poseStage === 'sleepy_home') return ['sit_rest'];
+    if (poseStage === 'awake') return ['sit_read'];
     return [];
   }
+  if (poseStage === 'sleepy_home') return [];
   if (poseStage === 'sleepy_cloak' || poseStage === 'sleeping_chair') {
     return ['sit_rest'];
   }
-  return seat.seatStyle === 'bed' ? SIT_POSES : STANDARD_SIT_POSES;
+  return STANDARD_SIT_POSES;
 };
 
 const pickSeatActivity = (
@@ -683,7 +661,10 @@ export const PlayerFloorActivity: React.FC<{
         return `${who} đang ngồi nghỉ trên mép giường chuẩn bị đi ngủ`;
       }
       if (activity.pose === 'sit_idle') return `${who} đang ngồi thư giãn trên mép giường`;
-      if (activity.pose === 'sit_read') return `${who} đang ngồi đọc sách chờ khách`;
+      if (activity.pose === 'sit_read') {
+        const onBed = seats.find((s) => s.uid === activity.seatUid)?.isBed;
+        return onBed ? `${who} đang ngồi đọc sách trên giường` : `${who} đang ngồi đọc sách chờ khách`;
+      }
       if (activity.pose === 'sit_herbs') return `${who} đang ngồi nhặt thảo dược`;
       return `${who} đang ngồi nhắm mắt nghỉ ngơi`;
     }
@@ -701,7 +682,35 @@ export const PlayerFloorActivity: React.FC<{
       const placed = targetSeat
         ? computeSeatPlacement(targetSeat, activity.anchorIdx, ctx, activity.flipped)
         : null;
-      if (placed) {
+      if (placed && placed.seat.seatStyle === 'bed_wall') {
+        // The whole bed with the MC on it, drawn over the bed in the same square box so they line up exactly
+        const s = placed.seat;
+        renderContent = (
+          <motion.div
+            key={activity.id}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.7, ease: 'easeInOut' }}
+            style={{
+              left: `${(s.xPercent / 100) * box.w - s.sizePx / 2}px`,
+              top: `${(s.yPercent / 100) * box.h - s.sizePx / 2}px`,
+              width: `${s.sizePx}px`,
+              height: `${s.sizePx}px`,
+              zIndex: s.zIndex + 2,
+            }}
+            className="pointer-events-none absolute"
+          >
+            <img
+              src={wallBedSitSrc(s.decorId, gender, poseStage === 'sleepy_home' ? 'home' : 'read')}
+              alt={poseAlt}
+              draggable={false}
+              className="h-full w-full object-contain drop-shadow-[0_6px_10px_rgba(0,0,0,0.28)]"
+              style={{ transform: s.flipped ? 'scaleX(-1)' : undefined }}
+            />
+          </motion.div>
+        );
+      } else if (placed) {
         renderContent = (
           <motion.div
             key={activity.id}
@@ -729,17 +738,7 @@ export const PlayerFloorActivity: React.FC<{
             <img
               src={`/assets/sprites/player_${gender}_${activity.pose.replace(
                 /^sit_/,
-                poseStage === 'sleepy_home' && placed.seat.isBed
-                  ? placed.seat.seatStyle === 'bed_front'
-                    ? 'bed_front_home_'
-                    : 'bed_home_'
-                  : placed.seat.seatStyle === 'bed_front'
-                    ? 'bed_front_'
-                    : placed.seat.seatStyle === 'bed'
-                      ? 'bed_'
-                      : placed.seat.seatStyle === 'stool'
-                        ? 'stool_'
-                        : 'sit_',
+                placed.seat.seatStyle === 'stool' ? 'stool_' : 'sit_',
               )}.webp`}
               alt={poseAlt}
               draggable={false}

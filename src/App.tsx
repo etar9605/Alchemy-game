@@ -289,12 +289,19 @@ function parseSave(raw: string | null): SaveData | null {
     const widenX = <T extends { xPercent?: number }>(p: T): T =>
       isNarrowLayout && typeof p.xPercent === 'number' ? { ...p, xPercent: wideShopX(p.xPercent) } : p;
 
+    // Beds no longer have a front view: an old front-view bed moves to the look of the nearer side wall.
+    const migrateBedToWall = (item: PlacedShopItem): PlacedShopItem => {
+      if (!isBedDecorId(item.decorId) || item.wallSide) return item;
+      const { flipped: _f, ...rest } = item;
+      return { ...rest, wallSide: item.xPercent > 50 ? 'right' : 'left' };
+    };
     const cleanedDecor =
       Array.isArray(parsed.shopDecor) && parsed.shopDecor.length > 0
         ? parsed.shopDecor
             .filter((item) => !REMOVED_DECOR_IDS.has(item.decorId))
             .map(migrateCounter)
             .map(widenX)
+            .map(migrateBedToWall)
         : DEFAULT_SHOP_DECOR;
     let finalDecor = cleanedDecor.length > 0 ? cleanedDecor : DEFAULT_SHOP_DECOR;
 
@@ -333,7 +340,7 @@ function parseSave(raw: string | null): SaveData | null {
     if (!hadAnyBedOwned && !finalDecor.some((d) => isBedDecorId(d.decorId))) {
       finalDecor = [
         ...finalDecor,
-        { uid: 'd_bed_1', decorId: 'wood_bed', xPercent: wideShopX(84), yPercent: 72, scale: 1.05 },
+        { uid: 'd_bed_1', decorId: 'wood_bed', xPercent: wideShopX(84), yPercent: 72, scale: 1.05, wallSide: 'right' },
       ];
     }
 
