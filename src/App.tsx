@@ -583,11 +583,11 @@ export default function App() {
   const [muted, setMuted] = useState<boolean>(false);
   // Background music defaults to OFF on boot and syncs to player save data when entering/toggling.
   const [musicOn, setMusicOn] = useState<boolean>(false);
-  const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
-  const [toastExit, setToastExit] = useState<{ x: number; y: number }>({ x: 0, y: -14 });
+  // Notices stack as a short faded list (same look as the cauldron's -1 lọ / giấy / nguyên liệu list).
+  const [toasts, setToasts] = useState<{ id: number; text: string; exit: { x: number; y: number } }[]>([]);
   const [activeEncounter, setActiveEncounter] = useState<ActiveEncounter | null>(null);
 
-  const toastTimerRef = useRef<number | null>(null);
+  const toastTimersRef = useRef<Map<number, number>>(new Map());
   const toastSeqRef = useRef<number>(0);
   const dayRef = useRef<number>(save.day);
   dayRef.current = save.day;
@@ -646,30 +646,36 @@ export default function App() {
   }, [save.day, timePhase]);
 
   const TOAST_DURATION_MS = 7200;
+  const TOAST_MAX = 5;
 
-  const clearToastTimer = useCallback(() => {
-    if (toastTimerRef.current) {
-      clearTimeout(toastTimerRef.current);
-      toastTimerRef.current = null;
+  const clearToastTimer = useCallback((id: number) => {
+    const t = toastTimersRef.current.get(id);
+    if (t) {
+      clearTimeout(t);
+      toastTimersRef.current.delete(id);
     }
   }, []);
 
-  const scheduleToastDismiss = useCallback(
-    (delayMs = TOAST_DURATION_MS) => {
-      clearToastTimer();
-      toastTimerRef.current = window.setTimeout(() => {
-        setToastExit({ x: 0, y: -14 });
-        setToast(null);
-      }, delayMs);
+  const dismissToast = useCallback(
+    (id: number, exitOffset: { x: number; y: number } = { x: 0, y: -10 }) => {
+      clearToastTimer(id);
+      // Set the swipe direction first, then remove the row, so it leaves the way it was swiped.
+      setToasts((prev) => prev.map((t) => (t.id === id ? { ...t, exit: exitOffset } : t)));
+      window.setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), 0);
     },
     [clearToastTimer],
   );
 
-  const dismissToast = useCallback(
-    (exitOffset: { x: number; y: number } = { x: 0, y: -14 }) => {
-      clearToastTimer();
-      setToastExit(exitOffset);
-      setToast(null);
+  const scheduleToastDismiss = useCallback(
+    (id: number, delayMs = TOAST_DURATION_MS) => {
+      clearToastTimer(id);
+      toastTimersRef.current.set(
+        id,
+        window.setTimeout(() => {
+          toastTimersRef.current.delete(id);
+          setToasts((prev) => prev.filter((t) => t.id !== id));
+        }, delayMs),
+      );
     },
     [clearToastTimer],
   );
@@ -677,9 +683,13 @@ export default function App() {
   const showToast = useCallback(
     (msg: string) => {
       toastSeqRef.current += 1;
-      setToastExit({ x: 0, y: -14 });
-      setToast({ id: toastSeqRef.current, text: msg });
-      scheduleToastDismiss(TOAST_DURATION_MS);
+      const id = toastSeqRef.current;
+      // The same notice again moves to the bottom instead of showing twice; the oldest rows
+      // drop off once the list is full. Timers of rows that are gone are harmless no-ops.
+      setToasts((prev) =>
+        [...prev.filter((t) => t.text !== msg), { id, text: msg, exit: { x: 0, y: -10 } }].slice(-TOAST_MAX),
+      );
+      scheduleToastDismiss(id, TOAST_DURATION_MS);
     },
     [scheduleToastDismiss],
   );
@@ -1430,7 +1440,8 @@ export default function App() {
     }));
     setModal({ type: 'none' });
     if (lingers) {
-      showToast(`${paid}! ${npc.name}: “${formatNpcDialogue(thanks, save.gender, npcId)}”`);
+      // The thanks line already shows in the dialogue box, so the notice keeps only the numbers.
+      showToast(`${paid}! ${npc.name} đã nhận thuốc.`);
     } else if (lateDelivery) {
       setActiveNpcId((prev) => {
         if (prev !== npcId) return prev;
@@ -3645,47 +3656,56 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      {/* Floating Toast Banner above scenes & modals — swipe in any direction to dismiss */}
-      <AnimatePresence>
-        {toast && gamePhase !== 'TITLE_MENU' && (
-          <motion.div
-            key={toast.id}
-            drag
-            dragSnapToOrigin
-            dragElastic={0.85}
-            dragMomentum={false}
-            onDragStart={clearToastTimer}
-            onDragEnd={(_event, info) => {
-              const dist = Math.hypot(info.offset.x, info.offset.y);
-              const speed = Math.hypot(info.velocity.x, info.velocity.y);
-              if (dist >= 40 || speed >= 260) {
-                const angle = Math.atan2(
-                  info.offset.y || info.velocity.y,
-                  info.offset.x || info.velocity.x,
-                );
-                dismissToast({
-                  x: Math.round(Math.cos(angle) * 160),
-                  y: Math.round(Math.sin(angle) * 100),
-                });
-              } else {
-                scheduleToastDismiss(4200);
-              }
-            }}
-            onMouseEnter={clearToastTimer}
-            onMouseLeave={() => scheduleToastDismiss(3600)}
-            initial={{ opacity: 0, x: 0, y: -12, scale: 0.96 }}
-            animate={{ opacity: 1, x: 0, y: 0, scale: 1 }}
-            exit={{ opacity: 0, x: toastExit.x, y: toastExit.y, scale: 0.94 }}
-            transition={{ duration: 0.24 }}
-            title="Kéo trượt trái, phải, lên hoặc xuống để đóng thông báo"
-            className={`pointer-events-auto touch-none select-none cursor-grab active:cursor-grabbing fixed ${
-              isPanoramic ? 'top-3' : 'top-14'
-            } left-1/2 -translate-x-1/2 z-[60] rounded-xl border border-[#7c5c3c] bg-[#fbf6ec]/95 px-4 py-2 text-xs sm:text-sm font-semibold text-[#2c221a] shadow-lg backdrop-blur-md max-w-[92vw] text-center`}
-          >
-            {toast.text}
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* Notice list above scenes & modals: centred, faded rows like the cauldron's used-up list.
+          Each row fades on its own; swipe a row in any direction to dismiss it. */}
+      {gamePhase !== 'TITLE_MENU' && (
+        <div
+          className={`pointer-events-none fixed ${
+            isPanoramic ? 'top-3' : 'top-14'
+          } left-1/2 -translate-x-1/2 z-[60] flex w-max max-w-[92vw] flex-col items-center gap-1`}
+        >
+          <AnimatePresence initial={false}>
+            {toasts.map((t) => (
+              <motion.div
+                key={t.id}
+                layout
+                drag
+                dragSnapToOrigin
+                dragElastic={0.85}
+                dragMomentum={false}
+                onDragStart={() => clearToastTimer(t.id)}
+                onDragEnd={(_event, info) => {
+                  const dist = Math.hypot(info.offset.x, info.offset.y);
+                  const speed = Math.hypot(info.velocity.x, info.velocity.y);
+                  if (dist >= 40 || speed >= 260) {
+                    const angle = Math.atan2(
+                      info.offset.y || info.velocity.y,
+                      info.offset.x || info.velocity.x,
+                    );
+                    dismissToast(t.id, {
+                      x: Math.round(Math.cos(angle) * 160),
+                      y: Math.round(Math.sin(angle) * 100),
+                    });
+                  } else {
+                    scheduleToastDismiss(t.id, 4200);
+                  }
+                }}
+                onMouseEnter={() => clearToastTimer(t.id)}
+                onMouseLeave={() => scheduleToastDismiss(t.id, 3600)}
+                initial={{ opacity: 0, y: 6, scale: 0.96 }}
+                animate={{ opacity: 0.78, y: 0, scale: 1 }}
+                whileHover={{ opacity: 0.95 }}
+                exit={{ opacity: 0, x: t.exit.x, y: t.exit.y, scale: 0.96 }}
+                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                title="Kéo trượt trái, phải, lên hoặc xuống để đóng thông báo"
+                className="pointer-events-auto touch-none select-none cursor-grab active:cursor-grabbing rounded-lg border border-[#7c5c3c]/50 bg-[#2c221a]/80 px-2.5 py-1 text-[11px] sm:text-xs font-semibold text-[#fdf8f0] shadow-sm backdrop-blur-[2px] text-center max-w-[92vw] sm:max-w-[34rem]"
+              >
+                {t.text}
+              </motion.div>
+            ))}
+          </AnimatePresence>
+        </div>
+      )}
     </div>
   );
 }
