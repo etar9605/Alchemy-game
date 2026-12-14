@@ -446,6 +446,10 @@ const SelectionHandles: React.FC<SelectionHandlesProps> = ({
   );
 };
 
+
+/** The witch has no use in arranging mode (she walks about on her own), so she is hidden there. */
+const SHOW_PLAYER_WHILE_ARRANGING = false;
+
 export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
   items,
   ownedDecor,
@@ -1923,7 +1927,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
           },
         ]
       : []),
-    ...(isEditing
+    ...(isEditing && SHOW_PLAYER_WHILE_ARRANGING
       ? [
           {
             key: 'player',
@@ -3072,7 +3076,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
       })()}
 
       {/* 4b. Player Witch — draggable at the saved position while arranging the shop */}
-      {isEditing && (() => {
+      {isEditing && SHOW_PLAYER_WHILE_ARRANGING && (() => {
         const isPlayerSelected = selected?.kind === 'player';
         const isPlayerDragging = dragTarget?.target.kind === 'player';
         const isPlayerResizing = resizeTarget?.target.kind === 'player';
