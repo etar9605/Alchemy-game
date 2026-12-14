@@ -62,6 +62,8 @@ import {
   floorDepthZ,
 } from './PlayerFloorActivity';
 import {
+  BED_SLEEP_LAYOUT,
+  getBedSleepSpriteSrc,
   CAULDRON_FOOTPRINT,
   DECOR_FOOTPRINT,
   decorFootprintFor,
@@ -542,6 +544,17 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
     scale: number;
     flipped: boolean;
   } | null>(null);
+  const [sleepPoseIndex, setSleepPoseIndex] = useState<number>(() => (Math.random() < 0.5 ? 0 : 1));
+
+  // Gently turn over in sleep every ~35s on beds that have multiple sleeping poses
+  useEffect(() => {
+    if (playerRestState !== 'sleeping') return;
+    const timer = window.setInterval(() => {
+      setSleepPoseIndex((prev) => prev + 1);
+    }, 35_000);
+    return () => window.clearInterval(timer);
+  }, [playerRestState]);
+
   // Translate mouse wheel vertical scroll into smooth horizontal scroll on the arrange catalog strip
   useEffect(() => {
     if (!isEditing || isTrayCollapsed) return;
@@ -1240,15 +1253,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
               .slice(2, 5)}`;
             onChangeItems([
               ...itemsRef.current,
-              {
-                uid: newUid,
-                decorId: dragNew.def.id,
-                xPercent: rx,
-                yPercent: ry,
-                scale: 1,
-                // Beds only come in the wall look: face the nearer side wall.
-                ...(isBedDecorId(dragNew.def.id) ? { wallSide: rx > 50 ? ('right' as const) : ('left' as const) } : {}),
-              },
+              { uid: newUid, decorId: dragNew.def.id, xPercent: rx, yPercent: ry, scale: 1 },
             ]);
             setSelected({ kind: 'decor', uid: newUid });
           } else {
@@ -1493,12 +1498,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
     const count = items.length;
     const x = 22 + ((count * 13) % 56);
     const y = 28 + ((count * 9) % 38);
-    // Beds only come in the wall look now: put it against the nearer side wall.
-    const wallSide = isBedDecorId(def.id) ? (x > 50 ? 'right' : 'left') : undefined;
-    onChangeItems([
-      ...items,
-      { uid, decorId: def.id, xPercent: x, yPercent: y, scale: 1, ...(wallSide ? { wallSide } : {}) },
-    ]);
+    onChangeItems([...items, { uid, decorId: def.id, xPercent: x, yPercent: y, scale: 1 }]);
     selectOriginRef.current = 'canvas';
     setSelected({ kind: 'decor', uid });
   };
@@ -1540,11 +1540,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
         canCycleBedAngle: isBedDecorId(it.decorId),
         canEditRackClothes: it.decorId === 'coat_rack',
         altLabel: def.altImg ? (def.altLabels ?? ['Đổi kiểu', 'Kiểu gốc'])[it.altStyle ? 1 : 0] : null,
-        wallLabel: isBedDecorId(it.decorId)
-          ? it.wallSide === 'right'
-            ? 'Kiểu tường trái'
-            : 'Kiểu tường phải'
-          : hasWallLook(it.decorId)
+        wallLabel: hasWallLook(it.decorId)
           ? it.wallSide === 'left'
             ? 'Kiểu tường phải'
             : it.wallSide === 'right'
@@ -1616,16 +1612,8 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
     const it = items.find((i) => i.uid === selected.uid);
     if (!it || !hasWallLook(it.decorId)) return;
     pushUndoSnapshot();
-    // Beds have no front view any more, so they only swap between the two walls.
-    const next: PlacedShopItem['wallSide'] = isBedDecorId(it.decorId)
-      ? it.wallSide === 'right'
-        ? 'left'
-        : 'right'
-      : it.wallSide === undefined
-        ? 'left'
-        : it.wallSide === 'left'
-          ? 'right'
-          : undefined;
+    const next: PlacedShopItem['wallSide'] =
+      it.wallSide === undefined ? 'left' : it.wallSide === 'left' ? 'right' : undefined;
     onChangeItems(
       items.map((item) => {
         if (item.uid !== it.uid) return item;
@@ -2552,8 +2540,12 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                           transition={{ duration: 0.75, ease: 'easeInOut' }}
                           className="pointer-events-none absolute inset-0"
                         >
-                          <img
-                            src={wallBedSleepSrc(item.decorId, g)}
+                          <motion.img
+                            key={`sleep_wall_pose_${sleepPoseIndex % 2}`}
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            transition={{ duration: 0.85, ease: 'easeInOut' }}
+                            src={wallBedSleepSrc(item.decorId, g, sleepPoseIndex)}
                             alt={g === 'male' ? 'Nam Phù Thủy đang ngủ say trên giường gỗ' : 'Nữ Phù Thủy đang ngủ say trên giường gỗ'}
                             referrerPolicy="no-referrer"
                             draggable={false}
@@ -2574,7 +2566,76 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                         </motion.div>
                       );
                     }
-                    return null;
+                    const bedLayout = BED_SLEEP_LAYOUT[item.decorId] ?? BED_SLEEP_LAYOUT.wood_bed;
+                    const poseList = bedLayout.poses[g];
+                    const spec = poseList[sleepPoseIndex % poseList.length];
+                    const spriteSrc = getBedSleepSpriteSrc(g, spec.style);
+                    const isMirrored = Boolean(spec.flipWithBed && item.flipped);
+                    const leftPct = isMirrored ? 100 - spec.leftPct : spec.leftPct;
+                    const baseRotate = spec.rotateDeg ?? 0;
+                    const rotateDeg = isMirrored ? -baseRotate : baseRotate;
+                    const zzzOnLeft = isMirrored && item.decorId !== 'wood_bed';
+                    const clipStyle =
+                      spec.clipBottomPct != null
+                        ? { clipPath: `inset(0 0 ${100 - spec.clipBottomPct}% 0)` }
+                        : undefined;
+
+                    return (
+                      <motion.div
+                        key={`sleep_wrap_${item.uid}`}
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        transition={{ duration: 0.75, ease: 'easeInOut' }}
+                        className="pointer-events-none absolute inset-0"
+                      >
+                        <div
+                          className="pointer-events-none absolute inset-0"
+                          style={clipStyle}
+                        >
+                          <AnimatePresence initial={false}>
+                            <motion.div
+                              key={`sleep_pose_${g}_${item.decorId}_${spec.style}`}
+                              initial={{ opacity: 0 }}
+                              animate={{ opacity: 1 }}
+                              exit={{ opacity: 0 }}
+                              transition={{ duration: 0.85, ease: 'easeInOut' }}
+                              className="pointer-events-none absolute inset-0"
+                            >
+                              <img
+                                src={spriteSrc}
+                                alt={
+                                  g === 'male'
+                                    ? 'Nam Phù Thủy đang ngủ say trên giường gỗ'
+                                    : 'Nữ Phù Thủy đang ngủ say trên giường gỗ'
+                                }
+                                referrerPolicy="no-referrer"
+                                draggable={false}
+                                style={{
+                                  top: `${spec.topPct}%`,
+                                  left: `${leftPct}%`,
+                                  height: `${spec.heightPct}%`,
+                                  transformOrigin: 'center center',
+                                  transform: `translateX(-50%)${rotateDeg ? ` rotate(${rotateDeg}deg)` : ''}${isMirrored ? ' scaleX(-1)' : ''}`,
+                                }}
+                                className="pointer-events-none absolute w-auto max-w-none object-contain drop-shadow-[0_3px_5px_rgba(24,16,10,0.28)]"
+                              />
+                            </motion.div>
+                          </AnimatePresence>
+                        </div>
+                        <span
+                          aria-hidden="true"
+                          style={
+                            zzzOnLeft
+                              ? { top: `${bedLayout.zzzTopPct}%`, left: `${bedLayout.zzzRightPct}%` }
+                              : { top: `${bedLayout.zzzTopPct}%`, right: `${bedLayout.zzzRightPct}%` }
+                          }
+                          className="pointer-events-none absolute rounded-full bg-[#1e1b4b]/80 border border-[#c4b5fd]/50 px-2 py-0.5 text-[11px] font-bold tracking-wider text-[#e9d5ff] shadow animate-pulse"
+                        >
+                          Zzz
+                        </span>
+                      </motion.div>
+                    );
                   })()}
               </AnimatePresence>
             </div>
@@ -3519,10 +3580,10 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                     type="button"
                     onClick={cycleSelectedBedAngle}
                     className="inline-flex items-center gap-1 rounded-[5px] bg-[#b45309]/85 px-2 py-1 text-[11px] font-semibold text-white hover:bg-[#92400e] cursor-pointer whitespace-nowrap"
-                    title="Đổi giữa các mẫu giường"
+                    title="Đổi góc nhìn của giường (Chính diện / Góc nghiêng)"
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
-                    <span>Đổi mẫu giường</span>
+                    <span>Đổi góc giường</span>
                   </button>
                 )}
                 {selectedMeta.canReorder && (

@@ -8807,9 +8807,9 @@ export const SHOP_DECOR_CATALOG: ShopDecorDef[] = [
   { id: 'wall_clock', name: 'Đồng Hồ Quả Lắc Gỗ', img: '/assets/sprites/decor_wall_clock.webp', category: 'furniture', defaultSizePx: 108, price: 48 },
   { id: 'glass_cabinet', name: 'Tủ Kính Trưng Bày Cổ', img: '/assets/sprites/decor_glass_cabinet.webp', category: 'furniture', defaultSizePx: 178, price: 95 },
   { id: 'linen_chest', name: 'Tủ Gỗ Khăn Trải Thêu', img: '/assets/sprites/decor_linen_chest.webp', category: 'furniture', defaultSizePx: 132, price: 62 },
-  { id: 'wood_bed', name: 'Giường Gỗ Êm Ái', img: '/assets/sprites/decor_wood_bed_wall.webp', category: 'furniture', defaultSizePx: 205, price: 85 },
-  { id: 'wood_bed_front', name: 'Giường Gỗ Đầu Phẳng', img: '/assets/sprites/decor_wood_bed_front_wall.webp', category: 'furniture', defaultSizePx: 215, price: 85 },
-  { id: 'wood_bed_angled', name: 'Giường Gỗ Đơn', img: '/assets/sprites/decor_wood_bed_angled_wall.webp', category: 'furniture', defaultSizePx: 230, price: 88 },
+  { id: 'wood_bed', name: 'Giường Gỗ Êm Ái', img: '/assets/sprites/decor_wood_bed.webp', category: 'furniture', defaultSizePx: 205, price: 85 },
+  { id: 'wood_bed_front', name: 'Giường Gỗ Chính Diện', img: '/assets/sprites/decor_wood_bed_front.webp', category: 'furniture', defaultSizePx: 215, price: 85 },
+  { id: 'wood_bed_angled', name: 'Giường Gỗ Góc Nghiêng', img: '/assets/sprites/decor_wood_bed_angled.webp', category: 'furniture', defaultSizePx: 230, price: 88 },
   { id: 'wood_bench', name: 'Ghế Băng Gỗ Đắp Chăn', img: '/assets/sprites/decor_wood_bench.webp', category: 'furniture', defaultSizePx: 136, price: 58 },
   { id: 'coat_rack', name: 'Giá Treo Áo Choàng Gỗ', img: '/assets/sprites/decor_coat_rack.webp', category: 'furniture', defaultSizePx: 152, price: 46 },
   { id: 'iron_stove', name: 'Lò Sưởi Gang Đỏ Lửa', img: '/assets/sprites/decor_iron_stove.webp', category: 'furniture', defaultSizePx: 144, price: 90 },
@@ -8985,7 +8985,7 @@ export const DEFAULT_SHOP_DECOR: PlacedShopItem[] = [
   { uid: 'd_candle_1', decorId: 'candle', xPercent: wideShopX(57), yPercent: 58, scale: 0.95 },
   { uid: 'd_mortar_1', decorId: 'mortar', xPercent: wideShopX(46), yPercent: 60, scale: 0.95 },
   { uid: 'd_stool_1', decorId: 'wood_stool', xPercent: wideShopX(67), yPercent: 72, scale: 0.95 },
-  { uid: 'd_bed_1', decorId: 'wood_bed', xPercent: wideShopX(84), yPercent: 72, scale: 1.15, wallSide: 'right' },
+  { uid: 'd_bed_1', decorId: 'wood_bed', xPercent: wideShopX(84), yPercent: 72, scale: 1.15 },
 ];
 
 export function buildOwnedDecorFromPlaced(items: PlacedShopItem[]): Record<string, number> {
