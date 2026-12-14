@@ -144,7 +144,7 @@ import {
 
 /** "+3♥ Rowan, +1♥ Lyra": the exact points each person just got. */
 const formatHeartGains = (gains: [NpcId, number][]) =>
-  gains.map(([id, g]) => `+${g}♥ ${NPCS[id].name}`).join(', ');
+  gains.map(([id, g]) => `${NPCS[id].name} +${g}♥`).join(', ');
 
 const STORAGE_KEY = 'mistwood_witch_apothecary_v1';
 // While the shop is closed to rest manually, the day clock runs this many times slower.
@@ -1431,7 +1431,7 @@ export default function App() {
     const goldRow = `+${earned} Vàng${
       shippingFee > 0 ? ` (phí ship -${shippingFee})` : !lingers && shippingWaived ? ' (miễn phí ship)' : ''
     }`;
-    const heartRow = heartGain > 0 ? `+${heartGain}♥ ${npc.name}` : null;
+    const heartRow = heartGain > 0 ? `${npc.name} +${heartGain}♥` : null;
 
     setSave((prev) => ({
       ...prev,
@@ -1908,7 +1908,7 @@ export default function App() {
         [npcId]: clampAffection((prev.npcHearts[npcId] || 0) + gain),
       },
     }));
-    showToast(`+${gain}♥ ${NPCS[npcId].name}`);
+    showToast(`${NPCS[npcId].name} +${gain}♥`);
   }, [showToast]);
 
   const handleUpdateVisitLog = useCallback((npcId: NpcId, patch: Partial<ShopVisitLog>) => {
@@ -1980,7 +1980,7 @@ export default function App() {
       });
       showToast([
         `${NPCS[npcId].name}: “${formatNpcDialogue(r.line, save.gender, npcId)}”`,
-        r.affectionDelta < 0 && `${r.affectionDelta}♥ ${NPCS[npcId].name}`,
+        r.affectionDelta < 0 && `${NPCS[npcId].name} ${r.affectionDelta}♥`,
       ]);
     },
     [activeNpcId, scene, dailyShopVisitors, departedNpcs, save, handleVisitOutcome, showToast],
@@ -2112,7 +2112,7 @@ export default function App() {
     });
     showToast([
       choice === 'romance' && `Bạn và ${NPCS[npcId].name} đã bắt đầu hẹn hò ♥`,
-      `+${gain}♥ ${NPCS[npcId].name}`,
+      `${NPCS[npcId].name} +${gain}♥`,
     ]);
   };
 
@@ -2248,7 +2248,7 @@ export default function App() {
       const day = activeNightEmergency.triggeredDay;
       const heartGain = emergencyHeartGain(def.npcId, item, declineGold, day);
       const secondaryGain = def.secondaryHeartNpcId ? emergencySecondaryGain(def.secondaryHeartNpcId, day) : 0;
-      const secondaryNote = def.secondaryHeartNpcId ? `, +${secondaryGain}♥ ${NPCS[def.secondaryHeartNpcId].name}` : '';
+      const secondaryNote = def.secondaryHeartNpcId ? `, ${NPCS[def.secondaryHeartNpcId].name} +${secondaryGain}♥` : '';
       const herbRewardParts: string[] = [];
 
       setSave((prev) => {
@@ -2296,7 +2296,7 @@ export default function App() {
           : `Đã cứu nguy đêm khuya! ${NPCS[def.npcId].name}: “${closingSpeech}”`,
         !declineGold && `+${earnedGold} Vàng`,
         `+${def.rewardReputation} Uy tín`,
-        `+${heartGain}♥ ${NPCS[def.npcId].name}${secondaryNote}`,
+        `${NPCS[def.npcId].name} +${heartGain}♥${secondaryNote}`,
         herbRewardParts.length > 0 &&
           (declineGold ? `Quà cảm ơn: ${herbRewardParts.join(', ')}` : herbRewardParts.join(', ')),
       ]);
@@ -2330,7 +2330,7 @@ export default function App() {
     showToast([
       `Đã sơ cứu tạm. ${NPCS[def.npcId].name}: “${firstAidMsg}”`,
       '+1 Uy tín',
-      `+${heartGain}♥ ${NPCS[def.npcId].name}`,
+      `${NPCS[def.npcId].name} +${heartGain}♥`,
     ]);
   }, [activeNightEmergency, save.gender, showToast]);
 
@@ -2774,7 +2774,7 @@ export default function App() {
         `Đã giao thuốc ủy thác cho ${poster.name} qua quầy Thảo Chi!`,
         `+${posting.rewardGold} Vàng`,
         `+${posting.rewardReputation} Uy tín`,
-        heartGain > 0 && `+${heartGain}♥ ${poster.name}`,
+        heartGain > 0 && `${poster.name} +${heartGain}♥`,
       ]);
     },
     [showToast],
