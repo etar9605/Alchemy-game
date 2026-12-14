@@ -930,6 +930,8 @@ export interface PlacedShopItem {
   flipped?: boolean;
   /** Shows the def's altImg instead of img. */
   altStyle?: boolean;
+  /** Stands against the room's left or right side wall, in its wall look (see game/wallDecor). */
+  wallSide?: 'left' | 'right';
   rotation?: number;
   zOrder?: number;
   floating?: boolean;

@@ -1,3 +1,5 @@
+import { WallSide, wallFootprintFor } from './wallDecor';
+
 // Generated from the sprite files: where each piece's opaque pixels sit inside its square
 // box (object-contain), as [left, top, right, bottom] fractions of the box side.
 export const DECOR_FOOTPRINT: Record<string, [number, number, number, number]> = {
@@ -177,7 +179,9 @@ export const DECOR_FOOTPRINT_ALT: Record<string, [number, number, number, number
 export function decorFootprintFor(
   decorId: string,
   altStyle?: boolean,
+  wallSide?: WallSide,
 ): [number, number, number, number] | undefined {
+  if (wallSide) return wallFootprintFor(decorId);
   return (altStyle && DECOR_FOOTPRINT_ALT[decorId]) || DECOR_FOOTPRINT[decorId];
 }
 

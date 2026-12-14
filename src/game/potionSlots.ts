@@ -102,7 +102,7 @@ export function findPotionShelfSpot(
     const def = DECOR_BY_ID[item.decorId];
     if (!def) return [];
     const size = def.defaultSizePx * DECOR_SIZE_MULT * item.scale;
-    let f = decorFootprintFor(item.decorId, item.altStyle) ?? [0.08, 0.08, 0.92, 0.92];
+    let f = decorFootprintFor(item.decorId, item.altStyle, item.wallSide) ?? [0.08, 0.08, 0.92, 0.92];
     if (item.flipped) f = [1 - f[2], f[1], 1 - f[0], f[3]];
     const boxL = (item.xPercent / 100) * W - size / 2;
     const boxT = (item.yPercent / 100) * H - size / 2;
@@ -148,7 +148,7 @@ export function findPotionShelfSpot(
   });
 
   const candidates = pieces
-    .filter((p) => SURFACES[p.item.decorId])
+    .filter((p) => SURFACES[p.item.decorId] && !p.item.wallSide)
     .sort((a, b) => SURFACES[a.item.decorId].rank - SURFACES[b.item.decorId].rank);
 
   for (const p of candidates) {
