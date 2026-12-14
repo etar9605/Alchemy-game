@@ -152,7 +152,6 @@ export const DECOR_FOOTPRINT: Record<string, [number, number, number, number]> =
   wood_hourglass: [0.192, 0.0, 0.808, 1.0],
   hat_cauldron: [0.123, 0.0, 0.877, 1.0],
   levitation_sphere: [0.131, 0.0, 0.869, 1.0],
-  wood_bed: [0.005, 0.085, 0.995, 0.92],
   wood_bed_front: [0.006, 0.085, 0.994, 0.914],
   wood_bed_angled: [0.0, 0.167, 1.0, 0.833],
 };
@@ -281,7 +280,7 @@ const TALL_WALL_FURNITURE_IDS = new Set<string>([
  */
 export function getFloorOccupyTopFrac(decorId?: string): number {
   if (!decorId) return 0.24;
-  if (decorId === 'wood_bed' || decorId === 'wood_bed_front' || decorId === 'wood_bed_angled') {
+  if (decorId === 'wood_bed_front' || decorId === 'wood_bed_angled') {
     return 0.16;
   }
   if (TALL_WALL_FURNITURE_IDS.has(decorId)) {
@@ -303,14 +302,14 @@ export interface SeatAnchorPoint {
   forceFlip?: boolean;
 }
 
-export type SeatStyle = 'stool' | 'wide' | 'bed' | 'bed_front' | 'bed_wall';
+export type SeatStyle = 'stool' | 'wide' | 'bed' | 'bed_front' | 'bed_angled';
 
 export interface SeatLayoutSpec {
   /** One or more valid sitting spots on this piece (e.g. left/center/right cushion on a bench or bed) */
   anchors: SeatAnchorPoint[];
   /** Vertical floor line of the seat's front legs inside the item's square box [0..1] */
   floorY: number;
-  /** Narrow seats use downward-draping cloak sprites; benches use wide sprites; angled beds use 'bed'; front-facing beds use 'bed_front' */
+  /** Narrow seats use downward-draping cloak sprites; benches use wide sprites; the angled bed uses 'bed_angled'; front-facing beds use 'bed_front' */
   seatStyle?: SeatStyle;
   /** True for beds (sitting on the mattress edge rather than a chair/bench/stool) */
   isBed?: boolean;
@@ -341,16 +340,6 @@ export const SEAT_LAYOUT: Record<string, SeatLayoutSpec> = {
     floorY: 0.96,
     seatStyle: 'stool',
   },
-  wood_bed: {
-    anchors: [
-      { x: 0.33, y: 0.625 },
-      { x: 0.5, y: 0.625 },
-      { x: 0.67, y: 0.625 },
-    ],
-    floorY: 0.92,
-    seatStyle: 'bed_front',
-    isBed: true,
-  },
   wood_bed_front: {
     anchors: [
       { x: 0.35, y: 0.585 },
@@ -361,7 +350,8 @@ export const SEAT_LAYOUT: Record<string, SeatLayoutSpec> = {
     seatStyle: 'bed_front',
     isBed: true,
   },
-  // wood_bed_angled: front view has no sitting spot (the MC only sits on its wall look).
+  // One spot on the angled bed: the MC sits where the sitting pictures were drawn (hip on the near mattress edge).
+  wood_bed_angled: { anchors: [{ x: 0.4, y: 0.58 }], floorY: 0.83, seatStyle: 'bed_angled', isBed: true },
 };
 
 /**
@@ -380,36 +370,34 @@ export const WALL_SEAT_LAYOUT: Record<string, SeatLayoutSpec> = {
     seatStyle: 'wide',
   },
   step_stool: { anchors: [{ x: 0.464, y: 0.124 }], floorY: 0.94, seatStyle: 'stool' },
-  // One spot per bed: the MC sits where the bed-with-MC pictures were drawn (hip on the near mattress edge).
-  wood_bed_angled: { anchors: [{ x: 0.4, y: 0.58 }], floorY: 0.83, seatStyle: 'bed_wall', isBed: true },
 };
 
-/** The side-view bed with the MC sitting on it ('home' clothes before bed, or reading in the witch outfit), drawn over the bed in the same box. */
-export const wallBedSitSrc = (decorId: string, gender: 'female' | 'male', kind: 'home' | 'read') =>
-  `/assets/sprites/decor_${decorId}_wall_sit_${kind}_${gender}.webp`;
+/**
+ * The MC on the angled bed is a separate see-through picture in the bed's own square frame:
+ * drawn over the bed in the same box (and mirrored with it), it lands at the right size and spot.
+ */
+export const angledBedSitSrc = (gender: 'female' | 'male', kind: 'home' | 'read') =>
+  `/assets/sprites/player_${gender}_bed_angled_sit_${kind}.webp`;
 
-/** Where the sitting MC's opaque body lies inside the bed's square box (unflipped): [left, right, top, bottom]. */
-export const WALL_BED_SIT_BOX: Record<string, Record<'home' | 'read', [number, number, number, number]>> = {
-  wood_bed_angled: { home: [0.28, 0.5, 0.172, 0.815], read: [0.19, 0.62, 0.109, 0.822] },
+/** Where the sitting MC's opaque body lies inside the angled bed's square box (unflipped): [left, right, top, bottom]. */
+export const ANGLED_BED_SIT_BOX: Record<'home' | 'read', [number, number, number, number]> = {
+  home: [0.28, 0.5, 0.172, 0.815],
+  read: [0.19, 0.62, 0.109, 0.822],
 };
 
-/** The side-view bed with the MC asleep in it, drawn over the bed sprite in the same box. */
-export const wallBedSleepSrc = (decorId: string, gender: 'female' | 'male', poseIdx = 0) =>
-  `/assets/sprites/decor_${decorId}_wall_sleep${poseIdx % 2 === 1 ? '2' : ''}_${gender}.webp`;
+/** The MC asleep on the angled bed (two poses, swapped while asleep), drawn over the bed in the same box. */
+export const angledBedSleepSrc = (gender: 'female' | 'male', poseIdx = 0) =>
+  `/assets/sprites/player_${gender}_bed_angled_sleep${poseIdx % 2 === 1 ? '2' : ''}.webp`;
 
-/** Where the Zzz bubble sits on a side-view bed (near the pillow, before mirroring). */
-export const WALL_BED_ZZZ: Record<string, { topPct: number; rightPct: number }> = {
-  wood_bed_angled: { topPct: 21, rightPct: 20 },
-};
+/** Where the Zzz bubble sits on the angled bed (near the pillow, before mirroring). */
+export const ANGLED_BED_ZZZ = { topPct: 21, rightPct: 20 };
 
-export type BedSleepPoseStyle = 'straight' | 'side' | 'angled_side' | 'angled_back';
+export type BedSleepPoseStyle = 'straight' | 'side';
 
 export const getBedSleepSpriteSrc = (
   gender: 'female' | 'male',
   style: BedSleepPoseStyle,
 ): string => {
-  if (style === 'angled_side') return `/assets/sprites/player_${gender}_sleep_angled_side.webp`;
-  if (style === 'angled_back') return `/assets/sprites/player_${gender}_sleep_angled_back.webp`;
   if (style === 'side') return `/assets/sprites/player_${gender}_sleep_side.webp`;
   return `/assets/sprites/player_${gender}_sleeping.webp`;
 };
@@ -439,24 +427,6 @@ export interface BedSleepLayout {
  * and front-facing blankets tuck cleanly behind the horizontal wooden footboard rail.
  */
 export const BED_SLEEP_LAYOUT: Record<string, BedSleepLayout> = {
-  // wood_bed (992x1001, same layout as the old 634x640 art): symmetric front-facing bed, pillow centered (~49%, 25.5%), footboard top ~71.2%
-  // Two poses per gender: on the back, or curled on the side. The MC turns over between them while asleep.
-  // Every pose puts the head in the middle of the pillow and keeps the feet on the mattress top (above ~60%).
-  // On-the-back poses are not rotated here: the bed is symmetric, and a tilt makes the blanket look crooked.
-  wood_bed: {
-    poses: {
-      female: [
-        { style: 'straight', topPct: 19.2, leftPct: 43.2, heightPct: 41.4, rotateDeg: 0, flipWithBed: true, clipBottomPct: 71.2 },
-        { style: 'side', topPct: 21.8, leftPct: 39.5, heightPct: 38.6, rotateDeg: -4.0, flipWithBed: true, clipBottomPct: 71.2 },
-      ],
-      male: [
-        { style: 'straight', topPct: 18.2, leftPct: 41.8, heightPct: 42.5, rotateDeg: 0, flipWithBed: true, clipBottomPct: 71.2 },
-        { style: 'side', topPct: 20.4, leftPct: 39.4, heightPct: 40.0, rotateDeg: -4.0, flipWithBed: true, clipBottomPct: 71.2 },
-      ],
-    },
-    zzzTopPct: 6,
-    zzzRightPct: 16,
-  },
   // wood_bed_front (1035x870): front-facing bed seen a little from above, pillow (~60%, 25%),
   // mattress narrows toward the headboard and leans right, mattress top ends ~57%, footboard top ~65.5%.
   // Feet stop at ~56% so they never hang over the mattress edge.
@@ -472,25 +442,6 @@ export const BED_SLEEP_LAYOUT: Record<string, BedSleepLayout> = {
       ],
     },
     zzzTopPct: 8,
-    zzzRightPct: 14,
-  },
-  // wood_bed_angled (967x644): diagonal bed, pillow upper-right (~70%, 26%), mattress top is the quad
-  // (52,32.5) (95,34.5) (66,52) (8,52.5) inside the square box. Each pose was composited pixel by pixel:
-  // the head rests on the pillow and every part of the body and blanket stays on the mattress top.
-  // The new art already lies along the bed's diagonal, so the poses barely need any tilt.
-  // All four poses show the MC at the same size (matched by the face).
-  wood_bed_angled: {
-    poses: {
-      female: [
-        { style: 'angled_side', topPct: 25.3, leftPct: 56.7, heightPct: 28.0, rotateDeg: -3, flipWithBed: true },
-        { style: 'angled_back', topPct: 25.5, leftPct: 51.1, heightPct: 27.5, rotateDeg: 0, flipWithBed: true },
-      ],
-      male: [
-        { style: 'angled_side', topPct: 23.0, leftPct: 55.3, heightPct: 28.0, rotateDeg: 0, flipWithBed: true },
-        { style: 'angled_back', topPct: 22.1, leftPct: 55.0, heightPct: 30.8, rotateDeg: 6, flipWithBed: true },
-      ],
-    },
-    zzzTopPct: 12,
     zzzRightPct: 14,
   },
 };

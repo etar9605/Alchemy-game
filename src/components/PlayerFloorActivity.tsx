@@ -5,9 +5,9 @@ import {
   KEEPER_FEET_EXTENT,
   SeatAnchorPoint,
   SeatStyle,
-  WALL_BED_SIT_BOX,
+  ANGLED_BED_SIT_BOX,
+  angledBedSitSrc,
   getFloorOccupyTopFrac,
-  wallBedSitSrc,
 } from '../game/floorFootprints';
 import { PlayerRestState } from '../game/timeSystem';
 
@@ -324,11 +324,10 @@ const computeSeatPlacement = (
   if (seatPxX < w * 0.06 || seatPxX > w * 0.94) return null;
   if (seatPxY < h * 0.3 || seatPxY > h * 0.89) return null;
 
-  if (seat.seatStyle === 'bed_wall') {
-    // A wall-look bed swaps in a whole picture of itself with the MC on it: the body's place is fixed in the box.
+  if (seat.seatStyle === 'bed_angled') {
+    // On the angled bed the MC picture shares the bed's square box: the body's place is fixed in the box.
     const kind = ctx.poseStage === 'sleepy_home' ? 'home' : 'read';
-    const body = WALL_BED_SIT_BOX[seat.decorId]?.[kind];
-    if (!body) return null;
+    const body = ANGLED_BED_SIT_BOX[kind];
     const [bx0, bx1, by0, by1] = body;
     const left = boxL + (seat.flipped ? 1 - bx1 : bx0) * seat.sizePx;
     const right = boxL + (seat.flipped ? 1 - bx0 : bx1) * seat.sizePx;
@@ -426,8 +425,8 @@ const getEligibleSitPoses = (
   poseStage: PoseStage,
   seat: FloorSeat,
 ): readonly SitPose[] => {
-  if (seat.seatStyle === 'bed_wall') {
-    // Wall-look beds have two pictures: resting in home clothes before bed, and reading in the witch outfit by day.
+  if (seat.seatStyle === 'bed_angled') {
+    // The angled bed has two pictures: resting in home clothes before bed, and reading in the witch outfit by day.
     if (poseStage === 'sleepy_home') return ['sit_rest'];
     if (poseStage === 'awake') return ['sit_read'];
     return [];
@@ -731,8 +730,8 @@ export const PlayerFloorActivity: React.FC<{
       const placed = targetSeat
         ? computeSeatPlacement(targetSeat, activity.anchorIdx, ctx, activity.flipped)
         : null;
-      if (placed && placed.seat.seatStyle === 'bed_wall') {
-        // The whole bed with the MC on it, drawn over the bed in the same square box so they line up exactly
+      if (placed && placed.seat.seatStyle === 'bed_angled') {
+        // The MC alone, drawn over the bed in the same square box (mirrored with it) so they line up exactly
         const s = placed.seat;
         renderContent = (
           <motion.div
@@ -751,10 +750,10 @@ export const PlayerFloorActivity: React.FC<{
             className="pointer-events-none absolute"
           >
             <img
-              src={wallBedSitSrc(s.decorId, gender, poseStage === 'sleepy_home' ? 'home' : 'read')}
+              src={angledBedSitSrc(gender, poseStage === 'sleepy_home' ? 'home' : 'read')}
               alt={poseAlt}
               draggable={false}
-              className="h-full w-full object-contain drop-shadow-[0_6px_10px_rgba(0,0,0,0.28)]"
+              className="h-full w-full object-contain drop-shadow-[0_2px_3px_rgba(0,0,0,0.18)]"
               style={{ transform: s.flipped ? 'scaleX(-1)' : undefined }}
             />
           </motion.div>

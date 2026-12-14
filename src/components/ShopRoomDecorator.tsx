@@ -70,8 +70,8 @@ import {
   NON_FLOOR_DECOR_IDS,
   SEAT_LAYOUT,
   WALL_SEAT_LAYOUT,
-  WALL_BED_ZZZ,
-  wallBedSleepSrc,
+  ANGLED_BED_ZZZ,
+  angledBedSleepSrc,
   getFloorOccupyTopFrac,
 } from '../game/floorFootprints';
 import {
@@ -2527,13 +2527,13 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                   item.uid === firstBedUid &&
                   (() => {
                     const g: 'female' | 'male' = playerGender === 'male' ? 'male' : 'female';
-                    if (item.wallSide && WALL_BED_ZZZ[item.decorId]) {
-                      // Side-view bed: the MC asleep is drawn in the bed's own frame, so it fills the same box.
-                      const onRight = item.wallSide === 'right';
-                      const zzz = WALL_BED_ZZZ[item.decorId];
+                    if (item.decorId === 'wood_bed_angled') {
+                      // Angled bed: the MC asleep is a picture in the bed's own frame, so it fills the same box.
+                      const onRight = Boolean(item.flipped);
+                      const zzz = ANGLED_BED_ZZZ;
                       return (
                         <motion.div
-                          key={`sleep_wall_${item.uid}_${g}`}
+                          key={`sleep_angled_${item.uid}_${g}`}
                           initial={{ opacity: 0 }}
                           animate={{ opacity: 1 }}
                           exit={{ opacity: 0 }}
@@ -2541,11 +2541,11 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                           className="pointer-events-none absolute inset-0"
                         >
                           <motion.img
-                            key={`sleep_wall_pose_${sleepPoseIndex % 2}`}
+                            key={`sleep_angled_pose_${sleepPoseIndex % 2}`}
                             initial={{ opacity: 0 }}
                             animate={{ opacity: 1 }}
                             transition={{ duration: 0.85, ease: 'easeInOut' }}
-                            src={wallBedSleepSrc(item.decorId, g, sleepPoseIndex)}
+                            src={angledBedSleepSrc(g, sleepPoseIndex)}
                             alt={g === 'male' ? 'Nam Phù Thủy đang ngủ say trên giường gỗ' : 'Nữ Phù Thủy đang ngủ say trên giường gỗ'}
                             referrerPolicy="no-referrer"
                             draggable={false}
@@ -2566,7 +2566,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                         </motion.div>
                       );
                     }
-                    const bedLayout = BED_SLEEP_LAYOUT[item.decorId] ?? BED_SLEEP_LAYOUT.wood_bed;
+                    const bedLayout = BED_SLEEP_LAYOUT[item.decorId] ?? BED_SLEEP_LAYOUT.wood_bed_front;
                     const poseList = bedLayout.poses[g];
                     const spec = poseList[sleepPoseIndex % poseList.length];
                     const spriteSrc = getBedSleepSpriteSrc(g, spec.style);
@@ -2574,7 +2574,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                     const leftPct = isMirrored ? 100 - spec.leftPct : spec.leftPct;
                     const baseRotate = spec.rotateDeg ?? 0;
                     const rotateDeg = isMirrored ? -baseRotate : baseRotate;
-                    const zzzOnLeft = isMirrored && item.decorId !== 'wood_bed';
+                    const zzzOnLeft = isMirrored;
                     const clipStyle =
                       spec.clipBottomPct != null
                         ? { clipPath: `inset(0 0 ${100 - spec.clipBottomPct}% 0)` }

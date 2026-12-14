@@ -45,7 +45,6 @@ const WALL_LOOKS: Record<string, WallLook> = {
   wall_clock: { x: 113.7, y: 139.0, w: 96.3, h: 171.3, zNear: 0.8, zFar: 0.884 },
   arched_door: { x: 56.3, y: 167.3, w: 180.3, h: 355.0, zNear: 0.73, zFar: 0.948 },
   wood_window: { x: 23.0, y: 128.7, w: 146.7, h: 203.7, zNear: 0.7, zFar: 0.860 },
-  wood_bed_angled: { x: 4.0, y: 287.3, w: 390.3, h: 260.0, zNear: 0.68, zFar: 1.000 },
 };
 
 export const hasWallLook = (decorId: string): boolean => decorId in WALL_LOOKS;

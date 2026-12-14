@@ -8791,7 +8791,8 @@ export function getPotionDisplay(item: PotionItem): {
   };
 }
 
-export const BED_DECOR_IDS = ['wood_bed', 'wood_bed_front', 'wood_bed_angled'] as const;
+/** One wooden bed with two angles: front view and angled view. The angle button switches between them. */
+export const BED_DECOR_IDS = ['wood_bed_front', 'wood_bed_angled'] as const;
 export const isBedDecorId = (decorId: string): boolean =>
   (BED_DECOR_IDS as readonly string[]).includes(decorId);
 
@@ -8807,7 +8808,6 @@ export const SHOP_DECOR_CATALOG: ShopDecorDef[] = [
   { id: 'wall_clock', name: 'Đồng Hồ Quả Lắc Gỗ', img: '/assets/sprites/decor_wall_clock.webp', category: 'furniture', defaultSizePx: 108, price: 48 },
   { id: 'glass_cabinet', name: 'Tủ Kính Trưng Bày Cổ', img: '/assets/sprites/decor_glass_cabinet.webp', category: 'furniture', defaultSizePx: 178, price: 95 },
   { id: 'linen_chest', name: 'Tủ Gỗ Khăn Trải Thêu', img: '/assets/sprites/decor_linen_chest.webp', category: 'furniture', defaultSizePx: 132, price: 62 },
-  { id: 'wood_bed', name: 'Giường Gỗ Êm Ái', img: '/assets/sprites/decor_wood_bed.webp', category: 'furniture', defaultSizePx: 205, price: 85 },
   { id: 'wood_bed_front', name: 'Giường Gỗ Chính Diện', img: '/assets/sprites/decor_wood_bed_front.webp', category: 'furniture', defaultSizePx: 215, price: 85 },
   { id: 'wood_bed_angled', name: 'Giường Gỗ Góc Nghiêng', img: '/assets/sprites/decor_wood_bed_angled.webp', category: 'furniture', defaultSizePx: 230, price: 88 },
   { id: 'wood_bench', name: 'Ghế Băng Gỗ Đắp Chăn', img: '/assets/sprites/decor_wood_bench.webp', category: 'furniture', defaultSizePx: 136, price: 58 },
@@ -8985,7 +8985,7 @@ export const DEFAULT_SHOP_DECOR: PlacedShopItem[] = [
   { uid: 'd_candle_1', decorId: 'candle', xPercent: wideShopX(57), yPercent: 58, scale: 0.95 },
   { uid: 'd_mortar_1', decorId: 'mortar', xPercent: wideShopX(46), yPercent: 60, scale: 0.95 },
   { uid: 'd_stool_1', decorId: 'wood_stool', xPercent: wideShopX(67), yPercent: 72, scale: 0.95 },
-  { uid: 'd_bed_1', decorId: 'wood_bed', xPercent: wideShopX(84), yPercent: 72, scale: 1.15 },
+  { uid: 'd_bed_1', decorId: 'wood_bed_front', xPercent: wideShopX(84), yPercent: 72, scale: 1.15 },
 ];
 
 export function buildOwnedDecorFromPlaced(items: PlacedShopItem[]): Record<string, number> {

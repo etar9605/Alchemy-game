@@ -188,11 +188,14 @@ const migrateCounter = (item: PlacedShopItem): PlacedShopItem =>
   item.decorId === 'wood_counter'
     ? { ...item, decorId: 'wood_table', scale: Math.min(3.5, item.scale * COUNTER_TO_TABLE_SCALE) }
     : item;
-// Pieces whose wall look was taken out go back to their front view.
+// The curved-headboard bed was taken out: a placed one becomes the front-view wooden bed.
+const migrateOldBed = (item: PlacedShopItem): PlacedShopItem =>
+  item.decorId === 'wood_bed' ? { ...item, decorId: 'wood_bed_front' } : item;
+// Pieces whose wall look was taken out go back to their normal view; a right-wall piece is mirrored.
 const dropLostWallLook = (item: PlacedShopItem): PlacedShopItem => {
   if (!item.wallSide || hasWallLook(item.decorId)) return item;
-  const { wallSide: _w, ...rest } = item;
-  return rest;
+  const { wallSide, flipped: _f, ...rest } = item;
+  return wallSide === 'right' ? { ...rest, flipped: true } : rest;
 };
 const ALL_RECIPE_IDS: PotionId[] = RECIPE_LIST.map((r) => r.id);
 
@@ -301,6 +304,7 @@ function parseSave(raw: string | null): SaveData | null {
         ? parsed.shopDecor
             .filter((item) => !REMOVED_DECOR_IDS.has(item.decorId))
             .map(migrateCounter)
+            .map(migrateOldBed)
             .map(dropLostWallLook)
             .map(widenX)
         : DEFAULT_SHOP_DECOR;
@@ -311,6 +315,11 @@ function parseSave(raw: string | null): SaveData | null {
     if (parsed.ownedDecor && typeof parsed.ownedDecor === 'object') {
       for (const [decorId, qty] of Object.entries(parsed.ownedDecor)) {
         if (REMOVED_DECOR_IDS.has(decorId) || typeof qty !== 'number') continue;
+        if (decorId === 'wood_bed') {
+          // The curved-headboard bed was taken out: it counts as a front-view wooden bed.
+          mergedOwnedDecor.wood_bed_front = Math.max(mergedOwnedDecor.wood_bed_front || 0, Math.floor(qty));
+          continue;
+        }
         if (decorId === 'wood_counter') {
           // The counter became a table: keep every owned copy, on top of the tables already owned.
           const tables = (parsed.ownedDecor as Record<string, number>).wood_table || 0;
@@ -341,7 +350,7 @@ function parseSave(raw: string | null): SaveData | null {
     if (!hadAnyBedOwned && !finalDecor.some((d) => isBedDecorId(d.decorId))) {
       finalDecor = [
         ...finalDecor,
-        { uid: 'd_bed_1', decorId: 'wood_bed', xPercent: wideShopX(84), yPercent: 72, scale: 1.05 },
+        { uid: 'd_bed_1', decorId: 'wood_bed_front', xPercent: wideShopX(84), yPercent: 72, scale: 1.05 },
       ];
     }
 
