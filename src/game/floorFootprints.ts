@@ -377,14 +377,14 @@ export const SEAT_LAYOUT: Record<string, SeatLayoutSpec> = {
  * wall sprites. Beds seat the MC facing out on the near edge of the mattress.
  */
 export const WALL_SEAT_LAYOUT: Record<string, SeatLayoutSpec> = {
-  wood_chair: { anchors: [{ x: 0.528, y: 0.49 }], floorY: 0.97, seatStyle: 'stool' },
+  wood_chair: { anchors: [{ x: 0.49, y: 0.53 }], floorY: 0.98, seatStyle: 'stool' },
   wood_bench: {
     anchors: [
-      { x: 0.28, y: 0.438, forceFlip: true },
+      { x: 0.3, y: 0.46, forceFlip: true },
       { x: 0.51, y: 0.425 },
-      { x: 0.75, y: 0.406, forceFlip: false },
+      { x: 0.72, y: 0.395, forceFlip: false },
     ],
-    floorY: 0.95,
+    floorY: 0.93,
     seatStyle: 'wide',
   },
   step_stool: { anchors: [{ x: 0.464, y: 0.124 }], floorY: 0.94, seatStyle: 'stool' },
