@@ -1169,30 +1169,21 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
     (stageSize.h - 16) / Math.max(1, speakerH * npcTallest),
     npcWidthUnit > 0 ? maxNpcAvailW / Math.max(1, speakerH * npcWidthUnit) : 1,
   );
-  // The dialogue box keeps the same place whoever is talking: the right slot is sized for a
-  // typical NPC, not the current one. A wider NPC simply stands partly behind the box.
-  const TYPICAL_NPC_SLOT = 0.62;
-  const npcRightSlotW = Math.min(
-    Math.round(speakerH * TYPICAL_NPC_SLOT) + 16,
-    Math.max(dialoguePadX, roomForSlots - sideSlotW),
-  );
   const gatherSideSlotW = Math.min(
     Math.round(Math.min(bigCharH, stageSize.h - 16) * GATHER_SPRITE_ASPECT),
     Math.max(dialoguePadX, (stageSize.w - DIALOGUE_BOX_MIN_W) / 2),
   );
-  const dialoguePadSide = useSidePortrait && centeredGap < sideSlotW ? sideSlotW : dialoguePadX;
-  const dialoguePadLeft = useSidePortrait
-    ? showPlayerDialoguePortrait
-      ? dialoguePadSide
-      : dialoguePadX
-    : useGatherSidePortrait && gatherSide === 'left' && centeredGap < gatherSideSlotW
+  // The dialogue box always sits in the middle of the screen, whoever is talking. Both sides
+  // keep the same margin, wide enough for the keeper's portrait; a wide NPC (or the witch on a
+  // gathering map) simply stands partly behind the box.
+  const sidePortraitSlotW = useSidePortrait
+    ? sideSlotW
+    : useGatherSidePortrait
       ? gatherSideSlotW
-      : dialoguePadX;
-  const dialoguePadRight = useSidePortrait
-    ? Math.max(dialoguePadSide, centeredGap < npcRightSlotW ? npcRightSlotW : dialoguePadX)
-    : useGatherSidePortrait && gatherSide === 'right' && centeredGap < gatherSideSlotW
-      ? gatherSideSlotW
-      : dialoguePadX;
+      : 0;
+  const dialoguePadSide = centeredGap < sidePortraitSlotW ? sidePortraitSlotW : dialoguePadX;
+  const dialoguePadLeft = dialoguePadSide;
+  const dialoguePadRight = dialoguePadSide;
   const shiftDialogue = dialoguePadLeft !== dialoguePadX || dialoguePadRight !== dialoguePadX;
   const dialogueInnerW = stageSize.w - dialoguePadLeft - dialoguePadRight;
   const dialogueBoxW = Math.min(DIALOGUE_BOX_MAX_W, dialogueInnerW);
