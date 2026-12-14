@@ -8502,6 +8502,18 @@ export const NPC_ADDRESS: Record<NpcId, { ta: AddressWord; ban: AddressWord; xun
 
 const DEFAULT_ADDRESS = { ta: 'tôi', ban: 'bạn', xung: 'mình', goi: 'bạn' } as const;
 
+/** An NPC's name as notices should show it: with the word the player calls them
+ *  when they are older than the player ("Bà Mây", "Bác Gorm"), plain otherwise ("Leif").
+ *  Pass capital=false mid-sentence ("gặp bà Mây"). */
+export function npcTitle(id: NpcId, capital = true): string {
+  const npc = NPCS[id];
+  if (!npc) return String(id);
+  const a = NPC_ADDRESS[id];
+  const goi = a?.goi;
+  if (!a || typeof goi !== 'string' || goi === 'em' || a.ban === 'bạn') return npc.name;
+  return `${capital ? goi.charAt(0).toUpperCase() + goi.slice(1) : goi} ${npc.name}`;
+}
+
 /** Fills address tokens in a line of dialogue:
  *  {nữ|nam} picks by the player's gender, and {ta} {ban} {xung} {goi}
  *  (capitalised form gives a capitalised word) use NPC_ADDRESS for that NPC.

@@ -5,6 +5,7 @@ import {
   HERBS,
   HerbId,
   NPCS,
+  npcTitle,
   NpcId,
   POTIONS,
   PlayerGender,
@@ -1206,8 +1207,11 @@ export function buildAdventurerArrivalDialogue(
   );
 }
 
-export function formatPartyNames(npcIds: NpcId[]): string {
-  const names = npcIds.map((id) => NPCS[id]?.name).filter(Boolean);
+/** titled: show honorifics for older NPCs ("Bác Gorm & Leif"), used in notices. */
+export function formatPartyNames(npcIds: NpcId[], titled = false): string {
+  const names = npcIds
+    .filter((id) => NPCS[id])
+    .map((id, i) => (titled ? npcTitle(id, i === 0) : NPCS[id].name));
   if (names.length === 0) return 'Mạo hiểm giả';
   if (names.length === 1) return names[0];
   if (names.length === 2) return `${names[0]} & ${names[1]}`;

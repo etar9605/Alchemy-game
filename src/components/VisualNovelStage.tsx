@@ -79,6 +79,7 @@ import {
   HERBS,
   HerbId,
   NPCS,
+  npcTitle,
   NpcGatheringCommission,
   NpcId,
   POTIONS,
@@ -598,7 +599,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
     if (!here || !prev || prev.scene !== scene) return;
     for (const id of prev.ids) {
       if (here.includes(id) || departedOutdoorNpcs.includes(id) || waitingShopVisitors.includes(id)) continue;
-      onNotify(`${NPCS[id].name} đã rời đi.`, `leave_${id}`);
+      onNotify(`${npcTitle(id)} đã rời đi.`, `leave_${id}`);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scene, plazaNpcIds, guildNpcIds]);
@@ -737,8 +738,8 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
     const leaveScene = scene;
     onNotify(
       leaveScene === 'shop'
-        ? `${NPCS[targetNpcId].name} đang rời tiệm...`
-        : `${NPCS[targetNpcId].name} đang rời đi...`,
+        ? `${npcTitle(targetNpcId)} đang rời tiệm...`
+        : `${npcTitle(targetNpcId)} đang rời đi...`,
       `leave_${targetNpcId}`,
     );
     pendingLeaveRef.current = () => onNpcLeaveScene(targetNpcId, leaveScene, toastMsg);
@@ -826,8 +827,8 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
         tellerId,
         goodbye,
         scene === 'shop'
-          ? `${npc.name} kể chuyện xong, chào bạn rồi rời tiệm.`
-          : `${npc.name} kể chuyện xong, chào tạm biệt rồi rời đi.`,
+          ? `${npcTitle(npc.id)} kể chuyện xong, chào bạn rồi rời tiệm.`
+          : `${npcTitle(npc.id)} kể chuyện xong, chào tạm biệt rồi rời đi.`,
       );
     }
   };
@@ -889,8 +890,8 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
         currentNpcId,
         replyText,
         scene === 'shop'
-          ? `${npc.name} chào tạm biệt và rời tiệm.`
-          : `${npc.name} chào tạm biệt và rời đi.`,
+          ? `${npcTitle(npc.id)} chào tạm biệt và rời tiệm.`
+          : `${npcTitle(npc.id)} chào tạm biệt và rời đi.`,
       );
       return;
     }
@@ -902,7 +903,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
         scheduleDeparture(
           currentNpcId,
           `${replyText} ${say(PATIENCE_OUT_LINES[getVisitTone(currentNpcId)])}`,
-          `${npc.name} xin phép về trước, lọ thuốc để hôm khác.`,
+          `${npcTitle(npc.id)} xin phép về trước, lọ thuốc để hôm khác.`,
         );
         onVisitOutcome(currentNpcId, {
           affectionDelta: 0,
@@ -945,7 +946,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
     scheduleDeparture(
       currentNpcId,
       say(overrideLine ?? r.line),
-      farewellToast(npc.name, r.affectionDelta, r.promise, r.clearOrder),
+      farewellToast(npcTitle(npc.id), r.affectionDelta, r.promise, r.clearOrder),
     );
     onVisitOutcome(currentNpcId, {
       affectionDelta: r.affectionDelta,
@@ -1009,7 +1010,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
               variantOffset: topicTurnOffset + 1,
               bond: bondOf(npc.id),
             }),
-        `${npc.name} cảm ơn rồi rời tiệm.`,
+        `${npcTitle(npc.id)} cảm ơn rồi rời tiệm.`,
       );
       return;
     }
@@ -1017,7 +1018,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
       scheduleDeparture(
         currentNpcId,
         say(NO_ORDER_SILENT_FAREWELL),
-        scene === 'shop' ? `${npc.name} chào rồi rời tiệm.` : `${npc.name} chào rồi rời đi.`,
+        scene === 'shop' ? `${npcTitle(npc.id)} chào rồi rời tiệm.` : `${npcTitle(npc.id)} chào rồi rời đi.`,
       );
       return;
     }
@@ -1078,7 +1079,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
     if (!isServedLingering || !currentNpcId || vnMode !== 'greeting' || pendingLeaveNpcId === currentNpcId) return;
     const id = currentNpcId;
     const t = window.setTimeout(
-      () => scheduleDeparture(id, null, `${NPCS[id].name} cảm ơn rồi rời tiệm.`),
+      () => scheduleDeparture(id, null, `${npcTitle(id)} cảm ơn rồi rời tiệm.`),
       8000,
     );
     return () => window.clearTimeout(t);

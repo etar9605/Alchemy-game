@@ -34,6 +34,7 @@ import {
   HERBS,
   HerbId,
   NPCS,
+  npcTitle,
   NpcGatheringCommission,
   NpcId,
   POTIONS,
@@ -317,7 +318,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
         setStoryGoodbye(goodbye);
         setIsLeaving(true);
         onNotify(
-          scene === 'shop' ? `${npc.name} đang rời tiệm...` : `${npc.name} đang rời đi...`,
+          scene === 'shop' ? `${npcTitle(npc.id)} đang rời tiệm...` : `${npcTitle(npc.id)} đang rời đi...`,
           `leave_${npcId}`,
         );
         const leaveScene = scene;
@@ -326,8 +327,8 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
             npcId,
             leaveScene,
             leaveScene === 'shop'
-              ? `${npc.name} kể chuyện xong, chào bạn rồi rời tiệm.`
-              : `${npc.name} kể chuyện xong, chào tạm biệt rồi rời đi.`,
+              ? `${npcTitle(npc.id)} kể chuyện xong, chào bạn rồi rời tiệm.`
+              : `${npcTitle(npc.id)} kể chuyện xong, chào tạm biệt rồi rời đi.`,
           );
         if (leaveTimerRef.current !== null) window.clearTimeout(leaveTimerRef.current);
         leaveTimerRef.current = window.setTimeout(() => {

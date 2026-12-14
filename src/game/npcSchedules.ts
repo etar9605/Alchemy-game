@@ -1,4 +1,5 @@
-import { NPCS, NpcId } from '../types/game';
+import { NPCS,
+  npcTitle, NpcId } from '../types/game';
 import { SHOP_CLOSE_MINUTE, SHOP_OPEN_MINUTE } from './timeSystem';
 
 export type NpcSchedulePeriod = 'dawn' | 'day' | 'evening' | 'night';
@@ -208,7 +209,7 @@ export function getNpcScheduleStatus(
       available: false,
       period,
       shortTag: 'Biệt tích hôm nay',
-      reasonText: `${npc.name} hôm nay không xuất hiện quanh Làng Sương.`,
+      reasonText: `${npcTitle(npcId)} hôm nay không xuất hiện quanh Làng Sương.`,
     };
   }
 
@@ -218,15 +219,15 @@ export function getNpcScheduleStatus(
 
   const away = day?.away?.find((s) => inSlot(m, s));
   if (away) {
-    return { available: false, period, shortTag: away.tag, reasonText: `${npc.name} ${away.reason}` };
+    return { available: false, period, shortTag: away.tag, reasonText: `${npcTitle(npcId)} ${away.reason}` };
   }
   const asleep = m >= h(21, 30) || m < h(6);
   if (asleep) {
-    return { available: false, period, shortTag: 'Đang ngủ', reasonText: `${npc.name} đang ngủ ở nhà.` };
+    return { available: false, period, shortTag: 'Đang ngủ', reasonText: `${npcTitle(npcId)} đang ngủ ở nhà.` };
   }
   return m < h(12)
-    ? { available: false, period, shortTag: 'Chưa ra ngoài', reasonText: `${npc.name} còn ở nhà, lát nữa mới ra ngoài.` }
-    : { available: false, period, shortTag: 'Đã về nhà', reasonText: `${npc.name} đã về nhà nghỉ ngơi.` };
+    ? { available: false, period, shortTag: 'Chưa ra ngoài', reasonText: `${npcTitle(npcId)} còn ở nhà, lát nữa mới ra ngoài.` }
+    : { available: false, period, shortTag: 'Đã về nhà', reasonText: `${npcTitle(npcId)} đã về nhà nghỉ ngơi.` };
 }
 
 export function isNpcAvailableAtClock(
