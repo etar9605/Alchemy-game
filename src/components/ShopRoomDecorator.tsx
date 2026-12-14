@@ -1537,7 +1537,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
         canFloat: true,
         floating: Boolean(it.floating),
         locked: Boolean(it.locked),
-        canCycleBedAngle: isBedDecorId(it.decorId),
+        canCycleBedAngle: isBedDecorId(it.decorId) && !(it.wallSide && hasWallLook(it.decorId)),
         canEditRackClothes: it.decorId === 'coat_rack',
         altLabel: def.altImg ? (def.altLabels ?? ['Đổi kiểu', 'Kiểu gốc'])[it.altStyle ? 1 : 0] : null,
         wallLabel: hasWallLook(it.decorId)
@@ -1597,7 +1597,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
   const cycleSelectedBedAngle = () => {
     if (!selected || selected.kind !== 'decor' || isTargetLocked(selected)) return;
     const it = items.find((i) => i.uid === selected.uid);
-    if (!it || !isBedDecorId(it.decorId)) return;
+    if (!it || !isBedDecorId(it.decorId) || (it.wallSide && hasWallLook(it.decorId))) return;
     pushUndoSnapshot();
     const curIdx = (BED_DECOR_IDS as readonly string[]).indexOf(it.decorId);
     const nextBedId = BED_DECOR_IDS[(curIdx + 1) % BED_DECOR_IDS.length];

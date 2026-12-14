@@ -389,8 +389,6 @@ export const WALL_SEAT_LAYOUT: Record<string, SeatLayoutSpec> = {
   },
   step_stool: { anchors: [{ x: 0.464, y: 0.124 }], floorY: 0.94, seatStyle: 'stool' },
   // One spot per bed: the MC sits where the bed-with-MC pictures were drawn (hip on the near mattress edge).
-  wood_bed: { anchors: [{ x: 0.41, y: 0.534 }], floorY: 0.76, seatStyle: 'bed_wall', isBed: true },
-  wood_bed_front: { anchors: [{ x: 0.402, y: 0.531 }], floorY: 0.76, seatStyle: 'bed_wall', isBed: true },
   wood_bed_angled: { anchors: [{ x: 0.4, y: 0.58 }], floorY: 0.83, seatStyle: 'bed_wall', isBed: true },
 };
 
@@ -400,8 +398,6 @@ export const wallBedSitSrc = (decorId: string, gender: 'female' | 'male', kind: 
 
 /** Where the sitting MC's opaque body lies inside the bed's square box (unflipped): [left, right, top, bottom]. */
 export const WALL_BED_SIT_BOX: Record<string, Record<'home' | 'read', [number, number, number, number]>> = {
-  wood_bed: { home: [0.29, 0.53, 0.126, 0.77], read: [0.21, 0.64, 0.063, 0.777] },
-  wood_bed_front: { home: [0.28, 0.51, 0.121, 0.765], read: [0.2, 0.63, 0.058, 0.772] },
   wood_bed_angled: { home: [0.28, 0.5, 0.172, 0.815], read: [0.19, 0.62, 0.109, 0.822] },
 };
 
@@ -411,8 +407,6 @@ export const wallBedSleepSrc = (decorId: string, gender: 'female' | 'male', pose
 
 /** Where the Zzz bubble sits on a side-view bed (near the pillow, before mirroring). */
 export const WALL_BED_ZZZ: Record<string, { topPct: number; rightPct: number }> = {
-  wood_bed: { topPct: 22, rightPct: 24 },
-  wood_bed_front: { topPct: 24, rightPct: 24 },
   wood_bed_angled: { topPct: 21, rightPct: 20 },
 };
 

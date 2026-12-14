@@ -5,6 +5,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
+import { hasWallLook } from './game/wallDecor';
 import { findPotionShelfSpot } from './game/potionSlots';
 import {
   BED_DECOR_IDS,
@@ -187,6 +188,12 @@ const migrateCounter = (item: PlacedShopItem): PlacedShopItem =>
   item.decorId === 'wood_counter'
     ? { ...item, decorId: 'wood_table', scale: Math.min(3.5, item.scale * COUNTER_TO_TABLE_SCALE) }
     : item;
+// Pieces whose wall look was taken out go back to their front view.
+const dropLostWallLook = (item: PlacedShopItem): PlacedShopItem => {
+  if (!item.wallSide || hasWallLook(item.decorId)) return item;
+  const { wallSide: _w, ...rest } = item;
+  return rest;
+};
 const ALL_RECIPE_IDS: PotionId[] = RECIPE_LIST.map((r) => r.id);
 
 type GamePhase = 'TITLE_MENU' | 'PLAYING' | 'PAUSED';
@@ -294,6 +301,7 @@ function parseSave(raw: string | null): SaveData | null {
         ? parsed.shopDecor
             .filter((item) => !REMOVED_DECOR_IDS.has(item.decorId))
             .map(migrateCounter)
+            .map(dropLostWallLook)
             .map(widenX)
         : DEFAULT_SHOP_DECOR;
     let finalDecor = cleanedDecor.length > 0 ? cleanedDecor : DEFAULT_SHOP_DECOR;
