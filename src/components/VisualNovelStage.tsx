@@ -1169,8 +1169,11 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
     (stageSize.h - 16) / Math.max(1, speakerH * npcTallest),
     npcWidthUnit > 0 ? maxNpcAvailW / Math.max(1, speakerH * npcWidthUnit) : 1,
   );
+  // The dialogue box keeps the same place whoever is talking: the right slot is sized for a
+  // typical NPC, not the current one. A wider NPC simply stands partly behind the box.
+  const TYPICAL_NPC_SLOT = 0.62;
   const npcRightSlotW = Math.min(
-    Math.round(speakerH * npcWidthUnit * npcSpeakerScale) + 16,
+    Math.round(speakerH * TYPICAL_NPC_SLOT) + 16,
     Math.max(dialoguePadX, roomForSlots - sideSlotW),
   );
   const gatherSideSlotW = Math.min(
