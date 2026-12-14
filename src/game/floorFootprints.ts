@@ -361,15 +361,7 @@ export const SEAT_LAYOUT: Record<string, SeatLayoutSpec> = {
     seatStyle: 'bed_front',
     isBed: true,
   },
-  wood_bed_angled: {
-    anchors: [
-      { x: 0.78, y: 0.43, forceFlip: false },
-      { x: 0.33, y: 0.54, forceFlip: true },
-    ],
-    floorY: 0.82,
-    seatStyle: 'bed',
-    isBed: true,
-  },
+  // wood_bed_angled: front view has no sitting spot (the MC only sits on its wall look).
 };
 
 /**
