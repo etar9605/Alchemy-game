@@ -89,7 +89,7 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
           <div className="p-4 sm:p-5 space-y-4 max-h-[78vh] overflow-y-auto">
             {/* Relic Mystery Preview & Story */}
             <div className="flex flex-col sm:flex-row items-center sm:items-start gap-3.5 rounded-xl border border-[#dfd1ba] bg-white p-3.5 shadow-sm">
-              <div className="relative w-24 h-24 rounded-xl border border-[#dfd1ba] bg-[#f7f0e2] flex items-center justify-center shrink-0 overflow-hidden">
+              <div className="relative w-24 h-24 flex items-center justify-center shrink-0">
                 <span
                   aria-hidden="true"
                   className="absolute inset-2 rounded-full blur-md"

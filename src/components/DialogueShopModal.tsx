@@ -614,7 +614,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                               src={def.img}
                               alt={def.name}
                               referrerPolicy="no-referrer"
-                              className="w-12 h-12 object-contain shrink-0 rounded-lg bg-[#f6efe2] p-1 border border-[#e5d8c3]"
+                              className="w-12 h-12 object-contain shrink-0"
                               draggable={false}
                             />
                             <div className="min-w-0 flex-1">
@@ -677,7 +677,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                                 src={def.img}
                                 alt={def.name}
                                 referrerPolicy="no-referrer"
-                                className="w-12 h-12 object-contain shrink-0 rounded-lg bg-[#f6efe2] p-1 border border-[#e5d8c3]"
+                                className="w-12 h-12 object-contain shrink-0"
                                 draggable={false}
                               />
                               <div className="min-w-0 flex-1">
@@ -745,7 +745,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                               src={good.iconImg}
                               alt={good.title}
                               referrerPolicy="no-referrer"
-                              className="w-12 h-12 object-contain shrink-0 rounded-lg bg-[#f6efe2] p-1 border border-[#e5d8c3]"
+                              className="w-12 h-12 object-contain shrink-0"
                               draggable={false}
                             />
                             <div className="min-w-0 flex-1">

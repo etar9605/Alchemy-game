@@ -318,7 +318,7 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
             : 'border-[#dfd1ba] bg-[#fbf6ec] hover:border-[#bfa98a]'
         }`}
       >
-        <div className="w-11 h-11 rounded-xl border border-[#e5d8c3] bg-[#f3ead8] flex items-center justify-center shrink-0">
+        <div className="w-11 h-11 flex items-center justify-center shrink-0">
           <img
             src={qDef.relicImg}
             alt={qDef.relicName}
@@ -600,7 +600,7 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                     ? 'Thu Hồi Thành Công Báu Vật Ma Thuật!'
                     : 'Hoàn Thành Xuất Sắc Ủy Thác Tuần Tra!'}
                 </div>
-                <div className="mx-auto w-28 h-28 rounded-2xl border border-[#a7f3d0] bg-white flex items-center justify-center shadow-md">
+                <div className="mx-auto w-28 h-28 flex items-center justify-center">
                   <img
                     src={def.relicImg}
                     alt={def.relicName}
@@ -646,7 +646,7 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
               /* Completed Quest Card */
               <div className="space-y-4">
                 <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 rounded-2xl border border-[#a7f3d0] bg-[#ecfdf5] p-4">
-                  <div className="w-24 h-24 rounded-2xl border border-[#a7f3d0] bg-white flex items-center justify-center shrink-0 shadow-sm">
+                  <div className="w-24 h-24 flex items-center justify-center shrink-0">
                     <img
                       src={def.relicImg}
                       alt={def.relicName}
@@ -736,7 +736,7 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                 </div>
 
                 <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 rounded-2xl border border-[#dfd1ba] bg-white p-4">
-                  <div className="w-24 h-24 rounded-2xl border border-[#dfd1ba] bg-[#f3ead8] flex items-center justify-center shrink-0">
+                  <div className="w-24 h-24 flex items-center justify-center shrink-0">
                     <img
                       src={def.relicImg}
                       alt={def.relicName}
@@ -1057,7 +1057,7 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                       src={def.relicImg}
                       alt={def.relicName}
                       referrerPolicy="no-referrer"
-                      className="w-16 h-16 object-contain rounded-xl border border-[#e5d8c3] bg-[#f7f0e2] p-1 shrink-0"
+                      className="w-16 h-16 object-contain shrink-0"
                       draggable={false}
                     />
                   </div>

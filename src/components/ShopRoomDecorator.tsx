@@ -3742,7 +3742,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                               : 'text-white/40 group-hover:text-white/75 cursor-grab active:cursor-grabbing'
                           }`}
                         />
-                        <div className="w-7 h-7 shrink-0 rounded-md bg-white/12 border border-white/15 flex items-center justify-center overflow-hidden p-0.5">
+                        <div className="w-7 h-7 shrink-0 flex items-center justify-center">
                           {entry.thumb.kind === 'img' ? (
                             <img
                               src={entry.thumb.src}
