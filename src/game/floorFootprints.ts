@@ -302,7 +302,7 @@ export interface SeatAnchorPoint {
   forceFlip?: boolean;
 }
 
-export type SeatStyle = 'stool' | 'wide' | 'bed' | 'bed_front' | 'bed_angled';
+export type SeatStyle = 'stool' | 'wide' | 'bed_front' | 'bed_angled';
 
 export interface SeatLayoutSpec {
   /** One or more valid sitting spots on this piece (e.g. left/center/right cushion on a bench or bed) */
@@ -377,11 +377,19 @@ export const WALL_SEAT_LAYOUT: Record<string, SeatLayoutSpec> = {
  * drawn over the bed in the same box (and mirrored with it), it lands at the right size and spot.
  */
 export const angledBedSitSrc = (gender: 'female' | 'male', kind: 'home' | 'read') =>
-  `/assets/sprites/player_${gender}_bed_angled_sit_${kind}.webp`;
+  kind === 'home'
+    ? `/assets/sprites/player_${gender}_bed_front_home_rest.webp`
+    : `/assets/sprites/player_${gender}_bed_angled_sit_read.webp`;
+
+/** Placement (% of angled bed square box, unflipped) for the cropped `bed_front_home_rest` sprite on the near mattress edge. */
+export const ANGLED_BED_HOME_PLACEMENT: Record<'female' | 'male', { leftPct: number; topPct: number; heightPct: number }> = {
+  female: { leftPct: 24, topPct: 17.4, heightPct: 61.5 },
+  male: { leftPct: 24.8, topPct: 16.8, heightPct: 61.1 },
+};
 
 /** Where the sitting MC's opaque body lies inside the angled bed's square box (unflipped): [left, right, top, bottom]. */
 export const ANGLED_BED_SIT_BOX: Record<'home' | 'read', [number, number, number, number]> = {
-  home: [0.248, 0.547, 0.168, 0.829],
+  home: [0.24, 0.516, 0.168, 0.789],
   read: [0.16, 0.592, 0.111, 0.822],
 };
 
@@ -461,14 +469,14 @@ export const KEEPER_FEET_EXTENT: Record<string, [number, number]> = {
   female_sleepy_home: [-0.11, 0.11],
   female_sleepy_cloak: [-0.12, 0.12],
   male_broom: [-0.248, 0.148],
-  male_book: [-0.09, 0.167],
-  male_open: [-0.178, 0.117],
+  male_book: [-0.091, 0.167],
+  male_open: [-0.181, 0.117],
   male_wave: [-0.134, 0.139],
-  male_potion: [-0.105, 0.152],
-  male_spell: [-0.196, 0.154],
-  male_herbs: [-0.064, 0.203],
-  male_read: [-0.14, 0.124],
+  male_potion: [-0.106, 0.152],
+  male_spell: [-0.197, 0.156],
+  male_herbs: [-0.065, 0.204],
+  male_read: [-0.14, 0.126],
   male_sleepy_home: [-0.12, 0.12],
-  male_sleepy_cloak: [-0.12, 0.12],
+  male_sleepy_cloak: [-0.115, 0.118],
 };
 

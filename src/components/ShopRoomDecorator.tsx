@@ -65,7 +65,6 @@ import {
   BED_SLEEP_LAYOUT,
   getBedSleepSpriteSrc,
   CAULDRON_FOOTPRINT,
-  DECOR_FOOTPRINT,
   decorFootprintFor,
   NON_FLOOR_DECOR_IDS,
   SEAT_LAYOUT,
