@@ -382,7 +382,7 @@ export const angledBedSitSrc = (gender: 'female' | 'male', kind: 'home' | 'read'
 /** Where the sitting MC's opaque body lies inside the angled bed's square box (unflipped): [left, right, top, bottom]. */
 export const ANGLED_BED_SIT_BOX: Record<'home' | 'read', [number, number, number, number]> = {
   home: [0.248, 0.547, 0.168, 0.829],
-  read: [0.195, 0.619, 0.112, 0.82],
+  read: [0.16, 0.592, 0.111, 0.822],
 };
 
 /** The MC asleep on the angled bed (two poses, swapped while asleep), drawn over the bed in the same box. */

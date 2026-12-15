@@ -165,7 +165,7 @@ const SPRITE_BOUNDS: Record<string, [number, number, number, number]> = {
   female_bed: [0.005, 0.598, 0.671, 0.005],
   female_bed_front: [0.0, 0.6, 0.6, 0.0],
   female_bed_home: [0.0, 0.471, 0.471, 0.0],
-  female_bed_front_home: [0.0, 0.449, 0.449, 0.0],
+  female_bed_front_home: [0.0, 0.471, 0.471, 0.0],
   male_broom: [0.0, 0.586, 0.587, 0.0],
   male_book: [0.0, 0.552, 0.552, 0.001],
   male_open: [0.0, 0.668, 0.668, 0.0],
@@ -434,7 +434,7 @@ const getEligibleSitPoses = (
   if (poseStage === 'sleepy_home') {
     if (!seat.isBed) return [];
     if (seat.seatStyle === 'bed_front') {
-      return gender === 'female' ? ['sit_rest'] : ['sit_rest', 'sit_herbs', 'sit_read'];
+      return ['sit_rest', 'sit_herbs', 'sit_read'];
     }
     if (seat.seatStyle === 'bed') {
       return gender === 'female' ? ['sit_read', 'sit_herbs'] : [];
