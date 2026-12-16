@@ -169,6 +169,7 @@ export const DECOR_FOOTPRINT: Record<string, [number, number, number, number]> =
   vial_rack_herbs: [0.1, 0.195, 0.9, 0.842],
   leaf_teapot: [0.089, 0.094, 0.8, 0.906],
   copper_kettle: [0.081, 0.097, 0.8, 0.919],
+  tea_tray: [0.002, 0.274, 0.998, 0.726],
 };
 export const COAT_RACK_DRESSED_FOOTPRINT: [number, number, number, number] = [0.313, 0.049, 0.671, 0.993];
 // Footprints of the alternate look (ShopDecorDef.altImg), used when a placed piece has altStyle on.
@@ -189,6 +190,18 @@ export const DECOR_FOOTPRINT_ALT: Record<string, [number, number, number, number
   hanging_rosemary: [0.235, 0.139, 0.765, 0.996],
   hanging_chamomile: [0.244, 0.145, 0.756, 0.998],
   hanging_lavender: [0.249, 0.136, 0.749, 0.998],
+  // Angled (three-quarter) looks of furniture and the tea tray.
+  tea_tray: [0.002, 0.235, 0.998, 0.765],
+  double_rack: [0.073, 0.008, 0.927, 0.992],
+  glass_cabinet: [0.149, 0.006, 0.851, 0.994],
+  herb_drawer_chest: [0.034, 0.007, 0.966, 0.993],
+  leather_trunks: [0.006, 0.056, 0.994, 0.944],
+  linen_chest: [0.006, 0.118, 0.994, 0.882],
+  step_stool: [0.015, 0.01, 0.985, 0.99],
+  tall_bookcase: [0.194, 0.006, 0.806, 0.994],
+  wood_bench: [0.015, 0.007, 0.985, 0.993],
+  wood_cabinet: [0.146, 0.007, 0.854, 0.993],
+  wood_chair: [0.17, 0.008, 0.83, 0.992],
 };
 
 export function decorFootprintFor(
@@ -387,6 +400,21 @@ export const WALL_SEAT_LAYOUT: Record<string, SeatLayoutSpec> = {
     seatStyle: 'wide',
   },
   step_stool: { anchors: [{ x: 0.464, y: 0.124 }], floorY: 0.94, seatStyle: 'stool' },
+};
+
+/** Sitting spots on the angled (altImg) look of a piece, inside its square box, measured on the angled sprites. */
+export const ALT_SEAT_LAYOUT: Record<string, SeatLayoutSpec> = {
+  wood_chair: { anchors: [{ x: 0.52, y: 0.555 }], floorY: 0.97, seatStyle: 'stool' },
+  wood_bench: {
+    anchors: [
+      { x: 0.27, y: 0.53, forceFlip: true },
+      { x: 0.48, y: 0.505 },
+      { x: 0.7, y: 0.48, forceFlip: false },
+    ],
+    floorY: 0.98,
+    seatStyle: 'wide',
+  },
+  step_stool: { anchors: [{ x: 0.38, y: 0.14 }], floorY: 0.9, seatStyle: 'stool' },
 };
 
 /**

@@ -66,6 +66,7 @@ import {
   NON_FLOOR_DECOR_IDS,
   SEAT_LAYOUT,
   WALL_SEAT_LAYOUT,
+  ALT_SEAT_LAYOUT,
   ANGLED_BED_ZZZ,
   angledBedSleepSrc,
   getFloorOccupyTopFrac,
@@ -2686,7 +2687,9 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
 
         const floorSeats: FloorSeat[] = items.flatMap((item) => {
           const def = DECOR_MAP[item.decorId];
-          const seatSpec = item.wallSide ? WALL_SEAT_LAYOUT[item.decorId] : SEAT_LAYOUT[item.decorId];
+          const seatSpec = item.wallSide
+            ? WALL_SEAT_LAYOUT[item.decorId]
+            : (item.altStyle && ALT_SEAT_LAYOUT[item.decorId]) || SEAT_LAYOUT[item.decorId];
           if (!def || !seatSpec || item.floating) return [];
           const p = pieceMap.get(item.uid);
           if (p && stageW > 0 && stageH > 0 && supportOf(item.uid, p.cx, p.bottom)) return [];
