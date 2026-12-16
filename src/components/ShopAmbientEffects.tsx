@@ -279,7 +279,7 @@ const SPARKLE_COLORS: Record<SparkleStar['tone'], string> = {
   lavender: '#f3e8ff',
 };
 
-export const ShopAmbientEffects: React.FC<ShopAmbientEffectsProps> = ({
+const ShopAmbientEffectsInner: React.FC<ShopAmbientEffectsProps> = ({
   timePhase,
   isEditing = false,
 }) => {
@@ -418,3 +418,6 @@ export const ShopAmbientEffects: React.FC<ShopAmbientEffectsProps> = ({
     </div>
   );
 };
+
+// Two plain props: skip the once-a-second clock re-render of all the dust and fireflies.
+export const ShopAmbientEffects = React.memo(ShopAmbientEffectsInner);

@@ -84,7 +84,7 @@ import { PlayerRestState } from '../game/timeSystem';
 import { hasWallLook, wallImgFor } from '../game/wallDecor';
 
 /** The art a placed piece shows: its wall look, its alternate look, or its normal look. */
-const decorImgFor = (item: PlacedShopItem, def: ShopDecorDef) =>
+export const decorImgFor = (item: PlacedShopItem, def: ShopDecorDef) =>
   item.wallSide && hasWallLook(item.decorId)
     ? wallImgFor(item.decorId)
     : item.altStyle && def.altImg
@@ -386,7 +386,7 @@ const SelectionHandles: React.FC<SelectionHandlesProps> = ({
 /** The witch has no use in arranging mode (she walks about on her own), so she is hidden there. */
 const SHOW_PLAYER_WHILE_ARRANGING = false;
 
-export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
+const ShopRoomDecoratorInner: React.FC<ShopRoomDecoratorProps> = ({
   items,
   ownedDecor,
   potions,
@@ -2202,6 +2202,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                     : decorImgFor(item, def)
                 }
                 alt={def.name}
+                decoding="async"
                 referrerPolicy="no-referrer"
                 style={{
                   transform: (item.wallSide ? item.wallSide === 'right' : item.flipped) ? 'scaleX(-1)' : undefined,
@@ -3799,4 +3800,62 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
       })()}
     </div>
   );
+};
+
+// The game clock re-renders the whole stage every second, and this room is the heaviest part
+// of it. Skip that re-render unless something the room shows actually changed.
+// Arrays and plain objects are compared one level deep (the stage rebuilds them every render),
+// and callbacks go through stable wrappers that always call the newest version.
+const sameShallow = (a: unknown, b: unknown): boolean => {
+  if (Object.is(a, b)) return true;
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return a.length === b.length && a.every((v, i) => Object.is(v, b[i]));
+  }
+  if (
+    a &&
+    b &&
+    typeof a === 'object' &&
+    typeof b === 'object' &&
+    Object.getPrototypeOf(a) === Object.prototype &&
+    Object.getPrototypeOf(b) === Object.prototype
+  ) {
+    const ka = Object.keys(a);
+    const kb = Object.keys(b);
+    return (
+      ka.length === kb.length &&
+      ka.every((k) => Object.prototype.hasOwnProperty.call(b, k) && Object.is((a as any)[k], (b as any)[k]))
+    );
+  }
+  return false;
+};
+
+const MemoShopRoomDecorator = React.memo(ShopRoomDecoratorInner, (prev, next) => {
+  const keys = new Set([...Object.keys(prev), ...Object.keys(next)]);
+  for (const k of keys) {
+    if (!sameShallow((prev as any)[k], (next as any)[k])) return false;
+  }
+  return true;
+});
+
+export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = (props) => {
+  const latestRef = useRef(props);
+  latestRef.current = props;
+  const proxiesRef = useRef(new Map<string, (...args: unknown[]) => unknown>());
+  const stableProps: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(props)) {
+    if (typeof value === 'function') {
+      let proxy = proxiesRef.current.get(key);
+      if (!proxy) {
+        proxy = (...args: unknown[]) => {
+          const fn = (latestRef.current as unknown as Record<string, unknown>)[key];
+          return typeof fn === 'function' ? fn(...args) : undefined;
+        };
+        proxiesRef.current.set(key, proxy);
+      }
+      stableProps[key] = proxy;
+    } else {
+      stableProps[key] = value;
+    }
+  }
+  return <MemoShopRoomDecorator {...(stableProps as unknown as ShopRoomDecoratorProps)} />;
 };

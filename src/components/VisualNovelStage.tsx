@@ -127,7 +127,8 @@ import {
 } from '../game/npcDialogueHelper';
 import { SceneBackdrop2D } from './SceneBackdrop2D';
 import { HerbIconSVG, PotionBottleSVG } from './PotionSVG';
-import { ShopRoomDecorator } from './ShopRoomDecorator';
+import { ShopRoomDecorator, decorImgFor } from './ShopRoomDecorator';
+import { queueIdlePreload } from '../game/imagePreload';
 import { ShopAmbientEffects } from './ShopAmbientEffects';
 import { soundEngine } from '../game/audio';
 
@@ -375,6 +376,16 @@ interface VisualNovelStageProps {
   onResolveEmergencyFirstAid: () => void;
 }
 
+const DECOR_DEF_BY_ID: Record<string, (typeof SHOP_DECOR_CATALOG)[number]> = Object.fromEntries(
+  SHOP_DECOR_CATALOG.map((d) => [d.id, d]),
+);
+
+// Townsfolk portraits are only downloaded ahead (not decoded), last in line, so the first time
+// someone shows up on a map their picture is already in the browser's cache.
+const NPC_PORTRAIT_SRCS: string[] = Object.values(NPCS).flatMap((n) =>
+  [n.portraitImg, n.portraitImgSecondary].filter((src): src is string => Boolean(src)),
+);
+
 export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
   day,
   scene,
@@ -498,6 +509,21 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
   for (const it of shopDecor) {
     if (!inThisRoom(it)) roomOwnedDecor[it.decorId] = Math.max(0, (roomOwnedDecor[it.decorId] || 0) - 1);
   }
+  // Warm the furniture pictures of every room (this room first) while the game is idle, so
+  // switching rooms or coming back to the shop does not stall on downloading and decoding them.
+  useEffect(() => {
+    const srcFor = (it: PlacedShopItem) => {
+      const def = DECOR_DEF_BY_ID[it.decorId];
+      return def ? decorImgFor(it, def) : '';
+    };
+    const here = shopDecor.filter(inThisRoom).map(srcFor);
+    const elsewhere = shopDecor.filter((it) => !inThisRoom(it)).map(srcFor);
+    queueIdlePreload('room-decor', [...here, ...elsewhere], { priority: 1 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shopDecor, shopRoom]);
+  useEffect(() => {
+    queueIdlePreload('npc-portraits', NPC_PORTRAIT_SRCS, { priority: 10, decode: false });
+  }, []);
   const handleChangeRoomDecor = (next: PlacedShopItem[]) =>
     onChangeShopDecor([
       ...shopDecor.filter((it) => !inThisRoom(it)),

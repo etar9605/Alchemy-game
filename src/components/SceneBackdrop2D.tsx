@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { SceneId, ShopRoomId, TimePhase, UpgradeId } from '../types/game';
+import { isImageReady, preloadImage, queueIdlePreload } from '../game/imagePreload';
 
 type BackdropId = SceneId | ShopRoomId;
 
@@ -146,64 +147,26 @@ const PRELOAD_SCENE_ORDER: PaintedSceneId[] = [
   'marsh',
 ];
 
-const preloadedImages = new Map<string, HTMLImageElement>();
-const readySrcs = new Set<string>();
-const pendingLoads = new Map<string, Promise<void>>();
-
-function preloadBackdropUrl(src: string): Promise<void> {
-  if (readySrcs.has(src)) return Promise.resolve();
-  const existing = pendingLoads.get(src);
-  if (existing) return existing;
-
-  const promise = new Promise<void>((resolve) => {
-    const img = new Image();
-    img.decoding = 'async';
-    img.referrerPolicy = 'no-referrer';
-    const finish = () => {
-      preloadedImages.set(src, img);
-      readySrcs.add(src);
-      pendingLoads.delete(src);
-      resolve();
-    };
-    img.onload = () => {
-      if (typeof img.decode === 'function') {
-        img.decode().then(finish, finish);
-      } else {
-        finish();
-      }
-    };
-    img.onerror = () => {
-      pendingLoads.delete(src);
-      resolve();
-    };
-    img.src = src;
-  });
-
-  pendingLoads.set(src, promise);
-  return promise;
+// Every map's background for the time of day now (decoded, so a map switch is instant),
+// starting with the map on screen and the next time of day of that same map.
+function currentPhaseQueue(activeLighting: LightingKey, priorityScene?: PaintedSceneId): string[] {
+  const urls: string[] = [];
+  if (priorityScene) {
+    urls.push(SCENE_BACKGROUNDS[priorityScene][activeLighting]);
+    const next = LIGHTING_ORDER[(LIGHTING_ORDER.indexOf(activeLighting) + 1) % LIGHTING_ORDER.length];
+    urls.push(SCENE_BACKGROUNDS[priorityScene][next]);
+  }
+  for (const s of PRELOAD_SCENE_ORDER) urls.push(SCENE_BACKGROUNDS[s][activeLighting]);
+  return urls;
 }
 
-function buildPreloadQueue(activeLighting: LightingKey, priorityScene?: PaintedSceneId): string[] {
+// The other times of day are only downloaded, not decoded, so they do not all sit in memory;
+// they are decoded when their time of day comes round.
+function otherPhasesQueue(activeLighting: LightingKey): string[] {
   const urls: string[] = [];
-  const seen = new Set<string>();
-  const push = (url: string) => {
-    if (!seen.has(url) && !readySrcs.has(url)) {
-      seen.add(url);
-      urls.push(url);
-    }
-  };
-
-  if (priorityScene) {
-    push(SCENE_BACKGROUNDS[priorityScene][activeLighting]);
-  }
-  for (const s of PRELOAD_SCENE_ORDER) {
-    push(SCENE_BACKGROUNDS[s][activeLighting]);
-  }
   for (const key of LIGHTING_ORDER) {
     if (key === activeLighting) continue;
-    for (const s of PRELOAD_SCENE_ORDER) {
-      push(SCENE_BACKGROUNDS[s][key]);
-    }
+    for (const s of PRELOAD_SCENE_ORDER) urls.push(SCENE_BACKGROUNDS[s][key]);
   }
   return urls;
 }
@@ -345,7 +308,7 @@ const WatercolorScenicPlaceholder: React.FC<{
   );
 };
 
-export const SceneBackdrop2D: React.FC<SceneBackdrop2DProps> = ({
+const SceneBackdrop2DInner: React.FC<SceneBackdrop2DProps> = ({
   scene,
   timePhase,
   upgrades,
@@ -400,9 +363,9 @@ export const SceneBackdrop2D: React.FC<SceneBackdrop2DProps> = ({
 
   // High-priority load + decode for the active backdrop if not cached yet.
   useEffect(() => {
-    if (!currentSrc || readySrcs.has(currentSrc)) return;
+    if (!currentSrc || isImageReady(currentSrc)) return;
     let cancelled = false;
-    preloadBackdropUrl(currentSrc).then(() => {
+    preloadImage(currentSrc).then(() => {
       if (!cancelled) setReadyTick((t) => t + 1);
     });
     return () => {
@@ -410,55 +373,16 @@ export const SceneBackdrop2D: React.FC<SceneBackdrop2DProps> = ({
     };
   }, [currentSrc]);
 
-  // Idle background preloader: caches all map backgrounds for the current lighting phase first,
-  // then the remaining lighting phases, 2 concurrent requests at a time.
+  // Idle background preloader (shared queue, 2 pictures at a time): this time of day's maps
+  // first, then the other times of day.
   useEffect(() => {
-    let cancelled = false;
-    let idleHandle: number | null = null;
-    let timerHandle: number | null = null;
-
-    const startPreloading = () => {
-      if (cancelled) return;
-      const queue = buildPreloadQueue(lightingKey, painted ? scene : undefined);
-      if (queue.length === 0) return;
-
-      let cursor = 0;
-      const worker = async () => {
-        while (!cancelled && cursor < queue.length) {
-          const url = queue[cursor++];
-          await preloadBackdropUrl(url);
-        }
-      };
-
-      const concurrency = Math.min(2, queue.length);
-      for (let i = 0; i < concurrency; i++) {
-        void worker();
-      }
-    };
-
-    const win = window as Window & {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-
-    if (typeof win.requestIdleCallback === 'function') {
-      idleHandle = win.requestIdleCallback(startPreloading, { timeout: 600 });
-    } else {
-      timerHandle = window.setTimeout(startPreloading, 250);
-    }
-
-    return () => {
-      cancelled = true;
-      if (idleHandle !== null && typeof win.cancelIdleCallback === 'function') {
-        win.cancelIdleCallback(idleHandle);
-      }
-      if (timerHandle !== null) {
-        window.clearTimeout(timerHandle);
-      }
-    };
+    queueIdlePreload('backdrop-now', currentPhaseQueue(lightingKey, painted ? scene : undefined), {
+      priority: 0,
+    });
+    queueIdlePreload('backdrop-later', otherPhasesQueue(lightingKey), { priority: 20, decode: false });
   }, [lightingKey, painted, scene]);
 
-  const isCurrentReady = currentSrc ? readySrcs.has(currentSrc) : true;
+  const isCurrentReady = currentSrc ? isImageReady(currentSrc) : true;
   const activeCrossfadeSrc =
     painted &&
     !isSingleImageScene &&
@@ -525,8 +449,8 @@ export const SceneBackdrop2D: React.FC<SceneBackdrop2DProps> = ({
                 fetchPriority="high"
                 referrerPolicy="no-referrer"
                 onLoad={() => {
-                  if (!readySrcs.has(currentSrc)) {
-                    preloadBackdropUrl(currentSrc).then(() => {
+                  if (!isImageReady(currentSrc)) {
+                    preloadImage(currentSrc).then(() => {
                       setReadyTick((t) => t + 1);
                     });
                   }
@@ -597,3 +521,6 @@ export const SceneBackdrop2D: React.FC<SceneBackdrop2DProps> = ({
     </div>
   );
 };
+
+// Props are a few plain values, so the backdrop skips the once-a-second clock re-render.
+export const SceneBackdrop2D = React.memo(SceneBackdrop2DInner);
