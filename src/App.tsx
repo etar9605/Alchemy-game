@@ -167,7 +167,16 @@ type OvernightStage =
   | { kind: 'auto_home'; scene: SceneId }
   | { kind: 'camp_setup'; scene: GatheringSceneId }
   | { kind: 'event'; scene: GatheringSceneId; eventId: string; d100: number }
-  | { kind: 'event_result'; scene: GatheringSceneId; eventId: string; d100: number; choiceId: string; summary: string }
+  | {
+      kind: 'event_result';
+      scene: GatheringSceneId;
+      eventId: string;
+      d100: number;
+      choiceId: string;
+      summary: string;
+      rewardToastLines?: string[];
+      hasHerbGain?: boolean;
+    }
   | { kind: 'morning'; scene: GatheringSceneId; hadEvent: boolean; wakeMinute?: number };
 
 /** A night spent camping on a gathering map. */
@@ -3231,14 +3240,39 @@ export default function App() {
         if (!ev || !choice) return;
         const cur = saveRef.current;
         const res = resolveCampEffect(choice.effect, st.scene, cur.herbs, cur.gold);
+        const rewardToastLines: string[] = [];
+        let hasHerbGain = false;
+        for (const [id, d] of Object.entries(res.herbDelta) as [HerbId, number][]) {
+          if (d > 0) {
+            hasHerbGain = true;
+            rewardToastLines.push(`+${d} ${HERBS[id].name}`);
+          } else if (d < 0) {
+            rewardToastLines.push(`${d} ${HERBS[id].name}`);
+          }
+        }
+        if (res.gold !== 0) {
+          rewardToastLines.push(`${res.gold > 0 ? '+' : ''}${res.gold} Vàng`);
+        }
+        if (res.reputation !== 0) {
+          rewardToastLines.push(`${res.reputation > 0 ? '+' : ''}${res.reputation} Uy tín`);
+        }
         setSave((prev) => {
           const herbs = { ...prev.herbs };
+          const nextChecks = { ...(prev.notebookChecks || {}) };
           for (const [id, d] of Object.entries(res.herbDelta) as [HerbId, number][]) {
             herbs[id] = Math.max(0, (herbs[id] || 0) + d);
+            if (d > 0) {
+              for (const k of Object.keys(nextChecks)) {
+                if (k.endsWith(`:${id}`) && nextChecks[k] === false) {
+                  delete nextChecks[k];
+                }
+              }
+            }
           }
           return {
             ...prev,
             herbs,
+            notebookChecks: nextChecks,
             gold: Math.max(0, prev.gold + res.gold),
             reputation: Math.max(0, prev.reputation + res.reputation),
           };
@@ -3259,6 +3293,8 @@ export default function App() {
           d100: st.d100,
           choiceId,
           summary: res.summary,
+          rewardToastLines,
+          hasHerbGain,
         });
       }
     },
@@ -3268,7 +3304,11 @@ export default function App() {
   const handleOvernightFinish = useCallback(() => {
     const st = overnightStage;
     if (!st) return;
-    soundEngine.playTalk();
+    if (st.kind === 'event_result' && st.hasHerbGain) {
+      soundEngine.playForage();
+    } else {
+      soundEngine.playTalk();
+    }
     if (st.kind === 'walk_home' || st.kind === 'auto_home') {
       setOvernightStage(null);
       setOvernightNight({ day: saveRef.current.day, choice: 'home' });
@@ -3277,6 +3317,13 @@ export default function App() {
       setScene('shop');
       setShopRoom('shop');
       showToast('Bạn đã về tới tiệm và lên giường đi ngủ.');
+      return;
+    }
+    if (st.kind === 'event_result') {
+      setOvernightStage(null);
+      if (st.rewardToastLines && st.rewardToastLines.length > 0) {
+        showToast(st.rewardToastLines);
+      }
       return;
     }
     if (st.kind === 'morning') {

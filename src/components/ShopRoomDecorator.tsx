@@ -4,8 +4,6 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowDown,
   ArrowDownToLine,
-  ArrowLeft,
-  ArrowRight,
   ArrowUp,
   ArrowUpToLine,
   Check,
@@ -25,7 +23,6 @@ import {
   RotateCcw,
   RotateCw,
   Search,
-  Shirt,
   Sparkles,
   Trash2,
   Undo2,
@@ -34,7 +31,6 @@ import {
 } from 'lucide-react';
 import {
   BED_DECOR_IDS,
-  CoatRackAccessoryPlacement,
   DEFAULT_CAULDRON_PLACEMENT,
   DEFAULT_PLAYER_PLACEMENT,
   NPCS,
@@ -65,6 +61,7 @@ import {
   BED_SLEEP_LAYOUT,
   getBedSleepSpriteSrc,
   CAULDRON_FOOTPRINT,
+  COAT_RACK_DRESSED_FOOTPRINT,
   decorFootprintFor,
   NON_FLOOR_DECOR_IDS,
   SEAT_LAYOUT,
@@ -140,63 +137,6 @@ const PLAYER_BASE_HEIGHT_PX = 391; // scales with DECOR_SIZE_MULT so seats and b
 const MIN_SCALE = 0.2;
 const MAX_SCALE = 3.5;
 
-type CoatRackPart = 'cloak' | 'hat';
-const PART_FIELD: Record<CoatRackPart, 'coatRackCloak' | 'coatRackHat'> = {
-  cloak: 'coatRackCloak',
-  hat: 'coatRackHat',
-};
-
-const DEFAULT_RACK_ACCESSORY: CoatRackAccessoryPlacement = {
-  xPct: 0,
-  yPct: 0,
-  scale: 1,
-  rotation: 0,
-};
-
-// Tight opaque trim bounds / direct placements inside a square object-contain rack box (%).
-const COAT_RACK_PART_META: Record<
-  'cloak' | 'hat',
-  {
-    field: 'coatRackCloak' | 'coatRackHat';
-    src: string;
-    alt: string;
-    label: string;
-    left: number;
-    top: number;
-    w: number;
-    h: number;
-    cx: number;
-    cy: number;
-    isDirectSprite?: boolean;
-  }
-> = {
-  cloak: {
-    field: 'coatRackCloak',
-    src: '/assets/sprites/decor_coat_rack_cloak.webp',
-    alt: 'Áo choàng sao treo trên giá gỗ',
-    label: 'Áo choàng',
-    left: 41.46,
-    top: 10.16,
-    w: 30.89,
-    h: 74.25,
-    cx: 56.91,
-    cy: 47.29,
-  },
-  hat: {
-    field: 'coatRackHat',
-    src: '/assets/sprites/witch_hat.webp',
-    alt: 'Mũ phù thủy treo trên giá gỗ',
-    label: 'Mũ phù thủy',
-    left: 33.1,
-    top: 2.0,
-    w: 18.2,
-    h: 14.4,
-    cx: 42.2,
-    cy: 9.2,
-    isDirectSprite: true,
-  },
-};
-
 type SelectionTarget =
   | { kind: 'decor'; uid: string }
   | { kind: 'potion'; potionUid: string }
@@ -224,8 +164,6 @@ function cloneArrangeSnapshot(
   return {
     items: items.map((it) => ({
       ...it,
-      coatRackCloak: it.coatRackCloak ? { ...it.coatRackCloak } : undefined,
-      coatRackHat: it.coatRackHat ? { ...it.coatRackHat } : undefined,
       foldedClothes: it.foldedClothes ? { ...it.foldedClothes } : undefined,
       nightStool: it.nightStool ? { ...it.nightStool } : undefined,
     })),
@@ -235,9 +173,9 @@ function cloneArrangeSnapshot(
   };
 }
 
-function sameRackAcc(
-  a: CoatRackAccessoryPlacement | undefined,
-  b: CoatRackAccessoryPlacement | undefined,
+function sameFoldedClothes(
+  a: PlacedShopItem['foldedClothes'],
+  b: PlacedShopItem['foldedClothes'],
 ): boolean {
   if (!a && !b) return true;
   if (!a || !b) return false;
@@ -298,9 +236,7 @@ function snapshotsEqual(a: RoomArrangeSnapshot, b: RoomArrangeSnapshot): boolean
       x.zOrder !== y.zOrder ||
       Boolean(x.floating) !== Boolean(y.floating) ||
       Boolean(x.locked) !== Boolean(y.locked) ||
-      !sameRackAcc(x.coatRackCloak, y.coatRackCloak) ||
-      !sameRackAcc(x.coatRackHat, y.coatRackHat) ||
-      !sameRackAcc(x.foldedClothes, y.foldedClothes) ||
+      !sameFoldedClothes(x.foldedClothes, y.foldedClothes) ||
       !sameNightStool(x.nightStool, y.nightStool)
     ) {
       return false;
@@ -517,19 +453,6 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
   const layerListRef = useRef<HTMLDivElement | null>(null);
   const layerRowRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const selectOriginRef = useRef<'canvas' | 'panel' | 'other'>('other');
-  const [editingRackUid, setEditingRackUid] = useState<string | null>(null);
-  const [activeRackPart, setActiveRackPart] = useState<CoatRackPart>('cloak');
-  const [dragRackPart, setDragRackPart] = useState<{
-    rackUid: string;
-    part: CoatRackPart;
-    startClientX: number;
-    startClientY: number;
-    startXPct: number;
-    startYPct: number;
-    rackSizePx: number;
-    rackRotationDeg: number;
-    rackFlipped: boolean;
-  } | null>(null);
   // The bedtime clothes stool (no coat rack): selected / being dragged while arranging.
   const [nightStoolSelected, setNightStoolSelected] = useState(false);
   const [nightStoolDrag, setNightStoolDrag] = useState<{
@@ -666,7 +589,6 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
     setResizeTarget(null);
     setRotateTarget(null);
     setDragNew(null);
-    setDragRackPart(null);
     setNightStoolDrag(null);
     pendingBeforeSnapshotRef.current = null;
     sliderBeforeSnapshotRef.current = null;
@@ -742,8 +664,6 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
       setLayerSearch('');
       setDragLayerKey(null);
       setDragOverLayerKey(null);
-      setEditingRackUid(null);
-      setDragRackPart(null);
       setNightStoolSelected(false);
       setNightStoolDrag(null);
       selectOriginRef.current = 'other';
@@ -802,66 +722,6 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isEditing]);
 
-  useEffect(() => {
-    if (!editingRackUid) return;
-    const rackItem = items.find((i) => i.uid === editingRackUid);
-    if (
-      !rackItem ||
-      rackItem.locked ||
-      selected?.kind !== 'decor' ||
-      selected.uid !== editingRackUid
-    ) {
-      setEditingRackUid(null);
-      setDragRackPart(null);
-    }
-  }, [editingRackUid, items, selected]);
-
-  useEffect(() => {
-    if (!dragRackPart) return;
-    const field = PART_FIELD[dragRackPart.part];
-    const rad = (-dragRackPart.rackRotationDeg * Math.PI) / 180;
-    const cos = Math.cos(rad);
-    const sin = Math.sin(rad);
-
-    const onMove = (e: PointerEvent) => {
-      const dx = e.clientX - dragRackPart.startClientX;
-      const dy = e.clientY - dragRackPart.startClientY;
-      const rotX = dx * cos - dy * sin;
-      const rotY = dx * sin + dy * cos;
-      const localDx = dragRackPart.rackFlipped ? -rotX : rotX;
-      const denom = Math.max(24, dragRackPart.rackSizePx * stageScale);
-      const nextX = clamp(
-        Math.round((dragRackPart.startXPct + (localDx / denom) * 100) * 10) / 10,
-        -120,
-        120,
-      );
-      const nextY = clamp(
-        Math.round((dragRackPart.startYPct + (rotY / denom) * 100) * 10) / 10,
-        -120,
-        120,
-      );
-      onChangeItems(
-        itemsRef.current.map((it) => {
-          if (it.uid !== dragRackPart.rackUid) return it;
-          const prev = it[field] ?? DEFAULT_RACK_ACCESSORY;
-          return { ...it, [field]: { ...prev, xPct: nextX, yPct: nextY } };
-        }),
-      );
-    };
-    const onUp = () => {
-      commitPendingBeforeSnapshot();
-      setDragRackPart(null);
-    };
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
-    window.addEventListener('pointercancel', onUp);
-    return () => {
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
-      window.removeEventListener('pointercancel', onUp);
-    };
-  }, [dragRackPart, onChangeItems, stageScale]);
-
   // Selecting anything else lets go of the clothes stool.
   useEffect(() => {
     if (selected || multiSel.length > 0) setNightStoolSelected(false);
@@ -903,51 +763,6 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
       window.removeEventListener('pointercancel', onUp);
     };
   }, [nightStoolDrag, onChangeItems, stageScale, stageW, stageH]);
-
-  const updateRackAccessory = (
-    rackUid: string,
-    part: CoatRackPart,
-    patch: Partial<CoatRackAccessoryPlacement>,
-    skipUndo = false,
-  ) => {
-    if (!skipUndo) pushUndoSnapshot();
-    const field = PART_FIELD[part];
-    onChangeItems(
-      items.map((it) => {
-        if (it.uid !== rackUid) return it;
-        const prev = it[field] ?? DEFAULT_RACK_ACCESSORY;
-        return {
-          ...it,
-          [field]: {
-            ...prev,
-            ...patch,
-            xPct: clamp(Math.round((patch.xPct ?? prev.xPct) * 10) / 10, -120, 120),
-            yPct: clamp(Math.round((patch.yPct ?? prev.yPct) * 10) / 10, -120, 120),
-            scale: clamp(
-              Math.round((patch.scale ?? prev.scale) * 100) / 100,
-              0.4,
-              2.2,
-            ),
-            rotation: normalizeAngle(Math.round(patch.rotation ?? prev.rotation ?? 0)),
-          },
-        };
-      }),
-    );
-  };
-
-  const resetRackAccessories = (rackUid: string) => {
-    const rackItem = items.find((it) => it.uid === rackUid);
-    if (rackItem && (rackItem.coatRackCloak || rackItem.coatRackHat || rackItem.foldedClothes)) {
-      pushUndoSnapshot();
-    }
-    onChangeItems(
-      items.map((it) =>
-        it.uid === rackUid
-          ? { ...it, coatRackCloak: undefined, coatRackHat: undefined, foldedClothes: undefined }
-          : it,
-      ),
-    );
-  };
 
   const isTargetLocked = (target: SelectionTarget): boolean => {
     if (target.kind === 'decor') {
@@ -1537,7 +1352,6 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
         floating: Boolean(it.floating),
         locked: Boolean(it.locked),
         canCycleBedAngle: isBedDecorId(it.decorId) && !(it.wallSide && hasWallLook(it.decorId)),
-        canEditRackClothes: it.decorId === 'coat_rack',
         altLabel: def.altImg ? (def.altLabels ?? ['Đổi kiểu', 'Kiểu gốc'])[it.altStyle ? 1 : 0] : null,
         wallLabel: hasWallLook(it.decorId)
           ? it.wallSide === 'left'
@@ -2321,31 +2135,16 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
         const sizePx = Math.round(def.defaultSizePx * DECOR_SIZE_MULT * item.scale);
         const rotation = item.rotation ?? 0;
 
-        const isEditingThisRack = isEditing && editingRackUid === item.uid && !isLocked;
-        const showRackClothes =
-          (showFoldedNightClothes && item.uid === coatRackUid) ||
-          (isEditing && item.decorId === 'coat_rack' && (isEditingThisRack || (isSelected && !isLocked)));
+        const showDressedCoatRack =
+          item.decorId === 'coat_rack' &&
+          ((showFoldedNightClothes && item.uid === coatRackUid) ||
+            (isEditing && (isSelected || (isUndressedBedtime && item.uid === coatRackUid))));
 
         // Selection frame hugs the sprite's opaque pixels instead of its whole square box.
-        let fp = flipFootprint(decorFootprintFor(item.decorId, item.altStyle, item.wallSide), item.flipped) ?? [0, 0, 1, 1];
-        if (item.decorId === 'coat_rack') {
-          // Grow the frame to cover the hanging cloak & hat (their boxes are in % of the rack box).
-          let [l, t, r, b] = fp;
-          for (const part of ['cloak', 'hat'] as const) {
-            const meta = COAT_RACK_PART_META[part];
-            const acc = item[meta.field] ?? DEFAULT_RACK_ACCESSORY;
-            const cx = (meta.cx + acc.xPct) / 100;
-            const cy = (meta.cy + acc.yPct) / 100;
-            const hw = (meta.w * acc.scale) / 200;
-            const hh = (meta.h * acc.scale) / 200;
-            const [pl, pr] = item.flipped ? [1 - cx - hw, 1 - cx + hw] : [cx - hw, cx + hw];
-            l = Math.min(l, pl);
-            r = Math.max(r, pr);
-            t = Math.min(t, cy - hh);
-            b = Math.max(b, cy + hh);
-          }
-          fp = [l, t, r, b];
-        }
+        const baseFp = showDressedCoatRack
+          ? COAT_RACK_DRESSED_FOOTPRINT
+          : decorFootprintFor(item.decorId, item.altStyle, item.wallSide);
+        const fp = flipFootprint(baseFp, item.flipped) ?? [0, 0, 1, 1];
         const frameStyle = {
           left: `${fp[0] * 100}%`,
           top: `${fp[1] * 100}%`,
@@ -2357,17 +2156,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
           <div
             key={item.uid}
             onPointerDown={(e) => {
-              if (isEditingThisRack) {
-                e.stopPropagation();
-                return;
-              }
               startDrag(e, { kind: 'decor', uid: item.uid }, item.xPercent, item.yPercent);
-            }}
-            onDoubleClick={(e) => {
-              if (isEditing && !isLocked && item.decorId === 'coat_rack') {
-                e.stopPropagation();
-                setEditingRackUid(item.uid);
-              }
             }}
             style={{
               left: `${item.xPercent}%`,
@@ -2375,10 +2164,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
               width: `${sizePx}px`,
               height: `${sizePx}px`,
               transform: rotation ? `rotate(${rotation}deg)` : undefined,
-              zIndex:
-                isDragging || isEditingThisRack
-                  ? DRAG_Z
-                  : (item.zOrder ?? decorZ(item.uid)),
+              zIndex: isDragging ? DRAG_Z : (item.zOrder ?? decorZ(item.uid)),
             }}
             className={`absolute -translate-x-1/2 -translate-y-1/2 select-none pointer-events-none ${
               isBusy ? 'opacity-92' : ''
@@ -2387,9 +2173,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
               isEditing
                 ? isLocked
                   ? def.name
-                  : item.decorId === 'coat_rack'
-                    ? `${def.name} — Nhấn đúp hoặc bấm "Chỉnh mũ & áo treo" để xếp đồ treo`
-                    : `Kéo để di chuyển ${def.name}`
+                  : `Kéo để di chuyển ${def.name}`
                 : def.name
             }
           >
@@ -2411,7 +2195,11 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                 />
               )}
               <img
-                src={decorImgFor(item, def)}
+                src={
+                  showDressedCoatRack
+                    ? '/assets/sprites/decor_coat_rack_dressed.webp'
+                    : decorImgFor(item, def)
+                }
                 alt={def.name}
                 referrerPolicy="no-referrer"
                 style={{
@@ -2424,99 +2212,6 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                 }`}
                 draggable={false}
               />
-              {/* Hanging cloak & witch hat on the standing wooden coat rack (night display & edit preview) */}
-              {showRackClothes && (
-                <div
-                  className="pointer-events-none absolute inset-0"
-                  style={item.flipped ? { transform: 'scaleX(-1)' } : undefined}
-                >
-                  {(['cloak', 'hat'] as const).map((part) => {
-                    const meta = COAT_RACK_PART_META[part];
-                    const acc = item[meta.field] ?? DEFAULT_RACK_ACCESSORY;
-                    const isPartEditing = isEditingThisRack;
-                    const isPartActive = isPartEditing && activeRackPart === part;
-                    return (
-                      <div
-                        key={part}
-                        onPointerDown={(e) => {
-                          if (!isEditing || isLocked || !isSelected) return;
-                          e.stopPropagation();
-                          e.preventDefault();
-                          pendingBeforeSnapshotRef.current = captureCurrentSnapshot();
-                          if (!isPartEditing) {
-                            setEditingRackUid(item.uid);
-                          }
-                          setActiveRackPart(part);
-                          setDragRackPart({
-                            rackUid: item.uid,
-                            part,
-                            startClientX: e.clientX,
-                            startClientY: e.clientY,
-                            startXPct: acc.xPct,
-                            startYPct: acc.yPct,
-                            rackSizePx: Math.max(24, sizePx),
-                            rackRotationDeg: rotation,
-                            rackFlipped: Boolean(item.flipped),
-                          });
-                        }}
-                        style={{
-                          left: `${meta.cx + acc.xPct}%`,
-                          top: `${meta.cy + acc.yPct}%`,
-                          width: `${meta.w}%`,
-                          height: `${meta.h}%`,
-                          transform: `translate(-50%, -50%)${
-                            acc.rotation ? ` rotate(${acc.rotation}deg)` : ''
-                          }${acc.scale !== 1 ? ` scale(${acc.scale})` : ''}`,
-                        }}
-                        className={`absolute ${
-                          isPartEditing
-                            ? `pointer-events-auto touch-none cursor-grab active:cursor-grabbing rounded-md ${
-                                isPartActive
-                                  ? 'outline-2 outline-dashed outline-[#fbbf24] bg-[#fbbf24]/15 z-30'
-                                  : 'outline-1 outline-dashed outline-white/60 hover:outline-[#fbbf24]/85 z-20'
-                              }`
-                            : isEditing && isSelected && !isLocked
-                              ? 'pointer-events-auto touch-none cursor-pointer z-20 opacity-85 hover:opacity-100 hover:outline-1 hover:outline-dashed hover:outline-[#fbbf24]/80 rounded-md'
-                              : 'pointer-events-none'
-                        }`}
-                        title={
-                          isPartEditing
-                            ? `Kéo để đặt vị trí ${meta.label.toLowerCase()} khi ngủ`
-                            : isEditing && isSelected && !isLocked
-                              ? `Nhấn hoặc kéo để chỉnh vị trí ${meta.label.toLowerCase()} treo khi ngủ`
-                              : undefined
-                        }
-                      >
-                        <img
-                          src={meta.src}
-                          alt={meta.alt}
-                          referrerPolicy="no-referrer"
-                          draggable={false}
-                          style={
-                            meta.isDirectSprite
-                              ? undefined
-                              : {
-                                  left: `${-(meta.left / meta.w) * 100}%`,
-                                  top: `${-(meta.top / meta.h) * 100}%`,
-                                  width: `${(100 / meta.w) * 100}%`,
-                                  height: `${(100 / meta.h) * 100}%`,
-                                }
-                          }
-                          className={`pointer-events-none ${
-                            meta.isDirectSprite
-                              ? 'w-full h-full object-contain'
-                              : 'absolute max-w-none object-contain'
-                          } ${
-                            part === 'hat'
-                              ? 'drop-shadow-[0_4px_5px_rgba(24,16,10,0.3)]'
-                              : 'drop-shadow-[0_4px_6px_rgba(24,16,10,0.28)]'
-                          }`}
-                        />
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
               {/* Protagonist sleeping under blanket inside the bed mattress (aligned to pillow & above footboard) */}
               <AnimatePresence>
                 {!isEditing &&
@@ -2642,9 +2337,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
               style={frameStyle}
               className={`absolute rounded-[5px] ${
                 isEditing && !isLocked
-                  ? `touch-none pointer-events-auto ${
-                      isEditingThisRack ? 'cursor-default' : 'cursor-grab active:cursor-grabbing'
-                    }`
+                  ? 'touch-none pointer-events-auto cursor-grab active:cursor-grabbing'
                   : 'pointer-events-none'
               } ${
                 isSelected && isLocked
@@ -2656,7 +2349,7 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                       : ''
               }`}
             >
-            {isSelected && !isLocked && !isEditingThisRack && (
+            {isSelected && !isLocked && (
               <SelectionHandles
                 rotation={rotation}
                 scale={item.scale}
@@ -3269,192 +2962,6 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                     Mở khóa
                   </button>
                 </div>
-              ) : selected.kind === 'decor' && editingRackUid === selected.uid ? (
-                (() => {
-                  const rackItem = items.find((i) => i.uid === selected.uid);
-                  const partLabel = COAT_RACK_PART_META[activeRackPart].label;
-                  const acc = rackItem?.[PART_FIELD[activeRackPart]] ?? DEFAULT_RACK_ACCESSORY;
-                  return (
-                    <div className="pointer-events-auto inline-flex flex-wrap items-center justify-center gap-1.5 rounded-xl border border-[#fbbf24]/70 bg-[#2c221a]/88 backdrop-blur-[3px] px-3 py-1.5 text-[#fbf6ec] shadow-lg text-xs">
-                      <span className="inline-flex items-center gap-1 font-semibold text-[#fcd34d] mr-0.5 whitespace-nowrap">
-                        <Shirt className="w-3.5 h-3.5" />
-                        Treo khi ngủ:
-                      </span>
-                      <div className="inline-flex rounded-[5px] bg-white/10 p-0.5 text-[11px] font-semibold">
-                        {(['cloak', 'hat'] as const).map((part) => (
-                          <button
-                            key={part}
-                            type="button"
-                            onClick={() => setActiveRackPart(part)}
-                            className={`rounded px-2 py-0.5 cursor-pointer transition-colors whitespace-nowrap ${
-                              activeRackPart === part
-                                ? 'bg-[#d97706] text-white'
-                                : 'text-[#e5d8c3] hover:bg-white/10'
-                            }`}
-                          >
-                            {COAT_RACK_PART_META[part].label}
-                          </button>
-                        ))}
-                      </div>
-                      <span className="text-white/25 mx-0.5">|</span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updateRackAccessory(selected.uid, activeRackPart, { scale: acc.scale - 0.1 })
-                        }
-                        className="rounded-[5px] bg-white/10 p-1 hover:bg-white/20 cursor-pointer"
-                        title="Thu nhỏ"
-                      >
-                        <Minus className="w-3.5 h-3.5" />
-                      </button>
-                      <input
-                        type="range"
-                        min={0.4}
-                        max={2.2}
-                        step={0.05}
-                        value={acc.scale}
-                        onPointerDown={() => {
-                          if (!sliderBeforeSnapshotRef.current) {
-                            sliderBeforeSnapshotRef.current = captureCurrentSnapshot();
-                          }
-                        }}
-                        onPointerUp={commitSliderBeforeSnapshot}
-                        onBlur={commitSliderBeforeSnapshot}
-                        onChange={(e) =>
-                          updateRackAccessory(
-                            selected.uid,
-                            activeRackPart,
-                            { scale: parseFloat(e.target.value) },
-                            Boolean(sliderBeforeSnapshotRef.current),
-                          )
-                        }
-                        className="w-20 sm:w-24 accent-[#f59e0b] cursor-pointer"
-                        aria-label={`Kích thước ${partLabel}`}
-                      />
-                      <span className="tabular-nums text-[11px] w-9 text-center font-semibold">
-                        {Math.round(acc.scale * 100)}%
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updateRackAccessory(selected.uid, activeRackPart, { scale: acc.scale + 0.1 })
-                        }
-                        className="rounded-[5px] bg-white/10 p-1 hover:bg-white/20 cursor-pointer"
-                        title="Phóng to"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                      </button>
-                      <span className="text-white/25 mx-0.5">|</span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updateRackAccessory(selected.uid, activeRackPart, {
-                            rotation: (acc.rotation ?? 0) - 10,
-                          })
-                        }
-                        className="rounded-[5px] bg-white/10 p-1 hover:bg-white/20 cursor-pointer"
-                        title="Xoay trái 10°"
-                      >
-                        <RotateCcw className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updateRackAccessory(selected.uid, activeRackPart, { rotation: 0 })
-                        }
-                        className="rounded-[5px] bg-white/10 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums hover:bg-white/20 cursor-pointer min-w-[34px] text-center"
-                        title="Đặt lại góc xoay về 0°"
-                      >
-                        {Math.round(acc.rotation ?? 0)}°
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updateRackAccessory(selected.uid, activeRackPart, {
-                            rotation: (acc.rotation ?? 0) + 10,
-                          })
-                        }
-                        className="rounded-[5px] bg-white/10 p-1 hover:bg-white/20 cursor-pointer"
-                        title="Xoay phải 10°"
-                      >
-                        <RotateCw className="w-3.5 h-3.5" />
-                      </button>
-                      <span className="text-white/25 mx-0.5">|</span>
-                      <div className="inline-flex items-center gap-0.5">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updateRackAccessory(selected.uid, activeRackPart, {
-                              xPct: acc.xPct - 2,
-                            })
-                          }
-                          className="rounded-[5px] bg-white/10 p-1 hover:bg-white/20 cursor-pointer"
-                          title="Dịch sang trái"
-                          aria-label="Dịch sang trái"
-                        >
-                          <ArrowLeft className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updateRackAccessory(selected.uid, activeRackPart, {
-                              yPct: acc.yPct - 2,
-                            })
-                          }
-                          className="rounded-[5px] bg-white/10 p-1 hover:bg-white/20 cursor-pointer"
-                          title="Dịch lên trên"
-                          aria-label="Dịch lên trên"
-                        >
-                          <ArrowUp className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updateRackAccessory(selected.uid, activeRackPart, {
-                              yPct: acc.yPct + 2,
-                            })
-                          }
-                          className="rounded-[5px] bg-white/10 p-1 hover:bg-white/20 cursor-pointer"
-                          title="Dịch xuống dưới"
-                          aria-label="Dịch xuống dưới"
-                        >
-                          <ArrowDown className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updateRackAccessory(selected.uid, activeRackPart, {
-                              xPct: acc.xPct + 2,
-                            })
-                          }
-                          className="rounded-[5px] bg-white/10 p-1 hover:bg-white/20 cursor-pointer"
-                          title="Dịch sang phải"
-                          aria-label="Dịch sang phải"
-                        >
-                          <ArrowRight className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                      <span className="text-white/25 mx-0.5">|</span>
-                      <button
-                        type="button"
-                        onClick={() => resetRackAccessories(selected.uid)}
-                        className="inline-flex items-center gap-1 rounded-[5px] bg-white/10 px-2 py-1 text-[11px] font-semibold text-[#fbf6ec] hover:bg-white/20 cursor-pointer whitespace-nowrap"
-                        title="Đưa mũ và áo choàng treo về vị trí mặc định"
-                      >
-                        <RotateCcw className="w-3 h-3" />
-                        Mặc định
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setEditingRackUid(null)}
-                        className="inline-flex items-center gap-1 rounded-[5px] bg-[#5d4677] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#4a3761] cursor-pointer whitespace-nowrap"
-                      >
-                        <Check className="w-3.5 h-3.5" />
-                        Xong treo
-                      </button>
-                    </div>
-                  );
-                })()
               ) : (
               <div className="pointer-events-auto inline-flex flex-wrap items-center justify-center gap-1.5 rounded-xl border border-[#7c5c3c] bg-[#2c221a]/82 backdrop-blur-[3px] px-3 py-1.5 text-[#fbf6ec] shadow-lg text-xs">
                 <span className="font-semibold mr-1 max-w-[180px] truncate">
@@ -3538,22 +3045,6 @@ export const ShopRoomDecorator: React.FC<ShopRoomDecoratorProps> = ({
                     <FlipHorizontal2 className="w-3.5 h-3.5" />
                   </button>
                 )}
-                {'canEditRackClothes' in selectedMeta &&
-                  selectedMeta.canEditRackClothes &&
-                  selected.kind === 'decor' && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveRackPart('cloak');
-                        setEditingRackUid(selected.uid);
-                      }}
-                      className="inline-flex items-center gap-1 rounded-[5px] bg-[#b45309]/90 px-2 py-1 text-[11px] font-semibold text-white hover:bg-[#92400e] cursor-pointer whitespace-nowrap"
-                      title="Kéo chỉnh vị trí mũ phù thủy và áo choàng treo trên giá khi nhân vật ngủ"
-                    >
-                      <Shirt className="w-3.5 h-3.5" />
-                      <span>Chỉnh mũ & áo treo</span>
-                    </button>
-                  )}
                 {'altLabel' in selectedMeta && selectedMeta.altLabel && (
                   <button
                     type="button"

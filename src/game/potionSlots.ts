@@ -34,6 +34,16 @@ interface Surface {
 /** Tables first, then shelves and racks, then the tops of cabinets. */
 const SURFACES: Record<string, { rank: number; surfaces: Surface[] }> = {
   wood_table: { rank: 0, surfaces: [{ y: 0.19, x0: 0.08, x1: 0.92 }] },
+  round_wood_table: { rank: 0, surfaces: [{ y: 0.32, x0: 0.22, x1: 0.78 }] },
+  open_wood_shelf: {
+    rank: 1,
+    surfaces: [
+      { y: 0.068, x0: 0.2, x1: 0.8 },
+      { y: 0.365, x0: 0.22, x1: 0.78, room: 0.19 },
+      { y: 0.595, x0: 0.22, x1: 0.78, room: 0.19 },
+      { y: 0.825, x0: 0.22, x1: 0.78, room: 0.17 },
+    ],
+  },
   tall_bookcase: {
     rank: 1,
     surfaces: [

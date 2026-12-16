@@ -32,7 +32,7 @@ interface Props {
 }
 
 const speakerLabel = (line: OvernightLine) =>
-  line.speaker === 'self' ? 'Bạn (tự nhủ)' : line.speaker === 'other' ? line.name || '???' : 'Lời dẫn';
+  line.speaker === 'self' ? 'Bạn (tự nhủ)' : line.speaker === 'other' ? line.name || '???' : null;
 
 export const OvernightDialogue: React.FC<Props> = ({ script, onChoose, onFinish }) => {
   const [step, setStep] = useState(0);
@@ -110,13 +110,15 @@ export const OvernightDialogue: React.FC<Props> = ({ script, onChoose, onFinish 
           disabled={isLast}
           className="block w-full text-left px-4 pt-3 pb-2 cursor-pointer disabled:cursor-default"
         >
-          <div
-            className={`text-[11px] font-bold uppercase tracking-wide mb-1 ${
-              line.speaker === 'narrator' ? 'text-[#7c6a55]' : line.speaker === 'self' ? 'text-[#5d4677]' : 'text-[#b45309]'
-            }`}
-          >
-            {speakerLabel(line)}
-          </div>
+          {speakerLabel(line) && (
+            <div
+              className={`text-[11px] font-bold uppercase tracking-wide mb-1 ${
+                line.speaker === 'self' ? 'text-[#5d4677]' : 'text-[#b45309]'
+              }`}
+            >
+              {speakerLabel(line)}
+            </div>
+          )}
           <AnimatePresence mode="wait">
             <motion.p
               key={`${script.key}-${step}`}

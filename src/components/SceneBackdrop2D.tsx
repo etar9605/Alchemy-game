@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { SceneId, ShopRoomId, TimePhase, UpgradeId } from '../types/game';
 
@@ -128,6 +128,85 @@ const SCENE_ALT_NAMES: Record<PaintedSceneId, string> = {
 };
 
 const LIGHTING_ORDER: LightingKey[] = ['day', 'dusk', 'night'];
+
+const PRELOAD_SCENE_ORDER: PaintedSceneId[] = [
+  'shop',
+  'tea_room',
+  'bedroom',
+  'plaza',
+  'guild',
+  'forest',
+  'brook',
+  'meadow',
+  'orchard',
+  'harbor',
+  'frost_peak',
+  'cavern',
+  'mine',
+  'marsh',
+];
+
+const preloadedImages = new Map<string, HTMLImageElement>();
+const readySrcs = new Set<string>();
+const pendingLoads = new Map<string, Promise<void>>();
+
+function preloadBackdropUrl(src: string): Promise<void> {
+  if (readySrcs.has(src)) return Promise.resolve();
+  const existing = pendingLoads.get(src);
+  if (existing) return existing;
+
+  const promise = new Promise<void>((resolve) => {
+    const img = new Image();
+    img.decoding = 'async';
+    img.referrerPolicy = 'no-referrer';
+    const finish = () => {
+      preloadedImages.set(src, img);
+      readySrcs.add(src);
+      pendingLoads.delete(src);
+      resolve();
+    };
+    img.onload = () => {
+      if (typeof img.decode === 'function') {
+        img.decode().then(finish, finish);
+      } else {
+        finish();
+      }
+    };
+    img.onerror = () => {
+      pendingLoads.delete(src);
+      resolve();
+    };
+    img.src = src;
+  });
+
+  pendingLoads.set(src, promise);
+  return promise;
+}
+
+function buildPreloadQueue(activeLighting: LightingKey, priorityScene?: PaintedSceneId): string[] {
+  const urls: string[] = [];
+  const seen = new Set<string>();
+  const push = (url: string) => {
+    if (!seen.has(url) && !readySrcs.has(url)) {
+      seen.add(url);
+      urls.push(url);
+    }
+  };
+
+  if (priorityScene) {
+    push(SCENE_BACKGROUNDS[priorityScene][activeLighting]);
+  }
+  for (const s of PRELOAD_SCENE_ORDER) {
+    push(SCENE_BACKGROUNDS[s][activeLighting]);
+  }
+  for (const key of LIGHTING_ORDER) {
+    if (key === activeLighting) continue;
+    for (const s of PRELOAD_SCENE_ORDER) {
+      push(SCENE_BACKGROUNDS[s][key]);
+    }
+  }
+  return urls;
+}
 
 interface ScenicTheme {
   sky: Record<LightingKey, string>;
@@ -284,6 +363,111 @@ export const SceneBackdrop2D: React.FC<SceneBackdrop2DProps> = ({
       : '#fef08a';
 
   const isSingleImageScene = painted && SINGLE_IMAGE_SCENES.has(scene);
+  const currentSrc = painted
+    ? isSingleImageScene
+      ? SCENE_BACKGROUNDS[scene].day
+      : SCENE_BACKGROUNDS[scene][lightingKey]
+    : null;
+
+  const [, setReadyTick] = useState(0);
+  const [crossfadeFrom, setCrossfadeFrom] = useState<{
+    scene: PaintedSceneId;
+    key: LightingKey;
+  } | null>(null);
+  const prevStateRef = useRef<{ scene: BackdropId; key: LightingKey }>({
+    scene,
+    key: lightingKey,
+  });
+
+  // Track in-place time-of-day transitions so only 1 image is mounted normally,
+  // while keeping the previous lighting layer briefly during a lighting crossfade.
+  useEffect(() => {
+    const prev = prevStateRef.current;
+    prevStateRef.current = { scene, key: lightingKey };
+
+    if (prev.scene !== scene || !painted || isSingleImageScene) {
+      setCrossfadeFrom(null);
+      return;
+    }
+    if (prev.key !== lightingKey) {
+      setCrossfadeFrom({ scene, key: prev.key });
+      const timer = window.setTimeout(() => {
+        setCrossfadeFrom(null);
+      }, 1050);
+      return () => window.clearTimeout(timer);
+    }
+  }, [scene, lightingKey, painted, isSingleImageScene]);
+
+  // High-priority load + decode for the active backdrop if not cached yet.
+  useEffect(() => {
+    if (!currentSrc || readySrcs.has(currentSrc)) return;
+    let cancelled = false;
+    preloadBackdropUrl(currentSrc).then(() => {
+      if (!cancelled) setReadyTick((t) => t + 1);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [currentSrc]);
+
+  // Idle background preloader: caches all map backgrounds for the current lighting phase first,
+  // then the remaining lighting phases, 2 concurrent requests at a time.
+  useEffect(() => {
+    let cancelled = false;
+    let idleHandle: number | null = null;
+    let timerHandle: number | null = null;
+
+    const startPreloading = () => {
+      if (cancelled) return;
+      const queue = buildPreloadQueue(lightingKey, painted ? scene : undefined);
+      if (queue.length === 0) return;
+
+      let cursor = 0;
+      const worker = async () => {
+        while (!cancelled && cursor < queue.length) {
+          const url = queue[cursor++];
+          await preloadBackdropUrl(url);
+        }
+      };
+
+      const concurrency = Math.min(2, queue.length);
+      for (let i = 0; i < concurrency; i++) {
+        void worker();
+      }
+    };
+
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+
+    if (typeof win.requestIdleCallback === 'function') {
+      idleHandle = win.requestIdleCallback(startPreloading, { timeout: 600 });
+    } else {
+      timerHandle = window.setTimeout(startPreloading, 250);
+    }
+
+    return () => {
+      cancelled = true;
+      if (idleHandle !== null && typeof win.cancelIdleCallback === 'function') {
+        win.cancelIdleCallback(idleHandle);
+      }
+      if (timerHandle !== null) {
+        window.clearTimeout(timerHandle);
+      }
+    };
+  }, [lightingKey, painted, scene]);
+
+  const isCurrentReady = currentSrc ? readySrcs.has(currentSrc) : true;
+  const activeCrossfadeSrc =
+    painted &&
+    !isSingleImageScene &&
+    crossfadeFrom &&
+    crossfadeFrom.scene === scene &&
+    crossfadeFrom.key !== lightingKey
+      ? SCENE_BACKGROUNDS[scene][crossfadeFrom.key]
+      : null;
+
   const lightingFilterClass = isSingleImageScene
     ? scene === 'guild'
       ? isNight
@@ -311,35 +495,50 @@ export const SceneBackdrop2D: React.FC<SceneBackdrop2DProps> = ({
       <AnimatePresence mode="sync">
         <motion.div
           key={scene}
-          initial={{ opacity: 0, scale: 1.02 }}
-          animate={{ opacity: 1, scale: 1 }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
           className={`absolute inset-0 transition-[filter] duration-1000 ${lightingFilterClass}`}
         >
-          {painted ? (
-            isSingleImageScene ? (
-              <img
-                src={SCENE_BACKGROUNDS[scene].day}
-                alt={SCENE_ALT_NAMES[scene]}
-                referrerPolicy="no-referrer"
-                className="absolute inset-0 w-full h-full object-cover object-center"
-                draggable={false}
-              />
-            ) : (
-              LIGHTING_ORDER.map((key) => (
+          {painted && currentSrc ? (
+            <>
+              {activeCrossfadeSrc && (
                 <img
-                  key={`${scene}_${key}`}
-                  src={SCENE_BACKGROUNDS[scene][key]}
-                  alt={`${SCENE_ALT_NAMES[scene]} (${key})`}
+                  src={activeCrossfadeSrc}
+                  alt={`${SCENE_ALT_NAMES[scene]} (${crossfadeFrom?.key})`}
+                  decoding="async"
                   referrerPolicy="no-referrer"
-                  className={`absolute inset-0 w-full h-full object-cover object-center transition-opacity duration-1000 ease-out ${
-                    lightingKey === key ? 'opacity-100' : 'opacity-0'
-                  }`}
+                  className="absolute inset-0 w-full h-full object-cover object-center"
                   draggable={false}
                 />
-              ))
-            )
+              )}
+              <img
+                key={currentSrc}
+                src={currentSrc}
+                alt={
+                  isSingleImageScene
+                    ? SCENE_ALT_NAMES[scene]
+                    : `${SCENE_ALT_NAMES[scene]} (${lightingKey})`
+                }
+                decoding="async"
+                fetchPriority="high"
+                referrerPolicy="no-referrer"
+                onLoad={() => {
+                  if (!readySrcs.has(currentSrc)) {
+                    preloadBackdropUrl(currentSrc).then(() => {
+                      setReadyTick((t) => t + 1);
+                    });
+                  }
+                }}
+                className={`absolute inset-0 w-full h-full object-cover object-center ${
+                  activeCrossfadeSrc
+                    ? 'transition-opacity duration-1000 ease-out'
+                    : 'transition-opacity duration-200 ease-out'
+                } ${isCurrentReady ? 'opacity-100' : 'opacity-0'}`}
+                draggable={false}
+              />
+            </>
           ) : (
             <WatercolorScenicPlaceholder
               scene={scene as ScenicPlaceholderId}

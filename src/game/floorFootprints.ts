@@ -154,7 +154,23 @@ export const DECOR_FOOTPRINT: Record<string, [number, number, number, number]> =
   levitation_sphere: [0.131, 0.0, 0.869, 1.0],
   wood_bed_front: [0.006, 0.085, 0.994, 0.914],
   wood_bed_angled: [0.0, 0.167, 1.0, 0.833],
+  round_wood_table: [0.159, 0.245, 0.841, 0.9],
+  open_wood_shelf: [0.178, 0.061, 0.822, 0.955],
+  herbal_tea_tin: [0.274, 0.149, 0.737, 0.851],
+  scone_stand: [0.124, 0.216, 0.876, 0.865],
+  flower_apothecary_jar: [0.314, 0.097, 0.686, 0.903],
+  leaf_teacup: [0.188, 0.291, 0.83, 0.788],
+  rosemary_mint_pot: [0.189, 0.1, 0.795, 0.921],
+  fresh_herb_basket: [0.087, 0.097, 0.913, 0.903],
+  labeled_herb_jar: [0.251, 0.069, 0.749, 0.943],
+  brass_herb_scale: [0.119, 0.065, 0.886, 0.93],
+  stone_herb_mortar: [0.217, 0.106, 0.917, 0.917],
+  vial_rack_empty: [0.089, 0.284, 0.916, 0.763],
+  vial_rack_herbs: [0.1, 0.195, 0.9, 0.842],
+  leaf_teapot: [0.089, 0.094, 0.8, 0.906],
+  copper_kettle: [0.081, 0.097, 0.8, 0.919],
 };
+export const COAT_RACK_DRESSED_FOOTPRINT: [number, number, number, number] = [0.313, 0.049, 0.671, 0.993];
 // Footprints of the alternate look (ShopDecorDef.altImg), used when a placed piece has altStyle on.
 export const DECOR_FOOTPRINT_ALT: Record<string, [number, number, number, number]> = {
   hanging_heather: [0.237, 0.139, 0.765, 0.998],
@@ -272,6 +288,7 @@ const TALL_WALL_FURNITURE_IDS = new Set<string>([
   'staff_crock',
   'tiered_stand',
   'copper_samovar',
+  'open_wood_shelf',
 ]);
 
 /**
