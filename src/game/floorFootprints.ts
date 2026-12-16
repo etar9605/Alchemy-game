@@ -201,7 +201,7 @@ export const DECOR_FOOTPRINT_ALT: Record<string, [number, number, number, number
   tall_bookcase: [0.194, 0.006, 0.806, 0.994],
   wood_bench: [0.015, 0.007, 0.985, 0.993],
   wood_cabinet: [0.146, 0.007, 0.854, 0.993],
-  wood_chair: [0.17, 0.008, 0.83, 0.992],
+  wood_chair: [0.172, 0.008, 0.828, 0.992],
 };
 
 export function decorFootprintFor(
@@ -404,7 +404,7 @@ export const WALL_SEAT_LAYOUT: Record<string, SeatLayoutSpec> = {
 
 /** Sitting spots on the angled (altImg) look of a piece, inside its square box, measured on the angled sprites. */
 export const ALT_SEAT_LAYOUT: Record<string, SeatLayoutSpec> = {
-  wood_chair: { anchors: [{ x: 0.52, y: 0.555 }], floorY: 0.97, seatStyle: 'stool' },
+  wood_chair: { anchors: [{ x: 0.51, y: 0.555 }], floorY: 0.97, seatStyle: 'stool' },
   wood_bench: {
     anchors: [
       { x: 0.27, y: 0.53, forceFlip: true },
