@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { PlayerGender } from '../types/game';
+import { goToEtarbox, insideEtarbox } from '../game/etarbox';
 
 interface TitleScreenProps {
   hasSave: boolean;
@@ -144,6 +145,15 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
         >
           Nhập bản lưu từ tệp
         </button>
+        {insideEtarbox && (
+          <button
+            type="button"
+            onClick={goToEtarbox}
+            className="mt-2 text-xs font-semibold text-[#e7dcc7] underline underline-offset-4 decoration-[#e7dcc7]/50 hover:text-white cursor-pointer"
+          >
+            Về Etarbox
+          </button>
+        )}
         <input
           ref={importInputRef}
           type="file"

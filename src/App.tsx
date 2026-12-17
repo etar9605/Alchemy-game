@@ -139,6 +139,7 @@ import { GuildHouseModal } from './components/GuildHouseModal';
 import { HerbalistNotebookPanel } from './components/HerbalistNotebookPanel';
 import { NpcDirectoryPanel } from './components/NpcDirectoryPanel';
 import { DecorForageSpot, ForageSpot, VisualNovelStage } from './components/VisualNovelStage';
+import { goToEtarbox, insideEtarbox } from './game/etarbox';
 import {
   AFFECTION_MAX,
   HEART_POINTS,
@@ -3962,6 +3963,14 @@ export default function App() {
                 >
                   Về Màn Hình Chính
                 </button>
+                {insideEtarbox && (
+                  <button
+                    onClick={goToEtarbox}
+                    className="w-full rounded-xl border border-[#bfa98a] bg-white py-2.5 text-sm font-semibold text-[#47382b] hover:bg-[#f3ead8] transition-colors cursor-pointer"
+                  >
+                    Về Etarbox
+                  </button>
+                )}
               </div>
             </motion.div>
           </motion.div>

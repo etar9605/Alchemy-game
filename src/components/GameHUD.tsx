@@ -11,6 +11,7 @@ import {
   Eye,
   EyeOff,
   FlaskConical,
+  Home,
   Moon,
   Music,
   MoreHorizontal,
@@ -42,6 +43,7 @@ import {
 } from '../types/game';
 import { HerbIconSVG } from './PotionSVG';
 import { soundEngine } from '../game/audio';
+import { goToEtarbox, insideEtarbox } from '../game/etarbox';
 
 // Places reachable from the top bar; add a new room or village map by adding a row here.
 const SHOP_PLACES: { id: ShopRoomId; label: string; title: string }[] = [
@@ -785,6 +787,19 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               <Pause className="w-4 h-4 text-[#7c5c3c]" />
               <span>Tạm Dừng (Esc)</span>
             </button>
+            {insideEtarbox && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMoreMenuOpen(false);
+                  goToEtarbox();
+                }}
+                className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-semibold text-[#2c221a] hover:bg-[#efe4d0] transition-colors cursor-pointer"
+              >
+                <Home className="w-4 h-4 text-[#7c5c3c]" />
+                <span>Về Etarbox</span>
+              </button>
+            )}
           </motion.div>
         )}
       </AnimatePresence>
