@@ -373,7 +373,7 @@ const SelectionHandles: React.FC<SelectionHandlesProps> = ({
       {(isResizing || isRotating) && (
         <div
           style={{ transform: `rotate(${-rotation}deg)` }}
-          className="pointer-events-none absolute -bottom-8 left-1/2 -translate-x-1/2 rounded-md bg-[#2c221a]/92 px-2 py-0.5 text-[11px] font-bold text-[#fbf6ec] shadow whitespace-nowrap tabular-nums"
+          className="pointer-events-none absolute -bottom-8 left-1/2 -translate-x-1/2 rounded-md bg-[#2c221a]/92 px-2 py-0.5 text-[12px] font-bold text-[#fbf6ec] shadow whitespace-nowrap tabular-nums"
         >
           {isRotating ? `${Math.round(rotation)}°` : `${Math.round(scale * 100)}%`}
         </div>
@@ -2016,7 +2016,7 @@ const ShopRoomDecoratorInner: React.FC<ShopRoomDecoratorProps> = ({
             saveStool({ ...now, ...(next !== 1 ? { scale: next } : {}) });
           };
           const toolBtn =
-            'pointer-events-auto rounded-md bg-[#fbf6ec] px-2 py-1 text-[11px] font-bold text-[#5d4677] shadow hover:bg-white disabled:opacity-40';
+            'pointer-events-auto rounded-md bg-[#fbf6ec] px-2 py-1 text-[12px] font-bold text-[#5d4677] shadow hover:bg-white disabled:opacity-40';
           return (
             <div
               key="__night_stool"
@@ -2255,7 +2255,7 @@ const ShopRoomDecoratorInner: React.FC<ShopRoomDecoratorProps> = ({
                                 ? { top: `${zzz.topPct}%`, left: `${zzz.rightPct}%` }
                                 : { top: `${zzz.topPct}%`, right: `${zzz.rightPct}%` }
                             }
-                            className="pointer-events-none absolute rounded-full bg-[#1e1b4b]/80 border border-[#c4b5fd]/50 px-2 py-0.5 text-[11px] font-bold tracking-wider text-[#e9d5ff] shadow animate-pulse"
+                            className="pointer-events-none absolute rounded-full bg-[#1e1b4b]/80 border border-[#c4b5fd]/50 px-2 py-0.5 text-[12px] font-bold tracking-wider text-[#e9d5ff] shadow animate-pulse"
                           >
                             Zzz
                           </span>
@@ -2326,7 +2326,7 @@ const ShopRoomDecoratorInner: React.FC<ShopRoomDecoratorProps> = ({
                               ? { top: `${bedLayout.zzzTopPct}%`, left: `${bedLayout.zzzRightPct}%` }
                               : { top: `${bedLayout.zzzTopPct}%`, right: `${bedLayout.zzzRightPct}%` }
                           }
-                          className="pointer-events-none absolute rounded-full bg-[#1e1b4b]/80 border border-[#c4b5fd]/50 px-2 py-0.5 text-[11px] font-bold tracking-wider text-[#e9d5ff] shadow animate-pulse"
+                          className="pointer-events-none absolute rounded-full bg-[#1e1b4b]/80 border border-[#c4b5fd]/50 px-2 py-0.5 text-[12px] font-bold tracking-wider text-[#e9d5ff] shadow animate-pulse"
                         >
                           Zzz
                         </span>
@@ -2516,7 +2516,7 @@ const ShopRoomDecoratorInner: React.FC<ShopRoomDecoratorProps> = ({
                 className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 w-52 rounded-xl border border-[#7c5c3c] bg-[#fbf6ec]/98 p-2.5 shadow-xl text-left text-[#2c221a] z-40"
               >
                 <div className="text-xs font-bold leading-snug">{disp.name}</div>
-                <div className="mt-1 flex items-center justify-between gap-1 text-[10px]">
+                <div className="mt-1 flex items-center justify-between gap-1 text-[11px]">
                   <span className={`rounded border px-1.5 py-0.5 font-bold ${qMeta.badgeClass}`}>
                     {qMeta.label}
                   </span>
@@ -2532,7 +2532,7 @@ const ShopRoomDecoratorInner: React.FC<ShopRoomDecoratorProps> = ({
                       setInspectedPotionUid(null);
                       onQuickSellPotion(potion.uid);
                     }}
-                    className="flex-1 rounded-lg bg-[#5d4677] px-2 py-1 text-[11px] font-semibold text-white hover:bg-[#4a3761] cursor-pointer"
+                    className="flex-1 rounded-lg bg-[#5d4677] px-2 py-1 text-[12px] font-semibold text-white hover:bg-[#4a3761] cursor-pointer"
                   >
                     Bán Nhanh
                   </button>
@@ -2544,7 +2544,7 @@ const ShopRoomDecoratorInner: React.FC<ShopRoomDecoratorProps> = ({
                         placedPotions.filter((p) => p.potionUid !== potion.uid),
                       );
                     }}
-                    className="rounded-lg border border-[#dfd1ba] bg-white px-2 py-1 text-[11px] font-semibold text-[#5c4938] hover:bg-[#f3ead8] cursor-pointer"
+                    className="rounded-lg border border-[#dfd1ba] bg-white px-2 py-1 text-[12px] font-semibold text-[#5c4938] hover:bg-[#f3ead8] cursor-pointer"
                   >
                     Cất
                   </button>
@@ -2921,7 +2921,7 @@ const ShopRoomDecoratorInner: React.FC<ShopRoomDecoratorProps> = ({
                   <button
                     type="button"
                     onClick={lockMultiSelected}
-                    className="inline-flex items-center gap-1 rounded-[5px] bg-white/10 px-2 py-1 text-[11px] font-semibold hover:bg-[#b45309]/85 cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-1 rounded-[5px] bg-white/10 px-2 py-1 text-[12px] font-semibold hover:bg-[#b45309]/85 cursor-pointer whitespace-nowrap"
                     title="Khóa vị trí tất cả đồ đã chọn"
                   >
                     <Lock className="w-3.5 h-3.5" />
@@ -2930,7 +2930,7 @@ const ShopRoomDecoratorInner: React.FC<ShopRoomDecoratorProps> = ({
                   <button
                     type="button"
                     onClick={removeMultiSelected}
-                    className="inline-flex items-center gap-1 rounded-[5px] bg-[#b91c1c]/85 px-2 py-1 text-[11px] font-semibold hover:bg-[#991b1b] cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-1 rounded-[5px] bg-[#b91c1c]/85 px-2 py-1 text-[12px] font-semibold hover:bg-[#991b1b] cursor-pointer whitespace-nowrap"
                     title="Cất tất cả vào kho (Delete)"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -2939,7 +2939,7 @@ const ShopRoomDecoratorInner: React.FC<ShopRoomDecoratorProps> = ({
                   <button
                     type="button"
                     onClick={() => setMultiSel([])}
-                    className="rounded-[5px] bg-white/10 px-2 py-1 text-[11px] font-semibold hover:bg-white/20 cursor-pointer whitespace-nowrap"
+                    className="rounded-[5px] bg-white/10 px-2 py-1 text-[12px] font-semibold hover:bg-white/20 cursor-pointer whitespace-nowrap"
                     title="Bỏ chọn (Esc)"
                   >
                     Bỏ chọn
@@ -2955,11 +2955,11 @@ const ShopRoomDecoratorInner: React.FC<ShopRoomDecoratorProps> = ({
                   <span className="font-semibold max-w-[180px] truncate">
                     {selectedMeta.label}
                   </span>
-                  <span className="text-[11px] text-[#fcd34d]/90">Đã khóa vị trí</span>
+                  <span className="text-[12px] text-[#fcd34d]/90">Đã khóa vị trí</span>
                   <button
                     type="button"
                     onClick={() => setTargetLocked(selected, false, true)}
-                    className="inline-flex items-center gap-1 rounded-[5px] bg-[#d97706] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#b45309] cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-1 rounded-[5px] bg-[#d97706] px-2.5 py-1 text-[12px] font-semibold text-white hover:bg-[#b45309] cursor-pointer whitespace-nowrap"
                     title="Mở khóa để tiếp tục chỉnh sửa"
                   >
                     <Unlock className="w-3.5 h-3.5" />
@@ -3001,7 +3001,7 @@ const ShopRoomDecoratorInner: React.FC<ShopRoomDecoratorProps> = ({
                   className="w-24 sm:w-28 accent-[#f59e0b] cursor-pointer"
                   aria-label="Phóng to thu nhỏ"
                 />
-                <span className="tabular-nums text-[11px] w-10 text-center font-semibold">
+                <span className="tabular-nums text-[12px] w-10 text-center font-semibold">
                   {Math.round(selectedMeta.scale * 100)}%
                 </span>
                 <button
@@ -3025,7 +3025,7 @@ const ShopRoomDecoratorInner: React.FC<ShopRoomDecoratorProps> = ({
                 <button
                   type="button"
                   onClick={() => setSelectedRotation(0)}
-                  className="rounded-[5px] bg-white/10 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums hover:bg-white/20 cursor-pointer min-w-[38px] text-center"
+                  className="rounded-[5px] bg-white/10 px-1.5 py-0.5 text-[12px] font-semibold tabular-nums hover:bg-white/20 cursor-pointer min-w-[38px] text-center"
                   title="Nhấn để đặt lại góc xoay về 0°"
                 >
                   {Math.round(selectedMeta.rotation)}°
@@ -3053,7 +3053,7 @@ const ShopRoomDecoratorInner: React.FC<ShopRoomDecoratorProps> = ({
                   <button
                     type="button"
                     onClick={toggleSelectedAltStyle}
-                    className="inline-flex items-center gap-1 rounded-[5px] bg-[#b45309]/85 px-2 py-1 text-[11px] font-semibold text-white hover:bg-[#92400e] cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-1 rounded-[5px] bg-[#b45309]/85 px-2 py-1 text-[12px] font-semibold text-white hover:bg-[#92400e] cursor-pointer whitespace-nowrap"
                     title="Đổi giữa kiểu có móc treo và không móc treo"
                   >
                     <span>{selectedMeta.altLabel}</span>
@@ -3063,7 +3063,7 @@ const ShopRoomDecoratorInner: React.FC<ShopRoomDecoratorProps> = ({
                   <button
                     type="button"
                     onClick={cycleSelectedWallSide}
-                    className="inline-flex items-center gap-1 rounded-[5px] bg-[#b45309]/85 px-2 py-1 text-[11px] font-semibold text-white hover:bg-[#92400e] cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-1 rounded-[5px] bg-[#b45309]/85 px-2 py-1 text-[12px] font-semibold text-white hover:bg-[#92400e] cursor-pointer whitespace-nowrap"
                     title="Đổi giữa hình nhìn chính diện, hình nghiêng hợp tường trái và hình nghiêng hợp tường phải."
                   >
                     <span>{selectedMeta.wallLabel}</span>
@@ -3073,7 +3073,7 @@ const ShopRoomDecoratorInner: React.FC<ShopRoomDecoratorProps> = ({
                   <button
                     type="button"
                     onClick={cycleSelectedBedAngle}
-                    className="inline-flex items-center gap-1 rounded-[5px] bg-[#b45309]/85 px-2 py-1 text-[11px] font-semibold text-white hover:bg-[#92400e] cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-1 rounded-[5px] bg-[#b45309]/85 px-2 py-1 text-[12px] font-semibold text-white hover:bg-[#92400e] cursor-pointer whitespace-nowrap"
                     title="Đổi góc nhìn của giường (Chính diện / Góc nghiêng)"
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
@@ -3084,7 +3084,7 @@ const ShopRoomDecoratorInner: React.FC<ShopRoomDecoratorProps> = ({
                   <>
                     <span className="text-white/25 mx-0.5">|</span>
                     <span
-                      className="inline-flex items-center gap-1 text-[11px] text-[#e5d8c3] font-medium"
+                      className="inline-flex items-center gap-1 text-[12px] text-[#e5d8c3] font-medium"
                       title="Thứ tự lớp hiển thị hiện tại"
                     >
                       <Layers className="w-3.5 h-3.5" />
@@ -3141,7 +3141,7 @@ const ShopRoomDecoratorInner: React.FC<ShopRoomDecoratorProps> = ({
                       type="button"
                       disabled={!hasLevitationRelic}
                       onClick={toggleSelectedFloating}
-                      className={`inline-flex items-center gap-1 rounded-[5px] px-2 py-1 text-[11px] font-semibold transition-colors whitespace-nowrap ${
+                      className={`inline-flex items-center gap-1 rounded-[5px] px-2 py-1 text-[12px] font-semibold transition-colors whitespace-nowrap ${
                         !hasLevitationRelic
                           ? 'bg-white/5 text-white/45 cursor-not-allowed'
                           : selectedMeta.floating
@@ -3165,7 +3165,7 @@ const ShopRoomDecoratorInner: React.FC<ShopRoomDecoratorProps> = ({
                 <button
                   type="button"
                   onClick={() => setTargetLocked(selected, true)}
-                  className="inline-flex items-center gap-1 rounded-[5px] bg-white/10 px-2 py-1 text-[11px] font-semibold text-[#fbf6ec] hover:bg-[#b45309]/85 hover:text-white cursor-pointer whitespace-nowrap transition-colors"
+                  className="inline-flex items-center gap-1 rounded-[5px] bg-white/10 px-2 py-1 text-[12px] font-semibold text-[#fbf6ec] hover:bg-[#b45309]/85 hover:text-white cursor-pointer whitespace-nowrap transition-colors"
                   title="Khóa vị trí — không thể kéo hay chỉnh sửa cho đến khi mở khóa"
                 >
                   <Lock className="w-3.5 h-3.5" />
@@ -3202,10 +3202,10 @@ const ShopRoomDecoratorInner: React.FC<ShopRoomDecoratorProps> = ({
               } w-52 sm:w-60 z-[8900] pointer-events-auto flex flex-col rounded-xl border border-[#c8b393]/45 bg-[#2c221a]/62 hover:bg-[#2c221a]/76 backdrop-blur-[3px] text-[#fbf6ec] shadow-xl transition-colors overflow-hidden`}
             >
               <div className="flex items-center justify-between gap-1.5 px-2.5 py-1.5 border-b border-white/15">
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-[#fbf6ec]">
+                <span className="inline-flex items-center gap-1.5 text-[12px] font-bold tracking-wide text-[#fbf6ec]">
                   <Layers className="w-3.5 h-3.5 text-[#fcd34d]" />
                   Danh sách lớp
-                  <span className="text-[10px] font-semibold text-[#e5d8c3]/80 tabular-nums">
+                  <span className="text-[11px] font-semibold text-[#e5d8c3]/80 tabular-nums">
                     ({totalLayers})
                   </span>
                 </span>
@@ -3228,7 +3228,7 @@ const ShopRoomDecoratorInner: React.FC<ShopRoomDecoratorProps> = ({
                     onChange={(e) => setLayerSearch(e.target.value)}
                     placeholder="Tìm đồ vật theo tên..."
                     aria-label="Tìm đồ vật trong danh sách lớp"
-                    className="w-full rounded-lg border border-white/20 bg-black/30 pl-7 pr-6 py-1 text-[11px] text-[#fbf6ec] placeholder:text-[#e5d8c3]/60 focus:border-[#fcd34d]/70 focus:outline-none"
+                    className="w-full rounded-lg border border-white/20 bg-black/30 pl-7 pr-6 py-1 text-[12px] text-[#fbf6ec] placeholder:text-[#e5d8c3]/60 focus:border-[#fcd34d]/70 focus:outline-none"
                   />
                   {layerSearch && (
                     <button
@@ -3242,7 +3242,7 @@ const ShopRoomDecoratorInner: React.FC<ShopRoomDecoratorProps> = ({
                   )}
                 </div>
               </div>
-              <div className="px-2.5 py-1 text-[10px] text-[#e5d8c3]/80 border-b border-white/10">
+              <div className="px-2.5 py-1 text-[11px] text-[#e5d8c3]/80 border-b border-white/10">
                 Trên cùng ở phía trước · Kéo thả hoặc bấm mũi tên
               </div>
               <div
@@ -3260,7 +3260,7 @@ const ShopRoomDecoratorInner: React.FC<ShopRoomDecoratorProps> = ({
 
                   if (displayRows.length === 0) {
                     return (
-                      <div className="px-2 py-6 text-center text-[11px] text-[#e5d8c3]/75">
+                      <div className="px-2 py-6 text-center text-[12px] text-[#e5d8c3]/75">
                         Không tìm thấy đồ vật nào khớp "{layerSearch.trim()}".
                       </div>
                     );
@@ -3316,7 +3316,7 @@ const ShopRoomDecoratorInner: React.FC<ShopRoomDecoratorProps> = ({
                           selectOriginRef.current = 'panel';
                           setSelected(entry.target);
                         }}
-                        className={`group flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-[11px] select-none transition-colors cursor-pointer ${
+                        className={`group flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-[12px] select-none transition-colors cursor-pointer ${
                           isRowSelected
                             ? entry.locked
                               ? 'bg-[#92400e]/68 ring-1 ring-[#fbbf24]/80'
@@ -3368,7 +3368,7 @@ const ShopRoomDecoratorInner: React.FC<ShopRoomDecoratorProps> = ({
                         </div>
                         <div className="min-w-0 flex-1 leading-tight">
                           <div className="truncate font-medium text-[#fbf6ec]">{entry.label}</div>
-                          <div className="text-[9px] text-[#e5d8c3]/75 tabular-nums flex items-center gap-1">
+                          <div className="text-[11px] text-[#e5d8c3]/75 tabular-nums flex items-center gap-1">
                             <span>Lớp {origIdx + 1}</span>
                             {entry.locked && <span className="text-[#fcd34d] font-semibold">· Khóa</span>}
                           </div>
@@ -3433,7 +3433,7 @@ const ShopRoomDecoratorInner: React.FC<ShopRoomDecoratorProps> = ({
                 </span>
 
                 {/* 2. Thanh lọc loại đồ */}
-                <div className="inline-flex flex-wrap rounded-[5px] border border-white/15 bg-black/25 p-0.5 text-[11px] font-semibold">
+                <div className="inline-flex flex-wrap rounded-[5px] border border-white/15 bg-black/25 p-0.5 text-[12px] font-semibold">
                   {(
                     [
                       { id: 'all', label: 'Tất cả' },
@@ -3469,7 +3469,7 @@ const ShopRoomDecoratorInner: React.FC<ShopRoomDecoratorProps> = ({
                     onDoneEditing();
                     onGoToCarpenterShop();
                   }}
-                  className="inline-flex items-center gap-1 rounded-[5px] border border-[#c4b5fd]/35 bg-[#5d4677]/85 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#4a3761] transition-colors cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1 rounded-[5px] border border-[#c4b5fd]/35 bg-[#5d4677]/85 px-2.5 py-1 text-[12px] font-semibold text-white hover:bg-[#4a3761] transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <Hammer className="w-3 h-3" />
                   Mua thêm ở Tiệm Mộc
@@ -3479,7 +3479,7 @@ const ShopRoomDecoratorInner: React.FC<ShopRoomDecoratorProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsTrayCollapsed((c) => !c)}
-                  className="inline-flex items-center gap-1 rounded-[5px] border border-white/20 bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-[#fbf6ec] hover:bg-white/20 transition-colors cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1 rounded-[5px] border border-white/20 bg-white/10 px-2.5 py-1 text-[12px] font-semibold text-[#fbf6ec] hover:bg-white/20 transition-colors cursor-pointer whitespace-nowrap"
                 >
                   {isTrayCollapsed ? (
                     <>
@@ -3500,23 +3500,23 @@ const ShopRoomDecoratorInner: React.FC<ShopRoomDecoratorProps> = ({
                     type="button"
                     disabled={undoStack.length === 0}
                     onClick={handleUndo}
-                    className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-[#fbf6ec] hover:bg-white/20 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-1 px-2 py-1 text-[12px] font-semibold text-[#fbf6ec] hover:bg-white/20 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap"
                     title="Quay lại thao tác trước (Ctrl+Z)"
                     aria-label="Quay lại thao tác trước"
                   >
                     <Undo2 className="w-3.5 h-3.5" />
-                    <span className="hidden sm:inline">Quay lại</span>
+                    <span className="hidden 2xl:inline">Quay lại</span>
                   </button>
                   <button
                     type="button"
                     disabled={redoStack.length === 0}
                     onClick={handleRedo}
-                    className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-[#fbf6ec] hover:bg-white/20 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-1 px-2 py-1 text-[12px] font-semibold text-[#fbf6ec] hover:bg-white/20 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap"
                     title="Làm lại thao tác vừa hoàn tác (Ctrl+Y / Ctrl+Shift+Z)"
                     aria-label="Làm lại thao tác"
                   >
                     <Redo2 className="w-3.5 h-3.5" />
-                    <span className="hidden sm:inline">Làm lại</span>
+                    <span className="hidden 2xl:inline">Làm lại</span>
                   </button>
                 </div>
 
@@ -3538,7 +3538,7 @@ const ShopRoomDecoratorInner: React.FC<ShopRoomDecoratorProps> = ({
                     if (!cauldronPlacement.locked) onChangeCauldronPlacement(DEFAULT_CAULDRON_PLACEMENT);
                     setSelected(null);
                   }}
-                  className="inline-flex items-center gap-1 rounded-[5px] border border-white/20 bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-[#fbf6ec] hover:bg-white/20 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1 rounded-[5px] border border-white/20 bg-white/10 px-2.5 py-1 text-[12px] font-semibold text-[#fbf6ec] hover:bg-white/20 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap"
                   title={
                     playerPlacement.locked && cauldronPlacement.locked
                       ? 'Nhân vật chính và Vạc Giả Kim đều đang khóa'
@@ -3555,7 +3555,7 @@ const ShopRoomDecoratorInner: React.FC<ShopRoomDecoratorProps> = ({
                     <button
                       type="button"
                       onClick={() => setShowLockedMenu((open) => !open)}
-                      className={`inline-flex items-center gap-1 rounded-[5px] border px-2.5 py-1 text-[11px] font-semibold cursor-pointer whitespace-nowrap transition-colors ${
+                      className={`inline-flex items-center gap-1 rounded-[5px] border px-2.5 py-1 text-[12px] font-semibold cursor-pointer whitespace-nowrap transition-colors ${
                         showLockedMenu
                           ? 'border-[#fbbf24] bg-[#b45309] text-white'
                           : 'border-[#fbbf24]/55 bg-[#b45309]/40 text-[#fde68a] hover:bg-[#b45309]/70 hover:text-white'
@@ -3571,14 +3571,14 @@ const ShopRoomDecoratorInner: React.FC<ShopRoomDecoratorProps> = ({
                         className="absolute right-0 bottom-full mb-2 w-64 rounded-xl border border-[#c8b393]/55 bg-[#2c221a]/92 backdrop-blur-md p-2 shadow-2xl text-left text-[#fbf6ec] z-[9100]"
                       >
                         <div className="flex items-center justify-between gap-2 pb-1.5 mb-1.5 border-b border-white/15">
-                          <span className="text-[11px] font-bold text-[#fde68a]">
+                          <span className="text-[12px] font-bold text-[#fde68a]">
                             Vật thể đang khóa ({lockedEntries.length})
                           </span>
                           {lockedEntries.length > 1 && (
                             <button
                               type="button"
                               onClick={unlockAllTargets}
-                              className="inline-flex items-center gap-1 rounded-[5px] bg-[#d97706] px-2 py-0.5 text-[10px] font-semibold text-white hover:bg-[#b45309] cursor-pointer"
+                              className="inline-flex items-center gap-1 rounded-[5px] bg-[#d97706] px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-[#b45309] cursor-pointer"
                             >
                               <Unlock className="w-3 h-3" />
                               Mở khóa hết
@@ -3591,13 +3591,13 @@ const ShopRoomDecoratorInner: React.FC<ShopRoomDecoratorProps> = ({
                               key={entry.key}
                               className="flex items-center justify-between gap-2 rounded-[5px] bg-white/10 px-2 py-1"
                             >
-                              <span className="text-[11px] font-medium text-[#fbf6ec] truncate">
+                              <span className="text-[12px] font-medium text-[#fbf6ec] truncate">
                                 {entry.label}
                               </span>
                               <button
                                 type="button"
                                 onClick={() => setTargetLocked(entry.target, false, true)}
-                                className="shrink-0 inline-flex items-center gap-1 rounded-[5px] border border-[#fbbf24]/55 bg-[#b45309]/55 px-2 py-0.5 text-[10px] font-semibold text-[#fef3c7] hover:bg-[#d97706] cursor-pointer"
+                                className="shrink-0 inline-flex items-center gap-1 rounded-[5px] border border-[#fbbf24]/55 bg-[#b45309]/55 px-2 py-0.5 text-[11px] font-semibold text-[#fef3c7] hover:bg-[#d97706] cursor-pointer"
                               >
                                 <Unlock className="w-3 h-3" />
                                 Mở khóa
@@ -3614,7 +3614,7 @@ const ShopRoomDecoratorInner: React.FC<ShopRoomDecoratorProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowLayersPanel((open) => !open)}
-                  className={`inline-flex items-center gap-1 rounded-[5px] border px-2.5 py-1 text-[11px] font-semibold cursor-pointer whitespace-nowrap transition-colors ${
+                  className={`inline-flex items-center gap-1 rounded-[5px] border px-2.5 py-1 text-[12px] font-semibold cursor-pointer whitespace-nowrap transition-colors ${
                     showLayersPanel
                       ? 'border-[#d8b4fe]/70 bg-[#5d4677] text-white'
                       : 'border-white/20 bg-white/10 text-[#fbf6ec] hover:bg-white/20'
@@ -3629,7 +3629,7 @@ const ShopRoomDecoratorInner: React.FC<ShopRoomDecoratorProps> = ({
                 <button
                   type="button"
                   onClick={onDoneEditing}
-                  className="ml-auto inline-flex items-center gap-1 rounded-[5px] bg-[#5d4677] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#4a3761] shadow-sm cursor-pointer whitespace-nowrap"
+                  className="ml-auto inline-flex items-center gap-1 rounded-[5px] bg-[#5d4677] px-3 py-1 text-[12px] font-semibold text-white hover:bg-[#4a3761] shadow-sm cursor-pointer whitespace-nowrap"
                 >
                   <Check className="w-3.5 h-3.5" />
                   Xong
@@ -3677,10 +3677,10 @@ const ShopRoomDecoratorInner: React.FC<ShopRoomDecoratorProps> = ({
                               quality={p.quality}
                               size={38}
                             />
-                            <span className="mt-1 text-[10px] font-semibold text-[#fbf6ec] line-clamp-1 w-full text-center">
+                            <span className="mt-1 text-[11px] font-semibold text-[#fbf6ec] line-clamp-1 w-full text-center">
                               {d.name}
                             </span>
-                            <span className="text-[9px] font-bold text-[#fcd34d] tabular-nums">
+                            <span className="text-[11px] font-bold text-[#fcd34d] tabular-nums">
                               {p.sellPrice} Vàng
                             </span>
                           </button>
@@ -3754,7 +3754,7 @@ const ShopRoomDecoratorInner: React.FC<ShopRoomDecoratorProps> = ({
                           }
                         >
                           <span
-                            className={`absolute top-1 right-1 rounded px-1 py-0.2 text-[9px] font-bold tabular-nums ${
+                            className={`absolute top-1 right-1 rounded px-1 py-0.2 text-[11px] font-bold tabular-nums ${
                               avail > 0
                                 ? 'bg-[#166534]/90 text-[#dcfce7]'
                                 : totalOwned > 0
@@ -3783,7 +3783,7 @@ const ShopRoomDecoratorInner: React.FC<ShopRoomDecoratorProps> = ({
                             }`}
                             draggable={false}
                           />
-                          <span className="mt-1 text-[10px] font-semibold text-[#fbf6ec] line-clamp-1 w-full text-center">
+                          <span className="mt-1 text-[11px] font-semibold text-[#fbf6ec] line-clamp-1 w-full text-center">
                             {def.name}
                           </span>
                         </button>

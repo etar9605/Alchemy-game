@@ -5,6 +5,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
+import { DialogBackdrop } from './components/DialogBackdrop';
 import { hasWallLook } from './game/wallDecor';
 import { findPotionShelfSpot } from './game/potionSlots';
 import {
@@ -160,6 +161,8 @@ const formatHeartGains = (gains: [NpcId, number][]) =>
 const STORAGE_KEY = 'mistwood_witch_apothecary_v1';
 // While the shop is closed to rest manually, the day clock runs this many times slower.
 const REST_SLOWDOWN = 8;
+const DAILY_MEAL_COST = 10;
+const DAILY_GUARD_TAX = 6;
 
 /** What the overnight dialogue is showing right now (docs/ke-hoach-qua-dem-ngoai-map.md). */
 type OvernightStage =
@@ -681,6 +684,10 @@ export default function App() {
   // The clock waits while the keeper decides where to sleep or reads the night's dialogue.
   const overnightHoldRef = useRef(false);
   overnightHoldRef.current = Boolean(overnightStage) || isOutAtBedtime;
+  // The day clock also waits while a window covers the scene, so reading costs no time.
+  const isWindowOpen = modal.type !== 'none' || Boolean(activeEncounter);
+  const windowOpenRef = useRef(false);
+  windowOpenRef.current = isWindowOpen;
   const campNightRef = useRef<CampNight | null>(campNight);
   campNightRef.current = campNight;
   // Tracks the single daily outdoor encounter roll per gathering map (max 1 event/map, or 0 if peaceful).
@@ -856,8 +863,8 @@ export default function App() {
       const nextDayNum = dayRef.current + 1;
       const prevSave = saveRef.current;
       // Flat daily cost: reputation only matters for gathering commissions.
-      const mealCost = 10;
-      const guardTax = 6;
+      const mealCost = DAILY_MEAL_COST;
+      const guardTax = DAILY_GUARD_TAX;
       const totalLivingExpense = mealCost + guardTax;
       const actualPaid = Math.min(prevSave.gold, totalLivingExpense);
       const expenseSummary =
@@ -951,7 +958,7 @@ export default function App() {
     if (gamePhase !== 'PLAYING') return;
     const id = window.setInterval(() => {
       if (activeNightEmergencyRef.current) return;
-      if (overnightHoldRef.current) return;
+      if (overnightHoldRef.current || windowOpenRef.current) return;
       setClockMinute((prev) => {
         const baseStep = isShopOpenHours(prev) ? 2 : 10 / 3;
         const delta = isRestingRef.current ? baseStep / REST_SLOWDOWN : baseStep;
@@ -1310,6 +1317,15 @@ export default function App() {
   }, [showToast, plannedShopVisitors, npcOrders, rarePresentNpcs]);
 
   const startNew = useCallback(() => {
+    const existing = loadSave();
+    if (
+      existing &&
+      !window.confirm(
+        `Bắt đầu ván mới? Tiến trình đang có (Ngày ${existing.day}, ${existing.gold} vàng) sẽ bị xóa và không lấy lại được.`,
+      )
+    ) {
+      return;
+    }
     const schedule = generateDailySchedule(true);
     const arrivals = buildShopArrivalSchedule({
       visitors: schedule.visitors,
@@ -2372,10 +2388,12 @@ export default function App() {
 
   const handleRestMorning = () => {
     if (overnightStage || isOutAtBedtime) return;
+    if (!window.confirm(`Nghỉ sang ngày mới? Phần còn lại của Ngày ${save.day} sẽ trôi qua và tiệm trả sinh hoạt phí ${DAILY_MEAL_COST + DAILY_GUARD_TAX} vàng.`)) return;
     soundEngine.playForage();
     advanceToNextDay(false);
   };
 
+  const nextClockMilestone = getNextClockMilestone(clockMinute, bedtimeDayMinute);
   const handleCycleTimePhase = () => {
     soundEngine.playTalk();
     if (activeNightEmergency) {
@@ -2393,7 +2411,7 @@ export default function App() {
       setOvernightStage({ kind: 'event', scene: camp.scene, eventId: camp.eventId, d100: camp.d100 });
       return;
     }
-    const { nextMinute, crossesNewDay } = getNextClockMilestone(clockMinute, bedtimeDayMinute);
+    const { nextMinute, crossesNewDay } = nextClockMilestone;
     if (crossesNewDay) {
       advanceToNextDay(false);
     } else {
@@ -3526,6 +3544,11 @@ export default function App() {
           onOpenGrimoire={(tab) => setModal({ type: 'grimoire', tab })}
           onRestMorning={handleRestMorning}
           onCycleTimePhase={handleCycleTimePhase}
+          skipTimeLabel={
+            nextClockMilestone.crossesNewDay
+              ? `Sang ngày mới (−${DAILY_MEAL_COST + DAILY_GUARD_TAX} Vàng sinh hoạt phí)`
+              : `Tua tới ${formatClockTime(nextClockMilestone.nextMinute)}`
+          }
           onToggleMute={handleToggleMute}
           onToggleMusic={handleToggleMusic}
           onPause={() => setGamePhase((p) => (p === 'PLAYING' ? 'PAUSED' : 'PLAYING'))}
@@ -3927,7 +3950,8 @@ export default function App() {
       {/* Pause Modal */}
       <AnimatePresence>
         {gamePhase === 'PAUSED' && modal.type === 'none' && (
-          <motion.div
+          <DialogBackdrop
+            label="Tạm dừng"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -3948,7 +3972,6 @@ export default function App() {
               <div className="mt-4 rounded-xl bg-[#f3ead8] p-3 text-xs text-[#47382b] space-y-1 tabular-nums">
                 <div>Ngày hiện tại: {save.day} · {save.gold} Vàng</div>
                 <div>Đã pha: {save.totalBrewed} lọ · Đã bán: {save.totalSold} lọ</div>
-                <div>Công thức trong Dược Thư: {RECIPE_LIST.length}/{RECIPE_LIST.length}</div>
               </div>
               <div className="mt-5 flex flex-col gap-2.5">
                 <button
@@ -3973,7 +3996,7 @@ export default function App() {
                 )}
               </div>
             </motion.div>
-          </motion.div>
+          </DialogBackdrop>
         )}
       </AnimatePresence>
 
@@ -3982,7 +4005,11 @@ export default function App() {
       {gamePhase !== 'TITLE_MENU' && (
         <div
           className={`pointer-events-none fixed ${
-            isPanoramic ? 'top-3' : 'top-14'
+            isWindowOpen || gamePhase === 'PAUSED'
+              ? 'top-1'
+              : isPanoramic
+                ? 'top-3'
+                : 'top-[calc(var(--hud-h,3rem)+0.5rem)]'
           } left-1/2 -translate-x-1/2 z-[60] flex w-max max-w-[92vw] flex-col items-center gap-1`}
         >
           <AnimatePresence initial={false}>
@@ -4019,7 +4046,12 @@ export default function App() {
                 exit={{ opacity: 0, x: t.exit.x, y: t.exit.y, scale: 0.96 }}
                 transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
                 title="Kéo trượt trái, phải, lên hoặc xuống để đóng thông báo"
-                className="pointer-events-auto touch-none select-none cursor-grab active:cursor-grabbing rounded-lg border border-[#7c5c3c]/50 bg-[#2c221a]/80 px-2.5 py-1 text-[11px] sm:text-xs font-semibold text-[#fdf8f0] shadow-sm backdrop-blur-[2px] text-center max-w-[92vw] sm:max-w-[34rem]"
+                className={`${
+                  // Over a window, panel or open menu the rows let taps through, so they never block its buttons.
+                  isWindowOpen || isNpcDirectoryOpen || gamePhase === 'PAUSED'
+                    ? ''
+                    : 'pointer-events-auto [body:has(header_[aria-expanded=true])_&]:pointer-events-none'
+                } touch-none select-none cursor-grab active:cursor-grabbing rounded-lg border border-[#7c5c3c]/50 bg-[#2c221a]/80 px-2.5 py-1 text-[12px] sm:text-xs font-semibold text-[#fdf8f0] shadow-sm backdrop-blur-[2px] text-center max-w-[92vw] sm:max-w-[34rem]`}
               >
                 {t.text}
               </motion.div>

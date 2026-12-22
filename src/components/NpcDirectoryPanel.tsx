@@ -120,7 +120,7 @@ export const NpcDirectoryPanel: React.FC<NpcDirectoryPanelProps> = ({
               Dân Làng Sương ({counts.total})
             </h2>
           </div>
-          <p className="text-[11px] text-[#6d5a47] mt-0.5 tabular-nums">
+          <p className="text-[12px] text-[#6d5a47] mt-0.5 tabular-nums">
             {counts.orders} người đang cần thuốc · {counts.vendors} sạp hàng tại Quảng Trường
           </p>
         </div>
@@ -143,10 +143,10 @@ export const NpcDirectoryPanel: React.FC<NpcDirectoryPanelProps> = ({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Tìm tên dân làng, nghề nghiệp, sạp hàng..."
-            className="w-full rounded-lg border border-[#dfd1ba] bg-white pl-8 pr-3 py-1.5 text-xs text-[#2c221a] placeholder:text-[#9c8770] focus:outline-none focus:border-[#5d4677]"
+            className="w-full rounded-lg border border-[#dfd1ba] bg-white pl-8 pr-3 py-1.5 text-xs text-[#2c221a] placeholder:text-[#6d5a47] focus:outline-none focus:border-[#5d4677]"
           />
         </div>
-        <div className="grid grid-cols-3 gap-1 rounded-lg border border-[#dfd1ba] bg-[#f3ead8] p-0.5 text-[11px] font-semibold">
+        <div className="grid grid-cols-3 gap-1 rounded-lg border border-[#dfd1ba] bg-[#f3ead8] p-0.5 text-[12px] font-semibold">
           <button
             type="button"
             onClick={() => setFilter('all')}
@@ -242,16 +242,16 @@ export const NpcDirectoryPanel: React.FC<NpcDirectoryPanelProps> = ({
                         <div className="font-display text-sm font-bold text-[#2c221a] truncate">
                           {v.name}
                         </div>
-                        <div className="text-[11px] text-[#6d5a47] truncate">{v.role}</div>
+                        <div className="text-[12px] text-[#6d5a47] truncate">{v.role}</div>
                       </div>
                       <AffectionBadge
                         points={hearts}
                         romance={npcRomance[v.id]}
-                        className="text-[11px] font-bold text-[#b91c1c]"
+                        className="text-[12px] font-bold text-[#b91c1c]"
                       />
                     </div>
 
-                    <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px]">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px]">
                       {inShopWaiting && (
                         <span className="font-semibold text-[#166534]">
                           ● Đang chờ tại Tiệm
@@ -286,7 +286,7 @@ export const NpcDirectoryPanel: React.FC<NpcDirectoryPanelProps> = ({
                       )}
                       {!isRareAbsentToday && !inShopWaiting && (scheduleInfo.period !== 'day' || !scheduleInfo.available) && (
                         <span
-                          className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                          className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${
                             scheduleInfo.available
                               ? 'bg-[#ede9fe] text-[#4c1d95]'
                               : 'bg-[#f3ead8] text-[#7c6955]'
@@ -301,16 +301,16 @@ export const NpcDirectoryPanel: React.FC<NpcDirectoryPanelProps> = ({
 
                 <div className="mt-2.5 pt-2 border-t border-[#efe5d5] flex flex-wrap items-center gap-1.5">
                   {isPlayerAsleep ? (
-                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#5d4677]">
+                    <span className="inline-flex items-center gap-1 text-[12px] font-medium text-[#5d4677]">
                       <Lock className="w-3 h-3" />
                       Chủ tiệm đang ngủ
                     </span>
                   ) : isRareAbsentToday ? (
-                    <span className="text-[11px] italic text-[#7c6955]">
+                    <span className="text-[12px] italic text-[#7c6955]">
                       Chưa thấy tung tích hôm nay — chỉ tình cờ ghé qua rất hiếm
                     </span>
                   ) : isScheduleUnavailable ? (
-                    <span className="text-[11px] italic text-[#7c6955]">
+                    <span className="text-[12px] italic text-[#7c6955]">
                       {scheduleInfo.reasonText}
                     </span>
                   ) : (
@@ -332,7 +332,7 @@ export const NpcDirectoryPanel: React.FC<NpcDirectoryPanelProps> = ({
                             ? 'Trong tiệm đang có khách chờ — hãy xử lý xong khách trong tiệm trước!'
                             : undefined
                         }
-                        className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                        className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[12px] font-semibold transition-colors cursor-pointer ${
                           blockedByShopCustomer
                             ? 'border border-[#dfd1ba] bg-[#f3ead8] text-[#7c6955] opacity-70 hover:bg-[#e5d8c3]'
                             : 'bg-[#5d4677] text-white hover:bg-[#4a3761]'
@@ -363,7 +363,7 @@ export const NpcDirectoryPanel: React.FC<NpcDirectoryPanelProps> = ({
                               ? 'Trong tiệm đang có khách chờ — hãy xử lý xong khách trong tiệm trước!'
                               : undefined
                           }
-                          className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                          className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[12px] font-semibold transition-colors cursor-pointer ${
                             blockedByShopCustomer
                               ? 'border border-[#dfd1ba] bg-[#f3ead8] text-[#7c6955] opacity-70 hover:bg-[#e5d8c3]'
                               : 'bg-[#5d4677] text-white hover:bg-[#4a3761]'
@@ -387,7 +387,7 @@ export const NpcDirectoryPanel: React.FC<NpcDirectoryPanelProps> = ({
                               ? 'Trong tiệm đang có khách chờ — hãy xử lý xong khách trong tiệm trước!'
                               : undefined
                           }
-                          className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                          className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[12px] font-semibold transition-colors cursor-pointer ${
                             blockedByShopCustomer
                               ? 'border-[#dfd1ba] bg-[#f3ead8] text-[#7c6955] opacity-70 hover:bg-[#e5d8c3]'
                               : 'border-[#bfa98a] bg-white text-[#2c221a] hover:bg-[#f3ead8]'
@@ -409,7 +409,7 @@ export const NpcDirectoryPanel: React.FC<NpcDirectoryPanelProps> = ({
                           onOpenNpcShop(v.id, 'gather');
                           if (!blockedByShopCustomer) onClose();
                         }}
-                        className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                        className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[12px] font-semibold transition-colors cursor-pointer ${
                           blockedByShopCustomer
                             ? 'border-[#dfd1ba] bg-[#f3ead8] text-[#7c6955] opacity-70 hover:bg-[#e5d8c3]'
                             : 'border-[#bfa98a] bg-white text-[#2c221a] hover:bg-[#f3ead8]'
@@ -440,7 +440,7 @@ export const NpcDirectoryPanel: React.FC<NpcDirectoryPanelProps> = ({
                         onOpenNpcShop(v.id, 'story');
                         if (!blockedByShopCustomer) onClose();
                       }}
-                      className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ml-auto ${
+                      className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[12px] font-semibold transition-colors cursor-pointer ml-auto ${
                         blockedByShopCustomer
                           ? 'border-[#dfd1ba] bg-[#f3ead8] text-[#7c6955] opacity-70 hover:bg-[#e5d8c3]'
                           : 'border-[#dfd1ba] bg-[#f6efe2] text-[#47382b] hover:bg-[#e5d8c3]'

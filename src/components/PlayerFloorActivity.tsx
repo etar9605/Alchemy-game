@@ -801,7 +801,7 @@ export const PlayerFloorActivity: React.FC<{
             {poseStage === 'sleeping_chair' && (
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute top-[6%] right-[8%] rounded-full bg-[#1e1b4b]/80 border border-[#c4b5fd]/50 px-2 py-0.5 text-[11px] font-bold tracking-wider text-[#e9d5ff] shadow animate-pulse"
+                className="pointer-events-none absolute top-[6%] right-[8%] rounded-full bg-[#1e1b4b]/80 border border-[#c4b5fd]/50 px-2 py-0.5 text-[12px] font-bold tracking-wider text-[#e9d5ff] shadow animate-pulse"
               >
                 Zzz
               </span>

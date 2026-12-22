@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { motion } from 'motion/react';
+import { DialogBackdrop } from './DialogBackdrop';
 import {
   CheckCircle2,
   Clock,
@@ -331,11 +332,11 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
         </div>
         <div className="min-w-0 flex-1">
           <div className="text-xs font-bold text-[#2c221a] truncate">{qDef.relicName}</div>
-          <div className="text-[10px] text-[#6d5a47] truncate">
+          <div className="text-[11px] text-[#6d5a47] truncate">
             {qDef.difficultyLabel} · Đề xuất {qDef.recommendedPartySize} người
           </div>
           <div
-            className={`mt-0.5 text-[10px] font-semibold truncate ${
+            className={`mt-0.5 text-[11px] font-semibold truncate ${
               done
                 ? 'text-[#166534]'
                 : qState.stage === 'accepted'
@@ -358,7 +359,8 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
   const recRequired = getPartyGoldTargets(selectedQuestId, partySize).recommendedGold;
 
   return (
-    <motion.div
+    <DialogBackdrop
+      label="Hội Mạo Hiểm Giả"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
@@ -473,11 +475,11 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                         />
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
-                            <span className="rounded bg-[#5d4677] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                            <span className="rounded bg-[#5d4677] px-1.5 py-0.5 text-[11px] font-bold text-white">
                               Hạng {posting.rank}
                             </span>
                             <span
-                              className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                              className={`rounded px-1.5 py-0.5 text-[11px] font-bold ${
                                 posting.kind === 'potion_supply'
                                   ? 'bg-[#fef3c7] text-[#92400e]'
                                   : 'bg-[#e5e7eb] text-[#374151]'
@@ -491,7 +493,7 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                           <h3 className="text-xs sm:text-sm font-bold text-[#2c221a] leading-snug">
                             {posting.title}
                           </h3>
-                          <div className="text-[10px] text-[#6d5a47] mt-0.5">
+                          <div className="text-[11px] text-[#6d5a47] mt-0.5">
                             Người gửi: <strong>{poster.name}</strong> · {posting.locationLabel}
                           </div>
                         </div>
@@ -502,7 +504,7 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
 
                     {posting.kind === 'potion_supply' && reqPotionDef ? (
                       <div className="rounded-xl border border-[#dfd1ba] bg-[#fbf6ec] p-2.5 space-y-2">
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
                           <div className="inline-flex items-center gap-1.5 font-bold text-[#2c221a]">
                             <PotionBottleSVG
                               vial="round"
@@ -532,7 +534,7 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                           </button>
                         ) : (
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-[11px] text-[#7c6955]">
+                            <span className="text-[12px] text-[#7c6955]">
                               Chưa có {reqPotionDef.name} trong túi
                             </span>
                             <button
@@ -541,7 +543,7 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                                 onClose();
                                 onOpenBrew();
                               }}
-                              className="inline-flex items-center gap-1 rounded-lg border border-[#bfa98a] bg-white px-2.5 py-1 text-[11px] font-bold text-[#2c221a] hover:bg-[#f3ead8] cursor-pointer"
+                              className="inline-flex items-center gap-1 rounded-lg border border-[#bfa98a] bg-white px-2.5 py-1 text-[12px] font-bold text-[#2c221a] hover:bg-[#f3ead8] cursor-pointer"
                             >
                               <Flame className="w-3 h-3 text-[#5d4677]" />
                               Về Vạc Pha
@@ -550,7 +552,7 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                         )}
                       </div>
                     ) : (
-                      <div className="rounded-xl border border-[#dfd1ba] bg-white/80 p-2.5 text-[11px] text-[#5c4938] space-y-1">
+                      <div className="rounded-xl border border-[#dfd1ba] bg-white/80 p-2.5 text-[12px] text-[#5c4938] space-y-1">
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-bold text-[#2c221a]">
                             {posting.assignedParty || 'Đang mở tại bảng Hội'}
@@ -560,7 +562,7 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                           </span>
                         </div>
                         {posting.statusNote && (
-                          <div className="text-[10px] text-[#6d5a47]">{posting.statusNote}</div>
+                          <div className="text-[11px] text-[#6d5a47]">{posting.statusNote}</div>
                         )}
                       </div>
                     )}
@@ -574,14 +576,14 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
           {/* Left Quest List Sidebar */}
           <div className="md:col-span-4 border-b md:border-b-0 md:border-r border-[#dfd1ba] bg-[#f6efe2] p-3.5 space-y-3 overflow-y-auto">
             <div className="space-y-1.5">
-              <div className="text-[11px] font-bold uppercase tracking-wide text-[#7c6955]">
+              <div className="text-[12px] font-bold uppercase tracking-wide text-[#7c6955]">
                 Báu Vật Ma Thuật ({unlockedRelics.length}/{RELIC_QUEST_ORDER.length})
               </div>
               <div className="space-y-2">{openRelicIds.map(renderQuestButton)}</div>
             </div>
 
             <div className="space-y-1.5">
-              <div className="text-[11px] font-bold uppercase tracking-wide text-[#7c6955]">
+              <div className="text-[12px] font-bold uppercase tracking-wide text-[#7c6955]">
                 Dọn Quái &amp; Giữ Trật Tự ({openBountyIds.length})
               </div>
               <div className="space-y-2">{openBountyIds.map(renderQuestButton)}</div>
@@ -657,11 +659,11 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                   </div>
                   <div className="space-y-1.5">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="inline-flex items-center gap-1 rounded-md bg-[#166534] px-2 py-0.5 text-[11px] font-bold text-white">
+                      <span className="inline-flex items-center gap-1 rounded-md bg-[#166534] px-2 py-0.5 text-[12px] font-bold text-white">
                         <CheckCircle2 className="w-3.5 h-3.5" />
                         Đã Hoàn Thành Ủy Thác
                       </span>
-                      <span className="rounded-md bg-white border border-[#bbf7d0] px-2 py-0.5 text-[11px] font-bold text-[#065f46]">
+                      <span className="rounded-md bg-white border border-[#bbf7d0] px-2 py-0.5 text-[12px] font-bold text-[#065f46]">
                         {def.difficultyLabel}
                       </span>
                     </div>
@@ -747,10 +749,10 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                   </div>
                   <div className="space-y-1.5">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-[11px] font-bold uppercase tracking-wide text-[#7c5c3c]">
+                      <span className="text-[12px] font-bold uppercase tracking-wide text-[#7c5c3c]">
                         Tin Đồn Chưa Xác Thực
                       </span>
-                      <span className="rounded-md bg-[#ede9fe] px-2 py-0.5 text-[10px] font-bold text-[#5d4677]">
+                      <span className="rounded-md bg-[#ede9fe] px-2 py-0.5 text-[11px] font-bold text-[#5d4677]">
                         {def.difficultyLabel} · Đề xuất {def.recommendedPartySize} người
                       </span>
                     </div>
@@ -769,7 +771,7 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                       : 'Các vùng thường xuất hiện dấu vết:'}
                   </div>
                   {def.kind === 'relic' && (
-                    <div className="text-[11px] text-[#5c4938] leading-relaxed">
+                    <div className="text-[12px] text-[#5c4938] leading-relaxed">
                       • <strong>Địa điểm:</strong> {def.locationLabel}
                       <br />• <strong>Ma vật canh giữ cố định:</strong> {def.monsterName} ({def.crLabel})
                       <br />• <strong>Điều kiện gặp:</strong> Tung sự kiện <strong>d100 ra từ 80–100</strong> khi khám phá đúng vùng này.
@@ -811,7 +813,7 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                       <span className="font-display text-base font-bold text-[#2c221a]">
                         Lễ tân {receptionist.name}
                       </span>
-                      <span className="inline-flex items-center gap-1 rounded-md bg-[#e0f2fe] px-2 py-0.5 text-[10px] font-bold text-[#0369a1]">
+                      <span className="inline-flex items-center gap-1 rounded-md bg-[#e0f2fe] px-2 py-0.5 text-[11px] font-bold text-[#0369a1]">
                         <Clock className="w-3 h-3" />
                         Đang niêm yết trên bảng · Chờ người nhận
                       </span>
@@ -839,7 +841,7 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                   </div>
                   {typeof questState.contract?.acceptDay === 'number' &&
                     typeof questState.contract?.acceptMinute === 'number' && (
-                      <div className="text-[11px] text-[#5c4938] tabular-nums">
+                      <div className="text-[12px] text-[#5c4938] tabular-nums">
                         Thời gian dự kiến có đội ký nhận:{' '}
                         <strong className="text-[#0369a1]">
                           {questState.contract.acceptDay === day
@@ -901,7 +903,7 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                       <span className="font-display text-base font-bold text-[#2c221a]">
                         {formatPartyNames(contractPartyIds)}
                       </span>
-                      <span className="inline-flex items-center gap-1 rounded-md bg-[#ede9fe] px-2 py-0.5 text-[10px] font-bold text-[#5d4677]">
+                      <span className="inline-flex items-center gap-1 rounded-md bg-[#ede9fe] px-2 py-0.5 text-[11px] font-bold text-[#5d4677]">
                         <ShieldCheck className="w-3 h-3" />
                         Đã ký nhận tại Hội ({questState.contract?.goldBounty} Vàng +{' '}
                         {questState.contract?.potionName})
@@ -920,7 +922,7 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                       <div className="text-xs sm:text-sm font-bold text-[#2c221a]">
                         Giải thích cho {formatPartyNames(contractPartyIds)} những gì bạn đã tận mắt thấy:
                       </div>
-                      <span className="rounded-md bg-white border border-[#dfd1ba] px-2 py-0.5 text-[11px] font-bold text-[#5d4677] tabular-nums">
+                      <span className="rounded-md bg-white border border-[#dfd1ba] px-2 py-0.5 text-[12px] font-bold text-[#5d4677] tabular-nums">
                         Manh mối đúng: {accurateCluesPickedCount}/
                         {def.briefingClues.filter((c) => c.isAccurate).length}
                       </span>
@@ -964,7 +966,7 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                     )}
 
                     <div className="pt-1 flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-[11px] text-[#6d5a47]">
+                      <span className="text-[12px] text-[#6d5a47]">
                         {accurateCluesPickedCount < 2
                           ? `Hãy chia sẻ ít nhất 2 manh mối chính xác để tổ đội nắm rõ địa hình.`
                           : `Tổ đội đã nắm rõ kế hoạch và sẵn sàng xuất phát cùng bạn!`}
@@ -976,7 +978,7 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                           soundEngine.playTalk();
                           setExpeditionStepIdx(0);
                         }}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#5d4677] px-4 py-2 text-xs sm:text-sm font-bold text-white hover:bg-[#4a3761] disabled:bg-[#e5d8c3] disabled:text-[#8c7862] disabled:cursor-not-allowed transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#5d4677] px-4 py-2 text-xs sm:text-sm font-bold text-white hover:bg-[#4a3761] disabled:bg-[#e5d8c3] disabled:text-[#6d5a47] disabled:cursor-not-allowed transition-colors cursor-pointer"
                       >
                         <Swords className="w-4 h-4" />
                         Cùng Tổ Đội Lên Đường
@@ -994,7 +996,7 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                           <span className="text-xs font-bold uppercase tracking-wide text-[#5d4677]">
                             Thực Hiện Nhiệm Vụ · {def.locationLabel}
                           </span>
-                          <span className="rounded-md bg-[#f3ead8] px-2 py-0.5 text-[11px] font-bold text-[#47382b] tabular-nums">
+                          <span className="rounded-md bg-[#f3ead8] px-2 py-0.5 text-[12px] font-bold text-[#47382b] tabular-nums">
                             Chặng {expeditionStepIdx + 1}/{def.expeditionSteps.length}
                           </span>
                         </div>
@@ -1039,10 +1041,10 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="space-y-1 min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-[11px] font-bold uppercase tracking-wide text-[#b45309]">
+                        <span className="text-[12px] font-bold uppercase tracking-wide text-[#b45309]">
                           Tờ Giao Ủy Thác · Thảo Chi Duyệt
                         </span>
-                        <span className="rounded-md bg-[#ede9fe] px-2 py-0.5 text-[10px] font-bold text-[#5d4677]">
+                        <span className="rounded-md bg-[#ede9fe] px-2 py-0.5 text-[11px] font-bold text-[#5d4677]">
                           {def.difficultyLabel} · Đề xuất {def.recommendedPartySize} người
                         </span>
                       </div>
@@ -1079,7 +1081,7 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                             key={sz}
                             type="button"
                             onClick={() => handleChangePartySize(sz)}
-                            className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold cursor-pointer ${
+                            className={`rounded-lg border px-2.5 py-1 text-[12px] font-bold cursor-pointer ${
                               partySize === sz
                                 ? 'border-[#5d4677] bg-[#5d4677] text-white'
                                 : 'border-[#dfd1ba] bg-white text-[#47382b] hover:bg-[#f3ead8]'
@@ -1100,7 +1102,7 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                             key={candId}
                             type="button"
                             onClick={() => handleTogglePartyMember(candId)}
-                            className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer ${
+                            className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[12px] font-semibold transition-colors cursor-pointer ${
                               picked
                                 ? 'border-[#5d4677] bg-white text-[#2c221a] ring-1 ring-[#5d4677]'
                                 : 'border-[#dfd1ba] bg-[#fbf6ec] text-[#5c4938] hover:border-[#bfa98a]'
@@ -1132,7 +1134,7 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                           onClose();
                           onOpenBrew();
                         }}
-                        className="inline-flex items-center gap-1 rounded-lg bg-[#5d4677] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#4a3761] cursor-pointer"
+                        className="inline-flex items-center gap-1 rounded-lg bg-[#5d4677] px-2.5 py-1 text-[12px] font-semibold text-white hover:bg-[#4a3761] cursor-pointer"
                       >
                         <Flame className="w-3 h-3" />
                         Về Vạc Pha Thuốc
@@ -1145,7 +1147,7 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                         return (
                           <span
                             key={pId}
-                            className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] font-semibold ${
+                            className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[12px] font-semibold ${
                               owned
                                 ? 'border-[#bbf7d0] bg-[#f0fdf4] text-[#166534]'
                                 : 'border-[#dfd1ba] bg-white text-[#5c4938]'
@@ -1178,7 +1180,7 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                         soundEngine.playTalk();
                         setUseGoldSubstitute((v) => !v);
                       }}
-                      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer tabular-nums ${
+                      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[12px] font-bold transition-colors cursor-pointer tabular-nums ${
                         useGoldSubstitute
                           ? 'border-[#5d4677] bg-[#5d4677] text-white'
                           : 'border-[#bfa98a] bg-[#faf5eb] text-[#5c4938] hover:bg-[#f3ead8]'
@@ -1205,7 +1207,7 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                           onClose();
                           onOpenBrew();
                         }}
-                        className="rounded-lg bg-[#5d4677] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#4a3761] cursor-pointer shrink-0"
+                        className="rounded-lg bg-[#5d4677] px-3 py-1 text-[12px] font-bold text-white hover:bg-[#4a3761] cursor-pointer shrink-0"
                       >
                         Pha Thuốc Ngay
                       </button>
@@ -1239,7 +1241,7 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                               <div className="text-xs font-bold text-[#2c221a] truncate">
                                 {disp.name}
                               </div>
-                              <div className="flex items-center gap-1.5 text-[10px]">
+                              <div className="flex items-center gap-1.5 text-[11px]">
                                 <span className="font-semibold text-[#6d5a47]">{qm.label}</span>
                                 <span
                                   className={`font-bold ${
@@ -1287,7 +1289,7 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                         key={preset}
                         type="button"
                         onClick={() => setGoldBounty(preset)}
-                        className={`rounded-lg border px-2 py-1 text-[11px] font-bold tabular-nums cursor-pointer ${
+                        className={`rounded-lg border px-2 py-1 text-[12px] font-bold tabular-nums cursor-pointer ${
                           goldBounty === preset
                             ? 'border-[#b45309] bg-[#fef3c7] text-[#92400e]'
                             : 'border-[#dfd1ba] bg-[#f3ead8] text-[#5c4938] hover:bg-[#e5d8c3]'
@@ -1318,13 +1320,13 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                       Nhận xét của Thảo Chi: {appeal.appealLabel}
                     </span>
                     {!hasEnoughGold && (
-                      <span className="text-[11px] font-bold text-[#b91c1c] tabular-nums">
+                      <span className="text-[12px] font-bold text-[#b91c1c] tabular-nums">
                         Cần {totalUpfrontGold}g (bạn có {gold}g)!
                       </span>
                     )}
                   </div>
                   <p className="text-xs text-[#47382b]">{appeal.npcComment}</p>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#5c4938] tabular-nums">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[#5c4938] tabular-nums">
                     <span>Thù lao tổ đội: <strong>{goldBounty}g</strong></span>
                     <span>Phí đăng bảng Hội: <strong>+{appeal.postingFeeGold}g</strong></span>
                     {appeal.substituteGold > 0 && (
@@ -1334,7 +1336,7 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                   </div>
 
                   <div className="pt-1 flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 text-[11px] text-[#5c4938]">
+                    <div className="flex items-center gap-1.5 text-[12px] text-[#5c4938]">
                       <Heart className="w-3.5 h-3.5 text-[#b91c1c]" />
                       <span>
                         Đội mời tham gia:{' '}
@@ -1345,7 +1347,7 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
                       type="button"
                       disabled={!appeal.isAttractive || !hasEnoughGold}
                       onClick={handlePostClick}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#5d4677] px-4 py-2 text-xs sm:text-sm font-bold text-white hover:bg-[#4a3761] disabled:bg-[#e5d8c3] disabled:text-[#8c7862] disabled:cursor-not-allowed transition-colors cursor-pointer shadow-sm tabular-nums"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#5d4677] px-4 py-2 text-xs sm:text-sm font-bold text-white hover:bg-[#4a3761] disabled:bg-[#e5d8c3] disabled:text-[#6d5a47] disabled:cursor-not-allowed transition-colors cursor-pointer shadow-sm tabular-nums"
                     >
                       <ScrollText className="w-4 h-4" />
                       Gửi Thảo Chi Treo Ủy Thác (-{totalUpfrontGold} Vàng{useGoldSubstitute ? ' · Kho Hội cấp thuốc' : ' & 1 Thuốc'})
@@ -1358,6 +1360,6 @@ export const GuildHouseModal: React.FC<GuildHouseModalProps> = ({
         </div>
         )}
       </motion.div>
-    </motion.div>
+    </DialogBackdrop>
   );
 };
