@@ -1513,7 +1513,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                       ? `Có ${unreadDoorNotesCount} mẩu giấy gài trên khe cửa`
                       : `Giấy nhắn khe cửa (${doorNotes.length})`}
                   </span>
-                  <span className="block text-[10.5px] text-[#6d5a47] mt-0.5">
+                  <span className="block text-[11px] text-[#6d5a47] mt-0.5">
                     {unreadDoorNotesCount > 0
                       ? 'Nhấn để nhặt và đọc lời nhắn'
                       : openDoorNotesCount > 0
@@ -1786,12 +1786,12 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                   >
                     <HerbIconSVG herbId={spot.herbId} size={42} />
                     {spot.available && acq.tier === 'rare' && (
-                      <span className="absolute -top-2 -right-2 rounded bg-[#7e22ce] px-1.5 py-0.5 text-[9px] font-bold text-white shadow">
+                      <span className="absolute -top-2 -right-2 rounded bg-[#7e22ce] px-1.5 py-0.5 text-[11px] font-bold text-white shadow">
                         Hiếm
                       </span>
                     )}
                   </div>
-                  <span className="mt-1 rounded-md bg-[#2c221a]/88 px-2 py-0.5 text-[10px] font-semibold text-[#fbf6ec] whitespace-nowrap shadow">
+                  <span className="mt-1 rounded-md bg-[#2c221a]/88 px-2 py-0.5 text-[11px] font-semibold text-[#fbf6ec] whitespace-nowrap shadow">
                     {spot.available ? def.name : 'Đã hái'}
                   </span>
                 </motion.button>
@@ -1847,12 +1847,12 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                       draggable={false}
                     />
                     {dSpot.available && (
-                      <span className="absolute -top-2 -right-2 rounded bg-[#2f6f4e] px-1.5 py-0.5 text-[9px] font-bold text-white shadow">
+                      <span className="absolute -top-2 -right-2 rounded bg-[#2f6f4e] px-1.5 py-0.5 text-[11px] font-bold text-white shadow">
                         Trang trí
                       </span>
                     )}
                   </div>
-                  <span className="mt-1 rounded-md bg-[#1f3d2b]/90 px-2 py-0.5 text-[10px] font-semibold text-[#f0fdf4] whitespace-nowrap shadow">
+                  <span className="mt-1 rounded-md bg-[#1f3d2b]/90 px-2 py-0.5 text-[11px] font-semibold text-[#f0fdf4] whitespace-nowrap shadow">
                     {dSpot.available ? def.name : 'Đã nhặt'}
                   </span>
                 </motion.button>
@@ -1881,7 +1881,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                 <button
                   type="button"
                   onClick={() => onSelectScene('shop')}
-                  className="inline-flex items-center gap-1 rounded-lg bg-[#b91c1c] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#991b1b] cursor-pointer whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1 rounded-lg bg-[#b91c1c] px-3 py-1 text-[12px] font-bold text-white hover:bg-[#991b1b] cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <Store className="w-3.5 h-3.5" />
                   Về Tiệm Mở Cửa Ngay
@@ -1914,7 +1914,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                   <button
                     type="button"
                     onClick={() => onSelectScene('shop')}
-                    className="inline-flex items-center gap-1 rounded-lg bg-[#0f766e] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#115e59] cursor-pointer whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-1 rounded-lg bg-[#0f766e] px-3 py-1 text-[12px] font-bold text-white hover:bg-[#115e59] cursor-pointer whitespace-nowrap shrink-0"
                   >
                     <Store className="w-3.5 h-3.5" />
                     Về Tiệm nhận hàng
@@ -1948,7 +1948,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                         <div className="font-bold text-[#4a3761]">
                           {formatPartyNames(partyIds)} ghé gặp báo tin nhận ủy thác!
                         </div>
-                        <p className="mt-0.5 text-[11.5px] leading-relaxed text-[#3b2a52]">
+                        <p className="mt-0.5 text-[12px] leading-relaxed text-[#3b2a52]">
                           “{buildAdventurerArrivalDialogue(qId, contract, playerGender)}”
                         </p>
                       </div>
@@ -1959,14 +1959,14 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                           <button
                             type="button"
                             onClick={() => onAcknowledgeGuildArrival(qId, false)}
-                            className="rounded-lg border border-[#cfc2dd] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#5d4677] hover:bg-[#efe8f8] cursor-pointer"
+                            className="rounded-lg border border-[#cfc2dd] bg-white px-2.5 py-1 text-[12px] font-semibold text-[#5d4677] hover:bg-[#efe8f8] cursor-pointer"
                           >
                             Đã rõ
                           </button>
                           <button
                             type="button"
                             onClick={() => onAcknowledgeGuildArrival(qId, true)}
-                            className="inline-flex items-center gap-1 rounded-lg bg-[#5d4677] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#4a3761] cursor-pointer"
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#5d4677] px-3 py-1 text-[12px] font-bold text-white hover:bg-[#4a3761] cursor-pointer"
                           >
                             <ScrollText className="w-3.5 h-3.5" />
                             Phổ biến manh mối &amp; Xuất phát
@@ -2008,7 +2008,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                       <button
                         type="button"
                         onClick={() => onOpenGuildHouse(firstAcceptedQuestId)}
-                        className="inline-flex items-center gap-1 rounded-lg bg-[#5d4677] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#4a3761] cursor-pointer whitespace-nowrap shrink-0"
+                        className="inline-flex items-center gap-1 rounded-lg bg-[#5d4677] px-3 py-1 text-[12px] font-bold text-white hover:bg-[#4a3761] cursor-pointer whitespace-nowrap shrink-0"
                       >
                         <ScrollText className="w-3.5 h-3.5" />
                         Kể manh mối &amp; Xuất phát
@@ -2040,7 +2040,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                               if (currentNpcId !== 'thao_chi') onSelectNpc('thao_chi');
                               handleInquireReceptionistStatus(firstPostedQuestId);
                             }}
-                            className="inline-flex items-center gap-1 rounded-lg bg-[#0369a1] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#075985] cursor-pointer whitespace-nowrap"
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#0369a1] px-2.5 py-1 text-[12px] font-bold text-white hover:bg-[#075985] cursor-pointer whitespace-nowrap"
                           >
                             <UserCheck className="w-3.5 h-3.5" />
                             Hỏi Thảo Chi
@@ -2049,7 +2049,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                           <button
                             type="button"
                             onClick={() => onSelectScene('guild')}
-                            className="inline-flex items-center gap-1 rounded-lg bg-[#0369a1] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#075985] cursor-pointer whitespace-nowrap"
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#0369a1] px-2.5 py-1 text-[12px] font-bold text-white hover:bg-[#075985] cursor-pointer whitespace-nowrap"
                           >
                             <UserCheck className="w-3.5 h-3.5" />
                             Vào Hội hỏi Thảo Chi
@@ -2058,7 +2058,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                         <button
                           type="button"
                           onClick={() => onOpenGuildHouse(firstPostedQuestId)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#bfa98a] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#2c221a] hover:bg-[#f3ead8] cursor-pointer whitespace-nowrap"
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#bfa98a] bg-white px-2.5 py-1 text-[12px] font-semibold text-[#2c221a] hover:bg-[#f3ead8] cursor-pointer whitespace-nowrap"
                         >
                           <ScrollText className="w-3.5 h-3.5" />
                           Xem Bảng
@@ -2075,7 +2075,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsDialogueCollapsed(false)}
-                  className="inline-flex items-center gap-1 rounded-lg bg-[#5d4677] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#4a3761] cursor-pointer whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1 rounded-lg bg-[#5d4677] px-2.5 py-1 text-[12px] font-semibold text-white hover:bg-[#4a3761] cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <ChevronUp className="w-3.5 h-3.5" />
                   Mở hộp thoại
@@ -2086,17 +2086,17 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
               <div className="rounded-2xl border-2 border-[#b91c1c] bg-[#fffaf5]/95 backdrop-blur-[3px] p-3.5 sm:p-4 text-[#2c221a] shadow-2xl">
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2 border-b border-[#f3d4cc]">
                   <div className="flex flex-wrap items-center gap-2 min-w-0">
-                    <span className="inline-flex items-center gap-1 rounded-md bg-[#b91c1c] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+                    <span className="inline-flex items-center gap-1 rounded-md bg-[#b91c1c] px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">
                       <AlertTriangle className="w-3 h-3" />
                       Khẩn Cấp Đêm Khuya · {activeNightEmergency.triggeredTimeText}
                     </span>
-                    <span className="rounded-md border border-[#fca5a5] bg-[#fef2f2] px-1.5 py-0.5 text-[10px] font-bold text-[#991b1b] tabular-nums">
+                    <span className="rounded-md border border-[#fca5a5] bg-[#fef2f2] px-1.5 py-0.5 text-[11px] font-bold text-[#991b1b] tabular-nums">
                       d100: {activeNightEmergency.d100Roll}
                     </span>
                     <span className="text-sm font-bold text-[#2c221a] truncate">
                       {emergencyLine ? emergencyLine.speaker : npc.name}
                     </span>
-                    <span className="text-[11px] text-[#991b1b] font-semibold hidden sm:inline">
+                    <span className="text-[12px] text-[#991b1b] font-semibold hidden sm:inline">
                       · {emergencyDef.urgencyTag}
                     </span>
                   </div>
@@ -2104,7 +2104,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                     <AffectionBadge
                       points={npcHearts[npc.id] || 0}
                       romance={npcRomance[npc.id]}
-                      className="rounded-md bg-[#fdecec] px-2 py-0.5 text-[11px] font-semibold text-[#9f1239]"
+                      className="rounded-md bg-[#fdecec] px-2 py-0.5 text-[12px] font-semibold text-[#9f1239]"
                     />
                     <button
                       type="button"
@@ -2124,7 +2124,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                       “{formatNpcDialogue(emergencyLine.text, playerGender, emergencyDef.npcId)}”
                     </p>
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                      <span className="text-[11px] font-medium text-[#7c5c3c]">
+                      <span className="text-[12px] font-medium text-[#7c5c3c]">
                         Diễn biến {activeNightEmergency.storyStep + 1} / {emergencyDef.storyLines.length}
                       </span>
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -2158,7 +2158,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                     <p className="text-xs sm:text-sm leading-relaxed text-[#2c221a]">
                       {emergencyDef.potionRequestPrompt}
                     </p>
-                    <div className="rounded-xl border border-[#eed6c4] bg-[#fdf3e7] px-3 py-2 text-[11px] text-[#5c3d28]">
+                    <div className="rounded-xl border border-[#eed6c4] bg-[#fdf3e7] px-3 py-2 text-[12px] text-[#5c3d28]">
                       <span className="font-bold text-[#7c2d12]">Thuốc phù hợp: </span>
                       {emergencyDef.acceptedPotions
                         .map((pid) => POTIONS[pid]?.name || pid)
@@ -2199,7 +2199,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => onResolveEmergencyWithPotion(item.uid, false)}
-                                  className="inline-flex items-center gap-1 rounded-lg bg-[#166534] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#14532d] transition-colors cursor-pointer whitespace-nowrap"
+                                  className="inline-flex items-center gap-1 rounded-lg bg-[#166534] px-2.5 py-1 text-[12px] font-bold text-white hover:bg-[#14532d] transition-colors cursor-pointer whitespace-nowrap"
                                 >
                                   <Sparkles className="w-3 h-3" />
                                   Giao thuốc (+{totalGold} Vàng · +{paidHearts}♥)
@@ -2207,7 +2207,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => onResolveEmergencyWithPotion(item.uid, true)}
-                                  className="inline-flex items-center gap-1 rounded-lg border border-[#166534] bg-white px-2.5 py-1 text-[11px] font-bold text-[#166534] hover:bg-[#dcfce7] transition-colors cursor-pointer whitespace-nowrap"
+                                  className="inline-flex items-center gap-1 rounded-lg border border-[#166534] bg-white px-2.5 py-1 text-[12px] font-bold text-[#166534] hover:bg-[#dcfce7] transition-colors cursor-pointer whitespace-nowrap"
                                   title="Không nhận tiền vàng — vẫn nhận quà thảo mộc cảm ơn, Uy tín & thiện cảm"
                                 >
                                   <Heart className="w-3 h-3 text-[#e11d48]" />
@@ -2219,7 +2219,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                         })}
                       </div>
                     ) : (
-                      <div className="rounded-xl border border-dashed border-[#fca5a5] bg-[#fef2f2] px-3 py-1.5 text-[11px] text-[#991b1b]">
+                      <div className="rounded-xl border border-dashed border-[#fca5a5] bg-[#fef2f2] px-3 py-1.5 text-[12px] text-[#991b1b]">
                         Trong túi chưa có bình thuốc phù hợp. Hãy nhấn <strong>Ra Vạc Pha Gấp Ngay</strong> (yêu cầu khẩn cấp đã được ghim khung đỏ ở đầu Sổ Tay Hái Thuốc bên cạnh vạc!).
                       </div>
                     )}
@@ -2272,7 +2272,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                     <div className="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2 border-b border-[#d5e7e3]">
                       <div className="flex flex-wrap items-center gap-2 min-w-0">
                         <span
-                          className={`rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${badgeClass}`}
+                          className={`rounded-md px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${badgeClass}`}
                         >
                           {badgeText}
                         </span>
@@ -2281,7 +2281,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                           {partner ? ` & ${partner.name}` : ''}
                         </span>
                         {comm.brokerNpcId && (
-                          <span className="rounded-md bg-[#ede9fe] px-2 py-0.5 text-[10px] font-semibold text-[#5b21b6]">
+                          <span className="rounded-md bg-[#ede9fe] px-2 py-0.5 text-[11px] font-semibold text-[#5b21b6]">
                             Phái đi bởi {NPCS[comm.brokerNpcId].name}
                           </span>
                         )}
@@ -2418,13 +2418,13 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                       {currentLine ? currentLine.speaker : npc.name}
                     </span>
                     {!isPlayerSpeakingLine && (
-                      <span className="text-[11px] text-[#6d5a47]">
+                      <span className="text-[12px] text-[#6d5a47]">
                         {npc.role}
                         {npc.isUltraRare ? ' · Hiếm gặp' : ''}
                       </span>
                     )}
                     {npcScheduleInfo && (schedulePeriod !== 'day' || !npcScheduleInfo.available) && (
-                      <span className="rounded-md border border-[#cfc2dd] bg-[#f4effa] px-1.5 py-0.5 text-[10px] font-semibold text-[#4a3761]">
+                      <span className="rounded-md border border-[#cfc2dd] bg-[#f4effa] px-1.5 py-0.5 text-[11px] font-semibold text-[#4a3761]">
                         {npcScheduleInfo.shortTag}
                       </span>
                     )}
@@ -2436,12 +2436,12 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                   </div>
                   <div className="flex items-center gap-1.5">
                     {!isPlayerAsleep && pendingLeaveNpcId === currentNpcId ? (
-                      <span className="inline-flex items-center gap-1 rounded-lg border border-[#dfd1ba] bg-[#f3ead8] px-2.5 py-1 text-[11px] font-semibold text-[#6d5a47] whitespace-nowrap">
+                      <span className="inline-flex items-center gap-1 rounded-lg border border-[#dfd1ba] bg-[#f3ead8] px-2.5 py-1 text-[12px] font-semibold text-[#6d5a47] whitespace-nowrap">
                         <LogOut className="w-3 h-3" />
                         {scene === 'shop' ? 'Đang rời tiệm...' : 'Đang rời đi...'}
                       </span>
                     ) : activeOrder && !hasAlreadyBoughtToday && !isPlayerAsleep ? (
-                      <span className="text-[11px] font-semibold text-[#5d4677] hidden sm:inline">
+                      <span className="text-[12px] font-semibold text-[#5d4677] hidden sm:inline">
                         {hasMatchingPotion ? 'Cần mua thuốc (Có sẵn)' : 'Cần mua thuốc (Chưa có)'}
                       </span>
                     ) : null}
@@ -2449,7 +2449,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                       <button
                         type="button"
                         onClick={() => onSelectScene('guild')}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#cfc2dd] bg-[#f4effa] px-2 py-1 text-[11px] font-semibold text-[#5d4677] hover:bg-[#e8def5] transition-colors cursor-pointer whitespace-nowrap"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#cfc2dd] bg-[#f4effa] px-2 py-1 text-[12px] font-semibold text-[#5d4677] hover:bg-[#e8def5] transition-colors cursor-pointer whitespace-nowrap"
                         title="Vào Hội Mạo Hiểm Giả Làng Sương gặp lễ tân Thảo Chi & tổ đội"
                       >
                         <ScrollText className="w-3 h-3" />
@@ -2461,7 +2461,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                         type="button"
                         disabled={isCurrentNpcLeaving}
                         onClick={() => onOpenGuildHouse()}
-                        className="inline-flex items-center gap-1 rounded-lg bg-[#5d4677] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#4a3761] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-45 disabled:cursor-not-allowed"
+                        className="inline-flex items-center gap-1 rounded-lg bg-[#5d4677] px-2.5 py-1 text-[12px] font-semibold text-white hover:bg-[#4a3761] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-45 disabled:cursor-not-allowed"
                         title="Mở bảng & quầy ủy thác của lễ tân Thảo Chi"
                       >
                         <ScrollText className="w-3 h-3" />
@@ -2472,7 +2472,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                       <button
                         type="button"
                         onClick={onOpenNpcDirectory}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#dfd1ba] bg-[#f3ead8] px-2 py-1 text-[11px] font-semibold text-[#47382b] hover:bg-[#e5d8c3] transition-colors cursor-pointer whitespace-nowrap"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#dfd1ba] bg-[#f3ead8] px-2 py-1 text-[12px] font-semibold text-[#47382b] hover:bg-[#e5d8c3] transition-colors cursor-pointer whitespace-nowrap"
                         title="Mở danh sách dân làng & thành viên Hội"
                       >
                         <Users className="w-3 h-3" />
@@ -2483,7 +2483,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                       <button
                         type="button"
                         onClick={handleRotateNpc}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#dfd1ba] bg-[#f3ead8] px-2 py-1 text-[11px] font-semibold text-[#47382b] hover:bg-[#e5d8c3] transition-colors cursor-pointer whitespace-nowrap"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#dfd1ba] bg-[#f3ead8] px-2 py-1 text-[12px] font-semibold text-[#47382b] hover:bg-[#e5d8c3] transition-colors cursor-pointer whitespace-nowrap"
                       >
                         <Users className="w-3 h-3" />
                         Đổi người
@@ -2625,13 +2625,13 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                     /* Saying goodbye while the customer still waits to buy (plan 3.3) */
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-semibold text-[#5c4938]">
+                        <span className="text-[12px] font-semibold text-[#5c4938]">
                           {npc.name} vẫn đang chờ mua thuốc. Bạn nói gì?
                         </span>
                         <button
                           type="button"
                           onClick={() => setVnMode('greeting')}
-                          className="text-[11px] font-semibold text-[#6d5a47] hover:text-[#2c221a] cursor-pointer"
+                          className="text-[12px] font-semibold text-[#6d5a47] hover:text-[#2c221a] cursor-pointer"
                         >
                           Quay lại
                         </button>
@@ -2663,7 +2663,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                   ) : vnMode === 'caught' && lieCheck ? (
                     /* The customer saw through "sold out" (plan 3.9) */
                     <div className="space-y-1.5">
-                      <span className="text-[11px] font-semibold text-[#5c4938]">
+                      <span className="text-[12px] font-semibold text-[#5c4938]">
                         {lieCheck.clue.certain ? `${npc.name} đã thấy lọ thuốc.` : `${npc.name} hơi ngờ ngợ.`} Bạn trả lời:
                       </span>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
@@ -2687,13 +2687,13 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                     /* Player Dialogue Response Choices */
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-semibold text-[#5c4938]">
+                        <span className="text-[12px] font-semibold text-[#5c4938]">
                           Chọn chủ đề trò chuyện cùng {npc.name}:
                         </span>
                         <button
                           type="button"
                           onClick={() => setVnMode('greeting')}
-                          className="text-[11px] font-semibold text-[#6d5a47] hover:text-[#2c221a] cursor-pointer"
+                          className="text-[12px] font-semibold text-[#6d5a47] hover:text-[#2c221a] cursor-pointer"
                         >
                           Quay lại
                         </button>
@@ -2956,7 +2956,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                         )}
                       </div>
                       {activeOrder && !hasAlreadyBoughtToday && (
-                        <div className="text-[11px] text-[#6d5a47]">
+                        <div className="text-[12px] text-[#6d5a47]">
                           Cần:{' '}
                           <span className="font-semibold text-[#5d4677]">
                             {activeOrder.acceptedPotions
@@ -2992,7 +2992,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                     <button
                       type="button"
                       onClick={() => setGatherSide((s) => (s === 'left' ? 'right' : 'left'))}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#dfd1ba] bg-[#f3ead8] px-2 py-1 text-[11px] font-semibold text-[#47382b] hover:bg-[#e5d8c3] transition-colors cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#dfd1ba] bg-[#f3ead8] px-2 py-1 text-[12px] font-semibold text-[#47382b] hover:bg-[#e5d8c3] transition-colors cursor-pointer whitespace-nowrap"
                       title="Đổi vị trí nhân vật sang bên trái hoặc phải hộp thoại"
                     >
                       <ArrowLeftRight className="w-3 h-3" />
@@ -3001,7 +3001,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                     <button
                       type="button"
                       onClick={onOpenForecast}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#bfa98a] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#2c221a] hover:bg-[#f3ead8] transition-colors cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#bfa98a] bg-white px-2.5 py-1 text-[12px] font-semibold text-[#2c221a] hover:bg-[#f3ead8] transition-colors cursor-pointer whitespace-nowrap"
                     >
                       <Sparkles className="w-3 h-3" />
                       Dự Báo
@@ -3039,7 +3039,7 @@ export const VisualNovelStage: React.FC<VisualNovelStageProps> = ({
                         key={mId}
                         type="button"
                         onClick={() => onSelectScene(mId)}
-                        className={`rounded-md px-2 py-0.5 text-[10px] font-semibold transition-all duration-200 cursor-pointer whitespace-nowrap ${
+                        className={`rounded-md px-2 py-0.5 text-[11px] font-semibold transition-all duration-200 cursor-pointer whitespace-nowrap ${
                           active
                             ? 'bg-[#5d4677] text-white shadow-sm'
                             : 'bg-[#f3ead8] text-[#5c4938] hover:bg-[#e5d8c3]'

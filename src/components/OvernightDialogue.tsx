@@ -97,7 +97,7 @@ export const OvernightDialogue: React.FC<Props> = ({ script, onChoose, onFinish 
             <span className="font-display text-sm sm:text-base font-bold truncate">{script.title}</span>
           </div>
           {typeof script.d100 === 'number' && (
-            <span className="inline-flex items-center gap-1 rounded-md bg-[#fef3c7] border border-[#f59e0b] px-2 py-0.5 text-[11px] font-bold text-[#92400e] tabular-nums shrink-0">
+            <span className="inline-flex items-center gap-1 rounded-md bg-[#fef3c7] border border-[#f59e0b] px-2 py-0.5 text-[12px] font-bold text-[#92400e] tabular-nums shrink-0">
               <Dices className="w-3.5 h-3.5" />
               d100: {script.d100}
             </span>
@@ -112,7 +112,7 @@ export const OvernightDialogue: React.FC<Props> = ({ script, onChoose, onFinish 
         >
           {speakerLabel(line) && (
             <div
-              className={`text-[11px] font-bold uppercase tracking-wide mb-1 ${
+              className={`text-[12px] font-bold uppercase tracking-wide mb-1 ${
                 line.speaker === 'self' ? 'text-[#5d4677]' : 'text-[#b45309]'
               }`}
             >
@@ -143,7 +143,7 @@ export const OvernightDialogue: React.FC<Props> = ({ script, onChoose, onFinish 
         <div className="px-4 pb-3 pt-1 border-t border-[#e5d8c3]">
           {!isLast ? (
             <div className="flex items-center justify-between gap-2 pt-2">
-              <span className="text-[11px] text-[#8a7660] tabular-nums">
+              <span className="text-[12px] text-[#8a7660] tabular-nums">
                 {step + 1}/{script.lines.length}
               </span>
               <button
@@ -174,7 +174,7 @@ export const OvernightDialogue: React.FC<Props> = ({ script, onChoose, onFinish 
                     <span className="min-w-0">
                       <span className="block text-xs sm:text-sm font-bold">{c.label}</span>
                       {c.hint && (
-                        <span className={`block text-[11px] ${i === 0 ? 'text-white/80' : 'text-[#6d5a47]'}`}>
+                        <span className={`block text-[12px] ${i === 0 ? 'text-white/80' : 'text-[#6d5a47]'}`}>
                           {c.hint}
                         </span>
                       )}

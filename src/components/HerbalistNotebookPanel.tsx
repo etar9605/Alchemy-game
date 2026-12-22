@@ -247,7 +247,7 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
               {held}/{needed}
             </span>
           </div>
-          <div className="text-[10px] text-[#6d5a47] truncate">
+          <div className="text-[11px] text-[#6d5a47] truncate">
             {subtitleNote ? `${subtitleNote} · ` : ''}
             {guide.summaryLocation}
           </div>
@@ -269,7 +269,7 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
                 ? `Đi tới ${mapMeta.name} để hái ${herb.name}`
                 : `Ghé ${vendorNpc?.name} mua ${herb.name}`
             }
-            className="shrink-0 inline-flex items-center gap-1 rounded-md border border-[#d9c8ae] bg-[#f6efe2] px-2 py-1 text-[10px] font-semibold text-[#3f3023] hover:bg-[#e8dcc7] transition-colors cursor-pointer whitespace-nowrap"
+            className="shrink-0 inline-flex items-center gap-1 rounded-md border border-[#d9c8ae] bg-[#f6efe2] px-2 py-1 text-[11px] font-semibold text-[#3f3023] hover:bg-[#e8dcc7] transition-colors cursor-pointer whitespace-nowrap"
           >
             {mapMeta ? (
               <>
@@ -333,7 +333,7 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
             <ClipboardList className="w-4 h-4 text-[#5d4677] shrink-0" />
             <h2 className="font-display text-base font-bold truncate">Sổ Tay Hái Thuốc</h2>
           </div>
-          <p className="text-[11px] text-[#6d5a47] mt-0.5 tabular-nums">
+          <p className="text-[12px] text-[#6d5a47] mt-0.5 tabular-nums">
             {emergencyEntry ? '1 đơn khẩn cấp · ' : ''}
             {activeOrderEntries.length} đơn đang chờ · {readyCount}/{aggregatedIngredients.length} nguyên liệu đã đủ
           </p>
@@ -350,7 +350,7 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
 
       {/* Mode Switcher */}
       <div className="flex items-center border-b border-[#e5d8c3] bg-[#f7f0e2] px-3 sm:px-4 py-2">
-        <div className="inline-flex rounded-lg border border-[#dfd1ba] bg-[#eee3cf] p-0.5 text-[11px] sm:text-xs font-semibold">
+        <div className="inline-flex rounded-lg border border-[#dfd1ba] bg-[#eee3cf] p-0.5 text-[12px] sm:text-xs font-semibold">
           <button
             type="button"
             onClick={() => setViewMode('orders')}
@@ -389,7 +389,7 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
                 <p className="text-xs font-semibold text-[#47382b]">
                   Hôm nay chưa còn đơn đặt thuốc nào đang chờ.
                 </p>
-                <p className="text-[11px] text-[#6d5a47] leading-relaxed">
+                <p className="text-[12px] text-[#6d5a47] leading-relaxed">
                   Hãy qua ngày mới để đón thêm đơn đặt thuốc từ dân làng.
                 </p>
               </div>
@@ -407,11 +407,11 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
                     return (
                       <div className="rounded-xl border-2 border-[#dc2626] bg-[#fef2f2] p-3 space-y-2.5 shadow-sm">
                         <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[#fecaca]">
-                          <span className="inline-flex items-center gap-1 rounded bg-[#dc2626] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+                          <span className="inline-flex items-center gap-1 rounded bg-[#dc2626] px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">
                             <AlertTriangle className="w-3 h-3" />
                             Đơn Khẩn Cấp Đêm · {emergency.triggeredTimeText}
                           </span>
-                          <span className="text-[10px] font-bold text-[#991b1b] tabular-nums">
+                          <span className="text-[11px] font-bold text-[#991b1b] tabular-nums">
                             d100: {emergency.d100Roll}
                           </span>
                         </div>
@@ -429,7 +429,7 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
                               <div className="text-xs font-bold text-[#7f1d1d] truncate">
                                 {npc.name}
                               </div>
-                              <div className="text-[11px] text-[#991b1b] truncate">
+                              <div className="text-[12px] text-[#991b1b] truncate">
                                 {def.urgencyTag}
                               </div>
                             </div>
@@ -442,7 +442,7 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
                                 soundEngine.playTalk();
                                 onGoToNightEmergency();
                               }}
-                              className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                              className={`shrink-0 rounded-lg px-2.5 py-1 text-[12px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
                                 hasMatchInBag
                                   ? 'bg-[#166534] text-white hover:bg-[#14532d]'
                                   : 'bg-[#dc2626] text-white hover:bg-[#b91c1c]'
@@ -454,7 +454,7 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
                         </div>
 
                         <div className="space-y-1">
-                          <div className="flex items-center justify-between text-[11px] text-[#7f1d1d]">
+                          <div className="flex items-center justify-between text-[12px] text-[#7f1d1d]">
                             <span className="font-semibold">Thuốc cấp cứu cần gấp:</span>
                             {hasMatchInBag && (
                               <span className="font-bold text-[#15803d]">Đã có thuốc ✓</span>
@@ -470,7 +470,7 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
                                   key={pId}
                                   type="button"
                                   onClick={() => setSelectedEmergencyPotion(pId)}
-                                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[12px] font-semibold transition-colors cursor-pointer ${
                                     selected
                                       ? 'border-[#b91c1c] bg-[#b91c1c] text-white'
                                       : 'border-[#fca5a5] bg-white text-[#7f1d1d] hover:bg-[#fee2e2]'
@@ -485,7 +485,7 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
                         </div>
 
                         <div className="space-y-1.5 pt-1 border-t border-[#fecaca]">
-                          <div className="flex items-center justify-between text-[11px]">
+                          <div className="flex items-center justify-between text-[12px]">
                             <span className="font-semibold text-[#7f1d1d]">
                               Nguyên liệu cho {targetDef.name}:
                             </span>
@@ -542,7 +542,7 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
                             <div className="text-xs font-bold text-[#2c221a] truncate">
                               {npc.name}
                             </div>
-                            <div className="text-[11px] text-[#6d5a47] tabular-nums">
+                            <div className="text-[12px] text-[#6d5a47] tabular-nums">
                               {isInShop
                                 ? 'Khách trong tiệm'
                                 : doorNoteNpcIds.includes(npc.id)
@@ -573,7 +573,7 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
                               ? 'Trong tiệm đang có khách chờ — hãy xử lý xong khách trong tiệm trước!'
                               : undefined
                           }
-                          className={`shrink-0 inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                          className={`shrink-0 inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[12px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                             blockedByShopCustomer
                               ? 'border border-[#dfd1ba] bg-[#f3ead8] text-[#7c6955] opacity-75 hover:bg-[#e5d8c3]'
                               : hasMatchInBag
@@ -588,7 +588,7 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
 
                       {/* Target Potion Selector */}
                       <div className="space-y-1">
-                        <div className="flex items-center justify-between text-[11px] text-[#5c4938]">
+                        <div className="flex items-center justify-between text-[12px] text-[#5c4938]">
                           <span>Thuốc khách cần:</span>
                           {hasMatchInBag && (
                             <span className="font-semibold text-[#15803d]">Đã có thuốc ✓</span>
@@ -606,7 +606,7 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
                                 onClick={() =>
                                   setSelectedOrderPotion((prev) => ({ ...prev, [npc.id]: pId }))
                                 }
-                                className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                                className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[12px] font-semibold transition-colors cursor-pointer ${
                                   selected
                                     ? 'border-[#5d4677] bg-[#5d4677] text-white'
                                     : 'border-[#dfd1ba] bg-white text-[#47382b] hover:bg-[#f3ead8]'
@@ -622,7 +622,7 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
 
                       {/* Ingredient Checklist for Selected Potion */}
                       <div className="space-y-1.5 pt-1 border-t border-[#e5d8c3]">
-                        <div className="flex items-center justify-between text-[11px]">
+                        <div className="flex items-center justify-between text-[12px]">
                           <span className="font-semibold text-[#47382b]">
                             Nguyên liệu cho {targetDef.name}:
                           </span>
@@ -691,7 +691,7 @@ export const HerbalistNotebookPanel: React.FC<HerbalistNotebookPanelProps> = ({
               <button
                 type="button"
                 onClick={() => setOnlyMissing((v) => !v)}
-                className={`rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                className={`rounded-md border px-2.5 py-1 text-[12px] font-semibold transition-colors cursor-pointer ${
                   onlyMissing
                     ? 'border-[#5d4677] bg-[#5d4677] text-white'
                     : 'border-[#dfd1ba] bg-white text-[#5c4938] hover:bg-[#f3ead8]'

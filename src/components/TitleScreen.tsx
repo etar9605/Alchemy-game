@@ -28,6 +28,8 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   const importInputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // A focused button keeps its own Enter / Space.
+      if (e.target instanceof Element && e.target.closest('button, input')) return;
       if (e.code === 'Enter' || e.code === 'Space') {
         e.preventDefault();
         if (hasSave) onStartContinue();
@@ -76,7 +78,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               <span className="mt-1.5 font-display text-sm font-bold text-[#fbf6ec]">
                 Nữ Phù Thủy
               </span>
-              <span className="text-[11px] text-[#cbb99b]">
+              <span className="text-[12px] text-[#cbb99b]">
                 {selectedGender === 'female' ? 'Đang chọn' : 'Nhấn để chọn'}
               </span>
             </button>
@@ -100,7 +102,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               <span className="mt-1.5 font-display text-sm font-bold text-[#fbf6ec]">
                 Nam Phù Thủy
               </span>
-              <span className="text-[11px] text-[#cbb99b]">
+              <span className="text-[12px] text-[#cbb99b]">
                 {selectedGender === 'male' ? 'Đang chọn' : 'Nhấn để chọn'}
               </span>
             </button>
@@ -169,7 +171,8 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
 
       {/* Single Flat Control-Hint Line */}
       <div className="mt-4 rounded-full bg-[#17211a]/60 px-4 py-1.5 text-xs text-[#e7dcc7]/90 tracking-wide text-center">
-        Chọn địa điểm · Nhấn hái nguyên liệu · Trò chuyện &amp; Bán thuốc · B Pha chế · G Dược thư · Esc Tạm dừng
+        Chọn địa điểm · Nhấn hái nguyên liệu · Trò chuyện &amp; Bán thuốc
+        <span className="pointer-coarse:hidden"> · B Pha chế · G Dược thư · Esc Tạm dừng</span>
       </div>
     </div>
   );

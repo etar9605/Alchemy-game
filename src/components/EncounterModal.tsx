@@ -1,5 +1,6 @@
 import React from 'react';
 import { motion } from 'motion/react';
+import { DialogBackdrop } from './DialogBackdrop';
 import {
   AlertTriangle,
   Compass,
@@ -48,7 +49,8 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
     const def = GUILD_QUEST_DEFS[encounter.questId];
     const advNpc = NPCS[def.adventurerNpcId];
     return (
-      <motion.div
+      <DialogBackdrop
+        label={def.encounterTitle}
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
@@ -68,7 +70,7 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
                 <Sparkles className="w-5 h-5 text-[#b45309]" />
               </div>
               <div className="min-w-0">
-                <div className="text-[11px] font-bold uppercase tracking-wide text-[#7c5c3c]">
+                <div className="text-[12px] font-bold uppercase tracking-wide text-[#7c5c3c]">
                   Sự Kiện Bất Ngờ · {sceneMeta.name}
                 </div>
                 <h2 className="font-display text-base sm:text-lg font-bold text-[#2c221a] truncate">
@@ -119,15 +121,15 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
               )}
               <div className="min-w-0 flex-1 space-y-1.5">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="inline-flex items-center gap-1 rounded-md bg-[#fef3c7] border border-[#f59e0b] px-2 py-0.5 text-[11px] font-bold text-[#92400e] tabular-nums">
+                  <span className="inline-flex items-center gap-1 rounded-md bg-[#fef3c7] border border-[#f59e0b] px-2 py-0.5 text-[12px] font-bold text-[#92400e] tabular-nums">
                     <Dices className="w-3.5 h-3.5 shrink-0" />
                     d100: {encounter.d100Roll}/100 · Bảo Vật (80–100)
                   </span>
-                  <span className="inline-flex items-center gap-1.5 rounded-md bg-[#fef2f2] border border-[#fecaca] px-2 py-0.5 text-[11px] font-bold text-[#991b1b]">
+                  <span className="inline-flex items-center gap-1.5 rounded-md bg-[#fef2f2] border border-[#fecaca] px-2 py-0.5 text-[12px] font-bold text-[#991b1b]">
                     <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                     Hộ vệ cố định: {def.monsterName} ({def.crLabel})
                   </span>
-                  <span className="inline-flex items-center gap-1 rounded-md bg-[#ede9fe] border border-[#ddd6fe] px-2 py-0.5 text-[11px] font-bold text-[#5d4677]">
+                  <span className="inline-flex items-center gap-1 rounded-md bg-[#ede9fe] border border-[#ddd6fe] px-2 py-0.5 text-[12px] font-bold text-[#5d4677]">
                     {def.difficultyLabel} · Đề xuất {def.recommendedPartySize} người
                   </span>
                 </div>
@@ -163,7 +165,7 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
                     <div className="text-xs sm:text-sm font-bold">
                       Treo ủy thác ở Hội
                     </div>
-                    <div className="text-[11px] text-white/80">
+                    <div className="text-[12px] text-white/80">
                       Độ khó {def.difficultyLabel} · Đề xuất {def.recommendedPartySize} mạo hiểm giả
                     </div>
                   </div>
@@ -182,7 +184,7 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
                     <div className="text-xs sm:text-sm font-bold">
                       Về tìm {advNpc.name} nhờ trực tiếp
                     </div>
-                    <div className="text-[11px] text-[#6d5a47]">
+                    <div className="text-[12px] text-[#6d5a47]">
                       Thương lượng thẳng với {advNpc.name}, không cần treo ủy thác
                     </div>
                   </div>
@@ -202,7 +204,7 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
             </div>
           </div>
         </motion.div>
-      </motion.div>
+      </DialogBackdrop>
     );
   }
 
@@ -213,7 +215,8 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
   const isHuman = Boolean(event.isHumanTroublemaker);
 
   return (
-    <motion.div
+    <DialogBackdrop
+      label={event.title}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
@@ -241,7 +244,7 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
             </div>
             <div className="min-w-0">
               <div
-                className={`text-[11px] font-bold uppercase tracking-wide ${
+                className={`text-[12px] font-bold uppercase tracking-wide ${
                   isHuman ? 'text-[#92400e]' : 'text-[#991b1b]'
                 }`}
               >
@@ -286,7 +289,7 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
           <div className="rounded-xl border border-[#dfd1ba] bg-white p-3.5 space-y-2">
             <div className="flex flex-wrap items-center gap-1.5">
               <span
-                className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-bold tabular-nums ${
+                className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-bold tabular-nums ${
                   isHuman
                     ? 'border-[#fcd34d] bg-[#fef3c7] text-[#92400e]'
                     : event.difficulty === 'hard'
@@ -302,21 +305,21 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
               <span className={`text-xs font-bold ${isHuman ? 'text-[#92400e]' : 'text-[#991b1b]'}`}>
                 {event.monsterName}
               </span>
-              <span className="rounded-md bg-[#ede9fe] px-2 py-0.5 text-[10px] font-bold text-[#5d4677]">
+              <span className="rounded-md bg-[#ede9fe] px-2 py-0.5 text-[11px] font-bold text-[#5d4677]">
                 Đề xuất {bountyDef.recommendedPartySize} người
               </span>
             </div>
             <p className="text-xs sm:text-sm text-[#3d3024] leading-relaxed">{event.story}</p>
             {event.relatedHerbIds && event.relatedHerbIds.length > 0 && (
               <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                <span className="text-[11px] font-semibold text-[#6d5a47]">Vật phẩm liên quan:</span>
+                <span className="text-[12px] font-semibold text-[#6d5a47]">Vật phẩm liên quan:</span>
                 {event.relatedHerbIds.map((hId) => {
                   const h = HERBS[hId];
                   if (!h) return null;
                   return (
                     <span
                       key={hId}
-                      className="inline-flex items-center gap-1 rounded-md border border-[#e4d6c0] bg-[#fbf6ec] px-1.5 py-0.5 text-[10px] font-semibold text-[#3d3024]"
+                      className="inline-flex items-center gap-1 rounded-md border border-[#e4d6c0] bg-[#fbf6ec] px-1.5 py-0.5 text-[11px] font-semibold text-[#3d3024]"
                     >
                       {h.iconImg && (
                         <img
@@ -332,7 +335,7 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
                 })}
               </div>
             )}
-            <p className="text-[11px] text-[#6d5a47] pt-1 border-t border-[#f3ead8]">
+            <p className="text-[12px] text-[#6d5a47] pt-1 border-t border-[#f3ead8]">
               {event.clueNote}
             </p>
           </div>
@@ -370,6 +373,6 @@ export const EncounterModal: React.FC<EncounterModalProps> = ({
           </div>
         </div>
       </motion.div>
-    </motion.div>
+    </DialogBackdrop>
   );
 };

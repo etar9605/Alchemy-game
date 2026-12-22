@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
+import { DialogBackdrop } from './DialogBackdrop';
 import {
   ArrowLeft,
   Check,
@@ -377,7 +378,8 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
     const portraitUrl = npc.portraitImg || '/assets/sprites/npc_lyra.webp';
 
     return (
-      <motion.div
+      <DialogBackdrop
+        label={npc.name}
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.22 }}
@@ -521,7 +523,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
               {npcGatheringCommissions.filter(
                 (c) => c.npcId === npcId || c.partnerNpcId === npcId,
               ).length > 0 && (
-                <span className="ml-0.5 rounded bg-white/25 px-1 text-[10px] tabular-nums">
+                <span className="ml-0.5 rounded bg-white/25 px-1 text-[11px] tabular-nums">
                   {
                     npcGatheringCommissions.filter(
                       (c) => c.npcId === npcId || c.partnerNpcId === npcId,
@@ -548,7 +550,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                       'Mua sản vật tương ứng để thu ngay nguyên liệu quý vào túi giả kim.'}
                   </p>
                   {(npc.id === 'lao_thao' || npc.id === 'linh_lan' || npc.id === 'lyra') && (
-                    <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-semibold">
+                    <div className="mt-2 flex flex-wrap gap-1.5 text-[12px] font-semibold">
                       {VIAL_ORDER.map((vId) => {
                         const v = VIALS[vId];
                         const cnt = emptyVialsByType
@@ -595,12 +597,12 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                           value={furnitureSearch}
                           onChange={(e) => setFurnitureSearch(e.target.value)}
                           placeholder="Tìm tủ, cửa, đèn, bàn..."
-                          className="w-full rounded-lg border border-[#dfd1ba] bg-white pl-8 pr-2.5 py-1 text-xs text-[#2c221a] placeholder:text-[#9c8770] focus:outline-none focus:border-[#5d4677]"
+                          className="w-full rounded-lg border border-[#dfd1ba] bg-white pl-8 pr-2.5 py-1 text-xs text-[#2c221a] placeholder:text-[#6d5a47] focus:outline-none focus:border-[#5d4677]"
                         />
                       </div>
                     </div>
 
-                    <div className="inline-flex flex-wrap rounded-lg border border-[#dfd1ba] bg-[#f3ead8] p-0.5 text-[11px] font-semibold">
+                    <div className="inline-flex flex-wrap rounded-lg border border-[#dfd1ba] bg-[#f3ead8] p-0.5 text-[12px] font-semibold">
                       {(
                         [
                           { id: 'all', label: 'Tất cả' },
@@ -650,7 +652,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                               <div className="text-xs font-bold text-[#2c221a] truncate">
                                 {def.name}
                               </div>
-                              <div className="mt-0.5 flex items-center gap-2 text-[11px]">
+                              <div className="mt-0.5 flex items-center gap-2 text-[12px]">
                                 <span className="font-bold text-[#b45309] tabular-nums">
                                   {def.price} Vàng
                                 </span>
@@ -663,7 +665,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                               type="button"
                               disabled={!canAfford}
                               onClick={() => onBuyDecor(def.id)}
-                              className="shrink-0 rounded-lg bg-[#5d4677] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[#4a3761] disabled:opacity-45 transition-colors cursor-pointer"
+                              className="shrink-0 rounded-lg bg-[#5d4677] px-2.5 py-1.5 text-[12px] font-semibold text-white hover:bg-[#4a3761] disabled:opacity-45 transition-colors cursor-pointer"
                             >
                               Mua
                             </button>
@@ -713,7 +715,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                                 <div className="text-xs font-bold text-[#2c221a] truncate">
                                   {def.name}
                                 </div>
-                                <div className="mt-0.5 flex items-center gap-2 text-[11px]">
+                                <div className="mt-0.5 flex items-center gap-2 text-[12px]">
                                   <span className="font-bold text-[#b45309] tabular-nums">
                                     {def.price} Vàng
                                   </span>
@@ -726,7 +728,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                                 type="button"
                                 disabled={!canAfford}
                                 onClick={() => onBuyDecor(def.id)}
-                                className="shrink-0 rounded-lg bg-[#5d4677] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[#4a3761] disabled:opacity-45 transition-colors cursor-pointer"
+                                className="shrink-0 rounded-lg bg-[#5d4677] px-2.5 py-1.5 text-[12px] font-semibold text-white hover:bg-[#4a3761] disabled:opacity-45 transition-colors cursor-pointer"
                               >
                                 Mua
                               </button>
@@ -781,7 +783,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                               <h4 className="font-display text-sm font-bold text-[#2c221a]">
                                 {good.title}
                               </h4>
-                              <p className="text-[11px] text-[#5c4938] mt-1 leading-relaxed">
+                              <p className="text-[12px] text-[#5c4938] mt-1 leading-relaxed">
                                 {good.description}
                               </p>
                             </div>
@@ -792,11 +794,11 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                               {good.rewards.map((rw) => (
                                 <span
                                   key={rw.herbId}
-                                  className="inline-flex items-center gap-1 rounded-md bg-[#edf7f0] border border-[#cde5d5] px-2 py-0.5 text-[11px] font-semibold text-[#5d4677]"
+                                  className="inline-flex items-center gap-1 rounded-md bg-[#edf7f0] border border-[#cde5d5] px-2 py-0.5 text-[12px] font-semibold text-[#5d4677]"
                                 >
                                   <HerbIconSVG herbId={rw.herbId} size={15} />
                                   +{rw.amount} {HERBS[rw.herbId].name}
-                                  <span className="text-[10px] text-[#5c4938] font-normal">
+                                  <span className="text-[11px] text-[#5c4938] font-normal">
                                     (có {herbs[rw.herbId] || 0})
                                   </span>
                                 </span>
@@ -809,7 +811,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                                   return (
                                     <span
                                       key={vId}
-                                      className="inline-flex items-center gap-1 rounded-md bg-[#f0f9ff] border border-[#bae6fd] px-2 py-0.5 text-[11px] font-semibold text-[#0369a1]"
+                                      className="inline-flex items-center gap-1 rounded-md bg-[#f0f9ff] border border-[#bae6fd] px-2 py-0.5 text-[12px] font-semibold text-[#0369a1]"
                                     >
                                       <img
                                         src={v.emptyImg}
@@ -822,19 +824,19 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                                   );
                                 })}
                               {good.supplyRewards?.emptyVials && (
-                                <span className="inline-flex items-center gap-1 rounded-md bg-[#f0f9ff] border border-[#bae6fd] px-2 py-0.5 text-[11px] font-semibold text-[#0369a1]">
+                                <span className="inline-flex items-center gap-1 rounded-md bg-[#f0f9ff] border border-[#bae6fd] px-2 py-0.5 text-[12px] font-semibold text-[#0369a1]">
                                   <FlaskConical className="w-3.5 h-3.5" />
                                   +{good.supplyRewards.emptyVials} Lọ Thủy Tinh Rỗng
                                 </span>
                               )}
                               {good.supplyRewards?.labelPaper && (
-                                <span className="inline-flex items-center gap-1 rounded-md bg-[#fffbeb] border border-[#fde68a] px-2 py-0.5 text-[11px] font-semibold text-[#92400e]">
+                                <span className="inline-flex items-center gap-1 rounded-md bg-[#fffbeb] border border-[#fde68a] px-2 py-0.5 text-[12px] font-semibold text-[#92400e]">
                                   <ScrollText className="w-3.5 h-3.5" />
                                   +{good.supplyRewards.labelPaper} Giấy Làm Nhãn
                                 </span>
                               )}
                               {good.upgradeUnlock && (
-                                <span className="inline-flex items-center gap-1 rounded-md bg-[#f3e8ff] border border-[#d8b4fe] px-2 py-0.5 text-[11px] font-semibold text-[#6b21a8]">
+                                <span className="inline-flex items-center gap-1 rounded-md bg-[#f3e8ff] border border-[#d8b4fe] px-2 py-0.5 text-[12px] font-semibold text-[#6b21a8]">
                                   <Sparkles className="w-3.5 h-3.5" />
                                   {good.harvestNote}
                                 </span>
@@ -852,7 +854,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                                 </span>
                               ) : sellerAway ? (
                                 <span
-                                  className="inline-flex items-center gap-1 rounded-lg bg-[#f3ead8] px-2.5 py-1 text-[11px] font-semibold text-[#7c6955]"
+                                  className="inline-flex items-center gap-1 rounded-lg bg-[#f3ead8] px-2.5 py-1 text-[12px] font-semibold text-[#7c6955]"
                                   title={`Phải đến tận nơi gặp ${npc.name} mới mua được`}
                                 >
                                   Cần gặp tận nơi
@@ -943,7 +945,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                         </h4>
                         {isShippingDelivery && (
                           <span
-                            className={`text-[11px] font-medium ${
+                            className={`text-[12px] font-medium ${
                               isShippingWaived ? 'text-[#15803d]' : 'text-[#9a3412]'
                             }`}
                           >
@@ -992,11 +994,11 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                                   <div className="text-xs font-bold truncate">{disp.name}</div>
                                   <div className="mt-0.5 flex flex-wrap items-center gap-1">
                                     <span
-                                      className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${qMeta.badgeClass}`}
+                                      className={`rounded border px-1.5 py-0.5 text-[11px] font-bold ${qMeta.badgeClass}`}
                                     >
                                       {qMeta.shortLabel}
                                     </span>
-                                    <span className="text-[11px] text-[#5c4938]">
+                                    <span className="text-[12px] text-[#5c4938]">
                                       {isMatch ? 'Đúng nhu cầu' : 'Thuốc khác'} ·{' '}
                                       <span className="font-semibold text-[#b45309] tabular-nums">
                                         +{totalPay} Vàng
@@ -1092,14 +1094,14 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                   ) : nextStory.kind === 'locked' ? (
                     <p className="text-sm leading-relaxed text-[#6d5a47]">
                       {say('Chuyện tiếp theo {ta} chỉ kể cho người thân thiết hơn thôi.')}
-                      <span className="block mt-1 text-[11px] text-[#9a3412]">
+                      <span className="block mt-1 text-[12px] text-[#9a3412]">
                         Cần mốc {nextStory.needLabel} ({nextStory.need} thiện cảm, đang có {hearts})
                       </span>
                     </p>
                   ) : (
                     <>
                       {nextStory.kind === 'scene' && (
-                        <div className="mb-1 text-[11px] font-semibold text-[#be185d]">♥ Kỷ niệm riêng</div>
+                        <div className="mb-1 text-[12px] font-semibold text-[#be185d]">♥ Kỷ niệm riêng</div>
                       )}
                       <span className="text-xs font-semibold text-[#b45309]">
                         {storyLines[storyStep]?.speaker}
@@ -1145,7 +1147,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                       <MessageCircle className="w-4 h-4" />
                       Trò Chuyện Đời Thường cùng {npc.name}
                     </div>
-                    <span className="text-[11px] text-[#6d5a47]">Đời sống, công việc &amp; tin làng</span>
+                    <span className="text-[12px] text-[#6d5a47]">Đời sống, công việc &amp; tin làng</span>
                   </div>
 
                   {chatHistory.length > 0 && (
@@ -1159,7 +1161,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                               : 'bg-white border border-[#dfd1ba] text-[#2c221a] mr-8'
                           }`}
                         >
-                          <div className="text-[10px] font-semibold opacity-75 mb-0.5">
+                          <div className="text-[11px] font-semibold opacity-75 mb-0.5">
                             {turn.role === 'player' ? 'Bạn' : npc.name}
                           </div>
                           {turn.text}
@@ -1178,7 +1180,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                             say('Không sao đâu, tiệm đông khách là đáng mừng mà! Hôm khác có hàng {ta} ghé mua sau nhé.'),
                           )
                         }
-                        className="rounded-lg border border-[#dfd1ba] bg-white px-2.5 py-1 text-[11px] font-medium text-[#47382b] hover:bg-[#f3ead8] cursor-pointer"
+                        className="rounded-lg border border-[#dfd1ba] bg-white px-2.5 py-1 text-[12px] font-medium text-[#47382b] hover:bg-[#f3ead8] cursor-pointer"
                       >
                         Báo hết thuốc
                       </button>
@@ -1198,7 +1200,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                           }),
                         )
                       }
-                      className="rounded-lg border border-[#dfd1ba] bg-white px-2.5 py-1 text-[11px] font-medium text-[#47382b] hover:bg-[#f3ead8] cursor-pointer"
+                      className="rounded-lg border border-[#dfd1ba] bg-white px-2.5 py-1 text-[12px] font-medium text-[#47382b] hover:bg-[#f3ead8] cursor-pointer"
                     >
                       Hỏi thăm công việc
                     </button>
@@ -1217,7 +1219,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                           }),
                         )
                       }
-                      className="rounded-lg border border-[#dfd1ba] bg-white px-2.5 py-1 text-[11px] font-medium text-[#47382b] hover:bg-[#f3ead8] cursor-pointer"
+                      className="rounded-lg border border-[#dfd1ba] bg-white px-2.5 py-1 text-[12px] font-medium text-[#47382b] hover:bg-[#f3ead8] cursor-pointer"
                     >
                       Tin tức Làng Sương
                     </button>
@@ -1236,7 +1238,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                           }),
                         )
                       }
-                      className="rounded-lg border border-[#bfa98a] bg-white px-2.5 py-1 text-[11px] font-medium text-[#2c221a] hover:bg-[#f3ead8] cursor-pointer"
+                      className="rounded-lg border border-[#bfa98a] bg-white px-2.5 py-1 text-[12px] font-medium text-[#2c221a] hover:bg-[#f3ead8] cursor-pointer"
                     >
                       Mời trà &amp; Tán gẫu
                     </button>
@@ -1255,7 +1257,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                           }),
                         )
                       }
-                      className="rounded-lg border border-[#dfd1ba] bg-white px-2.5 py-1 text-[11px] font-medium text-[#47382b] hover:bg-[#f3ead8] cursor-pointer"
+                      className="rounded-lg border border-[#dfd1ba] bg-white px-2.5 py-1 text-[12px] font-medium text-[#47382b] hover:bg-[#f3ead8] cursor-pointer"
                     >
                       Hỏi kinh nghiệm tìm NL
                     </button>
@@ -1341,7 +1343,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                         ? `${npcProfile.specialtyNote} Khi bạn đặt hàng, ${npc.name} giữ quầy Hội và cử đúng thành viên chuyên trách đi thu thập rồi giao về tận tiệm.`
                         : `${npcProfile.specialtyNote} Những món hiếm hoặc vượt địa bàn quen thuộc, ${npc.name} sẽ chủ động rủ thêm đồng đội phù hợp và bàn bạc mức thù lao trước khi lên đường.`}
                     </p>
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[#6d5a47]">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-[#6d5a47]">
                       <span>{isBrokerNpc ? 'Phạm vi điều phối:' : 'Địa bàn quen:'}</span>
                       <span className="font-semibold text-[#47382b]">
                         {isBrokerNpc
@@ -1381,13 +1383,13 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                                 <span className="font-semibold text-[#2c221a] truncate">
                                   +{c.amount} {h.name}
                                 </span>
-                                <span className="text-[11px] text-[#5d4677] truncate">
+                                <span className="text-[12px] text-[#5d4677] truncate">
                                   ({gatherer.name}
                                   {partner ? ` & ${partner.name}` : ''})
                                 </span>
                               </div>
                               <span
-                                className={`text-[11px] font-semibold tabular-nums shrink-0 ${
+                                className={`text-[12px] font-semibold tabular-nums shrink-0 ${
                                   c.status === 'returned' ? 'text-[#b45309]' : 'text-[#166534]'
                                 }`}
                               >
@@ -1410,7 +1412,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                       <button
                         type="button"
                         onClick={() => setGatherAcceptedNote(null)}
-                        className="rounded-lg border border-[#cde5d5] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#166534] hover:bg-[#dcfce7] shrink-0 cursor-pointer"
+                        className="rounded-lg border border-[#cde5d5] bg-white px-2.5 py-1 text-[12px] font-semibold text-[#166534] hover:bg-[#dcfce7] shrink-0 cursor-pointer"
                       >
                         Nhờ thêm
                       </button>
@@ -1440,7 +1442,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                             <div className="text-xs font-bold text-[#2c221a]">
                               {HERBS[selectedGatherHerb].name}
                             </div>
-                            <div className="text-[11px] text-[#6d5a47]">
+                            <div className="text-[12px] text-[#6d5a47]">
                               {GATHERING_SCENES_META[getIngredientMapScene(selectedGatherHerb)].name} · Đang có {herbs[selectedGatherHerb] || 0}
                             </div>
                           </div>
@@ -1474,7 +1476,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                       {!activeQuote.unlocked ? (
                         <div className="space-y-3">
                           <div className="rounded-xl bg-[#5d4677] px-3.5 py-2.5 text-xs leading-relaxed text-white">
-                            <div className="text-[10px] font-semibold opacity-80 mb-0.5">Lời nhờ của bạn</div>
+                            <div className="text-[11px] font-semibold opacity-80 mb-0.5">Lời nhờ của bạn</div>
                             “{activeDialogue.playerRequestLine}”
                           </div>
                           <div className="flex items-start gap-2.5 rounded-xl border border-[#e5c39c] bg-[#fff7ed] p-3">
@@ -1486,11 +1488,11 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                               draggable={false}
                             />
                             <div className="text-xs leading-relaxed text-[#2c221a]">
-                              <div className="text-[11px] font-bold text-[#9a3412] mb-0.5">
+                              <div className="text-[12px] font-bold text-[#9a3412] mb-0.5">
                                 {npc.name} từ chối
                               </div>
                               “{buildCommissionRefusalLine(activeQuote, playerGender, reputation)}”
-                              <div className="mt-1 text-[10px] text-[#9a3412]">
+                              <div className="mt-1 text-[11px] text-[#9a3412]">
                                 Cần {activeQuote.requiredReputation} Uy tín (đang có {reputation})
                               </div>
                             </div>
@@ -1506,7 +1508,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                             draggable={false}
                           />
                           <div className="text-xs leading-relaxed text-[#2c221a]">
-                            <div className="text-[11px] font-bold text-[#b45309] mb-0.5">{npc.name}</div>
+                            <div className="text-[12px] font-bold text-[#b45309] mb-0.5">{npc.name}</div>
                             “{say(`Giờ này chưa đi được đâu {ban}. ${activeQuote.busyReason || ''} Để lúc khác {ta} nhắn lại nhé.`)}”
                           </div>
                         </div>
@@ -1514,7 +1516,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                         <div className="space-y-3">
                           {/* Step 1: Player's polite request */}
                           <div className="rounded-xl bg-[#5d4677] px-3.5 py-2.5 text-xs leading-relaxed text-white">
-                            <div className="text-[10px] font-semibold opacity-80 mb-0.5">
+                            <div className="text-[11px] font-semibold opacity-80 mb-0.5">
                               Lời nhờ của bạn
                             </div>
                             “{activeDialogue.playerRequestLine}”
@@ -1546,7 +1548,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                                   draggable={false}
                                 />
                                 <div className="text-xs leading-relaxed text-[#2c221a]">
-                                  <div className="text-[11px] font-bold text-[#b45309] mb-0.5">
+                                  <div className="text-[12px] font-bold text-[#b45309] mb-0.5">
                                     {npc.name}
                                   </div>
                                   “{activeDialogue.primaryReplyLine}”
@@ -1574,7 +1576,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                                         draggable={false}
                                       />
                                       <div className="text-xs leading-relaxed text-[#2c221a]">
-                                        <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#5d4677] mb-0.5">
+                                        <div className="flex items-center gap-1.5 text-[12px] font-bold text-[#5d4677] mb-0.5">
                                           <Users className="w-3.5 h-3.5" />
                                           {activeQuote.isBrokeredByThaoChi &&
                                           assignedGatherNpc &&
@@ -1599,7 +1601,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                                       : activeDialogue.counterNegotiateLine
                                     : activeDialogue.dealSummaryLine}
                                 </p>
-                                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[#5c4938] tabular-nums">
+                                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-[#5c4938] tabular-nums">
                                   <span>
                                     Công {NPCS[activeQuote.assignedNpcId].name}:{' '}
                                     <strong>{activeQuote.baseTotalGold} Vàng</strong>
@@ -1741,10 +1743,10 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                             value={gatherSearch}
                             onChange={(e) => setGatherSearch(e.target.value)}
                             placeholder={`Tìm trong ${gatherCatalog.length} nguyên liệu ${npc.name} thu được...`}
-                            className="w-full rounded-lg border border-[#dfd1ba] bg-white pl-8 pr-2.5 py-1.5 text-xs text-[#2c221a] placeholder:text-[#9c8770] focus:outline-none focus:border-[#5d4677]"
+                            className="w-full rounded-lg border border-[#dfd1ba] bg-white pl-8 pr-2.5 py-1.5 text-xs text-[#2c221a] placeholder:text-[#6d5a47] focus:outline-none focus:border-[#5d4677]"
                           />
                         </div>
-                        <div className="inline-flex rounded-lg border border-[#dfd1ba] bg-[#f3ead8] p-0.5 text-[11px] font-semibold">
+                        <div className="inline-flex rounded-lg border border-[#dfd1ba] bg-[#f3ead8] p-0.5 text-[12px] font-semibold">
                           {(
                             [
                               { id: 'all', label: 'Tất cả' },
@@ -1818,20 +1820,20 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                                       {h.name}
                                     </span>
                                     {quote.unlocked ? (
-                                      <span className="text-[11px] font-bold text-[#b45309] tabular-nums shrink-0">
+                                      <span className="text-[12px] font-bold text-[#b45309] tabular-nums shrink-0">
                                         {quote.totalGold}g/1
                                       </span>
                                     ) : (
-                                      <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-[#9a3412] tabular-nums shrink-0">
+                                      <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-[#9a3412] tabular-nums shrink-0">
                                         <Lock className="w-3 h-3" />
                                         {quote.requiredReputation} UT
                                       </span>
                                     )}
                                   </div>
-                                  <div className="mt-0.5 text-[11px] text-[#6d5a47] truncate">
+                                  <div className="mt-0.5 text-[12px] text-[#6d5a47] truncate">
                                     {subLabel} · {biomeLabel} · Túi: {herbs[hId] || 0}
                                   </div>
-                                  <div className="mt-1 text-[10px] font-semibold flex flex-wrap items-center gap-x-2">
+                                  <div className="mt-1 text-[11px] font-semibold flex flex-wrap items-center gap-x-2">
                                     {quote.isBrokeredByThaoChi ? (
                                       <span className="text-[#5d4677]">
                                         Cử {NPCS[quote.assignedNpcId].name}
@@ -1865,7 +1867,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
             })()}
           </div>
         </motion.div>
-      </motion.div>
+      </DialogBackdrop>
     );
   }
 
@@ -1873,7 +1875,8 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
   const maxSlots = upgrades.includes('extra_shelf') ? 4 : 2;
 
   return (
-    <motion.div
+    <DialogBackdrop
+      label="Quầy Trưng Bày Cửa Hàng"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.22 }}
@@ -1920,7 +1923,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                         : 'border-[#dfd1ba] bg-white hover:border-[#a38b6d]'
                     }`}
                   >
-                    <span className="text-[11px] font-semibold text-[#6d5a47] mb-1">Ô kệ #{idx + 1}</span>
+                    <span className="text-[12px] font-semibold text-[#6d5a47] mb-1">Ô kệ #{idx + 1}</span>
                     {item && disp ? (
                       <>
                         <PotionBottleSVG
@@ -1932,13 +1935,13 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                         />
                         <div className="text-xs font-bold mt-1 line-clamp-1">{disp.name}</div>
                         <span
-                          className={`mt-0.5 rounded border px-1.5 py-0.5 text-[9px] font-bold ${
+                          className={`mt-0.5 rounded border px-1.5 py-0.5 text-[11px] font-bold ${
                             POTION_QUALITY_META[normalizePotionQuality(item.quality)].badgeClass
                           }`}
                         >
                           {POTION_QUALITY_META[normalizePotionQuality(item.quality)].label}
                         </span>
-                        <div className="text-[11px] text-[#b45309] font-semibold tabular-nums mt-0.5">
+                        <div className="text-[12px] text-[#b45309] font-semibold tabular-nums mt-0.5">
                           {item.sellPrice} Vàng
                         </div>
                         <div className="mt-2 flex gap-1.5 w-full">
@@ -1948,7 +1951,7 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                               soundEngine.playCoin();
                               onQuickSellFromShelf(idx);
                             }}
-                            className="flex-1 rounded-lg bg-[#5d4677] py-1 text-[11px] font-semibold text-white hover:bg-[#4a3761] cursor-pointer"
+                            className="flex-1 rounded-lg bg-[#5d4677] py-1 text-[12px] font-semibold text-white hover:bg-[#4a3761] cursor-pointer"
                           >
                             Bán Nhanh
                           </button>
@@ -1957,14 +1960,14 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                               e.stopPropagation();
                               onUpdateShelf(idx, null);
                             }}
-                            className="rounded-lg border border-[#dfd1ba] px-2 py-1 text-[11px] hover:bg-[#f3ead8] cursor-pointer"
+                            className="rounded-lg border border-[#dfd1ba] px-2 py-1 text-[12px] hover:bg-[#f3ead8] cursor-pointer"
                           >
                             Gỡ
                           </button>
                         </div>
                       </>
                     ) : (
-                      <div className="my-auto py-5 text-xs text-[#9c8770]">
+                      <div className="my-auto py-5 text-xs text-[#6d5a47]">
                         Ô trống — Chọn thuốc bên dưới
                       </div>
                     )}
@@ -2007,9 +2010,9 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
                       />
                       <div className="min-w-0 flex-1">
                         <div className="text-xs font-bold truncate">{disp.name}</div>
-                        <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[11px] text-[#5c4938] tabular-nums">
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[12px] text-[#5c4938] tabular-nums">
                           <span
-                            className={`rounded border px-1.5 py-0.5 text-[9px] font-bold ${qMeta.badgeClass}`}
+                            className={`rounded border px-1.5 py-0.5 text-[11px] font-bold ${qMeta.badgeClass}`}
                           >
                             {qMeta.shortLabel}
                           </span>
@@ -2029,6 +2032,6 @@ export const DialogueShopModal: React.FC<DialogueShopModalProps> = ({
           </div>
         </div>
       </motion.div>
-    </motion.div>
+    </DialogBackdrop>
   );
 };

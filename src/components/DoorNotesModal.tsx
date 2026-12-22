@@ -1,5 +1,6 @@
 import React from 'react';
 import { motion } from 'motion/react';
+import { DialogBackdrop } from './DialogBackdrop';
 import { CheckCircle2, Clock, FlaskConical, MailOpen, MapPin, X } from 'lucide-react';
 import {
   NPCS,
@@ -36,7 +37,9 @@ export const DoorNotesModal: React.FC<DoorNotesModalProps> = ({
   onClose,
 }) => {
   return (
-    <motion.div
+    <DialogBackdrop
+      label="Giấy nhắn trước cửa"
+      onEscape={onClose}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
@@ -61,7 +64,7 @@ export const DoorNotesModal: React.FC<DoorNotesModalProps> = ({
               <h2 className="font-display text-base font-bold text-[#2c221a] truncate">
                 Giấy Nhắn Gài Trên Khe Cửa ({notes.length})
               </h2>
-              <p className="text-[11px] text-[#6d5a47]">
+              <p className="text-[12px] text-[#6d5a47]">
                 Lời nhắn khách để lại khi bạn vắng tiệm hôm nay
               </p>
             </div>
@@ -119,11 +122,11 @@ export const DoorNotesModal: React.FC<DoorNotesModalProps> = ({
                         <span className="font-display text-sm font-bold text-[#2c221a]">
                           {npc.name}
                         </span>
-                        <span className="ml-1.5 text-[11px] text-[#7c6955]">
+                        <span className="ml-1.5 text-[12px] text-[#7c6955]">
                           · {npc.role}
                         </span>
                       </div>
-                      <span className="inline-flex items-center gap-1 rounded-md bg-[#f3ead8] px-2 py-0.5 text-[10.5px] font-semibold text-[#6d5a47] tabular-nums">
+                      <span className="inline-flex items-center gap-1 rounded-md bg-[#f3ead8] px-2 py-0.5 text-[11px] font-semibold text-[#6d5a47] tabular-nums">
                         <Clock className="w-3 h-3" />
                         Ghé lúc ~{formatClockTime(note.visitedAt)}
                       </span>
@@ -142,7 +145,7 @@ export const DoorNotesModal: React.FC<DoorNotesModalProps> = ({
                         return (
                           <span
                             key={pot.id}
-                            className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] font-semibold ${
+                            className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[12px] font-semibold ${
                               inBag
                                 ? 'border-[#86efac] bg-[#ecfdf5] text-[#166534]'
                                 : 'border-[#dfd1ba] bg-white text-[#4a392a]'
@@ -154,7 +157,7 @@ export const DoorNotesModal: React.FC<DoorNotesModalProps> = ({
                               size={18}
                             />
                             <span>{pot.name}</span>
-                            {inBag && <span className="text-[10px]">(có sẵn)</span>}
+                            {inBag && <span className="text-[11px]">(có sẵn)</span>}
                           </span>
                         );
                       })}
@@ -169,7 +172,7 @@ export const DoorNotesModal: React.FC<DoorNotesModalProps> = ({
                         </span>
                       ) : (
                         <>
-                          <span className="text-[11px] text-[#6d5a47]">
+                          <span className="text-[12px] text-[#6d5a47]">
                             {scheduleStatus.available
                               ? `Hiện ở ${locLabel} (${scheduleStatus.shortTag})`
                               : `${scheduleStatus.shortTag} — chưa gặp được lúc này`}
@@ -182,7 +185,7 @@ export const DoorNotesModal: React.FC<DoorNotesModalProps> = ({
                                   onClose();
                                   onOpenBrew();
                                 }}
-                                className="inline-flex items-center gap-1 rounded-lg border border-[#cfc2dd] bg-[#f5f0fb] px-2.5 py-1 text-[11px] font-semibold text-[#5d4677] hover:bg-[#ebe1f7] cursor-pointer"
+                                className="inline-flex items-center gap-1 rounded-lg border border-[#cfc2dd] bg-[#f5f0fb] px-2.5 py-1 text-[12px] font-semibold text-[#5d4677] hover:bg-[#ebe1f7] cursor-pointer"
                               >
                                 <FlaskConical className="w-3.5 h-3.5" />
                                 Nhóm Vạc Pha
@@ -195,7 +198,7 @@ export const DoorNotesModal: React.FC<DoorNotesModalProps> = ({
                                 onClose();
                                 onMeetNoteAuthor(note.npcId, homeLoc);
                               }}
-                              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[12px] font-bold transition-colors ${
                                 scheduleStatus.available
                                   ? 'bg-[#5d4677] text-white hover:bg-[#4a3761] cursor-pointer'
                                   : 'bg-[#e5d8c3] text-[#8a7660] cursor-not-allowed'
@@ -217,7 +220,7 @@ export const DoorNotesModal: React.FC<DoorNotesModalProps> = ({
 
         {/* Footer */}
         <div className="flex items-center justify-between gap-2 border-t border-[#dfd1ba] bg-[#f7f0e2] px-4 py-2.5">
-          <p className="text-[11px] text-[#6d5a47]">
+          <p className="text-[12px] text-[#6d5a47]">
             Đơn từ giấy nhắn đã đọc được ghi vào Sổ Tay Dược Sư &amp; Danh Sách Dân Làng.
           </p>
           <button
@@ -229,6 +232,6 @@ export const DoorNotesModal: React.FC<DoorNotesModalProps> = ({
           </button>
         </div>
       </motion.div>
-    </motion.div>
+    </DialogBackdrop>
   );
 };
